@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=FvgPolarityMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     default_timeframe="3m",
     logic_of="fvgpolarity",  # engine a čítanie polí má predloha
     freqtrade_class="FvgPolarityMgcStrategy",

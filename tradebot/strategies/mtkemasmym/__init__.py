@@ -14,6 +14,7 @@ SPEC = replace(
     config_cls=MtkEmasMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     default_timeframe="2h",
     logic_of="mtkemas",  # engine a čítanie polí má predloha
     freqtrade_class="MtkEmasMymStrategy",

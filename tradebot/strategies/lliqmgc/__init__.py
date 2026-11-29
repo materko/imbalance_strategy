@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=LliqMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="lliq",  # engine a čítanie polí má predloha
     freqtrade_class="LliqMgcStrategy",
     multicharts_class="LliqMgcSignal",

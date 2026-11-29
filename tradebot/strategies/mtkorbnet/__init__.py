@@ -27,6 +27,7 @@ SPEC = replace(
     config_cls=MtkOrbNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     csharp_dir=STRATEGIES_DIR / "orb15" / "ports" / "csharp",
     logic_of=None,

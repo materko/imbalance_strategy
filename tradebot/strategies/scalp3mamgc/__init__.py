@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=Scalp3MaMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     default_timeframe="15m",
     logic_of="scalp3ma",  # engine a čítanie polí má predloha
     freqtrade_class="Scalp3MaMgcStrategy",

@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=WprEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     logic_of="wpr",  # engine a čítanie polí má predloha
     freqtrade_class="WprEsStrategy",
     multicharts_class="WprEsSignal",

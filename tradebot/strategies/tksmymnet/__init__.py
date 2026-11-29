@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=TksMymNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="TksMymNetStrategy",
     multicharts_class="TksMymNetSignal",

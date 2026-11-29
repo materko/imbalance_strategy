@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=SigmaMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="sigma",  # engine a čítanie polí má predloha
     freqtrade_class="SigmaMymStrategy",
     multicharts_class="SigmaMymSignal",

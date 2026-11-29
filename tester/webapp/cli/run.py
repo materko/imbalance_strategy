@@ -14,6 +14,13 @@ from .common import api, fmt_summary, parse_set, server_alive
 from .remote import _remote_execute
 
 
+#: trh smernice (`StrategySpec.market`) → nástroje, na ktorých ho stratégia smie bežať (futures aj CFD toho trhu)
+_MARKET_OF = {"MNQ": {"mnq", "mnq_databento", "nas100_dukascopy", "synth_mnq_usd", "synth_nas100_usd"},
+              "ES": {"es_databento", "us500_dukascopy"}, "MYM": {"mym_databento", "dj30_dukascopy"},
+              "MGC": {"mgc_databento", "xau_dukascopy"}, "6E": {"6e_databento", "eurusd_dukascopy"},
+              "BTC": {"btcusdt_binance", "btcusdt_binance_spot", "btcusd_coinbase", "btc_dukascopy"}}
+
+
 def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[dict, dict]:
     """(parametre, nastavenia behu) z argumentov — spoločné pre `run` aj `sweep`.
 
@@ -51,6 +58,12 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
         print(f"POZOR: profil {args.profile} je pre {instrument}, ale pár {pair} je {pair_instrument}. "
               "Prahy v bodoch/tickoch nesedia - použi profil pre tento nástroj.",
               file=sys.stderr)
+    # stratégia pre jeden trh (SMERNICA V2, krok 3a bod 8): iný trh ide cez predlohu; CFD toho istého trhu je v poriadku
+    market = STRATEGIES[args.strategy].market
+    pair_market = next((m for m, ids in _MARKET_OF.items() if mierka in ids), None)
+    if market and pair_market != market:
+        print(f"POZOR: {args.strategy} je stratégia len pre trh {market}, pár {pair} je {pair_instrument}. "
+              "Na inom trhu testuj predlohu.", file=sys.stderr)
 
     inst = INSTRUMENTS[pair_instrument]
     engine = args.engine or engines.default_engine(inst, args.timeframe)

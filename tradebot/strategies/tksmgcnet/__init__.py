@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=TksMgcNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="TksMgcNetStrategy",
     multicharts_class="TksMgcNetSignal",

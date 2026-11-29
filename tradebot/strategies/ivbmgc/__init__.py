@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=IvbMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="ivb",  # engine a čítanie polí má predloha
     freqtrade_class="IvbMgcStrategy",
     multicharts_class="IvbMgcSignal",

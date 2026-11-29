@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=FlashorbEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     logic_of="flashorb",  # engine a čítanie polí má predloha
     freqtrade_class="FlashorbEsStrategy",
     multicharts_class="FlashorbEsSignal",

@@ -35,7 +35,8 @@ SIZE_FIELDS: dict[str, SizeUnit] = {}
 ENUM_FIELDS: dict[str, type] = {}
 CONSTRAINTS: dict[str, tuple[float, float]] = {
     "orStart": (0, 2359), "orMinutes": (5, 120), "lastEntry": (0, 2359), "targetMode": (0, 1), "rr": (0.25, 20.0),
-    "targetPoints": (0.1, 5000.0), "maxTradesPerDay": (1, 5), "maxWickPct": (0.0, 99.9), "biasCheck": (0, 2359),
+    # dolná hranica = tick 6E (0.00005), aby bodové pole šlo prepočítať na 6E (SMERNICA V2 U12); platí pre všetky trhy, rozsah hľadania dáva hlavička
+    "targetPoints": (0.00005, 5000.0), "maxTradesPerDay": (1, 5), "maxWickPct": (0.0, 99.9), "biasCheck": (0, 2359),
     "riskDollar": (0, 100000), "leverage": (1, 125), "gapFilter": (0, 2), "maxOrWidthMult": (0.0, 10.0),
     "orWidthLookback": (5, 250),
 }

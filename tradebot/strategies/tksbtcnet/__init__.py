@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=TksBtcNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="TksBtcNetStrategy",
     multicharts_class="TksBtcNetSignal",

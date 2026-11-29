@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=FlashorbMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="flashorb",  # engine a čítanie polí má predloha
     freqtrade_class="FlashorbMgcStrategy",
     multicharts_class="FlashorbMgcSignal",

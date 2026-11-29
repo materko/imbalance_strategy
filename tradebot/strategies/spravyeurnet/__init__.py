@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=SpravyEurNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="SpravyEurNetStrategy",
     multicharts_class="SpravyEurNetSignal",

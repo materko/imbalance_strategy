@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=NoaEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     logic_of="noa",  # engine a čítanie polí má predloha
     freqtrade_class="NoaEsStrategy",
     multicharts_class="NoaEsSignal",

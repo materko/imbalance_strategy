@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=RangeBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="range",  # engine a čítanie polí má predloha
     freqtrade_class="RangeBtcStrategy",
     multicharts_class="RangeBtcSignal",

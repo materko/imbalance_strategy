@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=SweepEngulfBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="sweepengulf",  # engine a čítanie polí má predloha
     freqtrade_class="SweepEngulfBtcStrategy",
     multicharts_class="SweepEngulfBtcSignal",

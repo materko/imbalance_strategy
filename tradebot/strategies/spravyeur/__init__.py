@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=SpravyEurConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     logic_of="spravy",  # engine a čítanie polí má predloha
     freqtrade_class="SpravyEurStrategy",
     multicharts_class="SpravyEurSignal",

@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=M2EURConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     default_timeframe="1m",
     logic_of="m2",  # engine a čítanie polí má predloha
     freqtrade_class="M2EURStrategy",

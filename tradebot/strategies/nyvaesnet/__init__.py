@@ -27,6 +27,7 @@ SPEC = replace(
     config_cls=NyVaEsNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     csharp_dir=STRATEGIES_DIR / "nyva" / "ports" / "csharp",
     freqtrade_class="NyVaEsNetStrategy",

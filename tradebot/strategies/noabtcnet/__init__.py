@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=NoaBtcNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="NoaBtcNetStrategy",
     multicharts_class="NoaBtcNetSignal",

@@ -26,6 +26,7 @@ SPEC = replace(
     config_cls=SpravyNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     csharp_dir=STRATEGIES_DIR / "spravy" / "ports" / "csharp",
     freqtrade_class="SpravyNetStrategy",

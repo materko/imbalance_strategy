@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=IBSEntryEurConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     logic_of="ibsentry",  # engine a čítanie polí má predloha
     param_meta=BASE_SPEC.param_meta,
     param_groups=BASE_SPEC.param_groups,

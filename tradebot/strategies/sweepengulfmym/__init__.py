@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=SweepEngulfMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="sweepengulf",  # engine a čítanie polí má predloha
     freqtrade_class="SweepEngulfMymStrategy",
     multicharts_class="SweepEngulfMymSignal",

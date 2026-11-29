@@ -94,6 +94,10 @@ class StrategySpec:
     #: svojho `…net`). Webapp podľa neho berie analytiku, audit a zaradenie predlohy — z mena kľúča sa to
     #: hádať nemá (audit M-WEB-10). `None` = stratégia nie je prepis.
     base_key: str | None = None
+    #: Trh, pre ktorý je stratégia napísaná (kópia `<predloha><trh>`, `mtkorb` = zlato): `MNQ`, `ES`, `MYM`, `MGC`,
+    #: `6E` alebo `BTC`. Testuje sa len na ňom a má len jeden základný profil `ZAKLAD_<trh>` (SMERNICA V2,
+    #: krok 3a bod 8). `None` = stratégia pre všetky trhy.
+    market: str | None = None
     #: Kľúč stratégie, ktorej Python kód táto stratégia používa ako svoju logiku (engine,
     #: state machine, zóny). Varianty ako IBSZones majú vlastný len ten kúsok, v ktorom sa
     #: od predlohy líšia — polia configu číta kód TAMTOHO balíka. Statická kontrola

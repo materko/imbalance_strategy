@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=OnBiasOrbBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="onbiasorb",  # engine a čítanie polí má predloha
     freqtrade_class="OnBiasOrbBtcStrategy",
     multicharts_class="OnBiasOrbBtcSignal",

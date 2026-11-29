@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=AsiaSweepEurConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     logic_of="asiasweep",  # engine a čítanie polí má predloha
     freqtrade_class="AsiaSweepEurStrategy",
     multicharts_class="AsiaSweepEurSignal",

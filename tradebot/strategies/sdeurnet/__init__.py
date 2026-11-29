@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=SdEurNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     csharp_dir=STRATEGIES_DIR / "sdeur" / "ports" / "csharp",
     freqtrade_class="SdEurNetStrategy",

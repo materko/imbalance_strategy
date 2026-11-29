@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=TksMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="tks",  # engine a čítanie polí má predloha
     freqtrade_class="TksMymStrategy",
     multicharts_class="TksMymSignal",

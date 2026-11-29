@@ -20,6 +20,7 @@ SPEC = StrategySpec(
     config_cls=SpravyConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     pine_path=None,
     pine_input_count=0,
     removed_inputs=REMOVED_INPUTS,

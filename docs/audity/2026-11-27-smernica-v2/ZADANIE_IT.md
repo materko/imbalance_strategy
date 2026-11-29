@@ -499,6 +499,11 @@ Zo smernice je tu všetko s presnými hranicami:
 4. **Trh stratégie pre jeden trh je dnes odvodený z prípony kľúča** (`copy_market` v `zaklad_profily/build.py`, výnimky
    ručne). Pridať pole trhu (alebo `base_key` + trh) do `StrategySpec`, aby sa nová stratégia nezaradila potichu zle (C `29_C`, N7).
 
+**Stav 29. 11. 2026 (urobil Claude, kontrola A `30_A`, B, C):** bod 1 hotový (dolná hranica polí = tick 6E,
+489 profilov, 0 neplatných), bod 2 hotový (`scalp3ma` pod EURUSD), bod 4 hotový (`StrategySpec.market` pri 87
+stratégiách, testy v `test_config.py`, varovanie v `cli run`). **Chýba bod 3** (ATR zo seansy) — voliteľný, nerobený.
+Dlh (C `31_C`): dolná hranica 0.00005 platí pre všetky trhy; čistejšie sú bodové polia v tickoch (`SIZE_FIELDS`).
+
 **Akceptácia:** 0 neplatných profilov, parita na dotknutých stratégiách, `test_config` prejde.
 **Odhad:** 1–2 dni.
 

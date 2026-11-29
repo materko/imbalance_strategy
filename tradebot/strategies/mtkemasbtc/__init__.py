@@ -14,6 +14,7 @@ SPEC = replace(
     config_cls=MtkEmasBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     default_timeframe="4h",
     logic_of="mtkemas",  # engine a čítanie polí má predloha
     freqtrade_class="MtkEmasBtcStrategy",

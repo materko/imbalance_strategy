@@ -14,6 +14,7 @@ SPEC = replace(
     config_cls=MtkEmasEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     default_timeframe="1h",
     logic_of="mtkemas",  # engine a čítanie polí má predloha
     freqtrade_class="MtkEmasEsStrategy",

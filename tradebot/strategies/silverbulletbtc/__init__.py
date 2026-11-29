@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=SilverBulletBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="silverbullet",  # engine a čítanie polí má predloha
     freqtrade_class="SilverBulletBtcStrategy",
     multicharts_class="SilverBulletBtcSignal",

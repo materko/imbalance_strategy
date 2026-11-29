@@ -20,6 +20,7 @@ SPEC = replace(
     config_cls=MtkEmasEsNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     default_timeframe="1h",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="MtkEmasEsNetStrategy",

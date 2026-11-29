@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=TmrBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="tmr",  # engine a čítanie polí má predloha
     freqtrade_class="TmrBtcStrategy",
     multicharts_class="TmrBtcSignal",

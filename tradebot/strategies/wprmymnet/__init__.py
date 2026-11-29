@@ -26,6 +26,7 @@ SPEC = replace(
     config_cls=WprMymNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     csharp_dir=STRATEGIES_DIR / "wpr" / "ports" / "csharp",
     logic_of=None,

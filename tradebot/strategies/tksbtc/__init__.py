@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=TksBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="tks",  # engine a čítanie polí má predloha
     freqtrade_class="TksBtcStrategy",
     multicharts_class="TksBtcSignal",

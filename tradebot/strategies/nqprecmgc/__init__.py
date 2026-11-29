@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=NqprecMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="nqprec",  # engine a čítanie polí má predloha
     freqtrade_class="NqprecMgcStrategy",
     multicharts_class="NqprecMgcSignal",

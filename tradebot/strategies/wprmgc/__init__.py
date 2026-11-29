@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=WprMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="wpr",  # engine a čítanie polí má predloha
     freqtrade_class="WprMgcStrategy",
     multicharts_class="WprMgcSignal",

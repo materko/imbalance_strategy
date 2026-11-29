@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=M2MNQConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MNQ",
+    market="MNQ",
     default_timeframe="1m",
     logic_of="m2",  # engine a čítanie polí má predloha
     freqtrade_class="M2MNQStrategy",

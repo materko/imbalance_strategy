@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=TmrMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="tmr",  # engine a čítanie polí má predloha
     freqtrade_class="TmrMymStrategy",
     multicharts_class="TmrMymSignal",

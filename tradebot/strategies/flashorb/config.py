@@ -32,8 +32,9 @@ CONSTRAINTS: dict[str, tuple[float, float]] = {
     'targetMinute': (0, 59),
     'utcOffset': (-12, 14),
     'riskReward': (0.1, 20.0),
-    'trailActivatePoints': (0.1, 10000.0),
-    'trailBufferPoints': (0.1, 10000.0),
+    # dolná hranica = tick 6E (0.00005), aby bodové pole šlo prepočítať na 6E (SMERNICA V2 U12); platí pre všetky trhy, rozsah hľadania dáva hlavička
+    'trailActivatePoints': (0.00005, 10000.0),
+    'trailBufferPoints': (0.00005, 10000.0),
     'eodHour': (0, 23),
     'eodMinute': (0, 59),
     'riskDollar': (0, 100000),

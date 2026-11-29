@@ -20,6 +20,7 @@ SPEC = StrategySpec(
     config_cls=SdEurConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_6E",
+    market="6E",
     pine_path=None,
     pine_input_count=0,
     removed_inputs=REMOVED_INPUTS,

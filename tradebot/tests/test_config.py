@@ -219,6 +219,39 @@ def test_all_profiles_exist():
         assert json.loads(p.read_text(encoding="utf-8")).get("_title"), f"{p.name}: chýba _title pre webapp"
 
 
+def test_single_market_strategies_have_only_own_zaklad():
+    """Stratégia pre jeden trh (`StrategySpec.market`) má len `ZAKLAD_<trh>` a ten je jej default; ostatné
+    stratégie majú základ pre všetky trhy smernice (SMERNICA V2, krok 3a bod 8)."""
+    from tradebot.strategies import STRATEGIES
+    markets = {"MNQ", "ES", "MYM", "MGC", "6E", "BTC"}
+    for key, spec in STRATEGIES.items():
+        zaklad = {p.stem[len("ZAKLAD_"):] for p in spec.profile_dir.glob("ZAKLAD_*.json")}
+        if spec.market:
+            assert spec.market in markets, key
+            assert zaklad == {spec.market} and spec.default_profile == f"ZAKLAD_{spec.market}", key
+        else:
+            assert zaklad == markets, key
+
+
+def test_single_market_matches_webapp_market_and_copy_suffix():
+    """`market` sedí so zaradením vo webapp (`STRATEGIA_TRH_TYP`) a kópia `<predloha><trh>[net|eod]` ho musí mať —
+    inak by nová kópia so šiestimi ZAKLAD ticho prešla ako stratégia pre všetky trhy."""
+    import re
+    from tradebot.strategies import STRATEGIES
+    js = (Path(__file__).resolve().parents[2] / "tester/webapp/static/js/settings.js").read_text(encoding="utf-8")
+    web = dict(re.findall(r'(\w+): \["([^"]+)", "[^"]+"\]', js))
+    title = {"MNQ": "NASDAQ", "ES": "S&P 500", "MYM": "DOW", "MGC": "ZLATO", "BTC": "BTC", "6E": "EURUSD"}
+    suffix = {"mnq": "MNQ", "es": "ES", "mym": "MYM", "mgc": "MGC", "btc": "BTC", "eur": "6E"}
+    for key, spec in STRATEGIES.items():
+        web_key = spec.base_key if spec.base_key and key not in web else key
+        if spec.market and web_key in web:
+            assert web[web_key] == title[spec.market], (key, web[web_key], spec.market)
+        base = re.sub(r"(neteod|net|eod)$", "", key)
+        for s, m in suffix.items():
+            if base.endswith(s) and len(base) > len(s) and key not in {"ibszones", "trendlines"}:
+                assert spec.market == m, f"{key}: kópia pre {m} bez StrategySpec.market"
+
+
 def test_archived_profiles_still_load_by_path():
     """Staré docs sa na ne odkazujú; cesta k súboru musí fungovať všade, kde názov."""
     path = Path("docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json")

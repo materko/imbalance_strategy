@@ -64,7 +64,8 @@ CONSTRAINTS: dict[str, tuple[float, float]] = {
     "emaLen": (1, 1000),
     "magLen": (1, 500),
     "minMove": (0.0, 10000.0),
-    "slPts": (0.1, 10000.0),
+    # dolná hranica = tick 6E (0.00005), aby bodové pole šlo prepočítať na 6E (SMERNICA V2 U12); platí pre všetky trhy, rozsah hľadania dáva hlavička
+    "slPts": (0.00005, 10000.0),
     "slOpenBuf": (0.0, 10000.0),
     "rr": (0.1, 50.0),
     "eodH": (0, 23),

@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=FlashorbBtcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_BTC",
+    market="BTC",
     logic_of="flashorb",  # engine a čítanie polí má predloha
     freqtrade_class="FlashorbBtcStrategy",
     multicharts_class="FlashorbBtcSignal",

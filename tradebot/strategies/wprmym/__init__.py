@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=WprMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="wpr",  # engine a čítanie polí má predloha
     freqtrade_class="WprMymStrategy",
     multicharts_class="WprMymSignal",

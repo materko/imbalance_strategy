@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=NoaMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="noa",  # engine a čítanie polí má predloha
     freqtrade_class="NoaMgcStrategy",
     multicharts_class="NoaMgcSignal",

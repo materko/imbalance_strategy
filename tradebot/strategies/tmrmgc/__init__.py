@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=TmrMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="tmr",  # engine a čítanie polí má predloha
     freqtrade_class="TmrMgcStrategy",
     multicharts_class="TmrMgcSignal",

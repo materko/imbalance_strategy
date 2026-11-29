@@ -50,7 +50,8 @@ CONSTRAINTS: dict[str, tuple[float, float]] = {
     "lookbackDays": (5, 30), "loLevel": (5, 50), "hiLevel": (50, 95), "nConf": (1, 20), "rrRatio": (0.5, 10.0),
     "pivLen": (1, 20), "maxTradesPerSession": (0, 50), "qty": (0.001, 1000), "riskDollar": (0, 100000),
     "leverage": (1, 125), "entryStartMin": (0, 900), "entryEndMin": (0, 900), "pauseFromMin": (0, 900),
-    "pauseToMin": (0, 900), "sessOpenMin": (0, 1079), "sessCloseMin": (1, 1080), "slAtrMult": (0.2, 10.0), "slPoints": (1, 1000), "maxSlPoints": (0, 1000), "maxSlAtr": (0, 20),
+    # dolná hranica = tick 6E (0.00005), aby bodové pole šlo prepočítať na 6E (SMERNICA V2 U12); platí pre všetky trhy, rozsah hľadania dáva hlavička
+    "pauseToMin": (0, 900), "sessOpenMin": (0, 1079), "sessCloseMin": (1, 1080), "slAtrMult": (0.2, 10.0), "slPoints": (0.00005, 1000), "maxSlPoints": (0, 1000), "maxSlAtr": (0, 20),
     "atrLen": (2, 100),
 }
 PORT_ONLY_FIELDS: frozenset[str] = frozenset({"leverage", "sessOpenMin", "sessCloseMin"})

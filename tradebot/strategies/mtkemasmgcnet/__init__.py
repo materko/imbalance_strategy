@@ -20,6 +20,7 @@ SPEC = replace(
     config_cls=MtkEmasMgcNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     default_timeframe="4h",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="MtkEmasMgcNetStrategy",

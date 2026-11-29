@@ -19,6 +19,7 @@ SPEC = replace(
     config_cls=NocPonMymConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MYM",
+    market="MYM",
     logic_of="nocpon",  # engine a čítanie polí má predloha
     freqtrade_class="NocPonMymStrategy",
     multicharts_class="NocPonMymSignal",

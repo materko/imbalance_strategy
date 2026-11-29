@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=IvbEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     logic_of="ivb",  # engine a čítanie polí má predloha
     freqtrade_class="IvbEsStrategy",
     multicharts_class="IvbEsSignal",

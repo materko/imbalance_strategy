@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=SigmaMgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="sigma",  # engine a čítanie polí má predloha
     freqtrade_class="SigmaMgcStrategy",
     multicharts_class="SigmaMgcSignal",

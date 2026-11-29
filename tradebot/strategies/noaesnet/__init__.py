@@ -25,6 +25,7 @@ SPEC = replace(
     config_cls=NoaEsNetConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     engine_factory=csharp_engine_factory(CSHARP_KEY),
     freqtrade_class="NoaEsNetStrategy",
     multicharts_class="NoaEsNetSignal",

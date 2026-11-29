@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=NyVaEsConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_ES",
+    market="ES",
     logic_of="nyva",
     freqtrade_class="NyVaEsStrategy",
     multicharts_class="NyVaEsSignal",

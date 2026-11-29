@@ -330,6 +330,13 @@ z `tradebot.core.types.INSTRUMENTS`) a **len odchýlkami** od Pine defaultov. Pr
 ktorý sa má na dvoch enginoch líšiť, má blok `_engine_overrides`
 (`{"multicharts": {…}}`) — nie dva takmer rovnaké súbory.
 
+Základné profily pre SMERNICU V2 sú `ZAKLAD_<trh>` (MNQ, ES, MYM, MGC, 6E, BTC) — predvolené hodnoty kódu,
+cenové polia prepočítané pomerom ATR; vyrába ich `docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py --apply`
+(cenové polia stratégie treba dopísať do jeho `PRICE_FIELDS` a domovský trh do `domov.json`). Stratégia pre **jeden
+trh** (kópia `<predloha><trh>` alebo zadanie len pre jeden trh) má v `StrategySpec` pole `market="MGC"` (a pod.),
+default `ZAKLAD_<trh>` a len tento jeden základ; ostatné majú všetkých šesť. Stráži to
+`tradebot/tests/test_config.py::test_single_market_strategies_have_only_own_zaklad` (aj proti `STRATEGIA_TRH_TYP`).
+
 ### 6. Adaptéry (oba)
 
 ```python

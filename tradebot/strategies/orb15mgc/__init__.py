@@ -18,6 +18,7 @@ SPEC = replace(
     config_cls=Orb15MgcConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MGC",
+    market="MGC",
     logic_of="orb15",  # engine a čítanie polí má predloha
     freqtrade_class="Orb15MgcStrategy",
     multicharts_class="Orb15MgcSignal",
