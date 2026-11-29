@@ -49,15 +49,24 @@ Bez obmedzení. Platia len konvencie repozitára:
   Jadro a adaptéry nesmú poznať konkrétnu stratégiu menom — všetko ide cez `StrategySpec`.
   Stratégia sa píše **pre oba enginy naraz** (Freqtrade aj MultiCharts) a hotová je až
   so **základnou analytikou a posudkom**: `python -m tester.webapp.cli checkup --strategy
-  <key> …` vyrobí `tradebot/strategies/<key>/docs/ANALYTIKA.md` (päť okien, charakter,
+  <key> …` vyrobí `tradebot/strategies/<key>/docs/ANALYTIKA.md` (okná **L trhu po rokoch**, charakter,
   skupiny obchodov, test proti náhode, slabnúci edge, Monte Carlo) a posudok dopíše AI —
   šesť otázok v tom dokumente ([docs/ANALYTIKA.md](docs/ANALYTIKA.md)).
 - Backtest vždy s `--timeframe-detail 1m` a `--cache none` (skripty to robia samy);
   stratégiu nespúšťať priamo na 1m grafe (limity `*MaxBars` sú v baroch).
+- **SMERNICA V2** ([docs/SMERNICA_TESTOVANIA.md](docs/SMERNICA_TESTOVANIA.md), od 27. 11. 2026):
+  - `checkup`, analytika a hyperopt počítajú **len na L trhu** (`tester.register`, okná L po rokoch);
+  - hľadanie (hyperopt, mriežka, matica, checkup) nikdy nesiaha na trezor B, rok A ani C — kód to odmietne;
+    trezor sa otvára raz cez `cli run --hypothesis … --vault B` ([docs/REGISTER.md](docs/REGISTER.md));
+  - pokusy hypotézy idú do registra (`--hypothesis`), N pre DSR a PBO sa berú z neho;
+  - plnenie: `--fill v2` (náklad a sklz z `tradebot/core/fill_v2.json`) je cieľový predvolený; kým ho používateľ
+    neschváli (report `docs/merania/2026-11-28-fill-v2.md`), predvolené ostáva v1 kvôli golden testom;
+  - futures: `--skip-roll auto` (bez vstupov v deň rolovania + 1 seansu pri stratégiách, ktoré čítajú predošlú seansu);
+  - naživo: denný stop účtu −4 % (00:00 Europe/Prague), súčasné riziko ≤ 1,5 %, SL u brokera ([docs/DAILY_STOP.md](docs/DAILY_STOP.md)).
 - Merania sa zapisujú ako datované dokumenty v `docs/merania/` (`python -m tester.webapp.cli paper`
-  ich napíše z behov v histórii; záver dopisuje človek) s číslami **po rokoch** na piatich
-  referenčných oknách (`20211001-20221001`, `20221001-20231001`, `20231001-20241001`,
-  `20240904-20250904`, `20250904-20260904`); kľúčová metrika je break-even poplatok.
+  ich napíše z behov v histórii; záver dopisuje človek) s číslami **po rokoch** — pre trhy SMERNICE V2 (MNQ, MYM, ES,
+  MGC, 6E, BTC) na rokoch L trhu, pre ostatné na piatich referenčných oknách (`20211001-20221001` … `20250904-20260904`);
+  rok A (posledný) je len kontrola; kľúčová metrika je break-even poplatok.
 - Sťahujú a commitujú sa len oficiálne timeframy búrz (po rokoch v `data/archive/tester/`);
   zvyšok podľa [`tester/timeframes.json`](tester/timeframes.json) dopočíta `tester.timeframes`
   z 1m pri štarte webapp a čo aj tak chýba, si poskladá stratégia sama

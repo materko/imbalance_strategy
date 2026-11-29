@@ -34,7 +34,7 @@ from . import sweep as sweep_mod
 
 __all__ = [
     "STEPS", "Neighbour", "neighbours", "assess", "table", "winner_ci",
-    "MC_ITERATIONS", "MC_SEED",
+    "MC_ITERATIONS", "MC_SEED", "v2_neighbours", "v2_gate", "v2_center",
 ]
 
 #: Monte Carlo pre interval víťaza, keď sa počíta pri uložení overovacieho behu (bod
@@ -271,3 +271,73 @@ def table(a: Assessment) -> str:
             + ("  <- malo obchodov" if r["thin"] else ""))
     lines += ["", a.verdict]
     return "\n".join(lines)
+
+
+# --------------------------------------------------------------------------- #
+# SMERNICA V2 (krok 5, zadanie U9): plató celého priestoru
+# --------------------------------------------------------------------------- #
+
+#: Hranice plató V2: medián susedov ≥ 0,85 × PF stredu, najhorší sused ≥ 0,70 × PF stredu.
+V2_MEDIAN = 0.85
+V2_MIN = 0.70
+V2_RANDOM = 20
+
+
+def v2_neighbours(knobs: dict[str, str], center: dict[str, Any], *, random_pairs: int = V2_RANDOM,
+                  seed: int = 1) -> list[dict[str, Any]]:
+    """Susedia stredu podľa V2: každý parameter ±1 krok (po jednom) a `random_pairs` náhodných susedov, ktorým sa
+    naraz pohnú **dva** parametre o ±1 krok. Vráti `[{"params": {...zmeny}, "label": …}]` (bez duplicít)."""
+    import random
+
+    single = neighbours(knobs, center, steps=(-1, 1))
+    out: list[dict[str, Any]] = []
+    seen: set[str] = set()
+
+    def add(changes: dict[str, Any], label: str) -> None:
+        key = repr(sorted(changes.items()))
+        if key not in seen:
+            seen.add(key)
+            out.append({"params": changes, "label": label})
+
+    for n in single:
+        add({n.param: n.value}, n.label)
+    by_param: dict[str, list[Neighbour]] = {}
+    for n in single:
+        by_param.setdefault(n.param, []).append(n)
+    names = sorted(by_param)
+    if len(names) >= 2:
+        rng = random.Random(seed)
+        tries = 0
+        target = len(out) + random_pairs
+        while len(out) < target and tries < random_pairs * 20:
+            tries += 1
+            a, b = rng.sample(names, 2)
+            na, nb = rng.choice(by_param[a]), rng.choice(by_param[b])
+            add({a: na.value, b: nb.value}, f"{na.label} & {nb.label}")
+    return out
+
+
+def v2_gate(center_pf: float | None, neighbour_pfs: Sequence[float | None]) -> dict[str, Any]:
+    """Plató V2: medián PF susedov ≥ 0,85 × PF stredu a minimum ≥ 0,70 × PF stredu. Sused bez výsledku = PF 0."""
+    import statistics
+
+    vals = [float(v) if v is not None else 0.0 for v in neighbour_pfs]
+    if center_pf is None or center_pf <= 0 or not vals:
+        return {"passed": None, "neighbours": len(vals), "median_ratio": None, "min_ratio": None}
+    med = statistics.median(vals) / center_pf
+    mn = min(vals) / center_pf
+    return {"passed": med >= V2_MEDIAN and mn >= V2_MIN, "neighbours": len(vals), "median_ratio": med, "min_ratio": mn,
+            "median_pf": statistics.median(vals), "min_pf": min(vals)}
+
+
+def v2_center(candidates: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
+    """Stred plató: z kandidátov `{"params", "pf", "neighbour_pfs"}` ten, ktorý bránu prejde s najvyšším mediánom
+    susedov (nie najvyšším vlastným PF — špička na hrane plató by vyhrala). None = žiadny neprešiel."""
+    best = None
+    for c in candidates:
+        g = v2_gate(c.get("pf"), c.get("neighbour_pfs") or [])
+        if not g["passed"]:
+            continue
+        if best is None or g["median_pf"] > best[1]["median_pf"]:
+            best = (c, g)
+    return None if best is None else {**best[0], "gate": best[1]}

@@ -26,6 +26,7 @@ from .meta import (
 from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="gap",
     title="Gap Fill — výplň otváracej medzery",
     config_cls=GapConfig,

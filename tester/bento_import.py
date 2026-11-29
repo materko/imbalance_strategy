@@ -71,6 +71,8 @@ class ImportStats:
     last: str | None = None
     #: (deň, kontrakt) — kedy sa rada prepla na ďalší kontrakt
     rolls: list[tuple[str, str]] = field(default_factory=list)
+    #: SMERNICA V2 U5: deň rollu -> (starý kontrakt, skok = close nového / close starého v poslednej spoločnej minúte)
+    jumps: dict[str, tuple[str, float]] = field(default_factory=dict)
     degraded: list[str] = field(default_factory=list)
 
     def summary(self) -> str:
@@ -176,8 +178,31 @@ def front_month(df, stats: ImportStats | None = None):
     for d in sorted(vyber):
         if vyber[d] != predosly:
             st.rolls.append((f"{d:%Y-%m-%d}", vyber[d]))
+            if predosly is not None:
+                j = roll_jump(df, predosly, vyber[d], d)
+                if j is not None:
+                    st.jumps[f"{d:%Y-%m-%d}"] = (predosly, j)
             predosly = vyber[d]
     return out
+
+
+def roll_jump(df, old: str, new: str, day) -> float | None:
+    """Skok pri rolovaní: close nového / close starého kontraktu v poslednej minúte pred dňom `day`, kde majú bar
+    oba (do 7 dní späť; bez nej prvá spoločná minúta v deň rollu). None, keď spoločná minúta nie je."""
+    import pandas as pd
+
+    lo = day - pd.Timedelta(days=7)
+    okno = df[(df["date"] >= lo) & (df["date"] < day + pd.Timedelta(days=1))]
+    a = okno[okno["symbol"].astype(str) == old].set_index("date")["close"]
+    b = okno[okno["symbol"].astype(str) == new].set_index("date")["close"]
+    spolu = a.index.intersection(b.index)
+    pred = spolu[spolu < day]
+    if not len(pred):
+        pred = spolu
+    if not len(pred):
+        return None
+    t = pred.max()
+    return float(b.loc[t]) / float(a.loc[t]) if float(a.loc[t]) else None
 
 
 def load_bento_frame(path: str | Path, *, root: str, date_from: str | None = None,
@@ -300,6 +325,8 @@ def _build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--archive", type=Path, default=TESTER_ARCHIVE,
                     help="kam ročné feather súbory (default data/archive/tester/)")
     ap.add_argument("--no-merge", action="store_true", help="nezložiť pracovný súbor pre Tester")
+    ap.add_argument("--rolls-only", action="store_true",
+                    help="len dopočítať skoky rollov (SMERNICA V2 U5) do rolls.json zo surového exportu; archív sa nemení")
     ap.add_argument("--replace", action="store_true",
                     help="roky z exportu prepísať celé (inak sa zlúčia s tým, čo v archíve už je)")
     return ap
@@ -335,6 +362,21 @@ def main(argv: list[str] | None = None, stderr: TextIO | None = None) -> int:
     if df.empty:
         print("po filtrovani neostal ziadny bar", file=err)
         return 1
+    if args.rolls_only:
+        path = Path(args.archive) / inst.data_source / "futures" / f"{inst.data_stem}-1m.rolls.json"
+        if not path.exists():
+            print(f"{path} nie je - najprv riadny import", file=err)
+            return 1
+        rows = read_json(path, [], what="zoznam rollov")
+        n = 0
+        for r in rows:
+            j = stats.jumps.get(str(r.get("date")))
+            if j is not None:
+                r["from"], r["jump"] = j[0], round(j[1], 8)
+                n += 1
+        write_json_atomic(path, rows, indent=1, newline=False)
+        print(f"  {path.name}: skok doplneny pri {n} z {max(len(rows) - 1, 0)} rollov", file=err)
+        return 0
 
     print("\narchiv (commitni ho):", file=err)
     files = store(df, inst, archive=args.archive, merge=not args.no_merge, replace=args.replace)
@@ -346,7 +388,17 @@ def main(argv: list[str] | None = None, stderr: TextIO | None = None) -> int:
     koniec = _archive_last_day(rolls_path.parent, inst.data_stem)
     rolls = merge_rolls(_read_rolls(rolls_path), stats.rolls, first, last,
                         continues=bool(koniec and koniec > last))
-    write_json_atomic(rolls_path, [{"date": d, "contract": s} for d, s in rolls], indent=1, newline=False)
+    stare = {(str(r.get("date")), str(r.get("contract"))): r for r in read_json(rolls_path, [], what="zoznam rollov") or []}
+    vystup = []
+    for d, s in rolls:
+        row = {"date": d, "contract": s}
+        j = stats.jumps.get(d)
+        if j is not None:
+            row.update({"from": j[0], "jump": round(j[1], 8)})
+        elif "jump" in stare.get((d, s), {}):
+            row.update({"from": stare[(d, s)].get("from"), "jump": stare[(d, s)]["jump"]})
+        vystup.append(row)
+    write_json_atomic(rolls_path, vystup, indent=1, newline=False)
     print(f"  {rolls_path.name}  {len(rolls)} zaznamov (den, kontrakt), z toho {len(stats.rolls)} z tohto exportu",
           file=err)
     if not args.no_merge:

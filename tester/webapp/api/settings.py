@@ -98,6 +98,10 @@ def run_settings(req: RunRequest) -> dict[str, Any]:
             f"{', '.join(engines.ENGINE_TITLES[e] for e in possible) or 'žiadne'}"))
     znacky = {k: getattr(req, k) for k in ("hyperopt_run", "plateau", "checkup", "matrix")
               if getattr(req, k, None)}
+    if req.skip_roll not in (None, "", "auto", "on", "off"):
+        raise HTTPException(422, f"skip_roll {req.skip_roll!r}: auto, on, off")
+    if req.skip_roll in ("on", "off"):
+        znacky["skip_roll"] = req.skip_roll
     if req.fill not in (None, "", "v1", "v2"):
         raise HTTPException(422, f"fill {req.fill!r}: v1 alebo v2")
     if req.fill == "v2":

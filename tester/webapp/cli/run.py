@@ -71,6 +71,8 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
         "wallet": args.wallet, "timeframe_detail": None if args.no_detail else "1m",
         "profile": args.profile,
     }
+    if getattr(args, "skip_roll", "auto") != "auto":
+        settings["skip_roll"] = args.skip_roll
     if getattr(args, "fill", "v1") == "v2":
         if engine != engines.MULTICHARTS:
             raise SystemExit("--fill v2 je len pre emulátor MultiCharts (--engine multicharts); Freqtrade sa nemení")

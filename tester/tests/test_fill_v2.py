@@ -189,3 +189,64 @@ def test_v2_native_matches_python_emulator(strategy, profile, inst_key, day_from
     for p, c in zip(py, cs["trades"]):
         assert p.get("fee_open") == pytest.approx(c.get("fee_open"), rel=1e-12)
         assert p.get("fee_close") == pytest.approx(c.get("fee_close"), rel=1e-12)
+
+
+def test_rolovanie_okna_bez_vstupov_a_parita():
+    """U5: deň rolovania + 1 seansa bez vstupov; auto len pre stratégie, ktoré čítajú predošlú seansu; Python = C#."""
+    from tradebot.core.rolls import blocked_ranges, in_blocked, load_rolls, resolve
+    from tradebot.core.types import INSTRUMENTS
+    from tradebot.strategies import reads_prior_session
+
+    r = blocked_ranges([{"date": "2025-03-14", "contract": "MNQH5"}, {"date": "2025-03-14", "contract": "MNQM5"},
+                        {"date": "2025-06-13", "contract": "MNQU5"}])
+    day = 86_400_000
+    fri = int(datetime(2025, 3, 14, tzinfo=timezone.utc).timestamp() * 1000)
+    assert r[0] == (fri, fri + 4 * day)                       # piatok -> do konca pondelka
+    assert in_blocked(r, fri) and in_blocked(r, fri + 4 * day - 1) and not in_blocked(r, fri + 4 * day)
+    assert reads_prior_session("noanet") and reads_prior_session("tksbtcnet") and not reads_prior_session("ibsentrynet")
+    inst = INSTRUMENTS["mnq_databento"]
+    assert load_rolls(inst) and resolve("auto", "noanet", inst) and resolve("auto", "ibsentrynet", inst) == []
+    assert resolve("off", "noanet", inst) == [] and resolve("on", "ibsentrynet", inst)
+
+
+def test_rolovanie_parita_python_csharp():
+    from tradebot.adapters.csharp import bridge
+    from tradebot.core.candles import timeframe_minutes
+    from tradebot.core.rolls import resolve
+    from tradebot.core.types import INSTRUMENTS
+    from tradebot.strategies import get_spec
+    from tester import engines
+    from tester.compare.csharp_backtest import compare_trades, run_csharp, run_python
+
+    try:
+        bridge._load_clr()
+    except bridge.BridgeError as exc:
+        pytest.skip(f"pythonnet/CLR nie je k dispozícii: {exc}")
+    inst = INSTRUMENTS["mnq_databento"]
+    if not engines.one_minute_file(inst).exists():
+        pytest.skip("chýbajú 1m dáta MNQ")
+    blocked = resolve("on", "noanet", inst)
+    tf = timeframe_minutes(get_spec("noanet").default_timeframe)
+    a = int(datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    b = int(datetime(2025, 7, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    bez = run_python("noanet", None, inst, tf, a, b, 0.0005, {})
+    py = run_python("noanet", None, inst, tf, a, b, 0.0005, {}, blocked=blocked)
+    cs = run_csharp("noanet", None, inst, tf, a, b, 0.0005, {}, blocked=blocked)
+    assert compare_trades(py, cs["trades"]) == []
+    from tradebot.core.rolls import in_blocked
+
+    assert not any(in_blocked(blocked, t["open_ms"]) for t in py)
+    assert any(in_blocked(blocked, t["open_ms"]) for t in bez)     # bez okien by v nich obchod bol
+
+
+def test_detektor_navratov_kontraktu_rok_z_datumu():
+    """U5.4: ESH0 v 2010 a v 2020 nie je návrat; MGCM1 -> MGCG1 v 1/2011 je."""
+    from tester.rolls_check import returns
+
+    rolls = [{"date": "2010-03-12", "contract": "ESM0"}, {"date": "2010-06-11", "contract": "ESU0"},
+             {"date": "2019-12-13", "contract": "ESH0"}, {"date": "2020-03-13", "contract": "ESM0"}]
+    assert returns(rolls) == []
+    mgc = [{"date": "2010-12-28", "contract": "MGCG1"}, {"date": "2011-01-10", "contract": "MGCM1"},
+           {"date": "2011-01-17", "contract": "MGCG1"}]
+    r = returns(mgc)
+    assert len(r) == 1 and r[0]["date"] == "2011-01-17" and r[0]["after"] == "MGCM1"

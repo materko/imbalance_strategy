@@ -15,6 +15,7 @@ from .meta import FEATURES, INTENTIONAL_DEFAULT_DIFFS, KIND_TITLES, LAYERS, PARA
 from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="nyva",
     title="NY VA BREAKOUT 1.0",
     config_cls=NyVaConfig,

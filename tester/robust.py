@@ -189,7 +189,8 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
                delay: int = 1, wallet: float = 100_000.0, windows=None, m1=None, log=print,
                pbo: float | None = None, walk_forward: Any = None, n_eff: int | None = None,
                sortino_oos: float | None = None, economic: bool = False, legacy: bool = False,
-               year_a_pf: float | None = None) -> Report:
+               year_a_pf: float | None = None, vault: str | None = None, signed: bool = False,
+               from_study: bool = False) -> Report:
     """Odolnosť, DSR, haircut a brány SMERNICE V2 na **L trhu po rokoch** (`hyperopt.windows_for`); pre trh mimo
     §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N)."""
     import pandas as pd
@@ -204,15 +205,20 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     if m1 is None:
         m1 = pd.read_feather(engines.one_minute_file(inst))
     tf = timeframe_minutes(timeframe)
+    from tradebot.core.rolls import resolve as rolls_resolve
+    from tradebot.strategies import spec_for_config
+
+    blocked = rolls_resolve("auto", spec_for_config(cfg).key, inst) or None
     rep = Report(profile=str(profile))
     all_base, all_fee2, all_delay = [], [], []
     for w in windows:
         a, b = w.split("-")
         bars = BarCache(m1)        # oba behy okna (bez posunu a s posunom) skladajú tie isté bary raz
-        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars)
+        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked)
         base = rows_from_trades(res.trades, inst, fee)
         fee2 = rows_from_trades(res.trades, inst, fee * fee_mult)
-        res_d, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, entry_delay=delay, bars=bars)
+        res_d, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, entry_delay=delay, bars=bars,
+                           blocked=blocked)
         dl = rows_from_trades(res_d.trades, inst, fee)
         # do súčtov cez okná len to, čo skoršie okno ešte nepokrylo (audit M-CORE-2); riadok okna je celý
         seen = list(windows)[:len(rep.windows)]
@@ -249,7 +255,8 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     rep.gates = gates(dsr_neff=rep.dsr_neff.get("dsr"), dsr_n=rep.dsr.get("dsr"), pbo=pbo, walk_forward=walk_forward,
                       pf=t["pf"], haircut_ratio=rep.haircut.get("ratio"), sortino_oos=sortino_oos, legacy=legacy)
     rep.gates["robust"] = rep.verdict
-    rep.status, rep.status_reason = status(rep.gates, year_a_pf=year_a_pf)
+    rep.status, rep.status_reason = status(rep.gates, year_a_pf=year_a_pf, vault=vault, signed=signed,
+                                           from_study=from_study)
     return rep
 
 
@@ -323,6 +330,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--economic", action="store_true", help="bonus za ekonomický dôvod (§2): haircut z ½ N_eff")
     ap.add_argument("--legacy", action="store_true", help="legacy stratégia: DSR, PBO a haircut len informácia, najviac 🟡")
     ap.add_argument("--year-a-pf", type=float, help="PF na roku A (len negatívna kontrola: < 1,0 -> ❌)")
+    ap.add_argument("--vault-status", choices=("✅", "🟡", "⏳", "❌"),
+                    help="výsledok trezoru 8b (python -m tester.vault <beh> --hypothesis …)")
+    ap.add_argument("--signed", action="store_true", help="podpis používateľa v registri (✅ len s ním)")
+    ap.add_argument("--from-study", action="store_true", help="hypotéza zo štúdie: najviac 🟡")
     ap.add_argument("--fee-mult", type=float, default=2.0)
     ap.add_argument("--delay", type=int, default=1)
     ap.add_argument("--pbo", type=float, help="PBO zvonka (inak z registra pri --hypothesis)")
@@ -371,7 +382,8 @@ def main(argv: list[str] | None = None) -> int:
         rep = robustness(p, args.pair, args.timeframe, args.fee, args.trials, fee_mult=args.fee_mult,
                          delay=args.delay, m1=m1, windows=windows, pbo=extra.get("pbo"),
                          walk_forward=extra.get("walk_forward"), n_eff=args.n_eff, sortino_oos=extra.get("sortino"),
-                         economic=args.economic, legacy=args.legacy, year_a_pf=args.year_a_pf)
+                         economic=args.economic, legacy=args.legacy, year_a_pf=args.year_a_pf,
+                         vault=args.vault_status, signed=args.signed, from_study=args.from_study)
         t, d, dn, h, g = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.gates
         print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok) | 2× náklad {t['pf_fee2']:.2f} | "
               f"o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "

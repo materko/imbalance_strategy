@@ -11,6 +11,7 @@ from .meta import FEATURES, INTENTIONAL_DEFAULT_DIFFS, KIND_TITLES, LAYERS, PARA
 from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="tks",
     title="TKS 1.0 (NQ Kompas)",
     config_cls=TksConfig,

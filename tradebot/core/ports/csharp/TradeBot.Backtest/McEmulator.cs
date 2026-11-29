@@ -495,6 +495,14 @@ namespace TradeBot.Backtest
         /// `fill` = fill v2 (SMERNICA V2 §3, Python `tradebot.core.fill`); null = v1.</summary>
         public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill)
         {
+            return Run(engine, config, data, fee, fill, null);
+        }
+
+        /// <summary>`blocked` = okna [od, do) v ms bez plnenia vstupu (rolovanie, Python `tradebot.core.rolls`); kazdy
+        /// prvok je dvojica {od, do}, zoradene podla zaciatku.</summary>
+        public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill,
+                                    long[][] blocked)
+        {
             if (engine.ChartTfMinutes != data.ChartTf)
                 throw new ArgumentException("engine je na " + engine.ChartTfMinutes + "m, data na " + data.ChartTf + "m");
             EmuResult res = new EmuResult();
@@ -566,7 +574,15 @@ namespace TradeBot.Backtest
                 {
                     Bar sub = subs[subStart + k];
                     bool filledNow = false;
-                    if (open == null && pending.Count > 0 && fill != null)
+                    bool zavrete = false;
+                    if (blocked != null && blocked.Length > 0 && open == null && pending.Count > 0)
+                    {
+                        int lo = 0, hi = blocked.Length;   // bisect_right podla zaciatku
+                        while (lo < hi) { int mid = (lo + hi) >> 1; if (blocked[mid][0] <= sub.Time) lo = mid + 1; else hi = mid; }
+                        zavrete = lo - 1 >= 0 && sub.Time < blocked[lo - 1][1];
+                    }
+                    if (zavrete) { }
+                    else if (open == null && pending.Count > 0 && fill != null)
                     {
                         List<LiveOrder> rejectedNow = new List<LiveOrder>();
                         foreach (LiveOrder live in pending)

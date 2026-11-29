@@ -279,6 +279,7 @@ def emulate(
     observe: Callable[[Bar, Any], None] | None = None,
     bars: BarCache | None = None,
     fill: FillModel | None = None,
+    blocked: list[tuple[int, int]] | None = None,
 ) -> tuple[EmulationResult, MCRunner]:
     """Prehrá stratégiu cez `MCRunner` s emulovaným brokerom MultiCharts.
 
@@ -291,6 +292,7 @@ def emulate(
     beh nemení (test utnutia dát `tester.lookahead`).
     `bars` je `BarCache` nad tým istým `m1` zdieľaná medzi behmi (len rýchlosť, výsledok je ten istý).
     `fill` = plnenie fill v2 (`tradebot.core.fill.model_for`, SMERNICA V2 §3); None = v1 (dnešné, golden testy).
+    `blocked` = okná `[od, do)` v ms, v ktorých sa vstup neplní (deň rolovania a 1 seansa po ňom, `tradebot.core.rolls`).
     """
     out_log = log or (lambda _s: None)
     src = bars if bars is not None and bars.m1 is m1 else BarCache(m1)
@@ -341,6 +343,8 @@ def emulate(
     filled_id: str | None = None
     ambiguous = 0
     rejected = 0
+    blocked = sorted(blocked or [])
+    block_starts = [a for a, _b in blocked]
     first_close = last_close = None
     if fill is not None and fill.cfd and not fill.swap:
         out_log(f"fill v2 {fill.instrument}: swap za noc nie je v konfigurácii (0) - obchody cez noc sú bez neho")
@@ -356,7 +360,13 @@ def emulate(
         # -- broker: vyplnenie orderov zadaných na predchádzajúcom bare -------------
         for k, sub in enumerate(subs):
             filled_now = False
-            if open_trade is None and pending_entries and fill is not None:
+            zavrete = False
+            if blocked and open_trade is None and pending_entries:
+                bi = bisect_right(block_starts, sub.time) - 1
+                zavrete = bi >= 0 and sub.time < blocked[bi][1]     # rolovanie: vstup sa v okne neplní
+            if zavrete:
+                pass
+            elif open_trade is None and pending_entries and fill is not None:
                 odmietnute = []
                 for live in pending_entries:
                     kind = "market" if live.market else "stop" if live.stop else "limit"

@@ -371,3 +371,19 @@ def get_spec(key: str) -> StrategySpec:
         return STRATEGIES[canonical_key(key)]
     except KeyError:
         raise KeyError(f"neznáma stratégia {key!r}; známe: {sorted(STRATEGIES)}") from None
+
+
+def reads_prior_session(key: str) -> bool:
+    """Číta stratégia (alebo jej predloha cez `base_key` / `logic_of`) predošlú seansu? SMERNICA V2 U5: `skip_roll`."""
+    seen: set[str] = set()
+    k: str | None = canonical_key(key)
+    while k and k not in seen and k in STRATEGIES:
+        seen.add(k)
+        s = STRATEGIES[k]
+        if s.prior_session:
+            return True
+        k = s.base_key or s.logic_of
+    return False
+
+
+__all__.append("reads_prior_session")

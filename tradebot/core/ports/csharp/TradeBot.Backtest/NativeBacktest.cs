@@ -81,8 +81,9 @@ namespace TradeBot.Backtest
             Dictionary<string, object> instDict = Json.ParseObject(instrumentJson);
             InstrumentSpec inst = InstrumentSpec.FromJson(instDict);
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
+            long[][] blocked = Blocked(instDict);
             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
-            return ToJson(McEmulator.Run(engine, config, data, fee, fill));
+            return ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked));
         }
 
         /// <summary>`fromMs`/`toMs` &lt; 0 = bez hranice (ako prazdna strana timerange).</summary>
@@ -93,9 +94,10 @@ namespace TradeBot.Backtest
             Dictionary<string, object> instDict = Json.ParseObject(instrumentJson);
             InstrumentSpec inst = InstrumentSpec.FromJson(instDict);
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
+            long[][] blocked = Blocked(instDict);
             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
-            return McEmulator.Run(engine, config, m1, chartTf,
-                                  fromMs < 0 ? long.MinValue : fromMs, toMs < 0 ? long.MaxValue : toMs, fee, fill);
+            return McEmulator.Run(engine, config, EmuData.Prepare(m1, chartTf, fromMs < 0 ? long.MinValue : fromMs,
+                                  toMs < 0 ? long.MaxValue : toMs), fee, fill, blocked);
         }
 
         /// <summary>Dávka behov tej istej strategie nad tymi istymi datami - kazdy config na jednom vlakne
@@ -108,6 +110,7 @@ namespace TradeBot.Backtest
             Dictionary<string, object> instDict = Json.ParseObject(instrumentJson);
             InstrumentSpec inst = InstrumentSpec.FromJson(instDict);
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
+            long[][] blocked = Blocked(instDict);
             string[] results = new string[configJsons.Length];
             int next = -1;
             int workers = threads > 0 ? threads : Environment.ProcessorCount;
@@ -125,7 +128,7 @@ namespace TradeBot.Backtest
                         {
                             Dictionary<string, object> config = Json.ParseObject(configJsons[i]);
                             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
-                            results[i] = ToJson(McEmulator.Run(engine, config, data, fee, fill));
+                            results[i] = ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked));
                         }
                         catch (Exception e)
                         {
@@ -146,6 +149,21 @@ namespace TradeBot.Backtest
                                          long fromMs, long toMs, double fee)
         {
             return ToJson(Run(key, configJson, instrumentJson, LoadM1(m1Path), chartTf, fromMs, toMs, fee));
+        }
+
+        /// <summary>Kluc `blocked` JSON instrumentu: [[od, do], ...] v ms (okna bez plnenia vstupu, rolovanie).</summary>
+        private static long[][] Blocked(Dictionary<string, object> inst)
+        {
+            List<object> raw = Json.Get(inst, "blocked") as List<object>;
+            if (raw == null || raw.Count == 0) return null;
+            List<long[]> out_ = new List<long[]>();
+            foreach (object o in raw)
+            {
+                List<object> p = o as List<object>;
+                if (p != null && p.Count == 2) out_.Add(new long[] { Convert.ToInt64(p[0]), Convert.ToInt64(p[1]) });
+            }
+            out_.Sort(delegate(long[] a, long[] b) { return a[0].CompareTo(b[0]); });
+            return out_.ToArray();
         }
 
         public static string ToJson(EmuResult r)

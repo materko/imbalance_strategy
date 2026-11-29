@@ -100,6 +100,11 @@ class StrategySpec:
     #: `test_param_parity.py` podľa toho vie, kde ich hľadať. `None` = balík je sebestačný.
     logic_of: str | None = None
     #: názvy tried v adaptéroch (shim vo Freqtrade user_data, šablóna v MultiCharts)
+    #: Stratégia číta predošlú seansu (PDH/PDL, predošlé zatvorenie, overnight, gap, denné ATR, dni späť) — na
+    #: futures bez back-adjustmentu ju skok pri rolovaní kontraktu zmýli. Kým indikátory naprieč dňami nebežia na
+    #: back-adjustovanom rade (SMERNICA V2 U5.2), emulátor jej predvolene neplní vstupy v deň rolovania a 1 seansu po
+    #: ňom (`skip_roll` „auto“, `tradebot.core.rolls`). Kópie trhov a C# porty ho dedia (`replace`).
+    prior_session: bool = False
     freqtrade_class: str = ""
     multicharts_class: str = ""
     #: názov šablóny študie v deploy/multicharts/ (kopíruje sa do PowerLanguage editora)

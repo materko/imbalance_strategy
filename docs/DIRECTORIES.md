@@ -306,6 +306,8 @@ tester/
 ├── nulltest.py, decay.py, montecarlo.py, plateau.py, regime.py   vs. random, fading edge, Monte Carlo, plateau, market regime
 ├── robust.py, overfit.py   SMERNICA V2 gates: 2× cost, late entry, ATR terciles, DSR at N/N_eff; PBO (CSCV 16), Harvey–Liu haircut, Sortino, status
 ├── compare/fill_report.py   fill v1 vs v2 report (PF, trades, TP touches) for U4 acceptance
+├── vault.py, account_risk.py   SMERNICA V2 vault 8b/8c + Monte Carlo sizing; account portfolio and prop risk (step 11)
+├── rolls_check.py           contract roll check (returns by contract year from date)
 ├── walkforward.py           SMERNICA V2 walk-forward: 18/24-month train, 6-month test within L, lock, gates
 ├── register.py              SMERNICA V2 register: hypothesis headers, attempts and budget, vaults with locks and initial k
 ├── trade_metrics.py, trade_features.py, trade_splits.py   basic numbers, trade features, splitting into groups

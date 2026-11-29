@@ -46,7 +46,7 @@ def csharp_key(strategy: str) -> str | None:
     return getattr(get_spec(strategy).engine_factory, "csharp_key", None)
 
 
-def instrument_json(inst: InstrumentSpec, fill: Any = None) -> str:
+def instrument_json(inst: InstrumentSpec, fill: Any = None, blocked: Any = None) -> str:
     """Ten istý JSON inštrumentu, aký dostáva C# engine cez most (`CSharpEngine._open`); s `fill`
     (`tradebot.core.fill.FillModel`) aj kľúč `fill` pre fill v2 natívneho emulátora."""
     d = {
@@ -56,6 +56,8 @@ def instrument_json(inst: InstrumentSpec, fill: Any = None) -> str:
     }
     if fill is not None:
         d["fill"] = fill.to_dict()
+    if blocked:
+        d["blocked"] = [[int(a), int(b)] for a, b in blocked]
     return json.dumps(d)
 
 
@@ -218,7 +220,8 @@ class NativeRunner:
     """
 
     def __init__(self, strategy: str, inst: InstrumentSpec, timeframe: int, fee: float, threads: int = 0,
-                 mode: str = "processes", pool: WorkerPool | None = None, fill: Any = None) -> None:
+                 mode: str = "processes", pool: WorkerPool | None = None, fill: Any = None,
+                 skip_roll: str | None = "auto") -> None:
         self.spec = get_spec(strategy)
         self.key = csharp_key(strategy)
         if self.key is None:
@@ -239,7 +242,10 @@ class NativeRunner:
         if not self.m1_path.exists():
             raise FileNotFoundError(f"chýbajú 1m dáta {self.m1_path}")
         self.fill = fill
-        self._inst_json = instrument_json(inst, fill)
+        from tradebot.core.rolls import resolve as _rolls
+
+        self.blocked = _rolls(skip_roll, strategy, inst)
+        self._inst_json = instrument_json(inst, fill, self.blocked)
         self._native = None
         if mode == "threads":
             from tradebot.adapters.csharp import bridge
@@ -372,7 +378,8 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     from tradebot.core.fill import model_for
 
     fill = model_for(instrument_for_pair(settings["pair"]), settings.get("fill") or "v1")
-    runner = NativeRunner(settings.get("strategy") or "ibs", inst, timeframe_minutes(tf), fee, threads=1, fill=fill)
+    runner = NativeRunner(settings.get("strategy") or "ibs", inst, timeframe_minutes(tf), fee, threads=1, fill=fill,
+                          skip_roll=settings.get("skip_roll") or "auto")
     log(f"$ natívny emulátor MultiCharts (C#) {inst.exchange_symbol} {tf} {settings['timerange']}")
     res = runner.run([json.dumps(cfg.to_dict())], settings["timerange"])[0]
     if "error" in res:

@@ -506,6 +506,9 @@ Zaradenie je v `tester/webapp/static/js/settings.js`, tabuľka `STRATEGIA_TRH_TY
 | 6 | beží v MultiCharts | `cli run --strategy moja --engine multicharts …` a rozdiel má vysvetlenie |
 | 7 | analytika | `cli checkup --strategy moja …` → `docs/ANALYTIKA.md` |
 | 8 | posudok | šesť otázok zodpovedaných v tom istom dokumente |
+| 9 | **SMERNICA V2:** hlavička hypotézy commitnutá pred prvým behom, pokusy v registri v rozpočte (≤ 300 konfigurácií, ≤ 5 parametrov) | `python -m tester.register check <h>`, `status <h>` ([REGISTER.md](REGISTER.md)) |
+| 10 | brány z registra na L: walk-forward, DSR (N_eff aj N), PBO, haircut, Sortino, plató, odolnosť; fill v2 | `python -m tester.walkforward …`, `python -m tester.robust … --hypothesis <h> --save` → stav ✅ 🟡 ⏳ ⚠ ❌ |
+| 11 | trezor raz, výsledok 8b a 8c; portfólio účtu (krok 11) | `cli run --hypothesis <h> --vault B`, `python -m tester.vault <beh> --hypothesis <h>`, `python -m tester.account_risk …` |
 
 Až potom je odpoveď na otázku „čo tá stratégia je" v repozitári, a nie v hlave toho,
 kto ju písal.

@@ -335,6 +335,10 @@ Import (`tester.bento_import`) robí:
 3. **Bez back-adjustmentu.** Pri rolle je v rade skok (rozdiel kontraktov, desiatky bodov).
    Stratégie sú intradenné a zavierajú na konci seansy, signály sa počítajú v rámci dňa;
    pozíciu držanú cez deň rollu by skok zasiahol — deň rollu je v `rolls.json`.
+   Od SMERNICE V2 (U5) nesie `rolls.json` aj `from` (starý kontrakt) a `jump` = close nového / close starého v poslednej
+   spoločnej minúte pred rollom (`python -m tester.bento_import <export> --symbol ES --rolls-only` ho dopočíta bez zmeny
+   archívu). Stratégie, ktoré čítajú predošlú seansu (`StrategySpec.prior_session`), emulátor nenechá vstúpiť v deň
+   rollu a 1 seansu po ňom (`--skip-roll auto`, `tradebot.core.rolls`). Kontrola prepínania: `python -m tester.rolls_check`.
 4. Čas baru ostáva časom otvorenia (UTC); objem je **burzový**, inštrument má
    `has_real_volume=True` a objemový filter má na ňom zmysel (na Dukascopy nie).
 

@@ -180,6 +180,17 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 - **Spread CFD z histórie brokera (V2 U3)** (28. 11.): skript MT5 `TradeBotSpreadExport` (CopyTicks, spread M1) a
   `python -m tester.spread history`. Výsledok je p50/p75/p95 po 30-min úsekoch New Yorku, v seanse, pri otvorení,
   pri správach a mimo seansy, s porovnaním proti tabuľke §3. Živý spread z telemetrie `m1` ide do `data/live/spread/`.
+- **Trezor, plató, portfólio a rolovanie (V2 U5, U9)** (29. 11.):
+  - **Trezor:** `tester.vault` vyhodnotí trezor 8b — t z obchodov aj mesačného PnL (HAC), t_req z k, 🟡/✅ podľa
+    počtu obchodov, PF a rokov — spolu s rokom A, 8c a Monte Carlom veľkosti.
+  - **Plató:** `tester.plateau.v2_*` — ±1 krok a 20 náhodných susedov, medián ≥ 0,85 × PF.
+  - **Portfólio:** `tester.account_risk` počíta krok 11 — P(denný pokles 4 %), P(DD 8 %), súčasné riziko, index a
+    korelácie.
+  - **Rolovanie:** `--skip-roll auto` nechá stratégie, ktoré čítajú predošlú seansu, bez vstupov v deň rolovania
+    a 1 seansu po ňom (Python aj C#).
+  - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
+  - **Detektor návratov:** opravený (`tester.rolls_check`: len MGC 1/2011).
+  - **Indikátory naprieč dňami na back-adjustovanom rade (U5.2):** ešte nie sú.
 - **Fill v2 v emulátore MultiCharts (V2 U4)** (28. 11.): `--fill v2` (Python `tradebot.core.fill` aj C# `FillV2`,
   parita bar po bare pre všetky C# stratégie).
   - **Futures:** tick, náklad a sklz z tabuľky `tradebot/core/fill_v2.json`; limit a TP sa plnia až pri prechode o

@@ -166,6 +166,12 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
     from tradebot.core.fill import model_for
 
     fill = model_for(instrument_for_pair(settings["pair"]), settings.get("fill") or "v1")
+    from tradebot.core.config import DEFAULT_STRATEGY
+    from tradebot.core.rolls import resolve as rolls_resolve
+
+    blocked = rolls_resolve(settings.get("skip_roll") or "auto", settings.get("strategy") or DEFAULT_STRATEGY, inst)
+    if blocked:
+        log(f"rolovanie: {len(blocked)} okien bez vstupov (deň rolovania + 1 seansa, SMERNICA V2 U5)")
     if fill is not None:
         log(f"plnenie fill v2 ({fill.kind}, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije")
     result, mc_runner = emulate(
@@ -173,6 +179,7 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
         log=log, should_stop=should_stop,
         registry=registry, fee=fee,  # zisk obchodu pre maxDailyWins
         **({"fill": fill} if fill is not None else {}),
+        **({"blocked": blocked} if blocked else {}),
     )
     if should_stop():
         return None
