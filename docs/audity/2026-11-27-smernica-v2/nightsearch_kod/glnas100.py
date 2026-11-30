@@ -11,8 +11,18 @@ import glsearch as G
 from tradebot.core.types import INSTRUMENTS
 ROOT = Path("/Users/martin/IBS"); OUT = ROOT / ".nightsearch" / "nas100"
 from tradebot.strategies import STRATEGIES
-YRS = [("21/22", "2021-10-01", "2022-10-01"), ("22/23", "2022-10-01", "2023-10-01"), ("23/24", "2023-10-01", "2024-09-04"),
-       ("24/25", "2024-09-04", "2025-09-04"), ("25/26", "2025-09-04", "2026-09-04")]
+#: SMERNICA V2 (B4, 29. 11. 2026, §8c): iný trh len na L trhu predlohy (glsearch.is_tr = tester.register) — CFD je ten
+#: istý podklad ako futures, takže trezor ani rok A sa tu nepúšťajú. Roky = roky L (glsearch.windows), nie 2021–2026.
+YRS: list = []
+
+
+def l_of(key):
+    """(timerange L, roky L) trhu stratégie; YRS sa nastaví pre stats."""
+    global YRS
+    YRS = list(G.windows(key))
+    tr = G.is_tr(key)
+    G.check_period(key, tr)
+    return tr
 
 
 def stats(trades):
@@ -51,7 +61,8 @@ for f in sorted(glob.glob(str(ROOT / "tester/profiles/PRESIEL_SMERNICAMI_*_1.jso
     d["_title"] = d.get("_title", k).replace("PREŠIEL SMERNICAMI —", f"{label} test (krok 8) —").replace(base, label)
     pf = OUT / f"{k}.json"; pf.write_text(json.dumps(d, ensure_ascii=False, indent=1))
     r = subprocess.run([str(ROOT / ".venv/bin/python"), "-m", "tester.webapp.cli", "run", "--strategy", k, "--profile", str(pf),
-                        "--pair", pair, "--engine", "multicharts", "--timeframe", d["_timeframe"], "--timerange", "20211001-20260904",
+                        "--pair", pair, "--engine", "multicharts", "--timeframe", d["_timeframe"], "--timerange", l_of(k),
+                        "--fill", G.FILL, "--skip-roll", G.SKIP_ROLL,
                         "--fee", fee, "--wallet", "60000", "--note", f"Smernica krok 8: {label} (Dukascopy CFD) — {d['_title']}"],
                        cwd=ROOT, capture_output=True, text=True)
     line = [l for l in r.stdout.splitlines() if "obchodov" in l]

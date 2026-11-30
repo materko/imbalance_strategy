@@ -155,6 +155,11 @@ class Report:
     gates: dict[str, Any] = field(default_factory=dict)
     status: str = ""
     status_reason: str = ""
+    #: plnenie behov (v2 predvolené, SMERNICA V2 §3; 32_A A7) a skip-roll
+    fill: str = "v1"
+    skip_roll: str = "auto"
+    #: čísla pre register (`overfit.record_robust(..., extra=…)`): krok 3, kandidát, break-even, náklad, T2, WR, nulltest
+    extra: dict[str, Any] = field(default_factory=dict)
 
 
 def _atr_terciles(rows: list[dict[str, Any]], m1) -> list[dict[str, Any]]:
@@ -188,15 +193,25 @@ def _atr_terciles(rows: list[dict[str, Any]], m1) -> list[dict[str, Any]]:
 def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int, *, fee_mult: float = 2.0,
                delay: int = 1, wallet: float = 100_000.0, windows=None, m1=None, log=print,
                pbo: float | None = None, walk_forward: Any = None, n_eff: int | None = None,
-               sortino_oos: float | None = None, economic: bool = False, legacy: bool = False,
-               year_a_pf: float | None = None, vault: str | None = None, signed: bool = False,
-               from_study: bool = False) -> Report:
+               sortino_oos: float | None = None, economic: bool = False, fill: str | None = None,
+               skip_roll: str = "auto", register_rows: list[dict[str, Any]] | None = None,
+               nulltest_iterations: int | None = None) -> Report:
     """Odolnosť, DSR, haircut a brány SMERNICE V2 na **L trhu po rokoch** (`hyperopt.windows_for`); pre trh mimo
-    §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N)."""
+    §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N).
+
+    `fill` = plnenie (None = predvolený v2, SMERNICA V2 §3: brány aj DSR „po nákladoch §3“; 32_A A7). „2× náklad“ je
+    na v2 dvojnásobok nákladu z tabuľky: futures `cost_ticks` (resp. BTC %), CFD spread aj provízia (druhý beh);
+    na v1 dvojnásobok `fee`.
+
+    `register_rows` = pokusy hypotézy z registra: DSR berie rozptyl Sharpe skúšok (`overfit.trials_sr_variance`)
+    a haircut p-hodnoty ostatných skúšok (`overfit.register_pvalues`). Stav sa tu **nepočíta** — počíta ho len
+    register (`overfit.status_of_register`) z udalosti `robust`, ktorú zapíše `main`. `rep.gates` je len náhľad.
+    `nulltest_iterations` = počet náhodných behov testu proti náhode (None = nespúšťa sa)."""
     import pandas as pd
 
     from .hyperopt import windows_for
-    from .overfit import gates, haircut_hl, pf_after_haircut, status
+    from .overfit import candidate_ok, dsr as dsr_of, gates, haircut_hl, pf_after_haircut, register_pvalues, \
+        trials_sr_variance
 
     if windows is None:
         windows = windows_for(pair)
@@ -205,20 +220,35 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     if m1 is None:
         m1 = pd.read_feather(engines.one_minute_file(inst))
     tf = timeframe_minutes(timeframe)
+    from dataclasses import replace
+
+    from tradebot.core.fill import resolve as fill_resolve
     from tradebot.core.rolls import resolve as rolls_resolve
     from tradebot.strategies import spec_for_config
 
-    blocked = rolls_resolve("auto", spec_for_config(cfg).key, inst) or None
-    rep = Report(profile=str(profile))
+    fm, fill_mode = fill_resolve(fill, instrument_for_pair(pair), log=log)
+    fm2 = replace(fm, spread=fm.spread * fee_mult, commission=fm.commission * fee_mult) if fm is not None and fm.cfd else None
+    blocked = rolls_resolve(skip_roll, spec_for_config(cfg).key, inst, cfg)
+    log(f"  plnenie fill {fill_mode}, skip-roll {skip_roll} ({len(blocked)} okien rolovania)")
+    rep = Report(profile=str(profile), fill=fill_mode, skip_roll=skip_roll)
     all_base, all_fee2, all_delay = [], [], []
     for w in windows:
         a, b = w.split("-")
         bars = BarCache(m1)        # oba behy okna (bez posunu a s posunom) skladajú tie isté bary raz
-        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked)
+        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked, fill=fm)
         base = rows_from_trades(res.trades, inst, fee)
-        fee2 = rows_from_trades(res.trades, inst, fee * fee_mult)
+        if fm is None:
+            fee2 = rows_from_trades(res.trades, inst, fee * fee_mult)
+        elif fm2 is not None:       # CFD: náklad je spread v cene plnenia -> druhý beh s S × fee_mult
+            res2, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked,
+                              fill=fm2)
+            fee2 = rows_from_trades(res2.trades, inst, fee)
+        else:                       # futures: náklad strany (cost_ticks / BTC %) × fee_mult
+            fee2 = rows_from_trades([replace(t, fee_open=(t.fee_open or 0.0) * fee_mult,
+                                             fee_close=(t.fee_close if t.fee_close is not None else t.fee_open or 0.0)
+                                             * fee_mult) for t in res.trades], inst, fee)
         res_d, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, entry_delay=delay, bars=bars,
-                           blocked=blocked)
+                           blocked=blocked, fill=fm)
         dl = rows_from_trades(res_d.trades, inst, fee)
         # do súčtov cez okná len to, čo skoršie okno ešte nepokrylo (audit M-CORE-2); riadok okna je celý
         seen = list(windows)[:len(rep.windows)]
@@ -238,8 +268,15 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
                  "win_fee2": sum(1 for r in rep.windows if r["pf_fee2"] >= 1.0),
                  "win_delay": sum(1 for r in rep.windows if r["pf_delay"] >= 1.0)}
     daily = _daily_returns(all_base, wallet, windows)
-    rep.dsr = deflated_sharpe(daily, trials)
-    rep.dsr_neff = deflated_sharpe(daily, n_eff if n_eff else trials)
+    base_sr = deflated_sharpe(daily, 1)              # Sharpe, šikmosť, špicatosť a počet dní
+    var_trials = trials_sr_variance(register_rows) if register_rows else None
+    for name, n in (("dsr", trials), ("dsr_neff", n_eff if n_eff else trials)):
+        if base_sr.get("days", 0) >= 30 and base_sr.get("sr"):
+            d = dsr_of(base_sr["sr"], base_sr["days"], base_sr["skew"], base_sr["kurt"], n, var_trials)
+            d["sr_annual"] = base_sr["sr_annual"]
+        else:
+            d = {"sr": 0.0, "dsr": 0.0, "trials": max(1, int(n)), "days": base_sr.get("days", 0), "sr_annual": 0.0}
+        setattr(rep, name, d)
     rep.terciles = _atr_terciles(all_base, m1)
     t = rep.total
     rep.verdict = {   # krok 9 / U9: odolnosť
@@ -249,15 +286,83 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
         and all((x["share"] or 0) <= 0.60 for x in rep.terciles),
     }
     tests = max(1.0, (n_eff or trials) / (2 if economic else 1))
-    rep.haircut = haircut_hl(rep.dsr.get("sr_annual", 0.0), rep.dsr.get("days", 0), tests)
+    others = register_pvalues(register_rows) if register_rows else None
+    rep.haircut = haircut_hl(rep.dsr.get("sr_annual", 0.0), rep.dsr.get("days", 0), tests, others=others)
     rep.haircut["pf"] = t["pf"]
     rep.haircut["pf_live"] = pf_after_haircut(t["pf"], rep.haircut.get("ratio"))
+    # čísla krokov 3, 4, break-even, T2 a WR do registra (32_A A6, 37_B3 „Pre B2“)
+    money = summary_money(all_base, wallet)
+    wins = sum(1 for r in all_base if r["profit_abs"] > 0)
+    t["wr"] = wins / len(all_base) * 100 if all_base else None
+    roky = {r["window"]: {"pf": r["pf"], "trades": r["trades"], "months": window_days(r["window"]) / 30.44}
+            for r in rep.windows}
+    volume = float(money.get("volume_abs") or 0.0)
+    rep.extra = {
+        "step3_pf": t["pf"], "step3_trades": t["trades"], "candidate": candidate_ok(t["pf"], roky),
+        "breakeven": _break_even(all_base),
+        # náklad na stranu v tej istej jednotke (% nominálu): poplatky obchodov / objem; pri v2 je spread a sklz
+        # už v cene plnenia (break-even je teda po nich), sem ide náklad strany z tabuľky (`cost_ticks`, provízia)
+        "cost": (sum(float(r.get("fees_abs") or 0.0) for r in all_base) / volume * 100.0) if volume > 0 else None,
+        "t2": _t2(all_base, m1, inst),
+        "wr": t["wr"],
+        "nulltest": None,
+    }
+    if nulltest_iterations and all_base:
+        from .nulltest import compare
+
+        nt = compare(all_base, pair=pair, timeframe=timeframe, timerange=list(windows), iterations=nulltest_iterations)
+        rep.extra["nulltest"] = None if nt.percentile is None else nt.percentile / 100.0
+        rep.extra["nulltest_sigma"] = nt.sigma
     rep.gates = gates(dsr_neff=rep.dsr_neff.get("dsr"), dsr_n=rep.dsr.get("dsr"), pbo=pbo, walk_forward=walk_forward,
-                      pf=t["pf"], haircut_ratio=rep.haircut.get("ratio"), sortino_oos=sortino_oos, legacy=legacy)
-    rep.gates["robust"] = rep.verdict
-    rep.status, rep.status_reason = status(rep.gates, year_a_pf=year_a_pf, vault=vault, signed=signed,
-                                           from_study=from_study)
+                      pf=t["pf"], haircut_ratio=rep.haircut.get("ratio"), sortino_oos=sortino_oos,
+                      step3_pf=t["pf"], step3_trades=t["trades"], candidate=rep.extra["candidate"],
+                      breakeven=rep.extra["breakeven"], cost=rep.extra["cost"], nulltest=rep.extra["nulltest"],
+                      robust=rep.verdict)
     return rep
+
+
+def _break_even(rows: list[dict[str, Any]]) -> float | None:
+    """Break-even poplatok (% na stranu) z hrubého zisku obchodov — `tradebot.core.money.break_even_pct`."""
+    from tradebot.core.money import break_even_pct, gross_and_volume
+
+    if not rows:
+        return None
+    gross, volume = gross_and_volume(rows)
+    return break_even_pct(gross, volume)
+
+
+def _t2(rows: list[dict[str, Any]], m1, inst) -> dict[str, float] | None:
+    """T2 (legacy fill citlivosť, krok 9): podiel TP výstupov, pri ktorých TP leží na high (long) / low (short) minúty
+    výstupu (do pol ticku), a PF po vyradení týchto dotykov a zhoršení každého SL o 1 tick."""
+    import pandas as pd
+
+    if not rows:
+        return None
+    d = pd.to_datetime(m1["date"], utc=True)
+    ms = ((d - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)).astype("int64").to_numpy()
+    hi, lo = m1["high"].to_numpy(dtype=float), m1["low"].to_numpy(dtype=float)
+    import numpy as np
+
+    tick = float(inst.tick_size)
+    tp = touch = 0
+    zostatok = []
+    for r in rows:
+        reason = r.get("exit_reason")
+        if reason == "take_profit":
+            tp += 1
+            c = int((pd.Timestamp(r["close_date"]) - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1))
+            i = int(np.searchsorted(ms, c))
+            if i < len(ms) and ms[i] == c:
+                lvl = float(r.get("initial_take_profit_abs") or r["close_rate"])
+                ext = lo[i] if r.get("is_short") else hi[i]
+                if abs(ext - lvl) <= tick / 2:
+                    touch += 1
+                    continue
+        p = float(r["profit_abs"])
+        if reason in ("stop_loss", "trailing_stop"):
+            p -= tick * float(r.get("amount") or 0.0) * float(r.get("point_value") or inst.point_value)
+        zostatok.append({"profit_abs": p})
+    return {"tp_touch_share": touch / tp if tp else 0.0, "tp": tp, "tp_touch": touch, "pf_after": _pf(zostatok)}
 
 
 def window_days(w: str) -> int:
@@ -292,6 +397,7 @@ def save_to_profile(path: str, rep: Report, trials: int, extra: dict[str, Any]) 
         "passed": g.get("passed"), "missing": g.get("missing"), "failed": g.get("failed"),
         "status": rep.status, "status_reason": rep.status_reason,
         "k": extra.get("k"), "t": extra.get("t"), "t_req": extra.get("t_req"), "year_a_pf": extra.get("year_a_pf"),
+        "fill": rep.fill, "skip_roll": rep.skip_roll,
     }
     write_json_atomic(p, data, indent=1)
     return True
@@ -310,8 +416,10 @@ def from_hyperopt(paths) -> dict[str, Any]:
             out["walk_forward"] = g
             if g.get("sortino_oos") is not None:
                 out["sortino"] = float(g["sortino_oos"])
-        elif data.get("mode") == "walkforward" and data.get("verdict"):
-            out["walk_forward"] = data["verdict"]
+        elif data.get("mode") == "walkforward":
+            # starý WF (native_hyperopt / webapp) bránou V2 nie je (32_A A15) - odmietnuť, nie potichu prijať
+            raise ValueError(f"{p}: starý walk-forward (mode walkforward) sa ako brána neberie - "
+                             "spusti `python -m tester.walkforward` (SMERNICA V2 krok 6)")
         if (data.get("pbo") or {}).get("pbo") is not None:
             out["pbo"] = float(data["pbo"]["pbo"])
     return out
@@ -320,58 +428,66 @@ def from_hyperopt(paths) -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="python -m tester.robust", description=__doc__.splitlines()[0])
     ap.add_argument("--profile", action="append", required=True, help="profil (dá sa zopakovať)")
+    ap.add_argument("--hypothesis", required=True,
+                    help="hypotéza registra (tester.register): N, N_eff, PBO a rozptyl skúšok; výsledok ide do registra")
     ap.add_argument("--pair", default="MNQ/USD")
     ap.add_argument("--timeframe", default="3m")
-    ap.add_argument("--fee", type=float, default=1.755e-05)
-    ap.add_argument("--trials", type=int, default=None,
-                    help="surové N; bez neho N z registra (--hypothesis), inak 1")
-    ap.add_argument("--n-eff", type=int, help="N_eff; bez neho z registra (--hypothesis), inak N")
-    ap.add_argument("--hypothesis", help="hypotéza registra (tester.register): N, N_eff a PBO zo 16 blokov mesačného PnL")
-    ap.add_argument("--economic", action="store_true", help="bonus za ekonomický dôvod (§2): haircut z ½ N_eff")
-    ap.add_argument("--legacy", action="store_true", help="legacy stratégia: DSR, PBO a haircut len informácia, najviac 🟡")
-    ap.add_argument("--year-a-pf", type=float, help="PF na roku A (len negatívna kontrola: < 1,0 -> ❌)")
-    ap.add_argument("--vault-status", choices=("✅", "🟡", "⏳", "❌"),
-                    help="výsledok trezoru 8b (python -m tester.vault <beh> --hypothesis …)")
-    ap.add_argument("--signed", action="store_true", help="podpis používateľa v registri (✅ len s ním)")
-    ap.add_argument("--from-study", action="store_true", help="hypotéza zo štúdie: najviac 🟡")
-    ap.add_argument("--fee-mult", type=float, default=2.0)
+    ap.add_argument("--fee", type=float, default=1.755e-05, help="poplatok behu (len v1 a denný limit výhier)")
+    ap.add_argument("--fee-mult", type=float, default=2.0,
+                    help="násobok nákladu (v2: cost_ticks / spread a provízia); smie byť len ≥ 2 (prísnejšie), ukladá sa")
+    ap.add_argument("--fill", choices=("v1", "v2"), default=None,
+                    help="plnenie: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne; register ho za bránu neberie)")
+    ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto")
     ap.add_argument("--delay", type=int, default=1)
-    ap.add_argument("--pbo", type=float, help="PBO zvonka (inak z registra pri --hypothesis)")
+    ap.add_argument("--nulltest", type=int, default=None, metavar="BEHOV",
+                    help="test proti náhode s toľkými náhodnými behmi (predvolene tester.nulltest.DEFAULT_ITERATIONS; 0 = nie)")
     ap.add_argument("--hyperopt", action="append", default=[],
                     help="JSON z tester.walkforward --out (brány WF, Sortino OOS) alebo native_hyperopt --out (PBO)")
-    ap.add_argument("--windows", help="okná oddelené čiarkou (predvolene L trhu po rokoch)")
+    ap.add_argument("--windows", help="okná oddelené čiarkou (predvolene L trhu po rokoch; mimo L odmietnuté)")
     ap.add_argument("--json", help="zapíš výsledky do JSON")
+    ap.add_argument("--dry-run", action="store_true", help="nezapisovať do registra ani profilu")
     ap.add_argument("--save", action="store_true",
-                    help="zapísať výsledok do profilu ako `_robust` (profil = cesta k súboru; webapp)")
+                    help="po zápise do registra kópia stavu do profilu ako `_robust` (= tester.overfit status --profile)")
     args = ap.parse_args(argv)
-    extra = from_hyperopt(args.hyperopt)
-    if args.hypothesis:
-        from .overfit import pbo_of_register
-        from .register import attempts, n_eff, n_trials
+    from .nulltest import DEFAULT_ITERATIONS
+    from .overfit import pbo_of_register, profile_view, record_robust, status_of_register
+    from .register import RegisterError, attempts, check_windows, header_flags, market_of, n_eff, n_trials
+    from .hyperopt import windows_for
 
-        rows = attempts(args.hypothesis)
-        if args.trials is None:
-            args.trials = max(1, n_trials(rows))
-        if args.n_eff is None:
-            args.n_eff = max(1, n_eff(rows))
-        if args.pbo is None and "pbo" not in extra:
-            pb = pbo_of_register(rows)
-            if pb is not None:
-                extra["pbo"] = pb["pbo"]
-        print(f"register {args.hypothesis}: N {args.trials}, N_eff {args.n_eff}, PBO "
-              + (f"{extra['pbo']:.3f}" if extra.get("pbo") is not None else "—"))
-    if args.trials is None:
-        args.trials = 1
-    if args.pbo is not None:
-        extra["pbo"] = args.pbo
-    extra["n_eff"] = args.n_eff
-    if args.year_a_pf is not None:
-        extra["year_a_pf"] = args.year_a_pf
+    try:
+        extra = from_hyperopt(args.hyperopt)
+    except ValueError as exc:
+        print(f"chyba: {exc}")
+        return 2
+    if args.fee_mult < 2.0:
+        print(f"chyba: --fee-mult {args.fee_mult:g} by bránu „2× náklad“ zmiernil (smie byť len ≥ 2)")
+        return 2
+    # bonus za ekonomický dôvod (haircut z ½ N_eff) len z hlavičky commitnutej pred prvým behom, nie z prepínača
+    economic = bool(header_flags(args.hypothesis)["economic"])
+    rows = attempts(args.hypothesis)
+    trials, neff = max(1, n_trials(rows)), max(1, n_eff(rows))
+    pb = pbo_of_register(rows)
+    if pb is not None and "pbo" not in extra:
+        extra["pbo"] = pb["pbo"]
+    print(f"register {args.hypothesis}: N {trials}, N_eff {neff}, PBO "
+          + (f"{extra['pbo']:.3f}" if extra.get("pbo") is not None else "—"))
     import pandas as pd
 
     inst = INSTRUMENTS[instrument_for_pair(args.pair)]
-    m1 = pd.read_feather(engines.one_minute_file(inst))
     windows = [w.strip() for w in args.windows.split(",") if w.strip()] if args.windows else None
+    if windows:
+        try:
+            check_windows(windows, market_of(args.pair), "robust")   # rok A len cez register `year_a`
+        except RegisterError as exc:
+            print(f"chyba: {exc}")
+            return 2
+    okna = windows or windows_for(args.pair)
+    if windows and windows != windows_for(args.pair):
+        print("POZOR: okná nie sú celé L trhu — výsledok sa zapíše, ale stav ho za bránu nevezme (41_C3 C3-7)")
+    if args.skip_roll == "off":
+        print("POZOR: --skip-roll off — výsledok sa zapíše, ale stav ho za bránu nevezme")
+    m1 = pd.read_feather(engines.one_minute_file(inst))
+    nul = DEFAULT_ITERATIONS if args.nulltest is None else args.nulltest
     out = []
 
     def f(v: Any, d: int = 2) -> str:
@@ -379,26 +495,47 @@ def main(argv: list[str] | None = None) -> int:
 
     for p in args.profile:
         print(f"== {p}")
-        rep = robustness(p, args.pair, args.timeframe, args.fee, args.trials, fee_mult=args.fee_mult,
+        rep = robustness(p, args.pair, args.timeframe, args.fee, trials, fee_mult=args.fee_mult,
                          delay=args.delay, m1=m1, windows=windows, pbo=extra.get("pbo"),
-                         walk_forward=extra.get("walk_forward"), n_eff=args.n_eff, sortino_oos=extra.get("sortino"),
-                         economic=args.economic, legacy=args.legacy, year_a_pf=args.year_a_pf,
-                         vault=args.vault_status, signed=args.signed, from_study=args.from_study)
-        t, d, dn, h, g = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.gates
-        print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok) | 2× náklad {t['pf_fee2']:.2f} | "
-              f"o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "
-              + ", ".join(f"{x['tercile']} PF {x['pf']:.2f} ({f((x['share'] or 0) * 100, 0)} %)" for x in rep.terciles))
-        print(f"  Sharpe {f(d.get('sr_annual'))} → DSR {f(d.get('dsr'), 3)} pri N {args.trials}, {f(dn.get('dsr'), 3)} pri N_eff "
-              f"{args.n_eff or args.trials} (≥ 0,50 / ≥ 0,95)")
-        print(f"  haircut Harvey–Liu: SR {f(h.get('sr'))} → {f(h.get('sr_haircut'))} ({f((h.get('haircut') or 0) * 100, 0)} %), "
-              f"PF {f(h.get('pf'))} → {f(h.get('pf_live'))} (≥ 1,10)")
-        print(f"  odolnosť: {rep.verdict}")
-        print("  brány: " + ", ".join(f"{k} {'áno' if g[k] else 'nie' if g[k] is False else '—'}{' (info)' if k in g['info'] else ''}"
-                                     for k in ("dsr", "pbo", "walk_forward", "haircut", "sortino")))
-        print(f"  stav: {rep.status} {rep.status_reason}")
-        if args.save:
-            print("  zapísané do profilu (_robust)" if save_to_profile(p, rep, args.trials, extra)
-                  else "  --save: profil nie je cesta k súboru - nezapísané")
+                         walk_forward=extra.get("walk_forward"), n_eff=neff, sortino_oos=extra.get("sortino"),
+                         economic=economic, fill=args.fill, skip_roll=args.skip_roll, register_rows=rows,
+                         nulltest_iterations=nul or None)
+        t, d, dn, h, x = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.extra
+        print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok), WR {f(t.get('wr'), 1)} % | "
+              f"2× náklad {t['pf_fee2']:.2f} | o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "
+              + ", ".join(f"{q['tercile']} PF {q['pf']:.2f} ({f((q['share'] or 0) * 100, 0)} %)" for q in rep.terciles))
+        print(f"  Sharpe {f(d.get('sr_annual'))} → DSR {f(d.get('dsr'), 3)} pri N {trials}, {f(dn.get('dsr'), 3)} pri N_eff "
+              f"{neff} (≥ 0,50 / ≥ 0,95)")
+        print(f"  haircut Harvey–Liu ({h.get('method', '—')}): PF {f(h.get('pf'))} → {f(h.get('pf_live'))} (≥ 1,10)")
+        print(f"  krok 3 PF {f(x.get('step3_pf'))} | kandidát {x.get('candidate')} | break-even {f(x.get('breakeven'), 4)} % "
+              f"proti nákladu {f(x.get('cost'), 4)} % | T2 {x.get('t2')} | proti náhode {f(x.get('nulltest'), 3)}")
+        print(f"  odolnosť: {rep.verdict} (fill {rep.fill}, skip-roll {rep.skip_roll})")
+        if not args.dry_run:
+            cfg_p, _ = load_profile(p, engine=engines.MULTICHARTS)
+            from tradebot.strategies import spec_for_config
+
+            konfig = {"key": spec_for_config(cfg_p).key, "pair": args.pair, "tf": args.timeframe,
+                      "params": cfg_p.to_dict()}
+            ev = record_robust(args.hypothesis, rep, cost=x.get("cost"), extra=x, config=konfig,
+                               fee_mult=args.fee_mult, windows=okna, market=market_of(args.pair))
+            st = status_of_register(args.hypothesis, config=ev.get("config_id"))
+            rep.status, rep.status_reason = st["status"], st["reason"]
+            print(f"  stav (z registra): {st['status']} {st['reason']}")
+            for n in st["notes"]:
+                print(f"    {n}")
+            if args.save:
+                from pathlib import Path
+
+                from tradebot.core.atomic import read_json, write_json_atomic
+
+                pp = Path(p)
+                if pp.is_file():
+                    data = read_json(pp, {}) or {}          # čítané tesne pred zápisom
+                    data["_robust"] = profile_view(args.hypothesis, st)
+                    write_json_atomic(pp, data, indent=1)
+                    print("  zapísané do profilu (_robust = kópia stavu z registra)")
+                else:
+                    print("  --save: profil nie je cesta k súboru - nezapísané")
         out.append(rep.__dict__)
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:

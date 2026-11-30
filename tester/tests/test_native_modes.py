@@ -33,7 +33,7 @@ def runner():
         pytest.skip(f"pythonnet/CLR nie je k dispozícii: {exc}")
     if not engines.one_minute_file(INST).exists():
         pytest.skip("chýbajú 1m dáta NAS100")
-    return NativeRunner("orbnet", INST, 3, FEE, threads=4)
+    return NativeRunner("orbnet", INST, 3, FEE, threads=4, fill=None)   # parita v1 s Python emulátorom
 
 
 def _plan(**kw):
@@ -202,8 +202,12 @@ def test_native_api_backtests_without_history(runner, tmp_path):
     client = TestClient(create_app(store=store))
     st = client.get("/api/native/status").json()
     assert "orbnet" in st["strategies"] and st["pool"]["limit"] >= 1
+    # NAS100 je podklad MNQ: natívne behy (hľadanie) len na L MNQ; trezor a rok A -> 422 (41_C3 C3-1)
+    zle = client.post("/api/native/backtests", json={"strategy": "orbnet", "pair": "NAS100/USD", "windows": ["20250101-20250301"]})
+    assert zle.status_code == 422 and "mimo L" in zle.text
+    W1, W2 = "20220101-20220301", "20220301-20220501"
     r = client.post("/api/native/backtests", json={
-        "strategy": "orbnet", "pair": "NAS100/USD", "windows": [W1, W2], "fee": FEE,
+        "strategy": "orbnet", "pair": "NAS100/USD", "windows": [W1, W2], "fee": FEE, "fill": "v1",
         "points": [{"rrRatio": 1.0}, {"rrRatio": 2.0}], "trades": True})
     assert r.status_code == 200, r.text
     out = r.json()
@@ -227,7 +231,7 @@ def test_hyperopt_api_validates_native_only_options(tmp_path):
 
     client = TestClient(create_app(store=RunStore(tmp_path / "runs")))
     base = {"params": {}, "strategy": "orbnet", "pair": "NAS100/USD", "timeframe": "3m",
-            "timerange": W1, "space": {"rrRatio": "0.5:4:0.25"}, "epochs": 4}
+            "timerange": "20210104-20210401", "space": {"rrRatio": "0.5:4:0.25"}, "epochs": 4}   # L MNQ (NAS100 = MNQ)
     r = client.post("/api/hyperopts", json={**base, "engine": "multicharts", "objectives": ["drawdown"], "sampler": "cmaes"})
     assert r.status_code == 422 and "CMA-ES" in r.text
     r = client.post("/api/hyperopts", json={**base, "engine": "multicharts", "windows": ["2025-01-01"]})
@@ -267,12 +271,10 @@ def test_webapp_walkforward_and_multiwindow_jobs(runner, tmp_path, monkeypatch):
                                  "native": True, "sampler": "random", "windows": [W1, W2, W3], "mode": "walkforward",
                                  "jobs": 4}}
     job2 = runner_mod.Job(id=make_run_id(params, s2), params=params, settings=s2, note="wf", user="t")
-    br._run(job2)
-    assert job2.status == "done", job2.error
-    wf = store.get(job2.id)["settings"]["hyperopt"]["walk_forward"]
-    assert len(wf["folds"]) == 2 and wf["verdict"].startswith("WALK-FORWARD")
-    assert zaradene == []                       # walk-forward overenie nepúšťa, má ho v sebe
-    assert len(store.extra(job2.id, "epochs.json")) == 8
+    # NAS100 = podklad MNQ (trh §1): starý walk-forward bez zámku je zakázaný, ide len tester.walkforward (37_B3)
+    with pytest.raises(ValueError, match="tester.walkforward"):
+        br._run(job2)
+    assert zaradene == []
 
     s3 = {**zaklad, "hyperopt": {**s1["hyperopt"], "epochs": 4, "select": "best", "continue_from": job.id}}
     job3 = runner_mod.Job(id=make_run_id(params, s3), params=params, settings=s3, note="dalej", user="t")

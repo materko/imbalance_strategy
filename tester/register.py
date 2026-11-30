@@ -44,21 +44,24 @@ import math
 import re
 import subprocess
 import sys
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from statistics import NormalDist
 from typing import Any, Iterable, Sequence
 
-from tradebot.core.paths import ARCHIVE_DIR, REGISTER_DIR, REPO, RUNS_DIR
+from tradebot.core.paths import ARCHIVE_DIR, LEGACY_STATE_DIR, REGISTER_DIR, REPO, RUNS_DIR, STRATEGIES_DIR
 
 __all__ = [
     "RegisterError", "Market", "MARKETS", "YEAR_A", "STUDIES", "SOURCES", "BUDGET", "MAX_FREE_PARAMS",
     "MAX_NEW_PER_QUARTER", "HEADER_SECTIONS",
-    "market_of", "market_of_instrument", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
+    "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
+    "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
+    "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
 ]
 
 
@@ -97,6 +100,20 @@ _PAIRS = {
     "ES/USD": "ES", "MES/USD": "ES", "6E/USD": "6E", "MNQ/USD": "MNQ", "MYM/USD": "MYM", "MGC/USD": "MGC",
     "BTC/USDT:USDT": "BTC", "BTC/USDT": "BTC",
 }
+
+#: Náhradné nástroje toho istého podkladu (CFD Dukascopy, Coinbase, IBKR…) -> trh §1. Rovnaký podklad v rovnakom
+#: čase = ten istý trezor (32_A A3): hľadanie na NAS100 2022–25 by trezor MNQ videlo rovnako ako beh na MNQ.
+#: ETH perp/spot je 8c príbuzný trh BTC — smie len na L BTC (8c „len na L druhého trhu“), preto tiež BTC.
+_PROXIES = {
+    "NAS100/USD": "MNQ", "US100/USD": "MNQ", "US100.CASH": "MNQ", "NQ/USD": "MNQ",
+    "US500/USD": "ES", "US500.CASH": "ES", "SPX500/USD": "ES",
+    "DJ30/USD": "MYM", "US30/USD": "MYM", "US30.CASH": "MYM", "YM/USD": "MYM",
+    "XAU/USD": "MGC", "XAUUSD": "MGC", "GC/USD": "MGC",
+    "EURUSD/USD": "6E", "EUR/USD": "6E", "EURUSD": "6E",
+    "BTC/USD": "BTC", "BTC-USD": "BTC", "BTCUSD": "BTC",
+    "ETH/USDT:USDT": "BTC", "ETH/USDT": "BTC", "ETH/USD": "BTC", "ETH-USD": "BTC",
+}
+
 
 #: Štúdie a prieskumy z §1 (iCloud), ktoré videli obdobia trhov: (meno, trh, od, do). Do k trezoru sa ráta
 #: každá ako jedna hypotéza na každom trezore, ktorého obdobie videla. Triedenie starých rokov (26. 11.) tu nie
@@ -137,18 +154,32 @@ def _ymd(d: date) -> str:
 
 
 def market_of(pair: str | None) -> str | None:
-    """Trh §1 pre pár, inak None (CFD, akcie, ETH — pre ne smernica rozdelenie nemá)."""
+    """Trh §1 pre pár — aj pre náhradný nástroj toho istého podkladu (CFD, Coinbase, ETH ako 8c BTC), inak None
+    (akcie, syntetické dáta, iné komodity: pre ne smernica rozdelenie nemá)."""
     if not pair:
         return None
     p = pair.strip().upper()
     if p in MARKETS:
         return p
-    return _PAIRS.get(p)
+    return _PAIRS.get(p) or _PROXIES.get(p)
+
+
+def is_proxy(pair: str | None) -> bool:
+    """Pár je náhradný nástroj trhu §1 (CFD, iný zdroj, ETH), nie súbor trhu — trezor sa na ňom neotvára."""
+    return bool(pair) and pair.strip().upper() in _PROXIES     # type: ignore[union-attr]
 
 
 #: kľúč nástroja natívneho hyperoptu (`tester.native_hyperopt.INSTRUMENTS`) -> trh §1
 _INSTRUMENTS = {"mnq": "MNQ", "mnq_databento": "MNQ", "mym_databento": "MYM", "es_databento": "ES",
-                "mgc_databento": "MGC", "6e_databento": "6E", "btcusdt_binance": "BTC", "btcusdt_binance_spot": "BTC"}
+                "mgc_databento": "MGC", "6e_databento": "6E", "btcusdt_binance": "BTC", "btcusdt_binance_spot": "BTC",
+                # náhradné nástroje toho istého podkladu (32_A A3)
+                "nas100_dukascopy": "MNQ", "us500_dukascopy": "ES", "dj30_dukascopy": "MYM", "xau_dukascopy": "MGC",
+                "eurusd_dukascopy": "6E", "btc_dukascopy": "BTC", "btcusd_coinbase": "BTC",
+                "ethusdt_binance": "BTC", "ethusdt_binance_spot": "BTC", "eth_dukascopy": "BTC"}
+
+#: trh §1 -> nástroj s 1m sviečkami (meranie iného režimu)
+MARKET_INSTRUMENT = {"MNQ": "mnq_databento", "MYM": "mym_databento", "ES": "es_databento", "MGC": "mgc_databento",
+                     "6E": "6e_databento", "BTC": "btcusdt_binance"}
 
 
 def market_of_instrument(key: str | None) -> str | None:
@@ -219,6 +250,80 @@ def check_search(timerange: str, pair: str | None, what: str = "hľadanie") -> N
                             f"trezor sa púšťa len `--vault`, rok A je len kontrola (SMERNICA V2 §1)")
 
 
+def check_run_request(timerange: str | None, pair: str | None, info: dict[str, Any] | None = None, *,
+                      peek: bool = False, keys: Sequence[str] = (), note: str = "", root: Path | None = None,
+                      local_peeks: bool = True, consume: bool = False, config: str | None = None,
+                      run_id: str | None = None) -> dict[str, Any] | None:
+    """Overí beh, ktorý prišiel zvonka (webapp API, hub), **sám** — `register_info` z klienta sa neberie na slovo
+    (41_C3 C3-6). `info` = {hypothesis, vault, year_a, other_market, peek_id} z `cli run`:
+
+    - `vault` -> otvorenie trezoru hypotézy musí byť v tomto registri a obdobie = obdobie otvorenia,
+    - `year_a` -> hlavička hypotézy a presne rok A, `other_market` / `hypothesis` -> hlavička a L trhu,
+    - `peek_id` -> pozretie musí byť zapísané v tomto `vaults.json` (to isté obdobie a pár) a **nepoužité**;
+      `consume=True` (jediné miesto zaradenia behu, `BacktestRunner.submit`) ho označí ako použité, takže jedno
+      spálenie = jeden beh (prehratie starého behu nové pozretie potrebuje); `local_peeks=False` (hub: iný klon)
+      ho prijme a vráti, aby si ho volajúci zapísal sám,
+    - inak obyčajný beh = `guard_run` (s `peek` zapíše spálenie)."""
+    info = info or {}
+    hyp = info.get("hypothesis")
+    if info.get("vault") or info.get("year_a"):
+        # trezor / rok A: obdobie z otvorenia, jednorazový token behu a tá istá konfigurácia ako pri otvorení
+        # (41_C3 C3-19) — po otvorení sa nedá skúšať viac konfigurácií a vybrať najlepšiu
+        if info.get("vault"):
+            guard_run(timerange, pair, hypothesis=hyp, vault=info["vault"], root=root)
+        else:
+            guard_run(timerange, pair, hypothesis=hyp, year_a=True, root=root)
+        data = load_vaults(root)
+        if info.get("vault"):
+            o = _opened_in(data, hyp, market_of(pair) or "", info["vault"])
+            what = f"trezor {market_of(pair)} {info['vault']}"
+        else:
+            o = (data.get("year_a") or {}).get(hyp)
+            what = "rok A"
+        if o is None:
+            raise RegisterError(f"hypotéza {hyp}: {what} nie je otvorený")
+        if not info.get("run_token") or info.get("run_token") != o.get("run_token"):
+            raise RegisterError(f"hypotéza {hyp}: {what} — beh bez platného tokenu otvorenia (len `cli run "
+                                f"--hypothesis … --{'vault' if info.get('vault') else 'year-a'}`)")
+        if o.get("run_token_used"):
+            raise RegisterError(f"hypotéza {hyp}: {what} už bežal ({o['run_token_used']}, beh {o.get('run')}) — "
+                                "druhý beh = nová hypotéza")
+        if o.get("config_id") and config is not None and config != o["config_id"]:
+            raise RegisterError(f"hypotéza {hyp}: {what} — konfigurácia behu nie je tá, s ktorou sa otvoril")
+        if consume:
+            o["run_token_used"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+            o["run"] = run_id
+            save_vaults(data, root)
+            if info.get("vault"):
+                append_event(hyp, "vault_run", {"market": market_of(pair), "vault": info["vault"], "run": run_id,
+                                                "timerange": timerange, "config_id": config or o.get("config_id"),
+                                                "keys": o.get("keys")}, root)
+            else:
+                append_event(hyp, "year_a_run", {"run": run_id, "timerange": timerange,
+                                                 "config_id": config or o.get("config_id")}, root)
+        return None
+    if hyp and timerange:
+        require_header(hyp, root)
+        check_search(timerange, pair, "8c" if info.get("other_market") else "pokus")   # ETH = L BTC (market_of)
+        return None
+    pid = info.get("peek_id")
+    if pid:
+        if not local_peeks:
+            return {"id": pid, "timerange": timerange, "pair": pair, "remote": True}
+        m = market_of(pair)
+        data = load_vaults(root)
+        for x in ((data.get("markets") or {}).get(m or "") or {}).get("peeks") or []:
+            if x.get("id") == pid and x.get("timerange") == timerange and x.get("pair") == pair:
+                if x.get("used"):
+                    raise RegisterError(f"pozretie {pid} už bolo použité ({x['used']}) — ďalší beh = nové --peek")
+                if consume:
+                    x["used"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+                    save_vaults(data, root)
+                return x
+        raise RegisterError(f"pozretie {pid} nie je zapísané vo vaults.json pre {pair} {timerange}")
+    return guard_run(timerange, pair, peek=peek, keys=keys, note=note, root=root)
+
+
 def check_windows(windows: Iterable[str], market: str | None, what: str = "hľadanie") -> None:
     """`check_search` pre každé okno; `market` je trh §1 (alebo None = bez obmedzenia)."""
     if market is None:
@@ -227,9 +332,59 @@ def check_windows(windows: Iterable[str], market: str | None, what: str = "hľad
         check_search(w, market, what)
 
 
+def guard_run(timerange: str | None, pair: str | None, *, hypothesis: str | None = None, vault: str | None = None,
+              year_a: bool = False, peek: bool = False, keys: Sequence[str] = (), note: str = "",
+              root: Path | None = None, today: date | None = None) -> dict[str, Any] | None:
+    """Smie obyčajný beh (cli run, webapp, hub) na toto obdobie? (32_A A3b)
+
+    - celé na L trhu (alebo pred dátami §1) alebo trh mimo §1 -> áno (None),
+    - `vault` -> len beh otvoreného trezoru hypotézy presne na jeho obdobie,
+    - `year_a` -> len kontrola roka A hypotézy s hlavičkou, presne na rok A,
+    - `peek` -> výslovné pozretie: zapíše sa do `vaults.json` ako spálenie (trezor B: +1 do k za každý kľúč),
+    - inak `RegisterError`. Vráti zapísané spálenie (alebo None)."""
+    market = market_of(pair)
+    if market is None or not timerange:
+        return None
+    z = [x for x in zones(timerange, market) if x != "mimo"]
+    if not z or z == ["L"]:
+        return None
+    if vault:
+        if not hypothesis:
+            raise RegisterError("beh trezoru potrebuje hypotézu")
+        o = opening(hypothesis, market, vault, root)
+        if o is None:
+            raise RegisterError(f"hypotéza {hypothesis} trezor {market} {vault} neotvorila (python -m tester.register open)")
+        if timerange != o.get("timerange", timerange):
+            raise RegisterError(f"beh trezoru {timerange} nie je obdobie otvorenia {o.get('timerange')}")
+        return None
+    if year_a:
+        if not hypothesis:
+            raise RegisterError("kontrola roka A potrebuje --hypothesis")
+        require_header(hypothesis, root)
+        if timerange != year_a_timerange():
+            raise RegisterError(f"kontrola roka A je presne {year_a_timerange()}, nie {timerange}")
+        return None
+    bad = ", ".join(z)
+    if not peek:
+        raise RegisterError(
+            f"beh {timerange} na {market} ({pair}) siaha na {bad} — trezor sa púšťa len `--hypothesis … --vault`, rok A "
+            f"len `--hypothesis … --year-a`; výslovné pozretie `--peek` sa zapíše ako spálenie (SMERNICA V2 §1)")
+    data = load_vaults(root)
+    m = data.setdefault("markets", {}).setdefault(market, {})
+    rec = {"id": uuid.uuid4().hex[:12], "date": (today or date.today()).isoformat(), "timerange": timerange,
+           "pair": pair, "zones": z, "keys": sorted({k for k in keys if k}) or ["?"], "note": note[:200]}
+    m.setdefault("peeks", []).append(rec)
+    save_vaults(data, root)
+    return rec
+
+
 def default_windows(market: str | None, fallback: Sequence[str]) -> list[str]:
-    """Okná hľadania a analytiky: L trhu po rokoch, pre trh mimo §1 `fallback` (päť referenčných okien)."""
-    return l_windows(market) if market else list(fallback)
+    """Okná hľadania a analytiky: L trhu po rokoch; pre trh mimo §1 `fallback` **bez roka A a všetkého po ňom**
+    (rok A je všade len negatívna kontrola, §1 — 32_A A17)."""
+    if market:
+        return l_windows(market)
+    a0 = _d(YEAR_A[0])
+    return [w for w in fallback if _span(w)[1] < a0]
 
 
 # -- hlavička hypotézy ------------------------------------------------------- #
@@ -298,6 +453,135 @@ def header_fixed(hypothesis: str, root: Path | None = None) -> set[str]:
     return set(re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", body))
 
 
+_NONE = re.compile(r"^\s*(žiadn[ayo]|nie|none|-|—)\b", re.I)
+
+
+def _flag_section(body: str | None) -> bool:
+    """Voliteľná časť hlavičky platí, keď má obsah a nezačína „Žiadna/Žiadny/Nie“."""
+    if not body:
+        return False
+    lines = [x for x in body.splitlines() if x.strip() and not _PLACEHOLDER.match(x)]
+    return bool(lines) and not _NONE.match(lines[0])
+
+
+#: hranice, ktoré smie hlavička sprísniť (nikdy zmierniť): kľúč -> smer („min“ = vyššia je prísnejšia)
+_LIMIT_DIR = {"dsr_neff_min": "min", "dsr_n_min": "min", "pbo_max": "max", "pf_haircut_min": "min",
+              "sortino_min": "min", "wf_pf_min": "min", "wfe_min": "min", "wf_positive_min": "min",
+              "vault_pf_min": "min", "vault_pf_green": "min", "vault_trades_min": "min", "vault_trades_green": "min"}
+
+
+def header_limits(text: str) -> dict[str, float]:
+    """Hranice brán z „## Hranice brán“ v tvare `` `kľúč` = číslo `` (alebo `kľúč: číslo`). Vezmú sa len tie,
+    ktoré smernicu **sprísnia**; zmiernenie sa ignoruje (smernica je dolná hranica, 34_A A5)."""
+    from .overfit import GATES
+
+    base = {**GATES, "vault_pf_min": 1.10, "vault_pf_green": 1.15, "vault_trades_min": 150, "vault_trades_green": 200}
+    body = _sections(text).get("Hranice brán", "")
+    out: dict[str, float] = {}
+    for k, v in re.findall(r"`?([a-z_0-9]+)`?\s*[:=≥≤]\s*([0-9]+(?:[.,][0-9]+)?)", body):
+        if k not in _LIMIT_DIR:
+            continue
+        x = float(v.replace(",", "."))
+        stricter = x >= base[k] if _LIMIT_DIR[k] == "min" else x <= base[k]
+        if stricter:
+            out[k] = x
+    return out
+
+
+_REGIME = re.compile(r"režim\s+([A-Z0-9]+)\s*:\s*(iný|rovnaký)\b(.*)$", re.I)
+
+
+def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
+    """Čo z hlavičky rozhoduje o prahoch trezoru a stave (34_A A5): bonus za ekonomický dôvod, výnimka pod
+    75 obchodov, hranice brán a zmeraný režim po trhoch (`{"MNQ": {"other": True, "line": …}}`)."""
+    p = header_path(hypothesis, root)
+    if not p.exists():
+        return {"economic": False, "few_trades": False, "limits": {}, "regime": {}, "studies": [], "studies_vault": {}}
+    text = p.read_text(encoding="utf-8")
+    sec = _sections(text)
+    regime: dict[str, dict[str, Any]] = {}
+    for line in (sec.get("Iný režim") or "").splitlines():
+        m = _REGIME.search(line.strip().strip("-* "))
+        if m:
+            regime[m.group(1).upper()] = {"other": m.group(2).lower() == "iný", "line": line.strip()}
+    # štúdie z hlavičky (§1): hypotéza zo štúdie, ktorá videla trezor svojho trhu, má najviac 🟡 (41_C3 C3-8)
+    studie_text = (sec.get("Štúdie a výskumy") or "").lower()
+    studies = sorted({name for name, *_ in STUDIES if name.lower() in studie_text})
+    trhy = _markets_in(sec.get("Trhy", ""))
+    studies_vault: dict[str, list[str]] = {}
+    for name, mk, a, b in STUDIES:
+        if name in studies and mk in trhy and mk in MARKETS:
+            b0, b1 = periods(mk)["B"]                                        # type: ignore[misc]
+            if _d(a) <= b1 and _d(b) >= b0:
+                studies_vault.setdefault(mk, []).append(name)
+    return {"economic": _flag_section(sec.get("Bonus za ekonomický dôvod")),
+            "few_trades": _flag_section(sec.get("Výnimka")),
+            "limits": header_limits(text), "regime": regime, "studies": studies, "studies_vault": studies_vault}
+
+
+def measure_regime(market: str, daily: Any) -> dict[str, Any]:
+    """Iný režim trezoru B proti L (U7.6, §1): štvrťrok trezoru s mediánom denného ATR(14) % mimo medzikvartilového
+    rozpätia štvrťročných mediánov L, alebo pokles podkladu od vrcholu > 15 %, aký v L nebol. `daily` = DataFrame
+    s DatetimeIndex (UTC) a stĺpcami high, low, close."""
+    import pandas as pd
+
+    d = daily.sort_index()
+    prev = d["close"].shift(1)
+    tr = pd.concat([d["high"] - d["low"], (d["high"] - prev).abs(), (d["low"] - prev).abs()], axis=1).max(axis=1)
+    atr_pct = (tr.rolling(14).mean() / d["close"] * 100).dropna()
+    per = periods(market)
+
+    def part(z: str) -> tuple[Any, Any]:
+        a, b = per[z]                                                   # type: ignore[misc]
+        idx = atr_pct.index
+        sel = (idx.date >= a) & (idx.date <= b)
+        cl = d["close"][(d.index.date >= a) & (d.index.date <= b)]
+        return atr_pct[sel], cl
+
+    def max_dd(cl: Any) -> float:
+        if cl.empty:
+            return 0.0
+        return float((1 - cl / cl.cummax()).max() * 100)
+
+    atr_l, cl_l = part("L")
+    atr_b, cl_b = part("B")
+    if atr_l.empty or atr_b.empty:
+        raise RegisterError(f"{market}: na meranie režimu chýbajú dáta L alebo trezoru B")
+    def quarters(x: Any) -> Any:
+        ix = x.index.tz_convert(None) if getattr(x.index, "tz", None) is not None else x.index
+        return x.groupby(ix.to_period("Q")).median()
+
+    q_l, q_b = quarters(atr_l), quarters(atr_b)
+    lo, hi = float(q_l.quantile(0.25)), float(q_l.quantile(0.75))
+    outside = [str(q) for q, v in q_b.items() if v < lo or v > hi]
+    dd_l, dd_b = max_dd(cl_l), max_dd(cl_b)
+    drop = dd_b > 15.0 and dd_b > dd_l
+    return {"market": market, "iqr_l": [round(lo, 4), round(hi, 4)], "quarters_outside": outside,
+            "dd_l": round(dd_l, 1), "dd_b": round(dd_b, 1), "drop": drop, "other": bool(outside) or drop}
+
+
+def regime_line(r: dict[str, Any]) -> str:
+    """Riadok do „## Iný režim“ hlavičky (číta ho `header_flags`)."""
+    why = []
+    if r["quarters_outside"]:
+        why.append(f"štvrťroky mimo IQR L {r['iqr_l'][0]}–{r['iqr_l'][1]} %: {', '.join(r['quarters_outside'])}")
+    why.append(f"pokles B {r['dd_b']} % / L {r['dd_l']} %")
+    return (f"- režim {r['market']}: {'iný' if r['other'] else 'rovnaký'} ({'; '.join(why)}; "
+            f"tester.register regime {date.today().isoformat()})")
+
+
+def _daily_bars(market: str) -> Any:
+    import pandas as pd
+
+    from tradebot.core.types import INSTRUMENTS
+
+    from . import engines
+
+    m1 = pd.read_feather(engines.one_minute_file(INSTRUMENTS[MARKET_INSTRUMENT[market]]))
+    d = m1.set_index(pd.to_datetime(m1["date"], utc=True)) if "date" in m1.columns else m1
+    return d.resample("1D").agg({"high": "max", "low": "min", "close": "last"}).dropna()
+
+
 def header_template(hypothesis: str) -> str:
     return f"""# Hypotéza `{_name(hypothesis)}`
 
@@ -333,8 +617,13 @@ Parametre vybrané vopred, ktoré sa neladia (do 5 voľných sa nerátajú), v `
 ## Výnimka
 Žiadna (napr. menej než 75 obchodov za rok: t_req + 0,5 a ≥ 150 obchodov v trezore).
 
+## Bonus za ekonomický dôvod
+Žiadny (alebo vonkajší zdroj publikovaný pred prvým pohľadom na dáta / vedľajší jav s testom N = 1, §2: t_req − 0,3,
+haircut z ½ N_eff).
+
 ## Iný režim
 Meranie pred otvorením trezoru (ATR % štvrťrokov mimo IQR L alebo pokles > 15 %); bez merania najviac ⏳.
+Riadok vloží `python -m tester.register regime <TRH>`.
 """
 
 
@@ -378,11 +667,47 @@ def _jsonl(hypothesis: str, root: Path | None) -> Path:
     return Path(root or REGISTER_DIR) / f"{_name(hypothesis)}.jsonl"
 
 
-def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
+def _lines(hypothesis: str, root: Path | None) -> list[dict[str, Any]]:
     p = _jsonl(hypothesis, root)
     if not p.exists():
         return []
     return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+
+
+def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
+    """Pokusy hypotézy (bez udalostí `event`: trezor, rok A, 8c, odolnosť, stav, podpis)."""
+    return [r for r in _lines(hypothesis, root) if "event" not in r]
+
+
+#: Udalosti registra (32_A A8, A16; 34_A A5, A11): výsledky, z ktorých sa počíta stav — nie z prepínačov.
+EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result")
+
+
+def events(hypothesis: str, kind: str | None = None, root: Path | None = None) -> list[dict[str, Any]]:
+    return [r for r in _lines(hypothesis, root) if "event" in r and (kind is None or r["event"] == kind)]
+
+
+def append_event(hypothesis: str, kind: str, data: dict[str, Any], root: Path | None = None, *,
+                 now: datetime | None = None) -> dict[str, Any]:
+    """Zapíše udalosť (len pridávanie). `vault_result` a `year_a` sú nemenné: druhý zápis s iným výsledkom sa odmietne,
+    ten istý (idempotentne) sa nezapíše znova."""
+    if kind not in EVENTS:
+        raise RegisterError(f"udalosť {kind!r} nie je jedna z {', '.join(EVENTS)}")
+    _name(hypothesis)
+    row = {"event": kind, "time": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"), **data}
+    if kind in ("vault_result", "year_a"):
+        ident = ("market", "vault") if kind == "vault_result" else ()
+        for old in events(hypothesis, kind, root):
+            if all(old.get(k) == row.get(k) for k in ident):
+                if old.get("run") == row.get("run") and old.get("status") == row.get("status") and old.get("pf") == row.get("pf"):
+                    return old
+                raise RegisterError(f"hypotéza {hypothesis}: {kind} už je zapísaný ({old.get('time')}, beh {old.get('run')}) "
+                                    "— výsledok sa neprepisuje")
+    p = _jsonl(hypothesis, root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(row, ensure_ascii=False, sort_keys=True, default=str) + "\n")
+    return row
 
 
 def config_id(rec: dict[str, Any]) -> str:
@@ -391,11 +716,93 @@ def config_id(rec: dict[str, Any]) -> str:
     return hashlib.sha1(json.dumps(ident, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
+def _norm_params(key: str | None, params: dict[str, Any] | None) -> dict[str, Any]:
+    """Parametre cez config stratégie (doplnené defaulty, bez `_` kľúčov) — ten istý config z profilu, z `--set`
+    aj z behu histórie dá ten istý odtlačok. Neznámy kľúč / neplatné parametre: len bez `_` kľúčov."""
+    p = {k: v for k, v in (params or {}).items() if not str(k).startswith("_")}
+    try:
+        from tradebot.strategies import get_spec
+
+        return get_spec(key).config_cls.from_dict(p).to_dict()           # type: ignore[arg-type]
+    except Exception:          # noqa: BLE001 — odtlačok musí vzniknúť aj bez platného configu
+        return p
+
+
+def config_of(key: str | None, pair: str | None, tf: str | None, params: dict[str, Any] | None) -> str:
+    """Odtlačok konfigurácie (kľúč, trh, TF, normalizované parametre) — väzba udalostí robust / trezor / rok A na
+    jednu konfiguráciu (41_C3 C3-5). Rovnaký tvar ako `config_id` pokusu."""
+    return config_id({"key": key, "market": market_of(pair) or pair, "tf": tf, "params": _norm_params(key, params)})
+
+
+def params_of(key: str | None, tf: str | None, params: dict[str, Any] | None) -> str:
+    """Odtlačok parametrov bez trhu (8c: tá istá konfigurácia na inom trhu). Kópia rodiny pre iný trh má iný kľúč,
+    preto sa porovnávajú len parametre a TF."""
+    ident = {"tf": tf, "params": _norm_params(key, params)}
+    return hashlib.sha1(json.dumps(ident, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 def _configs(rows: Iterable[dict[str, Any]], sources: Sequence[str]) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for r in rows:
         if r.get("source") in sources:
             out.setdefault(config_id(r), r)
+    return out
+
+
+#: zdroje, ktorých mesačný PnL ide do N_eff a PBO (bez WF, legacy a štúdie)
+TRIAL_SOURCES = ("grid", "hyperopt", "manual", "plateau")
+
+
+def _month_cover(timerange: str | None, month: str) -> int:
+    """Koľko dní mesiaca `YYYY-MM` pokrýva obdobie riadku (bez obdobia -1 = nevie sa)."""
+    if not timerange:
+        return -1
+    try:
+        od, do = _span(timerange)
+    except (RegisterError, ValueError):
+        return -1
+    y, m = int(month[:4]), int(month[5:7])
+    m0 = date(y, m, 1)
+    m1 = (date(y + 1, 1, 1) if m == 12 else date(y, m + 1, 1)) - timedelta(days=1)
+    a, b = max(od, m0), min(do, m1)
+    return max(0, (b - a).days + 1)
+
+
+def monthly_by_config(rows: Iterable[dict[str, Any]], sources: Sequence[str] = TRIAL_SOURCES) -> dict[str, dict[str, float]]:
+    """Mesačný PnL každej konfigurácie spojený zo **všetkých** jej riadkov (32_A A5): tá istá konfigurácia pustená
+    po rokoch L dá jeden rad. Mesiac, ktorý majú dva riadky (prekryv okien, napr. 4.–30. 9.), sa berie z riadku,
+    ktorého obdobie z neho pokrýva **viac dní** (41_C3 C3-14: okraj okna s 3 dňami by inak nahradil celý mesiac);
+    pri zhode z prvého. Konfigurácia bez mesačného PnL má prázdny rad."""
+    out: dict[str, dict[str, float]] = {}
+    cover: dict[str, dict[str, int]] = {}
+    for r in rows:
+        if r.get("source") not in sources:
+            continue
+        cid = config_id(r)
+        cur = out.setdefault(cid, {})
+        cov = cover.setdefault(cid, {})
+        for x in r.get("monthly") or []:
+            if "month" not in x:
+                continue
+            mo = x["month"]
+            c = _month_cover(r.get("timerange"), mo)
+            if mo not in cur or c > cov[mo]:
+                cur[mo], cov[mo] = float(x["pnl"]), c
+    return out
+
+
+def full_months(series: Iterable[dict[str, float]]) -> list[str]:
+    """Všetky kalendárne mesiace od prvého po posledný mesiac radov (prázdny mesiac = 0, 34_A A6)."""
+    ms = sorted({m for s in series for m in s})
+    if not ms:
+        return []
+    y, mo = int(ms[0][:4]), int(ms[0][5:7])
+    out = []
+    while f"{y:04d}-{mo:02d}" <= ms[-1]:
+        out.append(f"{y:04d}-{mo:02d}")
+        mo += 1
+        if mo > 12:
+            y, mo = y + 1, 1
     return out
 
 
@@ -419,24 +826,22 @@ def _corr(a: Sequence[float], b: Sequence[float]) -> float:
 
 
 def n_eff(rows: Sequence[dict[str, Any]], rho: float = 0.5) -> int:
-    """Počet zhlukov mesačného PnL konfigurácií pri |ρ| > rho (hltavo, poradie registra), podlaha N/50."""
+    """Počet zhlukov mesačného PnL konfigurácií pri |ρ| > rho (hltavo, poradie registra), podlaha N/50.
+    Rad konfigurácie je spojený zo všetkých jej riadkov a doplnený nulami za všetky kalendárne mesiace (32_A A5)."""
     n = n_trials(rows)
     if n == 0:
         return 0
-    series: list[dict[str, float]] = []
-    for r in _configs(rows, [s for s in SOURCES if s not in ("wf", "legacy", "study")]).values():
-        m = {x["month"]: float(x["pnl"]) for x in (r.get("monthly") or []) if "month" in x}
-        if m:
-            series.append(m)
+    by_cfg = monthly_by_config(rows)
+    series = [m for m in by_cfg.values() if m]
+    months = full_months(series)
     reps: list[dict[str, float]] = []
-    for s in series:
+    for s_ in series:
         for rep in reps:
-            common = sorted(set(s) & set(rep))
-            if len(common) >= 6 and abs(_corr([s[k] for k in common], [rep[k] for k in common])) > rho:
+            if len(months) >= 6 and abs(_corr([s_.get(k, 0.0) for k in months], [rep.get(k, 0.0) for k in months])) > rho:
                 break
         else:
-            reps.append(s)
-    bez_mesiacov = len(_configs(rows, [s for s in SOURCES if s not in ("wf", "legacy", "study")])) - len(series)
+            reps.append(s_)
+    bez_mesiacov = len(by_cfg) - len(series)
     # konfigurácia bez mesačného PnL sa nedá zhlukovať -> ráta sa sama (prísnejšie); legacy/štúdia len cez podlahu
     return max(len(reps) + bez_mesiacov, math.ceil(n / 50))
 
@@ -498,9 +903,13 @@ def _git_hash(key: str | None) -> str | None:
 
     try:
         spec = get_spec(key)
-        rel = "tradebot/strategies/" + (getattr(spec, "base_key", None) or key)
+        name = getattr(spec, "base_key", None) or key
     except Exception:          # noqa: BLE001 — neznámy kľúč: hash sa nezapíše, pokus áno
-        rel = "tradebot/strategies/" + key
+        name = key
+    try:
+        rel = str((STRATEGIES_DIR / name).relative_to(REPO)).replace("\\", "/")
+    except ValueError:
+        return None
     try:
         out = subprocess.run(["git", "log", "-1", "--format=%H", "--", rel], cwd=REPO, capture_output=True, text=True)
     except OSError:
@@ -611,7 +1020,8 @@ def save_vaults(data: dict[str, Any], root: Path | None = None) -> Path:
 
 
 def k_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> int | None:
-    """k trezoru = počiatočné k + každý kľúč každej hypotézy, ktorá ho otvorila. None = k0 ešte nie je spočítané."""
+    """k trezoru = počiatočné k + každý kľúč každej hypotézy, ktorá ho otvorila, + každý kľúč výslovného pozretia
+    (`--peek`), ktoré na trezor siahlo. None = k0 ešte nie je spočítané."""
     data = data if data is not None else load_vaults()
     m = (data.get("markets") or {}).get(market) or {}
     k0 = (m.get("k0") or {}).get(vault) if isinstance(m.get("k0"), dict) else None
@@ -619,7 +1029,9 @@ def k_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> i
         k0 = {"k": 0}            # C = nové dáta od commitu hraníc: pred prvým otvorením ich nevidel nikto
     if k0 is None:
         return None
-    return int(k0["k"]) + sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
+    opened = sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
+    peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if vault in (x.get("zones") or []))
+    return int(k0["k"]) + opened + peeks
 
 
 def t_req(k: int, *, economic: bool = False, few_trades: bool = False, skew: bool = False) -> float:
@@ -643,33 +1055,58 @@ def vault_length_ok(market: str) -> tuple[bool, str]:
     return b >= need * 0.99, f"trezor {b:.2f} r, treba {need:.2f} r (2 roky alebo 30 % z {usable:.2f} r)"
 
 
-def _k0_in_head(market: str, vault: str, root: Path | None = None) -> bool:
-    """Počiatočné k trhu je v commitnutej verzii `vaults.json` (HEAD), nie len lokálne spočítané."""
+def _head_vaults(root: Path | None = None) -> dict[str, Any] | None:
+    """`vaults.json` v HEAD (commitnutá verzia) alebo None."""
     p = _vaults_path(root)
     try:
         rel = str(p.resolve().relative_to(REPO.resolve())).replace("\\", "/")
         out = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=REPO, capture_output=True, text=True, encoding="utf-8")
     except (ValueError, OSError):
-        return False
+        return None
     if out.returncode != 0:
-        return False
+        return None
     try:
-        head = json.loads(out.stdout)
+        return json.loads(out.stdout)
     except ValueError:
-        return False
-    return k_of(market, vault, head) is not None
+        return None
+
+
+def _k0_in_head(market: str, vault: str, root: Path | None = None) -> bool:
+    """Počiatočné k trhu je v commitnutej verzii `vaults.json` (HEAD), nie len lokálne spočítané."""
+    head = _head_vaults(root)
+    return head is not None and k_of(market, vault, head) is not None
+
+
+def _opened_in(data: dict[str, Any] | None, hypothesis: str, market: str, vault: str) -> dict[str, Any] | None:
+    for o in (((data or {}).get("markets") or {}).get(market) or {}).get("opened") or []:
+        if o.get("hypothesis") == hypothesis and o.get("vault") == vault:
+            return o
+    return None
+
+
+def opening(hypothesis: str, market: str, vault: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Zápis otvorenia trezoru hypotézou (lokálny `vaults.json`) alebo None."""
+    return _opened_in(load_vaults(root), hypothesis, market, vault)
+
+
+def opening_committed(hypothesis: str, market: str, vault: str, root: Path | None = None) -> bool:
+    """Otvorenie je aj v commitnutom `vaults.json` (32_A A16: zámok nesmie zmiznúť `git checkout`-om)."""
+    return _opened_in(_head_vaults(root), hypothesis, market, vault) is not None
 
 
 def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], root: Path | None = None, *,
-               committed=_committed, k0_committed=_k0_in_head, today: date | None = None) -> dict[str, Any]:
-    """Zapíše otvorenie trezoru (zámok). Vráti {"k": k vrátane tohto otvorenia, "t_req": …, "period": …}."""
+               committed=_committed, k0_committed=_k0_in_head, head_vaults=_head_vaults,
+               today: date | None = None, config_id: str | None = None) -> dict[str, Any]:
+    """Zapíše otvorenie trezoru (zámok). Vráti {"k": k vrátane tohto otvorenia, "t_req": …, "period": …}.
+    Do zápisu idú aj podmienky z hlavičky (bonus, výnimka, hranice, režim) — pri vyhodnotení sa berú odtiaľ,
+    nie z prepínačov (34_A A5). Zápis treba commitnúť; vyhodnotenie bez commitu otvorenia sa odmietne."""
     if market not in MARKETS:
         raise RegisterError(f"trh {market} nemá v §1 trezor")
     if vault not in ("B", "C"):
         raise RegisterError("trezor je B alebo C")
     if not keys:
         raise RegisterError("otvorenie trezoru potrebuje kľúče stratégií (kópie rodiny sa rátajú do k)")
-    p = require_header(hypothesis, root, committed=committed)
+    require_header(hypothesis, root, committed=committed)
     if market not in header_markets(hypothesis, root):
         raise RegisterError(f"hypotéza {hypothesis}: trh {market} nie je v hlavičke („## Trhy“)")
     data = load_vaults(root)
@@ -684,16 +1121,51 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
         ok, why = vault_length_ok(market)
         if not ok:
             raise RegisterError(f"trezor {market} B je krátky: {why}")
-    if any(o.get("hypothesis") == hypothesis and o.get("vault") == vault for o in m.get("opened") or []):
+    if _opened_in(data, hypothesis, market, vault) or _opened_in(head_vaults(root), hypothesis, market, vault):
         raise RegisterError(f"hypotéza {hypothesis} už trezor {market} {vault} otvorila — druhé otvorenie = nová hypotéza")
-    regime = "Iný režim" in _sections(p.read_text(encoding="utf-8")) and not header_problems_section(p, "Iný režim")
-    m.setdefault("opened", []).append({"hypothesis": hypothesis, "vault": vault, "keys": sorted(set(keys)),
-                                       "date": (today or date.today()).isoformat(), "regime_measured": regime})
+    flags = header_flags(hypothesis, root)
+    reg = flags["regime"].get(market)
+    tr = vault_timerange(market, vault, data)
+    m.setdefault("opened", []).append({
+        "hypothesis": hypothesis, "vault": vault, "keys": sorted(set(keys)), "date": (today or date.today()).isoformat(),
+        "timerange": tr, "regime_measured": reg is not None, "regime_other": bool(reg and reg["other"]),
+        "economic": flags["economic"], "few_trades": flags["few_trades"], "limits": flags["limits"],
+        "studies_vault": flags["studies_vault"].get(market, []),
+        "header_git": _git_file_hash(header_path(hypothesis, root)),
+        # jednorazový token behu trezoru viazaný na konfiguráciu (41_C3 C3-19): spotrebuje ho prijatie behu
+        # (`check_run_request(consume=True)`), ktoré zapíše `vault_run` — druhý beh na trezore sa odmietne
+        "run_token": uuid.uuid4().hex, "config_id": config_id, "run_token_used": None})
     save_vaults(data, root)
-    k = k_of(market, vault, data) or 1
+    k = k_of(market, vault, data)
+    assert k is not None
     per = periods(market, data)[vault]
-    return {"k": k, "t_req": t_req(k), "period": [per[0].isoformat(), per[1].isoformat()] if per else None,
-            "regime_measured": regime}
+    return {"k": k, "t_req": t_req(k, economic=flags["economic"], few_trades=flags["few_trades"]),
+            "period": [per[0].isoformat(), per[1].isoformat()] if per else None, "timerange": tr,
+            "regime_measured": reg is not None and reg["other"], "run_token": m["opened"][-1]["run_token"]}
+
+
+def open_year_a(hypothesis: str, config_id: str, root: Path | None = None, *, committed=_committed,
+                today: date | None = None) -> dict[str, Any]:
+    """Kontrola roka A raz na hypotézu (8a): jednorazový token behu viazaný na konfiguráciu, vo `vaults.json`
+    `year_a[<hypotéza>]`. Druhé otvorenie sa odmietne (41_C3 C3-19)."""
+    require_header(hypothesis, root, committed=committed)
+    data = load_vaults(root)
+    ya = data.setdefault("year_a", {})
+    if hypothesis in ya:
+        raise RegisterError(f"hypotéza {hypothesis}: rok A už bol otvorený {ya[hypothesis].get('date')} — rok A je raz")
+    ya[hypothesis] = {"date": (today or date.today()).isoformat(), "timerange": year_a_timerange(),
+                      "config_id": config_id, "run_token": uuid.uuid4().hex, "run_token_used": None}
+    save_vaults(data, root)
+    return dict(ya[hypothesis])
+
+
+def _git_file_hash(path: Path) -> str | None:
+    try:
+        rel = str(path.resolve().relative_to(REPO.resolve())).replace("\\", "/")
+        out = subprocess.run(["git", "log", "-1", "--format=%H", "--", rel], cwd=REPO, capture_output=True, text=True)
+    except (ValueError, OSError):
+        return None
+    return out.stdout.strip() or None
 
 
 def header_problems_section(path: Path, name: str) -> bool:
@@ -711,6 +1183,156 @@ def lock_wf(hypothesis: str, root: Path | None = None, *, today: date | None = N
         raise RegisterError(f"hypotéza {hypothesis}: walk-forward už bežal {wf[hypothesis].get('date')} — druhý = nová hypotéza")
     wf[hypothesis] = {"date": (today or date.today()).isoformat()}
     save_vaults(data, root)
+
+
+def year_a_timerange() -> str:
+    return f"{_ymd(_d(YEAR_A[0]))}-{_ymd(_d(YEAR_A[1]) + timedelta(days=1))}"
+
+
+def _pf_of(trades: Iterable[dict[str, Any]]) -> tuple[float, int]:
+    rows = list(trades)
+    gp = sum(float(t.get("profit_abs") or 0) for t in rows if float(t.get("profit_abs") or 0) > 0)
+    gl = -sum(float(t.get("profit_abs") or 0) for t in rows if float(t.get("profit_abs") or 0) < 0)
+    return (gp / gl if gl > 0 else (math.inf if gp > 0 else 0.0)), len(rows)
+
+
+def record_year_a(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[str, Any]],
+                  root: Path | None = None) -> dict[str, Any]:
+    """Rok A (8a, len negatívna kontrola) z behu histórie — PF sa počíta z obchodov, nezadáva sa číslom (34_A A11).
+    Beh musí byť presne na roku A a raz; druhý výsledok sa neprepíše."""
+    s = rec.get("settings") or {}
+    if s.get("timerange") != year_a_timerange():
+        raise RegisterError(f"beh {rec.get('id')} nie je na roku A {year_a_timerange()} ({s.get('timerange')})")
+    # len beh, ktorý prijatie zapísalo ako `year_a_run` (token otvorenia roka A, 41_C3 C3-19)
+    cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
+    if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "year_a_run", root)):
+        raise RegisterError(f"beh {rec.get('id')} nie je beh otvorenia roka A hypotézy {hypothesis} (year_a_run) — "
+                            "rok A len `cli run --hypothesis … --year-a`")
+    pf, n = _pf_of(trades)
+    return append_event(hypothesis, "year_a", {"run": rec.get("id"), "pf": None if not math.isfinite(pf) else round(pf, 4),
+                                               "pf_inf": not math.isfinite(pf), "trades": n, "key": s.get("strategy"),
+                                               "pair": s.get("pair"), "fill": s.get("fill"),
+                                               "config_id": config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"),
+                                                                      rec.get("params"))}, root)
+
+
+def year_a_of(key: str | None, pair: str | None, tf: str | None, params: dict[str, Any] | None,
+              root: Path | None = None) -> dict[str, Any] | None:
+    """Zapísaný rok A (8a) konfigurácie z ktorejkoľvek hypotézy registra (posledný), alebo None. Stránka výsledkov
+    rok A len **zobrazí** odtiaľto — nový beh na roku A mimo `cli run --year-a` nepúšťa (41_C3 C3-10)."""
+    cid = config_of(key, pair, tf, params)
+    found = None
+    for h in _hypotheses(root):
+        for e in events(h, "year_a", root):
+            if e.get("config_id") == cid:
+                found = {**e, "hypothesis": h}
+    return found
+
+
+#: Body v mene parametra = prah v bodoch / tickoch (8c: bodové prahy na inom trhu nesedia -> ⏳)
+_POINT_PARAM = re.compile(r"(points|pts|ticks|pips)", re.I)
+
+
+def point_thresholds(params: dict[str, Any]) -> list[str]:
+    """Parametre s prahom v bodoch/tickoch, ktoré sú zapnuté (nenulové)."""
+    out = []
+    for k, v in (params or {}).items():
+        if _POINT_PARAM.search(k) and not isinstance(v, bool) and isinstance(v, (int, float)) and v != 0:
+            out.append(k)
+    return sorted(out)
+
+
+def record_other_market(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[str, Any]], *, home: str,
+                        root: Path | None = None) -> dict[str, Any]:
+    """8c: beh bez zmeny parametrov na **L** iného trhu (34_A A12). Overí, že obdobie leží v L toho trhu, určí, či je
+    trh príbuzný (`tester.vault.RELATED`) alebo iného typu, a či má stratégia bodové prahy (-> najviac ⏳)."""
+    from .vault import RELATED
+
+    s = rec.get("settings") or {}
+    market = market_of(s.get("pair"))
+    if market is None and str(s.get("pair") or "").upper().startswith("ETH"):
+        market = "ETH"
+    if market == home and not str(s.get("pair") or "").upper().startswith("ETH"):
+        raise RegisterError(f"8c je iný trh — beh {rec.get('id')} je na {market}")
+    tr = s.get("timerange") or ""
+    if market in MARKETS and not str(s.get("pair") or "").upper().startswith("ETH"):
+        check_search(tr, market, "8c (iný trh)")
+    elif str(s.get("pair") or "").upper().startswith("ETH"):
+        check_search(tr, "BTC", "8c (ETH na L BTC)")
+        market = "ETH"
+    related = market in RELATED.get(home, ())
+    pf, n = _pf_of(trades)
+    pts = point_thresholds(rec.get("params") or {})
+    return append_event(hypothesis, "other_market", {
+        "run": rec.get("id"), "market": market, "pair": s.get("pair"), "timerange": tr, "related": related,
+        "pf": None if not math.isfinite(pf) else round(pf, 4), "trades": n, "points": pts, "home": home,
+        "params_id": params_of(s.get("strategy"), s.get("timeframe"), rec.get("params"))}, root)
+
+
+def sign(hypothesis: str, *, by: str, status_row: dict[str, Any], root: Path | None = None) -> dict[str, Any]:
+    """Podpis používateľa (✅) — záznam s dátumom, stavom a konfiguráciou, ku ktorej sa viaže. Bez neho ✅ nie je;
+    nový výsledok po podpísanom stave podpis zruší (`context`)."""
+    if not by.strip():
+        raise RegisterError("podpis potrebuje meno (--by)")
+    return append_event(hypothesis, "signed", {"by": by.strip(), "date": date.today().isoformat(),
+                                               "status_time": status_row.get("time"),
+                                               "config_id": status_row.get("config_id")}, root)
+
+
+#: udalosti, po ktorých podpis ✅ prestane platiť (nový výsledok = treba nový podpis, 41_C3 C3-5)
+_RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result")
+
+
+def context(hypothesis: str, root: Path | None = None, *, config: str | None = None) -> dict[str, Any]:
+    """Všetko, z čoho sa počíta stav (32_A A8): N, N_eff, PBO a mesačné rady z pokusov, legacy/štúdia zo zdrojov
+    a hlavičky, výsledky trezoru, roka A, 8c, odolnosti a podpis z udalostí, podmienky z hlavičky. Nič z prepínačov.
+
+    Stav patrí **jednej konfigurácii** (41_C3 C3-5): `config` = odtlačok (`config_of`), bez neho konfigurácia
+    poslednej udalosti `robust`. Odolnosť a plató sa zlučujú len z udalostí tejto konfigurácie; trezor a rok A len
+    z behov s tou istou konfiguráciou; 8c s tými istými parametrami (`params_id`); WF s tým istým kľúčom stratégie.
+    Podpis platí, len keď po stave, ktorý podpísal, nepribudol žiadny nový výsledok."""
+    from .overfit import pbo_of_register
+
+    rows = attempts(hypothesis, root)
+    ev = _lines(hypothesis, root)
+    robust_ev = [r for r in ev if r.get("event") == "robust"]
+    if config is None:
+        full = [r for r in robust_ev if not r.get("partial")]
+        config = (full or robust_ev or [{}])[-1].get("config_id")
+    robust: dict[str, Any] = {}
+    for r in robust_ev:                   # odolnosť a plató môžu prísť zvlášť: neskorší zápis prepíše kľúč
+        if r.get("config_id") == config:
+            robust.update({k: v for k, v in r.items() if k not in ("event", "partial", "time")})
+    pid = robust.get("params_id")
+    key = robust.get("key")
+
+    def mine(kind: str) -> list[dict[str, Any]]:
+        return [r for r in ev if r.get("event") == kind and r.get("config_id") == config]
+
+    vault_runs = {r.get("run"): r for r in mine("vault_run")}
+    vaults = [r for r in ev if r.get("event") == "vault_result" and (r.get("config_id") == config
+                                                                     or (r.get("run") in vault_runs))]
+    year_a = mine("year_a")
+    others = [r for r in ev if r.get("event") == "other_market" and pid is not None and r.get("params_id") == pid]
+    wfs = [r for r in ev if r.get("event") == "wf_result" and (key is None or r.get("strategy") in (None, key))]
+    signed = [r for r in ev if r.get("event") == "signed"]
+    sig = signed[-1] if signed else None
+    if sig is not None:
+        idx = [i for i, r in enumerate(ev) if r.get("event") == "status" and r.get("time") == sig.get("status_time")]
+        po = idx and any(r.get("event") in _RESULT_EVENTS for r in ev[idx[-1] + 1:])
+        if not idx or po or ev[idx[-1]].get("config_id") != config:
+            sig = None                    # nový výsledok po podpísanom stave alebo iná konfigurácia -> nový podpis
+    statuses = [r for r in ev if r.get("event") == "status"]
+    header = header_flags(hypothesis, root)
+    pb = pbo_of_register(rows)
+    return {"hypothesis": hypothesis, "config_id": config, "params_id": pid,
+            "N": n_trials(rows), "N_eff": n_eff(rows), "pbo": None if pb is None else pb["pbo"],
+            "pbo_detail": pb, "legacy": any(r.get("source") == "legacy" for r in rows),
+            "from_study": any(r.get("source") == "study" for r in rows) or bool(header.get("studies_vault")),
+            "vault": vaults, "year_a": year_a[-1] if year_a else None,
+            "other_market": others, "robust": robust or None,
+            "wf": wfs[-1] if wfs else None, "signed": sig, "status": statuses[-1] if statuses else None,
+            "header": header}
 
 
 # -- počiatočné k ------------------------------------------------------------ #
@@ -842,6 +1464,72 @@ def history_n(keys: Iterable[str], runs_dir: Path | None = None, archive_dir: Pa
     return {k: len(v) for k, v in seen.items()}
 
 
+def legacy_counts(state_dir: Path) -> dict[str, dict[str, int]]:
+    """Odhad behov automatu Mac mini mimo histórie (U6.6, 32_A A14) zo stavových súborov `.nightsearch`
+    (`gl_state.json`: `combos` alebo počet `seen`; `hyper_state.json`: `trials`; `wr_state.json`: `trials`;
+    `rr_state.json`: `done` všetkých úloh, ktoré patria `glrr.KEY` = ibsentry). Vráti {kľúč: {zdroj: počet}}.
+    Pozor: `gl_state.json` má ~1 GB — jednorazový príkaz, nie súčasť bežnej cesty."""
+    out: dict[str, dict[str, int]] = {}
+
+    def add(key: str, src: str, n: int) -> None:
+        if key and n:
+            out.setdefault(key, {})[src] = out.setdefault(key, {}).get(src, 0) + int(n)
+
+    def load(name: str) -> Any:
+        p = state_dir / name
+        return json.loads(p.read_text(encoding="utf-8")) if p.exists() else None
+
+    gl = load("gl_state.json") or {}
+    for k, v in gl.items():
+        if isinstance(v, dict):
+            add(k, "gl_state", int(v.get("combos") or len(v.get("seen") or [])))
+    hy = load("hyper_state.json") or {}
+    for k, n in (hy.get("trials") or {}).items():
+        add(k, "hyper_state", int(n or 0))
+    wr = load("wr_state.json") or {}
+    for k, v in wr.items():
+        if isinstance(v, dict):
+            add(k, "glwr", int(v.get("trials") or len(v.get("seen") or [])))
+    rr = load("rr_state.json") or {}
+    add("ibsentry", "glrr", sum(int(v.get("done") or 0) for v in rr.values() if isinstance(v, dict)))
+    return out
+
+
+def legacy_all(state_dir: Path, *, keys: Iterable[str] | None = None, write: bool = False,
+               root: Path | None = None, history: bool = True) -> list[dict[str, Any]]:
+    """Legacy N pre všetky rodiny webapp (U6.6): `history_n` (história behov) + `legacy_counts` (automat).
+    Rodina = predloha a všetky jej kópie (base_key); hypotéza registra `legacy-<predloha>`. S `write` sa zapíše
+    riadok `source: legacy` (len raz na hypotézu — druhý zápis sa preskočí)."""
+    from tradebot.strategies import STRATEGIES, canonical_key
+
+    fam: dict[str, set[str]] = {}
+    for k, spec in STRATEGIES.items():
+        if k.startswith("demo"):
+            continue
+        base = getattr(spec, "base_key", None) or k
+        fam.setdefault(canonical_key(base) or base, set()).add(k)
+    if keys is not None:
+        chcene = set(keys)
+        fam = {b: m for b, m in fam.items() if b in chcene or m & chcene}
+    auto = legacy_counts(Path(state_dir))
+    rows = []
+    for base, members in sorted(fam.items()):
+        hist = history_n(sorted(members)) if history else {}
+        mimo = {src: n for k in sorted(members) for src, n in (auto.get(k) or {}).items()}
+        per_key = {k: auto[k] for k in sorted(members) if k in auto}
+        n = sum(hist.values()) + sum(sum(v.values()) for v in per_key.values())
+        row = {"hypothesis": f"legacy-{base}", "keys": sorted(members), "n": n, "history": hist,
+               "outside_history": per_key, "sources": sorted(mimo)}
+        if write:
+            h = row["hypothesis"]
+            if not any(r.get("source") == "legacy" for r in attempts(h, root)):
+                append(h, {"source": "legacy", "key": ",".join(row["keys"]), "n": n, "history": hist,
+                           "outside_history": per_key, "note": "legacy-all (U6.6): história + gl/hyper/wr/rr state"}, root)
+                row["written"] = True
+        rows.append(row)
+    return rows
+
+
 # -- CLI --------------------------------------------------------------------- #
 
 def _print_status(st: dict[str, Any]) -> None:
@@ -880,6 +1568,22 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--keys", required=True, help="kľúče rodiny oddelené čiarkou (všetky kópie)")
     p.add_argument("--n", type=int, default=0, help="behy mimo histórie (gl_state, hyper_state, glwr, glrr, štúdie)")
     p.add_argument("--note", default="")
+    p = sub.add_parser("regime", help="zmeria iný režim trezoru B proti L (riadok do hlavičky „## Iný režim“)")
+    p.add_argument("market")
+    p = sub.add_parser("year-a", help="zapíše rok A hypotézy z behu histórie (PF z obchodov, raz)")
+    p.add_argument("hypothesis")
+    p.add_argument("run_id")
+    p = sub.add_parser("other-market", help="zapíše 8c (iný trh, len jeho L) z behu histórie")
+    p.add_argument("hypothesis")
+    p.add_argument("run_id")
+    p.add_argument("--home", required=True, help="domovský trh hypotézy (trh trezoru)")
+    p = sub.add_parser("sign", help="podpis používateľa pre ✅ (len interaktívne, meno hypotézy na potvrdenie)")
+    p.add_argument("hypothesis")
+    p.add_argument("--by", required=True)
+    p = sub.add_parser("legacy-all", help="legacy N všetkých rodín webapp (história + stav automatu; jednorazovo)")
+    p.add_argument("--state-dir", default=str(LEGACY_STATE_DIR),
+                   help="adresár s gl_state.json, hyper_state.json, wr_state.json, rr_state.json")
+    p.add_argument("--write", action="store_true", help="zapísať riadky legacy do registra (inak len výpis)")
     p = sub.add_parser("treq", help="t_req pre k")
     p.add_argument("k", type=int)
     p.add_argument("--economic", action="store_true")
@@ -943,6 +1647,44 @@ def main(argv: list[str] | None = None) -> int:
                                   "outside_history": a.n, "note": a.note}, root)
             print(f"{a.hypothesis}: legacy N {n} = história {sum(hist.values())} "
                   f"({', '.join(f'{k} {v}' for k, v in hist.items())}) + mimo histórie {a.n}")
+        elif a.cmd == "regime":
+            mk = a.market.upper()
+            if mk not in MARKETS:
+                raise RegisterError(f"trh {mk} nemá v §1 trezor")
+            r = measure_regime(mk, _daily_bars(mk))
+            print(regime_line(r))
+            print("-> vlož riadok do „## Iný režim“ hlavičky a commitni ju pred otvorením trezoru")
+        elif a.cmd in ("year-a", "other-market"):
+            from .webapp.store import RunStore
+
+            store = RunStore()
+            rec = store.get(a.run_id)
+            if rec is None:
+                raise RegisterError(f"beh {a.run_id} v histórii nie je")
+            if a.cmd == "year-a":
+                r = record_year_a(a.hypothesis, rec, store.trades(a.run_id), root)
+                print(f"{a.hypothesis}: rok A PF {r.get('pf')} ({r['trades']} obchodov) — len negatívna kontrola")
+            else:
+                r = record_other_market(a.hypothesis, rec, store.trades(a.run_id), home=a.home.upper(), root=root)
+                print(f"{a.hypothesis}: 8c {r['market']} ({'príbuzný' if r['related'] else 'iný typ'}) PF {r.get('pf')}"
+                      + (f"; bodové prahy {', '.join(r['points'])} -> najviac ⏳" if r["points"] else ""))
+        elif a.cmd == "sign":
+            from .overfit import STATUS_TEXT
+
+            st = context(a.hypothesis, root)["status"]
+            if not st or st.get("status") != "🟡" or not st.get("vault_green"):
+                raise RegisterError("podpis ✅ len nad stavom z registra, ktorý čaká na podpis (python -m tester.overfit status)")
+            if not sys.stdin.isatty():
+                raise RegisterError("podpis je len interaktívny (používateľ), nie z automatu")
+            ans = input(f"Podpisuješ ✅ ({STATUS_TEXT['✅']}) pre {a.hypothesis}? Napíš meno hypotézy: ").strip()
+            if ans != a.hypothesis:
+                raise RegisterError("nepodpísané")
+            r = sign(a.hypothesis, by=a.by, status_row=st, root=root)
+            print(f"{a.hypothesis}: podpísal {r['by']} {r['date']} — prepočítaj stav (python -m tester.overfit status)")
+        elif a.cmd == "legacy-all":
+            for r in legacy_all(Path(a.state_dir), write=a.write, root=root):
+                print(f"{r['hypothesis']}: N {r['n']} ({', '.join(r['keys'])}; zdroje {', '.join(r['sources']) or 'len história'})"
+                      + (" — zapísané" if r.get("written") else ""))
         elif a.cmd == "treq":
             print(f"{t_req(a.k, economic=a.economic, few_trades=a.few_trades, skew=a.skew):.2f}")
     except RegisterError as e:

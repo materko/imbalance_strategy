@@ -33,13 +33,15 @@
 input int    InpTimerMs        = 50;      // Ako casto citat prikazy (ms)
 input int    InpDeviationPts   = 50;      // Povoleny sklz market orderov v bodoch symbolu
 input bool   InpLog            = true;    // Logovat kazdy prikaz do Experts logu
-// InpDailyStop je predvolene vypnuty len v exekutore: graf exekutora nasadzuje hub bez inputov, keď účet stop nemá -
-// zmena predvoľby by po preinštalovaní potichu zapla stop na živom exekútore (docs/DAILY_STOP.md). EA stratégie ho má zapnutý.
-input bool   InpDailyStop      = false;   // Denny stop uctu (SMERNICA V2 U1): equity o InpDailyStopPct % pod max(balance, equity) zo zaciatku dna = zavriet vsetky pozicie a prikazy uctu, do noveho dna nic
+// InpDailyStop je predvolene zapnuty ako v EA strategie (SMERNICA V2 U1, namietka 32 A1): pri smerovani NT -> MT5
+// drzi ochranu MT5 uctu len exekutor. Hub dava inputy grafu exekutora vzdy vyslovne (aj vypnuty stop uctu).
+input bool   InpDailyStop      = true;    // Denny stop uctu (SMERNICA V2 U1): equity o InpDailyStopPct % pod max(balance, equity) zo zaciatku dna = zavriet vsetky pozicie a prikazy uctu, do noveho dna nic
 input double InpDailyStopPct   = 4.0;     // ...pokles v % od zaciatku obchodneho dna; 0 = vypnuty
 input string InpDailyStopZone  = "Europe/Prague"; // ...casove pasmo zaciatku dna (IANA; CME/Apex: America/New_York)
 input string InpDailyStopTime  = "00:00"; // ...zaciatok obchodneho dna HH:MM v tom pasme (CME: 18:00)
+input string InpAccountGroups  = "";      // Ucty, ktore sa scitavaju (zamok duplicity route, V2 U1.4): skupiny loginov ';', loginy ',' - hub ich dava zo `sum_group`
 input double InpMaxOpenRiskPct = 1.5;     // Sucasne riziko uctu: sucet rizik do SL vsetkych pozicii a noveho vstupu najviac % equity, inak reject `risk`; 0 = vypnute
+input double InpPostFillTolPct = 10.0;    // Kontrola rizika po fille: zavriet az nad InpMaxOpenRiskPct x (1 + toto/100) - rezerva na sklz a pohyb equity (39 C3); najviac 25
 
 const string ExecVersion   = "1";
 const int    NoStopGraceSec  = 2;
@@ -74,6 +76,10 @@ struct XRoute
    string masterSession;
    datetime lastM1;     // posledny spracovany 1m bar (server)
    bool   seen;         // pri obnove zoznamu: route este existuje
+   string strategy;     // kluc strategie a profil mastera (route.json) - zamok duplicity (V2 U1.4, 32 A19)
+   string profile;
+   bool   dupOn;        // zamok duplicity je nas
+   string dupOther;
   };
 
 struct XOrder
@@ -520,6 +526,9 @@ void RefreshRoutes()
       g_routes[r].magic = (long)j.Dbl("magic");
       g_routes[r].ntPointValue = j.Dbl("nt_point_value");
       g_routes[r].ntCurrency = j.Str("nt_currency");
+      if(g_routes[r].dupOn && (g_routes[r].strategy != j.Str("strategy") || g_routes[r].profile != j.Str("profile"))) DupDrop(r);
+      g_routes[r].strategy = j.Str("strategy");
+      g_routes[r].profile = j.Str("profile");
       g_routes[r].seen = true;
       g_routes[r].misses = 0;
       CheckRoute(r);
@@ -531,6 +540,7 @@ void RefreshRoutes()
       // route.json prave rozpisany / zamknuty: route ostava (aj s masterSeen, masterLost, lastM1), kym nechyba opakovane
       if(++g_routes[i].misses < RouteMissesMax) continue;
       Print("TradeBot exekutor: route ", g_routes[i].id, " zmizla (otvorene ordery sa stazia dalej)");
+      DupDrop(i);
       int n = ArraySize(g_routes);
       for(int k = i; k < n - 1; k++) g_routes[k] = g_routes[k + 1];
       ArrayResize(g_routes, n - 1);
@@ -551,10 +561,42 @@ void CheckRoute(int r)
       if(SymbolInfoInteger(sym, SYMBOL_TRADE_MODE) != SYMBOL_TRADE_MODE_FULL)
         { state = "symbol_missing"; detail = "symbol " + sym + " sa neda obchodovat oboma smermi"; }
      }
+   if(state == "ok" && !DupHold(r))
+     {
+      state = "duplicate";
+      detail = g_routes[r].strategy + " s profilom " + g_routes[r].profile + " uz bezi na ucte skupiny (" + g_routes[r].dupOther
+               + ") - ucty sa scitavaju, vstupy route sa odmietaju (SMERNICA V2 U1.4)";
+      if(g_routes[r].state != "duplicate") Guard(g_routes[r].id, "duplicate", detail, -1, -1);
+     }
    if(state != g_routes[r].state && g_routes[r].state != "")
       Print("TradeBot exekutor: route ", g_routes[r].id, " ", g_routes[r].state, " -> ", state, " ", detail);
    g_routes[r].state = state;
    g_routes[r].detail = detail;
+  }
+
+string ExecAccountId() { return IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)) + "-" + AccountInfoString(ACCOUNT_SERVER); }
+string DupGroup() { return StaticHost::AccountGroupOf(IntegerToString(AccountInfoInteger(ACCOUNT_LOGIN)), ExecAccountId(), InpAccountGroups); }
+/// Vlastnik zamku route: ucet + route - EA strategie s tym istym klucom a profilom na tom istom ucte je duplicita.
+string DupOwnerOf(int r) { return ExecAccountId() + "|exec|" + g_routes[r].id; }
+
+/// Zamok duplicity route (ten isty subor ako EA strategii, `DupLock` v jadre): true = route smie obchodovat.
+/// route.json bez strategie (stary master) zamok nema. Obnova pri kazdom citani route (2 s).
+bool DupHold(int r)
+  {
+   if(g_routes[r].strategy == "" || AccountInfoInteger(ACCOUNT_LOGIN) == 0) return true;
+   string other = StaticHost::DupClaim(DailyStopDir(), DupGroup(), g_routes[r].strategy, g_routes[r].profile, DupOwnerOf(r), NowMs());
+   if(other == "") { g_routes[r].dupOn = true; g_routes[r].dupOther = ""; return true; }
+   if(StringGetCharacter(other, 0) == '!') return true;   // zamok sa nedal overit - neblokovat pre chybu suboru
+   g_routes[r].dupOn = false;
+   g_routes[r].dupOther = other;
+   return false;
+  }
+
+void DupDrop(int r)
+  {
+   if(!g_routes[r].dupOn) return;
+   StaticHost::DupRelease(DailyStopDir(), DupGroup(), g_routes[r].strategy, g_routes[r].profile, DupOwnerOf(r));
+   g_routes[r].dupOn = false;
   }
 
 bool TradeAllowed()
@@ -877,7 +919,12 @@ void HandleEntry(int r, CJson *c)
 
    long exp = (long)c.Dbl("exp");
    if(exp > 0 && now > exp) { Emit(route, "reject", cid, id, "", 0, 0, 0, 0, 0, "", "expired: prikaz prisiel neskoro (" + IntegerToString((now - exp) / 1000) + " s po termine)"); return; }
-   if(g_dailyStopped) { Emit(route, "reject", cid, id, "", 0, 0, 0, 0, 0, "", "daily_stop: denny stop uctu - do noveho obchodneho dna ziadne vstupy"); return; }
+   if(g_dailyStopped)
+     {
+      Guard(route, "blocked", "vstup " + id + " odmietnuty - denny stop uctu", AccountInfoDouble(ACCOUNT_EQUITY), -1);
+      Emit(route, "reject", cid, id, "", 0, 0, 0, 0, 0, "", "daily_stop: denny stop uctu - do noveho obchodneho dna ziadne vstupy");
+      return;
+     }
    if(g_routes[r].state != "ok") { Emit(route, "reject", cid, id, "", 0, 0, 0, 0, 0, "", g_routes[r].state + ": " + g_routes[r].detail); return; }
    bool same = g_routes[r].price == "same";
    double refNt = c.Dbl("ref"), refExec = Mid(sym);
@@ -901,10 +948,16 @@ void HandleEntry(int r, CJson *c)
    if(InpMaxOpenRiskPct > 0)
      {
       double px = o.ot == "Market" ? SymbolInfoDouble(sym, o.dir > 0 ? SYMBOL_ASK : SYMBOL_BID) : o.entry;
-      string risk = StaticHost::OpenRiskVerdict(OpenRisk(), StaticHost::PositionRisk(px, o.sl0, o.lots, ValuePerPoint(sym)),
+      // otvorene pozicie uctu + cakajuce vstupy vsetkych instancii TradeBotu na ucte (rezervacie, 32 A2) + tento
+      double open = OpenRisk(), pend = StaticHost::RiskPending(DailyStopDir(), DailyStopAccount(), RiskKey(id), NowMs());
+      string risk = StaticHost::OpenRiskVerdict(open < 0 || pend < 0 ? -1 : open + pend, StaticHost::PositionRisk(px, o.sl0, o.lots, ValuePerPoint(sym)),
                                                 AccountInfoDouble(ACCOUNT_EQUITY), InpMaxOpenRiskPct);
       if(risk != "")
-        { Emit(route, "reject", cid, id, "", o.entry, o.ntEntry, o.q, o.lots, 0, "", "risk: " + risk + " (InpMaxOpenRiskPct, SMERNICA V2 U1.2)"); return; }
+        {
+         Guard(route, "risk", "vstup " + id + ": " + risk, -1, AccountInfoDouble(ACCOUNT_EQUITY) * InpMaxOpenRiskPct / 100.0);
+         Emit(route, "reject", cid, id, "", o.entry, o.ntEntry, o.q, o.lots, 0, "", "risk: " + risk + " (InpMaxOpenRiskPct, SMERNICA V2 U1.2)");
+         return;
+        }
      }
    g_trade.SetExpertMagicNumber((ulong)g_routes[r].magic);
    g_trade.SetTypeFillingBySymbol(sym);
@@ -972,6 +1025,8 @@ void HandleEntry(int r, CJson *c)
    o.ticket = ticket;
    o.extreme = o.entry;
    AddOrder(o);
+   if(InpMaxOpenRiskPct > 0)
+      StaticHost::RiskReserve(DailyStopDir(), DailyStopAccount(), RiskKey(id), StaticHost::PositionRisk(o.entry, o.sl0, o.lots, ValuePerPoint(sym)), NowMs());
    Emit(route, "placed", cid, id, "", o.entry, o.ntEntry, o.q, o.lots, 0, "",
         StringFormat("%s %s SL %s TP %s", o.ot, sym, DoubleToString(o.sl0, (int)SymbolInfoInteger(sym, SYMBOL_DIGITS)),
                      DoubleToString(o.tp0, (int)SymbolInfoInteger(sym, SYMBOL_DIGITS))));
@@ -1103,6 +1158,43 @@ void CancelEntry(int i, string cid, string why)
    g_xo[i].cancelWhy = why;
   }
 
+long g_dailyStopStartMs = 0;   // zaciatok obchodneho dna (UTC ms), pre ktory uz zaklad je
+
+/// Balance uctu k zaciatku obchodneho dna z historie dealov (32 A4, 39 C2 - bez vkladov / vyberov / creditu); -1 = nevie.
+double DayStartBalance(long nowMs, long startMs)
+  {
+   if(startMs <= 0) return -1;
+   datetime fromSrv = TimeCurrent() - (datetime)((nowMs - startMs) / 1000);
+   if(!HistorySelect(fromSrv, TimeCurrent() + 3600)) return -1;
+   double sum = 0;
+   for(int k = 0; k < HistoryDealsTotal(); k++)
+     {
+      ulong d = HistoryDealGetTicket(k);
+      if(d == 0 || (datetime)HistoryDealGetInteger(d, DEAL_TIME) < fromSrv) continue;
+      // vysledok dna (39 C2): obchodne dealy aj samostatne komisie, poplatky, swap / urok, dane (DEAL_TYPE_COMMISSION*,
+      // CHARGE, INTEREST ...); vklad / vyber / credit / bonus nie su zisk ani strata dna - balance ich uz obsahuje,
+      // takze zaklad = zostatok k zaciatku dna + dnesne vklady - vybery (vyber nespusti stop, vklad ho neuvolni)
+      ENUM_DEAL_TYPE dt = (ENUM_DEAL_TYPE)HistoryDealGetInteger(d, DEAL_TYPE);
+      if(dt == DEAL_TYPE_BALANCE || dt == DEAL_TYPE_CREDIT || dt == DEAL_TYPE_BONUS) continue;
+      sum += HistoryDealGetDouble(d, DEAL_PROFIT) + HistoryDealGetDouble(d, DEAL_COMMISSION)
+             + HistoryDealGetDouble(d, DEAL_SWAP) + HistoryDealGetDouble(d, DEAL_FEE);
+     }
+   return AccountInfoDouble(ACCOUNT_BALANCE) - sum;
+  }
+
+/// Udalost ochrany uctu (SMERNICA V2 U1.6, 32 A19): do Experts logu a mastrovi route ako `guard` - NinjaTrader ju
+/// zapise do telemetrie ako `account_guard` (`what`, text, `v` hodnota, `lim` hranica; &lt; 0 = bez cisla). Route ""
+/// = vsetky route (stav uctu).
+void Guard(string route, string what, string text, double value, double limit)
+  {
+   Print("TradeBot exekutor account_guard ", what, (route != "" ? " [" + route + "]" : ""), ": ", text);
+   for(int r = 0; r < ArraySize(g_routes); r++)
+     {
+      if(route != "" && g_routes[r].id != route) continue;
+      Emit(g_routes[r].id, "guard", "", "", what, value > 0 ? value : 0, limit > 0 ? limit : 0, 0, 0, 0, "", text);
+     }
+  }
+
 /// Stav denneho stopu je za ucet spolocny s EA strategii na tom istom ucte (docs/DAILY_STOP.md):
 /// ten isty kluc uctu a ten isty subor v Common\Files\TradeBot\state.
 string DailyStopDir() { return TerminalInfoString(TERMINAL_COMMONDATA_PATH) + "\\Files\\TradeBot\\state"; }
@@ -1153,8 +1245,23 @@ void DailyStopCheck()
    if(!TerminalInfoInteger(TERMINAL_CONNECTED) || AccountInfoInteger(ACCOUNT_LOGIN) == 0) return;   // equity bez spojenia nesedi
    long nowMs = (long)TimeGMT() * 1000;
    double equity = AccountInfoDouble(ACCOUNT_EQUITY), balance = AccountInfoDouble(ACCOUNT_BALANCE);
-   int res = StaticHost::DailyStopCheckBal(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs, equity, balance);
+   // balance k zaciatku dna z historie dealov, kym dnesny zaklad nie je (32 A4)
+   long startMs = StaticHost::DailyStopDayStartMs(InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs);
+   bool fresh = startMs != g_dailyStopStartMs;
+   double dayStart = fresh ? DayStartBalance(nowMs, startMs) : -1;
+   int res = StaticHost::DailyStopCheckDay(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs, equity, balance, dayStart);
    if(res < 0) { Print("TradeBot exekutor: DailyStopCheck - ", StaticHost::LastError()); return; }
+   if(fresh)
+     {
+      string src = StaticHost::DailyStopBaseSource(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime);
+      if(src != "")
+        {
+         g_dailyStopStartMs = startMs;
+         string baseText = StaticHost::DailyStopText(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime);
+         if(src == "late") Guard("", "base_late", baseText, equity, -1);
+         else Print("TradeBot exekutor: ", baseText);
+        }
+     }
    bool was = g_dailyStopped;
    g_dailyStopped = res == 1;
    if(!g_dailyStopped) return;
@@ -1164,7 +1271,7 @@ void DailyStopCheck()
       g_dailyStopDay = day;
       string text = StaticHost::DailyStopText(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime);
       Print("TradeBot exekutor: ", text, " - zatvaram a rusim vsetko na ucte");
-      for(int r = 0; r < ArraySize(g_routes); r++) Note(g_routes[r].id, "warn", "account_guard daily_stop: " + text + " - exekutor zatvara a rusi vsetko na ucte");
+      Guard("", "daily_stop", text + " - exekutor zatvara a rusi vsetko na ucte", equity, -1);
      }
    for(int i = ArraySize(g_xo) - 1; i >= 0; i--)
      {
@@ -1216,6 +1323,69 @@ double OpenRisk()
       sum += r;
      }
    return sum;
+  }
+
+string RiskKey(string id) { return g_id + "|" + id; }
+
+string g_riskKeys[];   // rezervacie rizika cakajucich vstupov exekutora
+
+/// Raz za sekundu: rezervacie = nevyplnene vstupy u brokera; ostatne prec (32 A2).
+void RiskSync()
+  {
+   if(InpMaxOpenRiskPct <= 0) return;
+   string keep[];
+   for(int i = 0; i < ArraySize(g_xo); i++)
+     {
+      if(g_xo[i].filled || g_xo[i].ticket == 0) continue;
+      int r = FindRoute(g_xo[i].route);
+      string sym = r >= 0 ? g_routes[r].symbol : "";
+      if(sym == "") continue;
+      string key = RiskKey(g_xo[i].id);
+      StaticHost::RiskReserve(DailyStopDir(), DailyStopAccount(), key, StaticHost::PositionRisk(g_xo[i].entry, g_xo[i].sl0, g_xo[i].lots, ValuePerPoint(sym)), NowMs());
+      int n = ArraySize(keep); ArrayResize(keep, n + 1); keep[n] = key;
+     }
+   for(int k = 0; k < ArraySize(g_riskKeys); k++)
+     {
+      bool still = false;
+      for(int j = 0; j < ArraySize(keep); j++) if(keep[j] == g_riskKeys[k]) { still = true; break; }
+      if(!still) StaticHost::RiskRelease(DailyStopDir(), DailyStopAccount(), g_riskKeys[k]);
+     }
+   ArrayResize(g_riskKeys, ArraySize(keep));
+   for(int j = 0; j < ArraySize(keep); j++) g_riskKeys[j] = keep[j];
+  }
+
+/// Po fille (32 A2): rezervacia prec, znova kontrola rizika uctu (ostatne pozicie so SL + tato); nad limit = zavriet
+/// (exekutor nezmensuje - master by dostal ciastocny vystup bez planu), `guard risk` mastrovi.
+void PostFillRisk(int i)
+  {
+   StaticHost::RiskRelease(DailyStopDir(), DailyStopAccount(), RiskKey(g_xo[i].id));
+   if(InpMaxOpenRiskPct <= 0 || g_xo[i].openLots <= 0 || !g_reconciled) return;   // prevzate po restarte nie
+   int r = FindRoute(g_xo[i].route);
+   if(r < 0) return;
+   string sym = g_routes[r].symbol;
+   double stop = g_xo[i].lastStop > 0 ? g_xo[i].lastStop : g_xo[i].sl0;
+   double mine = StaticHost::PositionRisk(g_xo[i].fill, stop, g_xo[i].openLots, ValuePerPoint(sym));
+   if(mine <= 0) return;
+   double others = 0;
+   for(int p = 0; p < PositionsTotal(); p++)
+     {
+      ulong t = PositionGetTicket(p);
+      if(t == 0) continue;
+      // vlastna pozicia podla ticketu aj identifikatora pozicie (DEAL_POSITION_ID); v nettingu cela pozicia symbolu (39 C4)
+      if(t == g_xo[i].ticket || (ulong)PositionGetInteger(POSITION_IDENTIFIER) == g_xo[i].ticket) continue;
+      if(!g_hedging && PositionGetString(POSITION_SYMBOL) == sym) continue;
+      double rr = StaticHost::PositionRisk(PositionGetDouble(POSITION_PRICE_OPEN), SelectedPositionStop(), PositionGetDouble(POSITION_VOLUME), ValuePerPoint(PositionGetString(POSITION_SYMBOL)));
+      if(rr > 0) others += rr;
+     }
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY), limit = equity * InpMaxOpenRiskPct / 100.0;
+   if(equity <= 0) return;
+   double keep = StaticHost::RiskAllowedVolume(others, mine / g_xo[i].openLots, g_xo[i].openLots, equity, InpMaxOpenRiskPct, InpPostFillTolPct,
+                                               SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP), SymbolInfoDouble(sym, SYMBOL_VOLUME_MIN));
+   if(keep >= g_xo[i].openLots - 1e-9) return;
+   Guard(g_xo[i].route, "risk", StringFormat("po fille %s: riziko uctu %.2f (ostatne %.2f + tento %.2f) > %.2f %% equity = %.2f (+%.0f %% tolerancia) - zatvaram",
+                                             g_xo[i].id, others + mine, others, mine, InpMaxOpenRiskPct, limit, InpPostFillTolPct), others + mine, limit);
+   g_xo[i].closeWhy = "risk";
+   ClosePosition(i);
   }
 
 void ClosePosition(int i)
@@ -1298,6 +1468,8 @@ void OnEntryFill(int i, double vol, double px, long ms, ulong position, string t
    Emit(g_xo[i].route, "fill", g_xo[i].cid, g_xo[i].id, "in", px, NtPrice(g_xo[i], px, g_xo[i].entry, g_xo[i].ntEntry),
         QtyNt(g_xo[i], vol), vol, ms, "", text);
    DropRemainder(i);
+   PostFillRisk(i);
+   if(g_xo[i].closing) return;
    // SL/TP od skutocneho fillu (sklz na CFD nezmeni riziko v bodoch)
    if(r < 0 || g_routes[r].price == "same") return;
    double sl = g_xo[i].ntSl <= 0 ? 0 : StaticHost::BridgeReanchor(px, g_xo[i].ntEntry, g_xo[i].ntSl, g_routes[r].scale, Tick(sym));
@@ -1423,8 +1595,8 @@ void GuardStop(int i, datetime now)
    if(g_xo[i].noStopFirst == 0) g_xo[i].noStopFirst = now;
    if(StaticHost::StopOverdue((long)g_xo[i].noStopFirst * 1000, (long)now * 1000, false) == 1 && !g_xo[i].closing)
      {
-      Note(g_xo[i].route, "error", "account_guard no_sl: pozicia " + g_xo[i].id + " je bez SL u brokera " + IntegerToString((int)(now - g_xo[i].noStopFirst))
-           + " s - zatvaram trhom (SMERNICA V2 U1.3)");
+      Guard(g_xo[i].route, "no_sl", "pozicia " + g_xo[i].id + " je bez SL u brokera " + IntegerToString((int)(now - g_xo[i].noStopFirst))
+           + " s - zatvaram trhom (SMERNICA V2 U1.3)", -1, -1);
       g_xo[i].closeWhy = "no_stop";
       ClosePosition(i);
       return;
@@ -1492,8 +1664,8 @@ int OnInit()
    g_root = TerminalInfoString(TERMINAL_COMMONDATA_PATH) + "\\Files\\TradeBot";
    g_x = StaticHost::BridgeExecOpen(g_root, g_id);
    if(g_x < 0) { Print("TradeBot exekutor: ", StaticHost::LastError()); return INIT_FAILED; }
-   // DailyStopCheckBal a kontrola rizika (AccountGuard) su vo fasade od verzie 7
-   if(StaticHost::Version() < 7) { Print("TradeBot exekutor: potrebuje TradeBot.dll verzie 7 (denny stop, riziko uctu) - preinstaluj: python -m tradebot.adapters.mt5 install"); return INIT_FAILED; }
+   // DailyStopCheckDay, rezervacie rizika a zamok duplicity v jadre su vo fasade od verzie 8
+   if(StaticHost::Version() < 8) { Print("TradeBot exekutor: potrebuje TradeBot.dll verzie 8 (denny stop z historie, riziko cakajucich vstupov, zamok duplicity) - preinstaluj: python -m tradebot.adapters.mt5 install"); return INIT_FAILED; }
    if(!DailyStopOn()) Print("TradeBot exekutor: POZOR, denny stop uctu je vypnuty - routovane vstupy nemaju poistku -4 % v exekutore (SMERNICA V2 U1)");
    if(DailyStopOn())
      {
@@ -1502,6 +1674,9 @@ int OnInit()
         { Print("TradeBot exekutor: zly denny stop - ", StaticHost::LastError()); return INIT_PARAMETERS_INCORRECT; }
       Print("TradeBot exekutor: denny stop uctu ", StaticHost::DailyStopText(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime));
      }
+   if(StaticHost::RiskTolerance(InpPostFillTolPct) != InpPostFillTolPct)
+      Print(StringFormat("TradeBot exekutor: POZOR, InpPostFillTolPct %.1f je mimo 0-25 %% - jadro pouzije %.1f (39 C11)",
+                         InpPostFillTolPct, StaticHost::RiskTolerance(InpPostFillTolPct)));
    g_statePath = "TradeBot\\exec\\" + g_id + ".orders.json";
    if(!g_hedging) Print("TradeBot exekutor: ucet je NETTING - route budu odmietnute (podporovany je len hedging)");
    LoadState();
@@ -1542,6 +1717,7 @@ void OnTimer()
    if(now - g_lastMaintain >= MaintainSec) { Maintain(); g_lastMaintain = now; }
    WatchMasters();
    DailyStopCheck();
+   RiskSync();
    Guards();
    TrailOnMinute();
    WriteHeartbeat();
@@ -1555,6 +1731,8 @@ void OnDeinit(const int reason)
    EventKillTimer();
    // nic sa nerusi ani nezatvara: ordery a pozicie maju SL/TP u brokera a po starte sa prevezmu (Reconcile)
    SaveState();
+   for(int r = 0; r < ArraySize(g_routes); r++) DupDrop(r);
+   // rezervacie rizika ostavaju: cakajuce vstupy u brokera ostavaju tiez (po starte ich RiskSync obnovi)
    if(g_x > 0) StaticHost::BridgeExecClose(g_x);
    g_x = -1;
   }

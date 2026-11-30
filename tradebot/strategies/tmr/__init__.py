@@ -16,6 +16,7 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="tmr",
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="T-MEAN REVERSION 1.0",
     config_cls=TmrConfig,
     profile_dir=CONFIG_DIR,

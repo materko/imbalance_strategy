@@ -17,6 +17,7 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="svp",
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="Volume Profile POC 1.0",
     config_cls=SvpConfig,
     profile_dir=CONFIG_DIR,

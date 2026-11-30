@@ -6,9 +6,16 @@
     "cfd: graf je bid, ask = bid + S. spread = S hlavnej seansy 9:30-16:00 NY v cene; off_mult mimo seansy; open_* pri",
     "otvoreni 9:30-9:40 NY; news_* +-5 min okolo udalosti calendar_us.json. pass_sell = prechod predajnej strany,",
     "slip_sl = sklz SL a stop vstupu, slip_mkt = sklz marketu, commission = provizia v cene na stranu, swap = peniaze",
-    "na lot a noc (0 = nezname, beh vypise varovanie). Hodnoty z U3 (meranie spreadu) nahradia odhady - zmenu",
-    "tabulky schvaluje pouzivatel."
+    "na lot a noc (0 = nezname, beh vypise varovanie), swap_triple_weekday = den trojiteho swapu 0 = po ... 4 = pi",
+    "(chyba = 2 streda, FX; indexy a kovy maju u brokera casto piatok - doplnit z SYMBOL_SWAP_ROLLOVER3DAYS pred",
+    "prvym nenulovym swapom). Hodnoty z U3 (meranie spreadu) nahradia odhady - zmenu",
+    "tabulky schvaluje pouzivatel.",
+    "excluded: nastroje, pre ktore v2 nema parametre (vyslovne, 33_A A13) - beh v2 na nich skonci chybou, predvoleny",
+    "beh spadne na v1 s varovanim."
   ],
+  "excluded": {
+    "btc_dukascopy": "BTCUSD CFD: ZADANIE U4b chce spread 'zo zmluvy x 1,5', zmluva brokera (spread, provizia) v repozitari nie je a nas Dukascopy export je len bid; doplnit po U3 (meranie spreadu z historie brokera), dovtedy bez v2"
+  },
   "futures": {
     "mnq_databento": {"tick": 0.25, "cost_ticks": 1.75, "slip_ticks": 2, "pass_ticks": 1},
     "mnq": {"tick": 0.25, "cost_ticks": 1.75, "slip_ticks": 2, "pass_ticks": 1},

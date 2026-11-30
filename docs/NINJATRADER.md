@@ -349,8 +349,13 @@ alebo ruka):
                "instrument":"MNQ 12-26","tf":3,"strategy":"ibsnet","profile":"multicharts_mnq_3m"}]}
 ```
 
-Nepovinné `"daily_stop": {"pct": 4, "zone": "America/New_York", "time": "18:00"}` zapne denný stop účtu
-([DAILY_STOP.md](DAILY_STOP.md)); chart stratégia ho má v skupine vlastností **Denný stop**.
+`"daily_stop": {"pct": 4, "zone": "America/New_York", "time": "18:00"}` nastaví denný stop účtu
+([DAILY_STOP.md](DAILY_STOP.md)); **chýbajúci záznam = predvolený −4 % od 00:00 Europe/Prague**, vypína ho len
+`"daily_stop": {"on": false}` (hub ho píše vždy výslovne). `"account_groups"` = loginy účtov, ktoré sa sčítavajú
+(zámok duplicity). Chart stratégia ho má v skupine vlastností **Denný stop**. Kontrola rizika ráta aj čakajúce vstupy
+všetkých inštancií účtu (rezervácie v jadre) a po fille sa robí znova — nad limit inštancia pozíciu zavrie.
+NinjaTrader nedáva históriu dealov k začiatku dňa: inštancia spustená až po resete berie základ z prvého pozorovania
+a hlási `account_guard base_late`. Pri route zapíše udalosti `guard` z MT5 exekútora ako `account_guard`.
 
 Profil je `TradeBot\profiles\<stratégia>\<profil>.json`, inak `TradeBot\profiles\<profil>.json` (tam ich
 dáva `install`), inak celá cesta; chýbajúci profil = záznam sa preskočí a zaloguje. Supervízor (vlastné
@@ -602,6 +607,20 @@ fill modelom (78 obchodov, +6 974 $, PF 1,87 proti 71, +6 150 $, PF 1,861 v emul
 [merania/PARITA_ibsninja_2026-09-20.md](merania/PARITA_ibsninja_2026-09-20.md). Neoverené ostáva: živý
 graf (realtime prechod, kreslenie) a shorty v NinjaTraderi (profil MNQ je long-only; trailing v ňom zapnutý je).
 Ovládanie okna NinjaTradera je pre AI asistenta len na čítanie — import a Run musí naklikať človek.
+
+## Rolovanie futures: história vynecháva, naživo nie (SMERNICA V2 U5, `34_A` A9)
+
+Backtest (Python emulátor aj natívny C# emulátor) stratégii, ktorá číta predošlú seansu (`StrategySpec.prior_session`,
+filter špičky, denný HTF), **neplní vstupy v seanse dňa rolovania a v 1 seanse po ňom** (`skip_roll` auto,
+`tradebot/core/rolls.py`; vstup v okne broker zamietne a po okne sa nevyplní). **NinjaTrader ani MT5 to dnes nerobia** —
+naživo sa v tieto dni obchoduje. Živé obchody a história sa preto v okolí rolovania líšia (pravidlo „TV naživo = história“).
+
+Návrh (čaká na súhlas používateľa, správanie naživo sa bez neho nemení):
+1. pole `skipRoll` (bool, default zhodný s Pine = false) do `PORT_ONLY_FIELDS` stratégií s `prior_session`, v Python aj
+   C# engine — engine v okne nepošle vstup (nie emulátor), takže história aj live majú to isté;
+2. dátumy rolovaní pre živé adaptéry z `rolls.json` (NT: kalendár rolovania kontraktu, MT5 CFD sa neroluje — tam
+   `skipRoll` nemá zmysel a ostáva vypnutý);
+3. alebo trvalé riešenie U5.2: indikátory naprieč dňami na back-adjustovanom rade, potom sa skip-roll zruší úplne.
 
 ## Ako pridať ďalšiu stratégiu s C# jadrom
 

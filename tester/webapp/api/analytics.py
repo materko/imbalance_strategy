@@ -186,11 +186,13 @@ def build(ctx: AppContext) -> APIRouter:
                 trh["windows"][okno] = kandidat
             trh["trades"] += kandidat["trades"]
         for trh in po_trhoch.values():
-            trh["positive"] = sum(1 for w in ho.REFERENCE_WINDOWS
-                                  if w in trh["windows"] and (trh["windows"][w]["edge"] or 0) > 0)
-            trh["done_ref"] = sum(1 for w in ho.REFERENCE_WINDOWS if w in trh["windows"])
+            # SMERNICA V2: okná analytiky = L trhu (trh mimo §1: referenčné bez roka A); trezor a rok A sa nerátajú
+            ref = ho.windows_for(trh["pair"])
+            trh["reference_windows"] = ref
+            trh["positive"] = sum(1 for w in ref if w in trh["windows"] and (trh["windows"][w]["edge"] or 0) > 0)
+            trh["done_ref"] = sum(1 for w in ref if w in trh["windows"])
         report["by_market"] = sorted(po_trhoch.values(), key=lambda t: (-t["positive"], t["pair"] or ""))
-        report["reference_windows"] = list(ho.REFERENCE_WINDOWS)
+        report["reference_windows"] = ho.windows_for(pary[0]) if len(pary) == 1 else []
         return report
 
     def _config_groups(strategy: str, recs: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
@@ -232,8 +234,9 @@ def build(ctx: AppContext) -> APIRouter:
                 "sample": max(g["run_ids"]),
                 "pairs": sorted(g["pairs"]), "timeframes": sorted(g["timeframes"]),
                 "timeranges": sorted(g["timeranges"]),
-                # Referenčné okná, ktoré konfigurácia ešte nemá - to sa dá doplniť.
-                "missing": [w for w in ho.REFERENCE_WINDOWS if w not in g["timeranges"]]}
+                # Okná L trhu (SMERNICA V2), ktoré konfigurácia ešte nemá - to sa dá doplniť.
+                "missing": ([w for w in ho.windows_for(next(iter(g["pairs"]))) if w not in g["timeranges"]]
+                            if len(g["pairs"]) == 1 else [])}
                for g in skupiny.values()]
         # Najviac behov hore (to je tá, na ktorej sa meralo), pri zhode novšia.
         out.sort(key=lambda g: g["latest"], reverse=True)
@@ -271,7 +274,6 @@ def build(ctx: AppContext) -> APIRouter:
         """
         from ... import hyperopt as ho
 
-        ref = list(ho.REFERENCE_WINDOWS)
         tituly = profile_titles(strategy)
         behy = store.of_strategy(strategy)
         slim = {r["id"]: r for r in behy}
@@ -280,6 +282,7 @@ def build(ctx: AppContext) -> APIRouter:
             kluc_nast = trh["key"].split("|", 1)[0]
             pair, tf = trh["pairs"][0], trh["timeframes"][0]
             okna = _windows_of(trh["run_ids"], slim)
+            ref = ho.windows_for(pair)          # okná L trhu (SMERNICA V2 §1), nie päť referenčných
             kladne = sum(1 for w in ref if w in okna and (okna[w]["edge"] or 0) > 0)
             # Popis nastavenia: `_title` profilu, keď ho má; inak meno súboru bez cesty.
             meno = str(trh["profile"]).replace("\\", "/").rsplit("/", 1)[-1].removesuffix(".json")
@@ -304,7 +307,7 @@ def build(ctx: AppContext) -> APIRouter:
                 "key": f"{pair}|{tf}", "pair": pair, "timeframe": tf, "run_ids": trh["run_ids"],
                 "sample": trh["sample"], "runs": trh["runs"], "trades": trh["trades"],
                 "timeranges": trh["timeranges"], "missing": trh["missing"],
-                "windows": okna, "positive": kladne,
+                "windows": okna, "positive": kladne, "reference_windows": ref,
                 "done_ref": sum(1 for w in ref if w in okna),
             })
         out = []
@@ -378,8 +381,9 @@ def build(ctx: AppContext) -> APIRouter:
         # Bez `limit` všetky: ponuka je zoradená podľa dátumu, takže by strop odrezal
         # práve staršie, pomenované profily a nechal len čerstvé body mriežky.
         nastavenia = _settings_tree(strategy)
+        # okná sú po trhoch (`markets[].reference_windows`, L trhu); globálne len pre trh mimo §1
         return {"settings": nastavenia[:limit] if limit else nastavenia,
-                "reference_windows": list(ho.REFERENCE_WINDOWS)}
+                "reference_windows": ho.windows_for(None)}
 
     @router.post("/api/analytics/fill-windows")
     def analytics_fill_windows(req: FillWindowsRequest):
@@ -396,11 +400,13 @@ def build(ctx: AppContext) -> APIRouter:
             raise HTTPException(404, "vzorový beh v histórii nie je")
         strategy = strategy_of(vzor)
         skupina = next((g for g in _config_groups(strategy) if g["key"] == market_config_key(vzor)), None)
-        chybaju = skupina["missing"] if skupina else list(ho.REFERENCE_WINDOWS)
-        if not chybaju:
-            return {"queued": [], "windows": [], "note": "konfigurácia má všetkých päť referenčných okien"}
-
         s = vzor.get("settings") or {}
+        chybaju = skupina["missing"] if skupina else ho.windows_for(s.get("pair"))
+        if not chybaju:
+            return {"queued": [], "windows": [], "note": "konfigurácia má všetky okná L trhu"}
+        # doplnenie je analytika na L: trezor ani rok A sa tu nepúšťajú (SMERNICA V2 §1, 41_C3 C3-2)
+        if (problem := ho.search_problem(None, chybaju, s.get("pair"))):
+            raise HTTPException(422, problem)
         ids = []
         for okno in chybaju:
             r = RunRequest(params=vzor.get("params") or {}, pair=s.get("pair") or "BTC/USDT:USDT",

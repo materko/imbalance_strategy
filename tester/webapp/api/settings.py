@@ -104,16 +104,16 @@ def run_settings(req: RunRequest) -> dict[str, Any]:
         znacky["skip_roll"] = req.skip_roll
     if req.fill not in (None, "", "v1", "v2"):
         raise HTTPException(422, f"fill {req.fill!r}: v1 alebo v2")
-    if req.fill == "v2":
-        if engine != engines.MULTICHARTS:
-            raise HTTPException(422, "fill v2 je len pre emulátor MultiCharts (Freqtrade sa nemení, SMERNICA V2 U4)")
-        from tradebot.core.fill import model_for
+    if req.fill == "v2" and engine != engines.MULTICHARTS:
+        raise HTTPException(422, "fill v2 je len pre emulátor MultiCharts (Freqtrade sa nemení, SMERNICA V2 U4)")
+    if engine == engines.MULTICHARTS:
+        # predvolený fill v2 (29. 11. 2026); efektívny režim do nastavení behu
+        from tradebot.core.fill import resolve as fill_resolve
 
         try:
-            model_for(instrument_for_pair(req.pair), "v2", news=())
+            _model, znacky["fill"] = fill_resolve(req.fill, instrument_for_pair(req.pair), news=())
         except ValueError as exc:
             raise HTTPException(422, str(exc))
-        znacky["fill"] = "v2"
     return {
         **znacky,
         "strategy": req.strategy,

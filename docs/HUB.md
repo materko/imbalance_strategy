@@ -175,6 +175,19 @@ V histórii agenta ostáva výpočet, ktorý si zadal sám, a výpočet, ktorý 
 (`undelivered`). Behy spred tejto zmeny agent odloží raz po štarte — len tie, ktoré git
 nesleduje (`tester/hub/delivered.py`).
 
+## Obdobie výpočtu (SMERNICA V2 §1)
+
+Hub obdobie každého výpočtu overí **sám** pri `POST /api/jobs` (`hub/server._period_check`), nespolieha sa na
+klienta. Hyperopt (hľadanie) smie len na L trhu. **Trezor a rok A cez hub nejdú vôbec** (422): beh trezoru / roka A
+nesie jednorazový token otvorenia z registra klonu zadávateľa a spotrebuje ho prijatie behu tam
+(`BacktestRunner.submit`, zapíše `vault_run` / `year_a_run`) — púšťa sa len lokálne `cli run --hypothesis …
+--vault B` / `--year-a`. Ostatné behy mimo L prejdú len s `register_info`, ktoré sedí s registrom **klonu hubu**
+(hlavička pri `--other-market`, `--hypothesis`). Pozretie
+(`--peek`, `peek_id`) hub neoveruje (je vo `vaults.json` zadávateľa) a len si ho zapíše do `hub_data/peeks.jsonl`;
+**do k trezoru sa tento záznam nezapočítava** — spálenie ráta `vaults.json` zadávateľa, ktorý nesie `cli push`.
+Agent volá `BacktestRunner.submit(..., trusted_hub=True)` — obyčajný beh znova neoveruje (overil hub), hľadanie
+áno. Značka `hub` v `settings` nič neobchádza; prehratie bodu ju (aj `register_info`) zahodí.
+
 ## Rušenie
 
 Výpočet môže zrušiť **zadávateľ** (`cli`, alebo `python -m tester.hub cancel <id>`) aj
@@ -622,7 +635,7 @@ v registry. Plugin = balík `tester/hub/plugins/<meno>/`, ktorý vystaví `PLUGI
 
 | plugin | čo robí |
 |---|---|
-| `watchdog` | stroje s aktívnym nasadením, ktoré sa neozvali / znova hlásia, a ostatné pluginy, keď sa nenačítali, padajú dlhšie ako 5 min, visia alebo samy hlásia `problem` (docs/LIVE.md, „Strážca (hub)“) |
+| `watchdog` | stroje s aktívnym nasadením, ktoré sa neozvali / znova hlásia; inštancie aktívnych nasadení, ktoré počas seansy mlčia > 30 min alebo sa od nasadenia ani raz neohlásili (SMERNICA V2 U1.5, [DAILY_STOP.md](DAILY_STOP.md)); ostatné pluginy, keď sa nenačítali, padajú dlhšie ako 5 min, visia alebo samy hlásia `problem` (docs/LIVE.md, „Strážca (hub)“) |
 | `ff_calendar` | červené (High impact) správy z kalendára ForexFactory → upozornenie do Telegramu pred udalosťou |
 | `livedata` | živé dáta stratégií (sviečky vrátane 1m, obchody) zo `live.sqlite` do mesačných feather; uzavreté mesiace raz za mesiac push do gitu (`data/live/`), zvyšok ponúka webapp (docs/DATA.md §D) |
 
@@ -863,7 +876,7 @@ Všetko pod `/api/`, s tokenom; `/api/health` bez neho.
 | `POST /api/live/events` | agent | dávky udalostí zo spoolu bežiacich stratégií (`{"agent", "batches": [{instance, session, events}]}` → `{"accepted"}`) |
 | `GET /api/live/instances[/{id}]`, `…/{id}/events`, `…/{id}/snapshot`, `GET /api/live/export` | ktokoľvek | live telemetria (nižšie) |
 | `GET /api/live/accounts[/{id}]`, `GET /api/live/deployments[/{id}]`, `GET /api/live/audit?limit=` | ktokoľvek | požadovaný stav live nasadení (nižšie) |
-| `POST /api/live/accounts`, `PATCH/DELETE /api/live/accounts/{id}?force=`, `POST /api/live/deployments`, `PATCH/DELETE /api/live/deployments/{id}?force=` | správca | zmeny účtov a nasadení (`?by=` = meno človeka do auditu) |
+| `POST /api/live/accounts`, `PATCH/DELETE /api/live/accounts/{id}?force=`, `POST /api/live/deployments`, `PATCH/DELETE /api/live/deployments/{id}?force=` | správca | zmeny účtov a nasadení (`?by=` = meno človeka do auditu); účet nesie denný stop (predvolene zapnutý, vypnúť `{"on": false}`) a `sum_group`, podľa ktorej hub odmietne duplicitnú stratégiu s tým istým profilom naprieč strojmi ([DAILY_STOP.md](DAILY_STOP.md)) |
 | `POST /api/live/agents/{name}/update {version?, force?}`, `DELETE …/update` | správca | nový kód na stroji agenta (fáza 2c, nižšie) |
 
 ### Live telemetria

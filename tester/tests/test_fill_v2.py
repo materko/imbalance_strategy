@@ -3,12 +3,12 @@ CFD okná v čase New York a parita Python = C# na v2 pre každú C# stratégiu.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
 import pytest
 
-from tradebot.core.fill import REJECT, FillModel, model_for
+from tradebot.core.fill import FillModel, model_for
 
 NY = ZoneInfo("America/New_York")
 T = 0.25
@@ -95,9 +95,14 @@ def test_cfd_vzorce_kazdy_riadok():
     assert CFD.entry(RTH, 105, 106, P - S + 1e-9, is_long=True, kind="limit", price=P, first_minute=False) is None
     # short limit (predaj): H ≥ P + pass_sell
     assert CFD.entry(RTH, 99, P + 0.25, 98, is_long=False, kind="limit", price=P, first_minute=False) == (P, False)
-    # limit za trhom pri odoslaní sa neplní: long P ≥ O + S, short P ≤ O
-    assert CFD.entry(RTH, 98, 99, 97, is_long=True, kind="limit", price=P, first_minute=True) == REJECT
-    assert CFD.entry(RTH, 101, 102, 100.5, is_long=False, kind="limit", price=P, first_minute=True) == REJECT
+    # limit za trhom pri PRVOM odoslaní -> market so sklzom (živý EA, 33_A A2): long P ≥ O + S, short P ≤ O
+    assert CFD.entry(RTH, 98, 99, 97, is_long=True, kind="limit", price=P, first_minute=True,
+                     first_send=True) == (98 + S + 0.5, True)
+    assert CFD.entry(RTH, 101, 102, 100.5, is_long=False, kind="limit", price=P, first_minute=True,
+                     first_send=True) == (101 - 0.5, True)
+    # ... ležiaca limitka (nie prvé odoslanie) s gapom cez úroveň sa plní na úrovni, bez zlepšenia
+    assert CFD.entry(RTH, 98, 99, 97, is_long=True, kind="limit", price=P, first_minute=True) == (P, False)
+    assert CFD.entry(RTH, 101, 102, 100.5, is_long=False, kind="limit", price=P, first_minute=True) == (P, False)
     # long TP (predaj): H ≥ TP + pass_sell; short TP (nákup): L ≤ TP − S
     assert CFD.exit(RTH, 100, 110.25, 99, is_long=True, stop=90, tp=110) == (110, False, False)
     assert CFD.exit(RTH, 100, 101, 90 - S, is_long=False, stop=110, tp=90) == (90, False, False)
@@ -118,16 +123,32 @@ def test_cfd_vzorce_kazdy_riadok():
 
 
 def test_swap_noci_a_tabulka():
-    a = int(datetime(2026, 11, 25, 15, tzinfo=timezone.utc).timestamp() * 1000)
-    assert CFD.nights(a, a + 3_600_000) == 0
-    assert CFD.nights(a, a + 86_400_000) == 1
-    assert CFD.nights(a, a + 3 * 86_400_000) == 3
+    # rollover 17:00 New York (DST podľa NY), streda trojnásobná, víkend bez rolloveru (33_A A12)
+    po = ny(2026, 11, 23, 12, 0)                     # pondelok 12:00 NY
+    assert CFD.nights(po, ny(2026, 11, 23, 16, 59)) == 0
+    assert CFD.nights(po, ny(2026, 11, 23, 17, 0)) == 1           # rollover presne pri zatvorení sa počíta
+    assert CFD.nights(ny(2026, 11, 23, 17, 0), ny(2026, 11, 24, 12, 0)) == 0   # ... pri otvorení nie
+    assert CFD.nights(po, ny(2026, 11, 25, 18, 0)) == 1 + 1 + 3   # po, ut, st (×3)
+    assert CFD.nights(ny(2026, 11, 27, 12, 0), ny(2026, 11, 30, 12, 0)) == 1   # piatok -> pondelok: len piatok
+    from dataclasses import replace
+
+    pia = replace(CFD, swap_triple_weekday=4)                    # indexy / kovy: trojitý v piatok (C2-6)
+    assert pia.nights(ny(2026, 11, 27, 12, 0), ny(2026, 11, 30, 12, 0)) == 3
+    assert pia.nights(po, ny(2026, 11, 25, 18, 0)) == 3
+    assert FillModel.from_dict(pia.to_dict()).swap_triple_weekday == 4
+    # DST: 17:00 NY v júli = 21:00 UTC, v januári 22:00 UTC
+    jul = int(datetime(2026, 7, 14, 21, 0, tzinfo=timezone.utc).timestamp() * 1000)
+    assert CFD.nights(jul - 60_000, jul) == 1
+    jan = int(datetime(2026, 1, 13, 21, 30, tzinfo=timezone.utc).timestamp() * 1000)
+    assert CFD.nights(jan - 60_000, jan) == 0 and CFD.nights(jan, jan + 3_600_000) == 1
     for key in ("mnq_databento", "mym_databento", "es_databento", "mgc_databento", "6e_databento", "btcusdt_binance",
                 "nas100_dukascopy", "us500_dukascopy", "xau_dukascopy"):
         assert model_for(key, news=()) is not None
     assert model_for("mnq_databento", "v1") is None
     with pytest.raises(ValueError):
         model_for("aapl_ibkr")
+    with pytest.raises(ValueError, match="vylúčený"):
+        model_for("btc_dukascopy")                    # BTCUSD CFD bez zmluvy (33_A A13)
     m = model_for("nas100_dukascopy", news=(1, 2))
     assert FillModel.from_dict(m.to_dict()) == m
 
@@ -159,11 +180,41 @@ def test_emulator_v2_je_horsi_nez_v1_a_v1_sa_nemeni():
     assert pnl(v2) <= pnl(v1) + 1e-9
 
 
-from tester.tests.test_csharp_backtest import CASES  # noqa: E402
+def _v2_cases() -> list[tuple]:
+    """Všetky C# stratégie (`[TradeBotEngine]`) na svojom trhu (bez trhu = MNQ) plus CFD US100, US500, XAU, US30 a EURUSD
+    (33_A A4). Okno obsahuje rolovanie (marec 2025), TF ≥ 1 h dlhšie, aby okno nebolo prázdne."""
+    from tradebot.core.candles import timeframe_minutes
+    from tradebot.strategies import STRATEGIES
+    from tester.native import csharp_key
+
+    trh = {None: "mnq_databento", "MNQ": "mnq_databento", "ES": "es_databento", "MGC": "mgc_databento",
+           "MYM": "mym_databento", "6E": "6e_databento", "BTC": "btcusdt_binance"}
+    out = []
+    for k, sp in sorted(STRATEGIES.items()):
+        if csharp_key(k) is None or sp.base_key in (k,):
+            continue
+        dlhe = timeframe_minutes(sp.default_timeframe) >= 60
+        od, do = ("2024-04-01" if dlhe else "2025-01-01"), "2025-04-01"
+        if k.startswith("vwaporb"):          # ZAKLAD_MNQ obchoduje riedko (8 obchodov za 2021)
+            od, do = "2021-01-01", "2022-01-01"
+        out.append((k, None, trh.get(sp.market, "mnq_databento"), od, do, {}))
+    out += [
+        ("orbnet", None, "nas100_dukascopy", "2025-01-01", "2025-03-01", {}),
+        ("ibsentrynet", "multicharts_mnq_3m", "nas100_dukascopy", "2022-01-01", "2022-03-01", {}),
+        ("nyvaesnet", None, "us500_dukascopy", "2024-01-01", "2024-04-01", {}),
+        ("spravynet", None, "xau_dukascopy", "2024-01-01", "2024-07-01", {}),
+        ("noanet", None, "dj30_dukascopy", "2025-01-01", "2025-03-01", {}),
+        ("sdeurnet", None, "eurusd_dukascopy", "2024-01-01", "2024-04-01", {}),
+        ("spravyeurnet", None, "eurusd_dukascopy", "2024-01-01", "2024-07-01", {}),
+    ]
+    return out
 
 
-@pytest.mark.parametrize("strategy,profile,inst_key,day_from,day_to,sets", CASES,
-                         ids=[f"{c[0]}-{c[2]}-v2" + ("-set" if c[5] else "") for c in CASES])
+V2_CASES = _v2_cases()
+
+
+@pytest.mark.parametrize("strategy,profile,inst_key,day_from,day_to,sets", V2_CASES,
+                         ids=[f"{c[0]}-{c[2]}-v2" for c in V2_CASES])
 def test_v2_native_matches_python_emulator(strategy, profile, inst_key, day_from, day_to, sets):
     from tradebot.adapters.csharp import bridge
     from tradebot.core.candles import timeframe_minutes
@@ -183,12 +234,17 @@ def test_v2_native_matches_python_emulator(strategy, profile, inst_key, day_from
     tf = timeframe_minutes(get_spec(strategy).default_timeframe)
     ms = lambda d: int(datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp() * 1000)  # noqa: E731
     args = (strategy, profile, inst, tf, ms(day_from), ms(day_to), 0.0005, sets)
-    py = run_python(*args, fill=fill)
+    meta: dict = {}
+    py = run_python(*args, fill=fill, meta=meta)
     cs = run_csharp(*args, fill=fill)
+    assert py, "okno bez obchodov nič neoverí — zvoľ iné"
     assert compare_trades(py, cs["trades"]) == []
+    for k in ("rejected", "rejected_windows", "limit_as_market", "roll_windows", "ambiguous"):
+        assert meta[k] == cs[k], k
     for p, c in zip(py, cs["trades"]):
         assert p.get("fee_open") == pytest.approx(c.get("fee_open"), rel=1e-12)
         assert p.get("fee_close") == pytest.approx(c.get("fee_close"), rel=1e-12)
+        assert p.get("extra_cost", 0.0) == pytest.approx(c.get("extra_cost", 0.0), rel=1e-12)
 
 
 def test_rolovanie_okna_bez_vstupov_a_parita():
@@ -199,20 +255,40 @@ def test_rolovanie_okna_bez_vstupov_a_parita():
 
     r = blocked_ranges([{"date": "2025-03-14", "contract": "MNQH5"}, {"date": "2025-03-14", "contract": "MNQM5"},
                         {"date": "2025-06-13", "contract": "MNQU5"}])
-    day = 86_400_000
-    fri = int(datetime(2025, 3, 14, tzinfo=timezone.utc).timestamp() * 1000)
-    assert r[0] == (fri, fri + 4 * day)                       # piatok -> do konca pondelka
-    assert in_blocked(r, fri) and in_blocked(r, fri + 4 * day - 1) and not in_blocked(r, fri + 4 * day)
+    # okno v čase burzy (34_A A10): seansa piatka od štvrtka 18:00 NY do seansy pondelka 17:00 NY
+    od, do = ny(2025, 3, 13, 18, 0), ny(2025, 3, 17, 17, 0)
+    assert r[0] == (od, do)
+    assert in_blocked(r, od) and in_blocked(r, do - 1) and not in_blocked(r, do) and not in_blocked(r, od - 1)
+    # sviatok sa za seansu nepočíta: rolovanie v piatok pred Dňom pamiatky -> okno do utorka 17:00
+    r2 = blocked_ranges([{"date": "2024-01-01"}, {"date": "2024-05-24"}])
+    assert r2 == [(ny(2024, 5, 23, 18, 0), ny(2024, 5, 28, 17, 0))]
+    # dátum rollu v nedeľu (UTC deň nedeľného otvorenia, MYM 2019-06-16) = rolovanie v pondelok: okno do utorka 17:00
+    # (deň rolovania + 1 seansa), nie len pondelok (40_C2 C2-1)
+    r4 = blocked_ranges([{"date": "2019-01-01"}, {"date": "2019-06-16"}])
+    assert r4 == [(ny(2019, 6, 15, 18, 0), ny(2019, 6, 18, 17, 0))]
+    assert in_blocked(r4, ny(2019, 6, 16, 18, 1)) and in_blocked(r4, ny(2019, 6, 18, 16, 59))
+    assert not in_blocked(r4, ny(2019, 6, 18, 18, 0))
+    # sviatky CME v jadre (bez testera): Veľký piatok, Deň vďakyvzdania, Juneteenth až od 2022
+    from tradebot.core.rolls import _holidays
+
+    assert {date(2024, 3, 29), date(2024, 11, 28), date(2024, 6, 19)} <= _holidays(2024)
+    assert date(2021, 6, 18) not in _holidays(2021) and date(2021, 12, 31) not in _holidays(2021)
+    # prekrývajúce sa okná sa zlúčia (MGC 1/2011)
+    r3 = blocked_ranges([{"date": "2011-01-01"}, {"date": "2011-01-10"}, {"date": "2011-01-11"}])
+    assert r3 == [(ny(2011, 1, 9, 18, 0), ny(2011, 1, 12, 17, 0))]
     assert reads_prior_session("noanet") and reads_prior_session("tksbtcnet") and not reads_prior_session("ibsentrynet")
     inst = INSTRUMENTS["mnq_databento"]
     assert load_rolls(inst) and resolve("auto", "noanet", inst) and resolve("auto", "ibsentrynet", inst) == []
     assert resolve("off", "noanet", inst) == [] and resolve("on", "ibsentrynet", inst)
 
 
-def test_rolovanie_parita_python_csharp():
+@pytest.mark.parametrize("strategy", ["noanet", "tksnet"])
+def test_rolovanie_parita_python_csharp(strategy):
+    """U5 akceptácia + 34_A A1: parita so skip-roll zapnutým aj vypnutým; vstup v okne broker zamietne, takže nič sa
+    neotvorí v okne ani na jeho konci a po okne nevznikne obchod, ktorý beh bez skip-roll nemá."""
     from tradebot.adapters.csharp import bridge
     from tradebot.core.candles import timeframe_minutes
-    from tradebot.core.rolls import resolve
+    from tradebot.core.rolls import in_blocked, resolve
     from tradebot.core.types import INSTRUMENTS
     from tradebot.strategies import get_spec
     from tester import engines
@@ -225,18 +301,31 @@ def test_rolovanie_parita_python_csharp():
     inst = INSTRUMENTS["mnq_databento"]
     if not engines.one_minute_file(inst).exists():
         pytest.skip("chýbajú 1m dáta MNQ")
-    blocked = resolve("on", "noanet", inst)
-    tf = timeframe_minutes(get_spec("noanet").default_timeframe)
-    a = int(datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
-    b = int(datetime(2025, 7, 1, tzinfo=timezone.utc).timestamp() * 1000)
-    bez = run_python("noanet", None, inst, tf, a, b, 0.0005, {})
-    py = run_python("noanet", None, inst, tf, a, b, 0.0005, {}, blocked=blocked)
-    cs = run_csharp("noanet", None, inst, tf, a, b, 0.0005, {}, blocked=blocked)
-    assert compare_trades(py, cs["trades"]) == []
-    from tradebot.core.rolls import in_blocked
-
+    blocked = resolve("on", strategy, inst)
+    tf = timeframe_minutes(get_spec(strategy).default_timeframe)
+    a = int(datetime(2023, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    b = int(datetime(2024, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    meta: dict = {}
+    bez = run_python(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=[])
+    py = run_python(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=blocked, meta=meta)
+    cs = run_csharp(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=blocked)
+    cs_bez = run_csharp(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=[])
+    assert py and bez
+    assert compare_trades(py, cs["trades"]) == [] and compare_trades(bez, cs_bez["trades"]) == []
+    assert meta["rejected"] == cs["rejected"] and meta["roll_windows"] == cs["roll_windows"] == len(blocked)
     assert not any(in_blocked(blocked, t["open_ms"]) for t in py)
+    konce = {e for _a, e in blocked}
+    assert not any(t["open_ms"] in konce for t in py)              # nič neotvorené presne na konci okna
     assert any(in_blocked(blocked, t["open_ms"]) for t in bez)     # bez okien by v nich obchod bol
+    off = {(t["order_id"], t["open_ms"]) for t in bez}
+    navyse = [t for t in py if (t["order_id"], t["open_ms"]) not in off]
+    # obchod navyše smie vzniknúť len závislosťou od cesty: v behu bez skip-roll vtedy ešte držala pozícia otvorená
+    # v okne (40_C2: tks*). Fantómový vstup (order z okna vyplnený po ňom) by takú pozíciu v behu off nemal.
+    def drzala(t):
+        return any(b["open_ms"] < t["open_ms"] <= b["close_ms"] and in_blocked(blocked, b["open_ms"]) for b in bez)
+
+    fantom = [t for t in navyse if not drzala(t)]
+    assert fantom == [], f"skip-roll pridal obchody, ktoré beh bez neho nemá: {fantom[:3]}"
 
 
 def test_detektor_navratov_kontraktu_rok_z_datumu():
@@ -250,3 +339,232 @@ def test_detektor_navratov_kontraktu_rok_z_datumu():
            {"date": "2011-01-17", "contract": "MGCG1"}]
     r = returns(mgc)
     assert len(r) == 1 and r[0]["date"] == "2011-01-17" and r[0]["after"] == "MGCM1"
+
+
+# -- doplnené riadky tabuliek (33_A A5) --------------------------------------- #
+
+def test_futures_gap_short_limit_tp_a_okraje():
+    P = 100.0
+    # short limit s gapom nad úroveň: plní sa P (bez zlepšenia); okraj H = P + T presne
+    assert FUT.entry(RTH, 102, 103, 101, is_long=False, kind="limit", price=P, first_minute=True) == (P, False)
+    # gap cez TP: plní sa TP, nie lepšie otvorenie
+    assert FUT.exit(RTH, 115, 116, 114, is_long=True, stop=90, tp=110) == (110, False, False)
+    assert FUT.exit(RTH, 85, 86, 84, is_long=False, stop=110, tp=90) == (90, False, False)
+    # short TP: záporný okraj (L o kúsok nad TP − T) nič
+    assert FUT.exit(RTH, 100, 101, 90 - T + 1e-9, is_long=False, stop=110, tp=90) is None
+    # futures limitka za trhom pri prvom odoslaní = marketable limit (NT8): O + sklz, nikdy horšie ako P (C2-9)
+    assert FUT.entry(RTH, 98, 99, 97, is_long=True, kind="limit", price=P, first_minute=True, first_send=True) == (98 + 0.5, True)
+    assert FUT.entry(RTH, 99.75, 101, 99, is_long=True, kind="limit", price=P, first_minute=True, first_send=True) == (P, True)
+    # P == O nie je za trhom (C2-12): limitka na úrovni, plní sa až pri prechode o tick
+    assert FUT.entry(RTH, 100, 101, 99.9, is_long=True, kind="limit", price=P, first_minute=True, first_send=True) is None
+    assert FUT.entry(RTH, 100, 101, 99.75, is_long=True, kind="limit", price=P, first_minute=True, first_send=True) == (P, False)
+    assert FUT.entry(RTH, 100, 100.1, 99, is_long=False, kind="limit", price=P, first_minute=True, first_send=True) is None
+    assert FUT.entry(RTH, 102, 103, 101, is_long=False, kind="limit", price=P, first_minute=True, first_send=True) == (101.5, True)
+    # ... ležiaca (nie prvé odoslanie) ostáva na P bez zlepšenia
+    assert FUT.entry(RTH, 98, 99, 97, is_long=True, kind="limit", price=P, first_minute=True) == (P, False)
+
+
+def test_cfd_doplnene_riadky():
+    P = 100.0
+    # short limit: okraj presne H = P + pass_sell áno, o kúsok menej nie
+    assert CFD.entry(RTH, 99, P + 0.25 - 1e-9, 98, is_long=False, kind="limit", price=P, first_minute=False) is None
+    # gap long SL: min(SL, O) − slip_sl
+    assert CFD.exit(RTH, 93, 94, 92, is_long=True, stop=95, tp=110) == (92.0, True, False)
+    # short stop vstup: okraj L = E áno (cena E − slip_sl), gap pod E -> O − slip_sl
+    assert CFD.entry(RTH, 101, 102, 100, is_long=False, kind="stop", price=100, first_minute=False) == (99.0, False)
+    assert CFD.entry(RTH, 101, 102, 100 + 1e-9, is_long=False, kind="stop", price=100, first_minute=False) is None
+    assert CFD.entry(RTH, 98, 99, 97, is_long=False, kind="stop", price=100, first_minute=True) == (97.0, True)
+    # okraj „za trhom“ pri prvom odoslaní: long P == O + S je za trhom, short P == O tiež
+    assert CFD.limit_crossed(RTH, 98, is_long=True, price=100) and not CFD.limit_crossed(RTH, 98.01, is_long=True, price=100)
+    assert CFD.limit_crossed(RTH, 100, is_long=False, price=100)
+    assert not CFD.limit_crossed(RTH, 99.99, is_long=False, price=100)
+    assert FUT.limit_crossed(RTH, 99.75, is_long=True, price=100) and not FUT.limit_crossed(RTH, 100, is_long=True, price=100)
+    assert FUT.limit_crossed(RTH, 100.25, is_long=False, price=100) and not FUT.limit_crossed(RTH, 100, is_long=False, price=100)
+
+
+def test_kalendar_sprav_pokrytie_varuje():
+    from tradebot.core.fill import coverage_warning, news_coverage_ms
+
+    cov = news_coverage_ms()
+    assert cov is not None
+    w = coverage_warning(CFD, ny(2015, 1, 2, 0, 0), ny(2016, 1, 1, 0, 0))
+    assert w and "pred 2021-01-01" in w
+    assert coverage_warning(CFD, ny(2023, 1, 2, 0, 0), ny(2024, 1, 1, 0, 0)) is None
+    assert coverage_warning(FUT, ny(2015, 1, 2, 0, 0), ny(2016, 1, 1, 0, 0)) is None
+    assert coverage_warning(None, None, None) is None
+
+
+def test_predvoleny_fill_je_v2_a_v1_len_vyslovne():
+    from tradebot.core.fill import DEFAULT_MODE, resolve
+
+    assert DEFAULT_MODE == "v2"
+    assert resolve(None, "mnq_databento", news=())[1] == "v2"
+    assert resolve("v1", "mnq_databento") == (None, "v1")
+    zapis = []
+    assert resolve(None, "aapl_ibkr", log=zapis.append) == (None, "v1") and zapis   # bez tabuľky: v1 s varovaním
+    with pytest.raises(ValueError):
+        resolve("v2", "aapl_ibkr")
+
+
+# -- emulátor na syntetických 1m dátach (33_A A1, A5, A10, A11; 34_A A1) -------- #
+
+def _frame(t0, rows):
+    pd = pytest.importorskip("pandas")
+    return pd.DataFrame({
+        "date": [pd.Timestamp(t0 + m * 60_000, unit="ms", tz="UTC") for m, *_ in rows],
+        "open": [r[1] for r in rows], "high": [r[2] for r in rows], "low": [r[3] for r in rows],
+        "close": [r[4] for r in rows], "volume": [1.0] * len(rows),
+    })
+
+
+def _flat(minutes, price):
+    return [(m, price, price, price, price) for m in minutes]
+
+
+def _live(order_id, *, long=True, entry=100.0, sl=90.0, tp=120.0, market=False, stop=False):
+    from tradebot.adapters.multicharts.runner import LiveOrder
+    from tradebot.core.risk import TradePlan
+    from tradebot.core.types import Direction
+
+    d = Direction.LONG if long else Direction.SHORT
+    p = TradePlan(direction=d, entry=entry, stop_loss=sl, take_profit=tp, qty=1.0, sl_distance=abs(entry - sl))
+    return LiveOrder(order_id=order_id, source_id=1, direction=d, plan=p, market=market, stop=stop)
+
+
+def _cfg():
+    from tradebot.core import IBSConfig
+
+    return IBSConfig(sess1On=True, sess1TZ="UTC", weekdaysOnly=False,
+                     sess1ZoneStartH=0, sess1ZoneEndH=23, sess1TradeStartH=0, sess1TradeEndH=23)
+
+
+def _scripted(monkeypatch, outputs):
+    from tradebot.adapters.multicharts import runner as runner_mod
+    from tradebot.adapters.multicharts.runner import BarOutput
+
+    n = [0]
+
+    def on_bar(self, bar, *, position_size=0.0, closed_trades=None, closed_trade_pnls=None, filled_order_id=None):
+        self.last_ts = bar.time
+        n[0] += 1
+        return outputs(n[0] - 1, position_size) if callable(outputs) else outputs.get(n[0] - 1, BarOutput())
+
+    monkeypatch.setattr(runner_mod.MCRunner, "on_bar", on_bar)
+
+
+T0 = 1_736_121_600_000  # 2025-01-06 00:00 UTC (nedeľa 19:00 NY: CFD mimo seansy, S × 2)
+NAS = FillModel(kind="cfd", instrument="nas100_dukascopy", spread=2.0, off_mult=2, pass_sell=0.25, slip_sl=1.0,
+                slip_mkt=0.5, open_mult=2, open_slip=2.0, news_mult=4, news_slip=4.0)
+
+
+def test_emulator_cfd_limitka_za_trhom_pri_prvom_odoslani_je_market(monkeypatch):
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    rows = _flat([0, 1, 2], 101) + [(3, 95, 96, 94, 95)] + _flat([4, 5, 6, 7, 8], 95)
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("L1", entry=100.0)])})
+    res, _ = emulate(_cfg(), INSTRUMENTS["nas100_dukascopy"], _frame(T0, rows), 3, fill=NAS, blocked=[])
+    assert res.trades[0].entry == 95 + 4 + 0.5 and res.limit_as_market == 1 and res.rejected == 0
+
+
+def test_emulator_lezica_limitka_s_gapom_sa_plni_na_urovni(monkeypatch):
+    """33_A A1: limitka, ktorá leží od predošlého baru a otvorenie ju preskočí, sa neodmietne ani nemení na market."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    rows = _flat([0, 1, 2], 110) + _flat([3, 4, 5], 110) + [(6, 95, 96, 94, 95)] + _flat([7, 8], 95)
+    o = _live("L1", entry=100.0)
+    _scripted(monkeypatch, {0: BarOutput(entries=[o]), 1: BarOutput(entries=[o])})
+    res, _ = emulate(_cfg(), INSTRUMENTS["nas100_dukascopy"], _frame(T0, rows), 3, fill=NAS, blocked=[])
+    assert len(res.trades) == 1 and res.trades[0].entry == 100.0 and res.trades[0].open_ms == T0 + 6 * 60_000
+    assert res.limit_as_market == 0 and res.rejected == 0
+
+
+def test_emulator_rolovanie_zamietne_vstup_a_po_okne_sa_nevyplni(monkeypatch):
+    """34_A A1: market vstup v okne rolovania sa nevyplní ani po okne, hoci ho engine posiela ďalej."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    rows = _flat(range(12), 100)
+    o = _live("M1", market=True)
+    _scripted(monkeypatch, lambda i, pos: BarOutput(entries=[o]) if pos == 0 else BarOutput())
+    okno = [(T0 + 3 * 60_000, T0 + 6 * 60_000)]
+    res, runner = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, blocked=okno)
+    assert res.trades == [] and res.rejected == 1 and res.rejected_windows == 1 and res.roll_windows == 1
+    assert "M1" in runner.dead
+    _scripted(monkeypatch, lambda i, pos: BarOutput(entries=[o]) if pos == 0 else BarOutput())
+    bez, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, blocked=[])
+    assert len(bez.trades) == 1 and bez.trades[0].open_ms == T0 + 3 * 60_000
+
+
+def test_runner_zamietnuty_order_sa_neposiela_kym_ho_engine_nezrusi():
+    from tradebot.adapters.multicharts.runner import MCRunner
+
+    r = MCRunner.__new__(MCRunner)
+    r._live = {"A": object()}
+    r.dead = set()
+    r.reject("A")
+    assert r._live == {} and r.dead == {"A"}
+
+
+def test_emulator_sl_a_tp_v_jednej_minute_je_sl(monkeypatch):
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    fut = model_for("mnq")
+    rows = _flat([0, 1, 2], 100) + [(3, 100, 100, 100, 100), (4, 100, 125, 85, 100)] + _flat([5, 6, 7, 8], 100)
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("M1", market=True)])})
+    res, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, fill=fut, blocked=[])
+    t = res.trades[0]
+    assert t.reason == "stop_loss" and t.exit == 90 - 2 * 0.25 and res.ambiguous == 1
+
+
+def test_emulator_stop_vstup_uprostred_minuty_a_sl_v_tej_istej_minute(monkeypatch):
+    """33_A A11: stop vstup vyplnený uprostred minúty, low minúty pod SL -> konzervatívne SL a nerozhodnuteľná minúta."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    fut = model_for("mnq")
+    rows = _flat([0, 1, 2], 99) + [(3, 99, 101, 97, 100)] + _flat([4, 5, 6, 7, 8], 100)
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("S1", entry=100.0, sl=98.0, stop=True)])})
+    res, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, fill=fut, blocked=[])
+    t = res.trades[0]
+    assert t.entry == 100 + 0.5 and t.reason == "stop_loss" and t.close_ms == t.open_ms and res.ambiguous == 1
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("S1", entry=100.0, sl=98.0, stop=True)])})
+    v1, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, blocked=[])   # v1 sa nemení
+    assert v1.trades[0].close_ms != v1.trades[0].open_ms
+
+
+def test_emulator_session_end_okno_podla_poslednej_minuty_baru(monkeypatch):
+    """33_A A10: zatvorenie na close baru 15:57–16:00 NY je ešte hlavná seansa (S, nie S × 2)."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    t0 = ny(2025, 1, 6, 15, 45)
+    rows = _flat(range(15), 100)
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("M1", long=False, sl=110, tp=80, market=True)]),
+                            4: BarOutput(close_session=True)})
+    res, _ = emulate(_cfg(), INSTRUMENTS["nas100_dukascopy"], _frame(t0, rows), 3, fill=NAS, blocked=[])
+    t = res.trades[0]
+    assert t.reason == "session_end" and t.exit == 100 + 2.0 + 0.5
+
+
+def test_emulator_swap_cfd(monkeypatch):
+    from dataclasses import replace
+
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    t0 = ny(2025, 1, 7, 15, 0)                      # utorok 15:00 NY; do stredy 18:00 -> ut (1) + st (3)
+    rows = [(m, 100, 100, 100, 100) for m in range(0, 27 * 60 + 1)]
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("M1", market=True)]), 26 * 20: BarOutput(close_session=True)})
+    res, _ = emulate(_cfg(), INSTRUMENTS["nas100_dukascopy"], _frame(t0, rows), 3, fill=replace(NAS, swap=1.5), blocked=[])
+    t = res.trades[0]
+    assert t.extra_cost == pytest.approx(1.5 * 1.0 * 4)

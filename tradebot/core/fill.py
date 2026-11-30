@@ -34,8 +34,15 @@ otvorenie 9:30–9:40 S × open a sklz navyše, ±5 min okolo správ `calendar_u
 | short stop vstup E | predaj | L ≤ E | min(E, O) − slip_sl |
 | market nákup / predaj | — | open | O + S + slip_mkt / O − slip_mkt |
 
-Limit, ktorý je pri odoslaní už za trhom (long P ≥ O + S, short P ≤ O v minúte odoslania), sa neplní — MT5 ho
-odmietne 10015 (`REJECT`). Swap za každú noc (rollover 21:00 UTC) podľa konfigurácie, predvolene 0 s varovaním.
+Limit, ktorý je pri **prvom odoslaní** už za trhom (long P ≥ O + S, short P ≤ O v prvej minúte baru, v ktorom ho
+broker dostal prvýkrát), sa vyplní **ako market so sklzom** (long O + S + slip_mkt, short O − slip_mkt; rozhodnutie
+používateľa 29. 11. 2026 k `33_A` A2) — rovnako ako živý EA (`TradeBotExecutor.mqh`, „za trhom - posielam trhom“).
+Limitka, ktorá už leží a otvorenie ďalšieho baru ju preskočí, sa plní normálne na úrovni (bez zlepšenia).
+Futures limitka za trhom pri prvom odoslaní (long P ≥ O + tick, short P ≤ O − tick) je na burze marketable limit — NinjaTrader 8
+ju posiela bez úpravy a burza ju vyplní hneď: cena `min(P, O + slip·T)` pri nákupe, `max(P, O − slip·T)` pri
+predaji (40_C2 C2-9).
+Swap za každý rollover 17:00 New York (DST podľa NY), v stredu trojnásobný, podľa konfigurácie, predvolene 0
+s varovaním.
 
 Obom: SL aj TP v tej istej minúte → SL; lepšia cena (price improvement) sa nepočíta. Výstup v čase (koniec seansy,
 koniec dát) sa plní na close baru = open nasledujúcej minúty, so sklzom marketu. Hodnoty sú v `fill_v2.json`
@@ -50,15 +57,19 @@ from datetime import datetime
 from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
-__all__ = ["FillModel", "REJECT", "model_for", "load_table", "MODES", "news_events_ms"]
+__all__ = ["FillModel", "model_for", "resolve", "load_table", "MODES", "DEFAULT_MODE", "news_events_ms",
+           "news_coverage_ms", "coverage_warning"]
 
 MODES = ("v1", "v2")
-#: limit za trhom pri odoslaní (CFD) — vstup sa neplní a zapíše sa ako odmietnutý
-REJECT = "reject"
+#: predvolené plnenie emulátora MultiCharts a C# jadra (rozhodnutie používateľa 29. 11. 2026); `v1` len výslovne
+#: (golden testy proti TradingView, parita v1)
+DEFAULT_MODE = "v2"
 _NY = ZoneInfo("America/New_York")
 _RTH = (9 * 60 + 30, 16 * 60)
 _OPEN = (9 * 60 + 30, 9 * 60 + 40)
-_ROLL_HOUR_UTC = 21
+#: rollover swapu CFD: 17:00 New York (Po–Pi), v stredu trojnásobný (víkend)
+_ROLL_NY = 17
+_TRIPLE_WEEKDAY = 2
 
 
 def load_table() -> dict[str, Any]:
@@ -77,7 +88,9 @@ def news_events_ms() -> tuple[int, ...]:
     raw = json.loads(path.read_text(encoding="utf-8"))
     out = []
     for blok in (raw.get("events") or {}).values():
-        hh, mm = (blok.get("time_et") or "08:30").split(":")
+        if not blok.get("time_et"):
+            continue            # udalosť bez času by sa inak potichu posunula na 08:30 (33_A A6)
+        hh, mm = blok["time_et"].split(":")
         for d in blok.get("dates") or ():
             try:
                 y, m, dd = (int(x) for x in d.split("-"))
@@ -85,6 +98,45 @@ def news_events_ms() -> tuple[int, ...]:
                 continue
             out.append(int(datetime(y, m, dd, int(hh), int(mm), tzinfo=_NY).timestamp() * 1000))
     return tuple(sorted(out))
+
+
+_INT_FIELDS = ("swap_triple_weekday", "news_min")
+
+
+def news_coverage_ms() -> tuple[int, int] | None:
+    """`coverage` kalendára `calendar_us.json` ako UTC ms `[od, do)` (celé dni), alebo None."""
+    from .paths import TESTER_DIR
+
+    path = TESTER_DIR / "calendar_us.json"
+    if not path.exists():
+        return None
+    cov = json.loads(path.read_text(encoding="utf-8")).get("coverage") or {}
+    try:
+        a = datetime.fromisoformat(str(cov["from"])).replace(tzinfo=_NY)
+        b = datetime.fromisoformat(str(cov["to"])).replace(tzinfo=_NY)
+    except (KeyError, ValueError):
+        return None
+    return int(a.timestamp() * 1000), int(b.timestamp() * 1000) + 86_400_000
+
+
+def coverage_warning(fill: "FillModel | None", from_ms: int | None, to_ms: int | None) -> str | None:
+    """Varovanie, keď beh CFD na fill v2 siaha mimo pokrytia kalendára správ — tam okno ±5 min chýba (S×news
+    a sklz navyše sa neuplatnia), čo plnenie zlepšuje (33_A A6). None = v poriadku alebo nejde o CFD."""
+    if fill is None or not fill.cfd:
+        return None
+    cov = news_coverage_ms()
+    if cov is None:
+        return f"fill v2 {fill.instrument}: kalendár správ tester/calendar_us.json chýba - okno správ sa neuplatní"
+    lo, hi = cov
+    out = []
+    if from_ms is None or from_ms < lo:
+        out.append("pred " + datetime.fromtimestamp(lo / 1000, _NY).date().isoformat())
+    if to_ms is None or to_ms > hi:
+        out.append("po " + datetime.fromtimestamp((hi - 1) / 1000, _NY).date().isoformat())
+    if not out:
+        return None
+    return (f"fill v2 {fill.instrument}: beh siaha {' a '.join(out)}, kam kalendár správ (FOMC, CPI, NFP) nesiaha - "
+            "tam sa okno správ (S×news, sklz navyše) neuplatní a plnenie je optimistickejšie")
 
 
 @dataclass(frozen=True)
@@ -111,6 +163,9 @@ class FillModel:
     news_slip: float = 0.0
     commission: float = 0.0
     swap: float = 0.0
+    #: deň v týždni trojitého swapu (0 = pondelok … 4 = piatok); FX konvencia streda, indexy / kovy u brokera často
+    #: piatok (`SYMBOL_SWAP_ROLLOVER3DAYS`) — na nástroj v `fill_v2.json` (40_C2 C2-6)
+    swap_triple_weekday: int = _TRIPLE_WEEKDAY
     news_min: int = 5
     news: tuple[int, ...] = field(default=(), repr=False)
 
@@ -155,10 +210,22 @@ class FillModel:
         return s * self.off_mult, 0.0
 
     # -- vstup ----------------------------------------------------------------
+    def limit_crossed(self, ms: int, o: float, *, is_long: bool, price: float) -> bool:
+        """Limitka je pri odoslaní za trhom. CFD: long P ≥ ask = O + S, short P ≤ bid = O — EA ju pošle trhom.
+        Futures: long P ≥ O + tick, short P ≤ O − tick (P == O je limitka na úrovni, plní sa pri prechode; 40_C2
+        C2-12) — burza (NinjaTrader 8 limitku posiela tak, ako je) ju vyplní hneď za trh,
+        nie horšie ako P (40_C2 C2-9)."""
+        if not self.cfd:
+            t = self.tick
+            return (is_long and price >= o + t) or (not is_long and price <= o - t)
+        s, _extra = self.window(ms)
+        return (is_long and price >= o + s) or (not is_long and price <= o)
+
     def entry(self, ms: int, o: float, h: float, l: float, *, is_long: bool, kind: str, price: float,
-              first_minute: bool) -> tuple[float, bool] | str | None:
-        """(cena, na otvorení?) alebo None (nevyplnené) alebo `REJECT` (CFD limit za trhom pri odoslaní).
-        `kind` = market / stop / limit; `first_minute` = prvá minúta po odoslaní."""
+              first_minute: bool, first_send: bool = False) -> tuple[float, bool] | None:
+        """(cena, na otvorení?) alebo None (nevyplnené). `kind` = market / stop / limit; `first_minute` = prvá
+        minúta baru; `first_send` = prvá minúta baru, v ktorom broker order dostal prvýkrát — CFD limitka za trhom
+        sa vtedy vyplní ako market so sklzom (živý EA, 33_A A2)."""
         if kind == "market":
             if not first_minute:
                 return None
@@ -173,8 +240,8 @@ class FillModel:
                 if l <= price:
                     return min(price, o) - self.slip_sl - extra, o <= price
                 return None
-            if first_minute and ((is_long and price >= o + s) or (not is_long and price <= o)):
-                return REJECT
+            if first_send and ((is_long and price >= o + s) or (not is_long and price <= o)):
+                return self.market(ms, o, buy=is_long), True
             if is_long:
                 return (price, False) if l <= price - s else None
             return (price, False) if h >= price + self.pass_sell else None
@@ -183,6 +250,11 @@ class FillModel:
             if is_long:
                 return (max(price, o) + sl, o >= price) if h >= price else None
             return (min(price, o) - sl, o <= price) if l <= price else None
+        if first_send and ((is_long and price >= o + self.tick) or (not is_long and price <= o - self.tick)):
+            # futures: limitka za trhom pri prvom odoslaní = marketable limit na burze (NT8): ako market so sklzom,
+            # ale nikdy horšie ako limit P (40_C2 C2-9)
+            sl = self._slip(o)
+            return (min(price, o + sl), True) if is_long else (max(price, o - sl), True)
         p = self._pass()
         if is_long:
             return (price, False) if l <= price - p else None
@@ -239,12 +311,23 @@ class FillModel:
         return self.cost_ticks * self.tick / price
 
     def nights(self, open_ms: int, close_ms: int) -> int:
-        """Počet rolloverov (21:00 UTC) medzi otvorením a zatvorením — swap CFD."""
-        day = 86_400_000
-        roll = _ROLL_HOUR_UTC * 3_600_000
-        first = (open_ms - roll) // day + 1
-        last = (close_ms - roll) // day
-        return max(0, last - first + 1)
+        """Počet nocí swapu CFD: rollovery 17:00 New York (Po–Pi, DST podľa NY) s `open_ms < rollover ≤ close_ms`;
+        rollover v deň `swap_triple_weekday` (predvolene streda) sa počíta trikrát (víkend), sobota a nedeľa nemajú
+        žiadny (33_A A12, 40_C2 C2-6)."""
+        from datetime import timedelta
+
+        if close_ms <= open_ms:
+            return 0
+        d = datetime.fromtimestamp(open_ms / 1000, _NY).date()
+        end = datetime.fromtimestamp(close_ms / 1000, _NY).date()
+        n = 0
+        while d <= end:
+            if d.weekday() < 5:
+                r = int(datetime(d.year, d.month, d.day, _ROLL_NY, tzinfo=_NY).timestamp() * 1000)
+                if open_ms < r <= close_ms:
+                    n += 3 if d.weekday() == self.swap_triple_weekday else 1
+            d += timedelta(days=1)
+        return n
 
 
 def model_for(instrument_key: str, mode: str = "v2", *, news: Sequence[int] | None = None) -> FillModel | None:
@@ -254,11 +337,34 @@ def model_for(instrument_key: str, mode: str = "v2", *, news: Sequence[int] | No
     if mode != "v2":
         raise ValueError(f"fill {mode!r}: {', '.join(MODES)}")
     t = load_table()
+    excluded = (t.get("excluded") or {}).get(instrument_key)
+    if excluded:
+        raise ValueError(f"fill v2: nástroj {instrument_key} je z tabuľky vylúčený - {excluded}")
     if instrument_key in (t.get("futures") or {}):
         d = dict(t["futures"][instrument_key])
         return FillModel(kind="futures", instrument=instrument_key, **{k: float(v) for k, v in d.items()})
     if instrument_key in (t.get("cfd") or {}):
         d = {k: v for k, v in t["cfd"][instrument_key].items() if k != "as"}
         ev = tuple(news) if news is not None else news_events_ms()
-        return FillModel(kind="cfd", instrument=instrument_key, news=ev, **{k: float(v) for k, v in d.items()})
+        return FillModel(kind="cfd", instrument=instrument_key, news=ev,
+                         **{k: (int(v) if k in _INT_FIELDS else float(v)) for k, v in d.items()})
     raise ValueError(f"fill v2: nástroj {instrument_key} nemá v tradebot/core/fill_v2.json parametre (SMERNICA V2 §3)")
+
+
+def resolve(mode: str | None, instrument_key: str, *, log=None, news: Sequence[int] | None = None,
+            ) -> tuple[FillModel | None, str]:
+    """(model, efektívny režim) pre beh emulátora: `mode` None/"" = predvolený `DEFAULT_MODE` (v2). Výslovný v2 na
+    nástroji bez parametrov je chyba; predvolený tam spadne na v1 s varovaním (`log`), aby beh nezlyhal — efektívny
+    režim sa zapisuje do nastavení behu."""
+    explicit = mode not in (None, "")
+    m = mode if explicit else DEFAULT_MODE
+    if m == "v1":
+        return None, "v1"
+    try:
+        return model_for(instrument_key, m, news=news), "v2"
+    except ValueError as exc:
+        if explicit:
+            raise
+        if log is not None:
+            log(f"{exc} - beh ide na fill v1")
+        return None, "v1"

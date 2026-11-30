@@ -44,8 +44,8 @@ from pathlib import Path
 from .env import getenv
 
 __all__ = [
-    "REPO",
-    "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST",
+    "REPO", "NIGHTSEARCH_DIR", "LEGACY_STATE_DIR",
+    "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST", "rolls_file",
     "QUOTEMANAGER_DATA", "NINJATRADER_DATA",
     "DEPLOY_DIR", "FREQTRADE_DIR", "FREQTRADE_USER_DIR", "BACKTEST_RESULTS",
     "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR",
@@ -169,6 +169,9 @@ ARCHIVE_DIR = TESTER_DIR / "archive"
 #: Register pokusov podľa SMERNICE V2 (§2, U6/U7): hlavička hypotézy `<hypotéza>.md` (commit pred prvým behom),
 #: pokusy `<hypotéza>.jsonl` (len pridávanie) a trezory so zámkami a počiatočným k `vaults.json`. Ide do gitu.
 REGISTER_DIR = Path(getenv("TRADEBOT_REGISTER") or TESTER_DIR / "register")
+#: automat nočného hľadania (mimo gitu) a jeho stav spred SMERNICE V2 — zdroj odhadu legacy N (`register legacy-all`)
+NIGHTSEARCH_DIR = REPO / ".nightsearch"
+LEGACY_STATE_DIR = NIGHTSEARCH_DIR / "archiv_pred_V2"
 VAULTS_FILE = REGISTER_DIR / "vaults.json"
 #: Kresby enginu pre graf páru (`<run_id>.json.gz`) a výsledok kontroly prehrania.
 #: Megabajty na beh a z uloženého configu sa dajú kedykoľvek prepočítať, takže do gitu
@@ -269,3 +272,8 @@ MERANIA_DIR = DOCS_DIR / "merania"
 TESTER_ARCHIVE = DATA_ARCHIVE / "tester"
 
 ARCHIVE_ROOTS: tuple[tuple[Path, Path], ...] = ((TESTER_ARCHIVE, TESTER_DATA),)
+
+
+def rolls_file(source: str, stem: str, archive: Path | None = None) -> Path:
+    """`<stem>-1m.rolls.json` futures zdroja v archíve (rolovania kontraktov, `tester.bento_import`)."""
+    return (archive if archive is not None else TESTER_ARCHIVE) / source / "futures" / f"{stem}-1m.rolls.json"

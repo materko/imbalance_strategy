@@ -157,6 +157,9 @@ class AccountRequest(BaseModel):
     #: Denný stop účtu (docs/DAILY_STOP.md): `{"pct": 4, "zone": "America/New_York", "time": "18:00"}`;
     #: vypnúť `{"on": false}` (None = nemeniť).
     daily_stop: dict[str, Any] | None = None
+    #: Skupina účtov, ktoré sa sčítavajú (SMERNICA V2 U1.4): tá istá stratégia s tým istým profilom len na jednom
+    #: z nich; "" = bez skupiny (None = nemeniť).
+    sum_group: str | None = None
 
     def fields(self) -> dict[str, Any]:
         return {k: v for k, v in self.model_dump().items()

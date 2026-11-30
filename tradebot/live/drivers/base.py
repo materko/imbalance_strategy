@@ -56,12 +56,15 @@ class Account:
 
     @property
     def daily_stop(self) -> dict[str, Any] | None:
-        """Denný stop účtu (docs/DAILY_STOP.md): `{"pct": 4, "zone": "America/New_York", "time": "18:00"}` z hubu;
-        None = vypnutý (chýba, alebo `"on": false`). Hodnoty overí až jadro na platforme — zlé nastavenie EA aj
-        inštanciu NinjaTradera nespustí, nie ticho bez poistky."""
+        """Denný stop účtu (docs/DAILY_STOP.md): `{"pct": 4, "zone": "America/New_York", "time": "18:00"}` z hubu.
+        Chýbajúci záznam (starý hub, účet spred SMERNICE V2) = predvolený −4 % od 00:00 Europe/Prague; vypína ho
+        len výslovné `{"on": false}` (námietka 32 A1) — vtedy None. Hodnoty overí až jadro na platforme — zlé
+        nastavenie EA aj inštanciu NinjaTradera nespustí, nie ticho bez poistky."""
         d = self.raw.get("daily_stop")
-        if not isinstance(d, dict) or not d.get("on", True):
+        if d is False or (isinstance(d, dict) and d.get("on", True) is False):
             return None
+        if not isinstance(d, dict):
+            d = {}
         return {"pct": float(d.get("pct", DAILY_STOP_PCT)), "zone": str(d.get("zone") or DAILY_STOP_ZONE),
                 "time": str(d.get("time") or DAILY_STOP_TIME)}
 

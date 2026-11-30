@@ -218,7 +218,11 @@ def _simulate(inst: dict[str, Any], profile: str, frame, chart_tf: int, from_ms:
     spec = get_spec(str(cfg_dict.get("_strategy") or inst["engine"]))
     overrides = (cfg_dict.get("_engine_overrides") or {}).get("multicharts") or {}
     cfg = spec.config_cls.from_dict({**cfg_dict, **overrides})
-    result, _ = emulate(cfg, live_spec, frame, chart_tf, from_ms=from_ms, to_ms=to_ms, log=log, spec=spec)
+    # skip_roll výslovne off: naživo sa v deň rolovania obchoduje (NT/MT5 ho nevynechávajú, docs/NINJATRADER.md),
+    # simulácia živého obdobia musí robiť to isté (40_C2 C2-7). Fill ostáva v1: porovnáva sa signál a obchod so živým
+    # behom, živý inštrument z `hello` riadok v tabuľke v2 nemá a skutočné plnenie nesú živé obchody samy.
+    result, _ = emulate(cfg, live_spec, frame, chart_tf, from_ms=from_ms, to_ms=to_ms, log=log, spec=spec,
+                        skip_roll="off")
     out = []
     pv = float(live_spec.point_value)
     for t in result.trades:

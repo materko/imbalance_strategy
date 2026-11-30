@@ -439,7 +439,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
         ctx.strokeStyle = opts.vcolor; ctx.lineWidth = 1.5; ctx.setLineDash([5, 4]);
         ctx.beginPath(); ctx.moveTo(x, area.top); ctx.lineTo(x, area.bottom); ctx.stroke();
         ctx.setLineDash([]); ctx.fillStyle = opts.vcolor; ctx.font = "11px sans-serif"; ctx.textAlign = "left";
-        ctx.fillText("odložený rok →", Math.min(x + 4, area.right - 80), area.top + 12);
+        ctx.fillText("rok A (kontrola) →", Math.min(x + 4, area.right - 80), area.top + 12);
       }
       ctx.restore();
     }
@@ -807,7 +807,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       '<span class="muted">' + esc(c.date || "") + "</span></div>" +
       '<p class="muted" style="margin:0 0 8px">' + badge(c.ci_ok, "CI90") + badge(c.data_ok, "dáta") + badge(c.model_ok, "druhý model") + "</p>" +
       "<h3>CI90 — 90 % interval priemerného zisku obchodu (bootstrap 2 000×)</h3>" +
-      '<p class="muted" style="margin:0 0 6px">Celý nad nulou = edge je štatisticky istý, nie náhoda. Rozhoduje ladenie; odložený rok je len jeden rok, preto je jeho interval širší.</p>' +
+      '<p class="muted" style="margin:0 0 6px">Celý nad nulou = edge je štatisticky istý, nie náhoda. Rozhoduje L; rok A (kontrola) je len jeden rok, preto je jeho interval širší.</p>' +
       '<div class="table-wrap"><table><thead><tr><th class="l">Nastavenie</th><th>Obch. ladenie</th><th>Ø obchod</th><th>CI90 ladenie</th><th>Obch. odl. rok</th><th>Ø obchod</th><th>CI90 odl. rok</th></tr></thead><tbody>' + rows + "</tbody></table></div>" +
       "<h3>SHA-256 — odtlačok dát</h3>" +
       '<p class="muted" style="margin:0 0 6px">' + (d.ok ? "Dáta sa od prvého zápisu nezmenili — výsledok sa dá doložiť presne týmito súbormi." : "POZOR: zmenené súbory od posledného zápisu: " + esc((d.changed || []).join(", "))) + "</p>" +
@@ -865,8 +865,8 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
     var nA = au.filter(function (r) { return r.cls === "A"; }).length;
     var live = au.filter(function (r) { return r.live; }).length;
     function kpi(label, val, color) { return '<div class="kpi" style="--k:' + color + '"><span>' + label + "</span><b>" + val + "</b></div>"; }
-    var hero = '<section class="hero"><div><h1>Prehľad trhov</h1><p>Stratégie testované podľa smernice — ladenie 10/2021–9/2025, odložený rok 9/2025–9/2026, ' +
-      'iný trh a robustnosť. Triedy A / B / C sú z <a class="pos" href="#/audit">auditu</a>; viac stratégií naraz ukáže <a class="pos" href="#/div">Diverzifikácia</a>.</p></div>' +
+    var hero = '<section class="hero"><div><h1>Prehľad trhov</h1><p>Stratégie testované podľa SMERNICE V2 — ladenie len na L trhu (§1), walk-forward, trezor raz, ' +
+      'iný trh a robustnosť; rok A 9/2025–9/2026 je len kontrola (sivý, do poradia ani súčtov nejde). Triedy A / B / C sú z <a class="pos" href="#/audit">auditu</a>; viac stratégií naraz ukáže <a class="pos" href="#/div">Diverzifikácia</a>.</p></div>' +
       '<div class="kpis">' + kpi("Stratégií na stránke", all.length, "#6366f1") + kpi("Prešli smernicou", passed, "#34d399") +
       kpi("Nastavení", sets, "#22d3ee") + (au.length ? kpi("Trieda A — funguje", nA, "#34d399") : "") + (au.length ? kpi("Beží naživo", live, "#fbbf24") : "") + "</div></section>";
     var cards = MARKETS.map(function (mk) {
@@ -991,7 +991,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       return '<a class="card au-card" href="#/s/' + encodeURIComponent(r.key) + '"><div class="card-head"><div><div class="card-title">' + esc(r.name) +
         '</div><div class="muted">' + esc(mkName[r.market] || r.market) + (r.live ? ' · <span class="pos">● beží naživo</span>' : "") + '</div></div><span class="cls ' + r.cls + '">' + r.cls + "</span></div>" +
         '<div class="nums"><div><span>PF ladenie</span><b class="' + pfCls(r.is_pf) + '">' + pfFmt(r.is_pf) + '</b></div><div><span>Najhorší rok</span><b class="' + pfCls(r.worst) + '">' + pfFmt(r.worst) +
-        '</b></div><div><span>PF odložený rok</span><b class="' + pfCls(r.oos) + '">' + pfFmt(r.oos) + "</b></div>" +
+        '</b></div><div><span>PF rok A (kontrola)</span><b class="muted">' + pfFmt(r.oos) + "</b></div>" +
         "<div><span>Obchodov / rok</span><b>" + num(r.tpy) + "</b></div><div><span>Win rate</span><b>" + num(r.wr) + ' %</b></div><div><span>Sortino</span><b class="' + (r.sortino_ok ? "pos" : "neg") + '">' + (r.sortino == null ? "—" : num(r.sortino, 2)) + "</b></div></div>" +
         (r.csharp ? "" : '<div class="muted" style="font-size:12px;margin-top:8px;text-align:right">⚙ treba prepísať do jadra (C#)</div>') +
         (r.cls !== "A" && r.why.length ? '<ul class="why">' + r.why.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>" : "") + "</a>";
@@ -1006,14 +1006,14 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       } else if (t === "M") {
         body.innerHTML = ["NASDAQ", "SP 500", "GOLD", "EURUSD"].map(function (m) {
           var rows = A.rows.filter(function (r) { return r.market === m; }); if (!rows.length) return "";
-          return '<h2 class="section">' + esc(mkName[m]) + '</h2><div class="card table-wrap"><table><thead><tr><th class="l">Stratégia</th><th>Trieda</th><th>PF ladenie</th><th>Najhorší rok</th><th>PF odložený rok</th><th>Sortino</th><th>Obch/rok</th><th>WR</th></tr></thead><tbody>' +
+          return '<h2 class="section">' + esc(mkName[m]) + '</h2><div class="card table-wrap"><table><thead><tr><th class="l">Stratégia</th><th>Trieda</th><th>PF ladenie (L)</th><th>Najhorší rok</th><th class="muted">PF rok A (kontrola)</th><th>Sortino</th><th>Obch/rok</th><th>WR</th></tr></thead><tbody>' +
             rows.map(function (r) { return '<tr class="click" onclick="location.hash=\'#/s/' + encodeURIComponent(r.key) + '\'"><td class="l">' + esc(r.name) + (r.live ? ' <span class="badge pos">live</span>' : "") +
               '</td><td><span class="cls ' + r.cls + '">' + r.cls + '</span></td><td class="' + pfCls(r.is_pf) + '">' + pfFmt(r.is_pf) + '</td><td class="' + pfCls(r.worst) + '">' + pfFmt(r.worst) +
-              '</td><td class="' + pfCls(r.oos) + '">' + pfFmt(r.oos) + '</td><td class="' + (r.sortino_ok ? "pos" : "neg") + '">' + (r.sortino == null ? "—" : num(r.sortino, 2)) + "</td><td>" + num(r.tpy) + "</td><td>" + num(r.wr) + " %</td></tr>"; }).join("") + "</tbody></table></div>";
+              '</td><td class="muted">' + pfFmt(r.oos) + '</td><td class="' + (r.sortino_ok ? "pos" : "neg") + '">' + (r.sortino == null ? "—" : num(r.sortino, 2)) + "</td><td>" + num(r.tpy) + "</td><td>" + num(r.wr) + " %</td></tr>"; }).join("") + "</tbody></table></div>";
         }).join("");
       } else {
         var fams = Object.keys(A.families || {}).map(function (k) { return A.families[k]; }).sort(function (x, y) { return x.name < y.name ? -1 : 1; });
-        body.innerHTML = '<p class="au-rule">Tá istá logika testovaná na viacerých trhoch — poradie podľa triedy, potom PF odloženého roka.</p>' +
+        body.innerHTML = '<p class="au-rule">Tá istá logika testovaná na viacerých trhoch — poradie podľa stavu V2 a PF na L; rok A (kontrola) do poradia nejde.</p>' +
           '<div class="card table-wrap"><table><thead><tr><th class="l">Stratégia</th><th class="l">Najlepší trh</th><th class="l">Poradie trhov</th></tr></thead><tbody>' +
           fams.map(function (f) { return '<tr><td class="l"><b>' + esc(f.name) + '</b></td><td class="l">' + esc(mkName[f.best] || f.best) + '</td><td class="l">' +
             f.ranking.map(function (x) { return esc(mkName[x[0]] || x[0]) + ' <span class="cls ' + x[1] + '">' + x[1] + "</span> " + pfFmt(x[2]); }).join(" &nbsp;·&nbsp; ") + "</td></tr>"; }).join("") +
@@ -1055,7 +1055,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       "Keď stratégia na tomto trhu prejde krokom 1 a začne sa testovať, objaví sa tu.</p></div>";
     html += '<h2 class="section">Prešli smernicou</h2><div class="grid cards">' + (ok.length ? ok.map(card).join("") : '<p class="muted">Zatiaľ žiadna.</p>') + "</div>";
     if (test.length) html += '<h2 class="section">V teste — zatiaľ neprešli</h2><p class="sub">Práve sa testujú podľa smernice. Ukázané sú 3 najlepší kandidáti; ' +
-      "keď niektorý prejde odloženým rokom, stratégia sa presunie hore.</p>" + '<div class="grid cards">' + test.map(card).join("") + "</div>";
+      "o poradí rozhoduje stav V2, nie rok A.</p>" + '<div class="grid cards">' + test.map(card).join("") + "</div>";
     return html;
   }
 
@@ -1070,13 +1070,13 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
         (function () { var r = rStats(st.trades); return '<td title="kde zatvárajú ziskové / stratové obchody, v násobkoch rizika">' +
           (r.n ? '<span class="pos">' + rFmt(r.win) + '</span> / <span class="neg">' + rFmt(r.loss) + "</span>" : "—") + "</td>"; })() +
         '<td class="' + pfCls(w) + '">' + pfFmt(w) + "</td>" +
-        '<td class="' + (st.oos ? pfCls(st.oos.pf) : "muted") + '">' + (st.oos ? pfFmt(st.oos.pf) : "—") + "</td>" +
+        '<td class="muted">' + (st.oos ? pfFmt(st.oos.pf) : "—") + "</td>" +
         FIRMS.map(function (f) { return propCell(st, f); }).join("") + "</tr>";
     }).join("");
     return '<div class="crumbs"><a href="#/">Prehľad</a><span>/</span>' + marketCrumb(s) + "<span>" + esc(s.name) + "</span></div>" +
       "<h1>" + esc(s.name) + '</h1><p class="sub">' + esc(s.guideline_step || "") + " · krok 1: " + esc(s.step1 || "—") +
       " · skúšaných kombinácií " + num(s.combos) + "</p>" +
-      '<div class="card"><div class="table-wrap"><table><thead><tr><th>Nastavenie</th><th class="l">Stav</th><th>PF IS</th><th>Obch./rok</th><th title="kde v priemere zatvára ziskový / stratový obchod, v násobkoch rizika (vzdialenosti stopu)">Ø zatvára zisk / strata</th><th>Najhorší rok PF</th><th>PF OOS</th>' +
+      '<div class="card"><div class="table-wrap"><table><thead><tr><th>Nastavenie</th><th class="l">Stav</th><th>PF IS</th><th>Obch./rok</th><th title="kde v priemere zatvára ziskový / stratový obchod, v násobkoch rizika (vzdialenosti stopu)">Ø zatvára zisk / strata</th><th>Najhorší rok PF</th><th class="muted">PF rok A (kontrola)</th>' +
       FIRMS.map(function (f) { return "<th>" + f.short + "</th>"; }).join("") + '</tr></thead><tbody>' +
       (rows || '<tr><td colspan="11" class="muted">Žiadne nastavenia.</td></tr>') + "</tbody></table></div>" +
       '<p class="muted" style="margin:10px 0 0">Prop výzvy: koľkokrát prešla / koľko výziev sa za 2021–2026 odohralo za sebou (' + propSizeText() +
@@ -1099,11 +1099,11 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
     html += '<div class="card"><div class="row"><h2>Krivka kapitálu a prepad</h2><span class="muted">kumulatívny PnL podľa dní</span></div>' +
       '<div class="chart-box"><canvas id="ch-eq"></canvas></div>' +
       '<div class="legend"><span><i style="background:' + cssVar("--accent") + '"></i>kapitál</span><span><i style="background:' + cssVar("--neg") + '"></i>prepad od maxima</span>' +
-      (hasOos ? '<span><i style="background:' + cssVar("--warn") + '"></i>začiatok odloženého roka (' + fmtDate(OOS_START) + ")</span>" : "") + "</div></div>";
+      (hasOos ? '<span><i style="background:' + cssVar("--warn") + '"></i>začiatok roka A — kontrola (' + fmtDate(OOS_START) + ")</span>" : "") + "</div></div>";
 
     // (c) dlaždice
     html += '<div class="section row"><h2>Štatistiky z obchodov</h2><div class="seg" id="scope">' +
-      '<button data-s="all">Celé obdobie</button><button data-s="is">In-sample</button>' + (hasOos ? '<button data-s="oos">Odložený rok</button>' : "") +
+      '<button data-s="all">Celé obdobie</button><button data-s="is">L (ladenie)</button>' + (hasOos ? '<button data-s="oos">Rok A (kontrola)</button>' : "") +
       '</div></div><div class="grid tiles" id="tiles"></div>';
 
     // (b) kalendár + mesačné súčty
@@ -1113,7 +1113,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       '<div class="grid" style="align-content:start">' +
       '<div class="card"><h2>Mesačné súčty</h2><div class="chart-box sm"><canvas id="ch-month"></canvas></div></div>' +
       '<div class="card"><h2>PF po rokoch</h2><div class="chart-box sm"><canvas id="ch-years"></canvas></div>' +
-      '<div class="legend"><span>čiary: PF 1,0 a 1,3</span>' + (hasOos ? '<span><i style="background:' + cssVar("--warn") + '"></i>odložený rok</span>' : "") + "</div></div>" +
+      '<div class="legend"><span>čiary: PF 1,0 a 1,3</span>' + (hasOos ? '<span><i style="background:' + cssVar("--warn") + '"></i>rok A (kontrola)</span>' : "") + "</div></div>" +
       "</div></div>";
 
     // (d) prop výzvy
@@ -1134,7 +1134,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       '<div class="legend"><span><i style="background:' + cssVar("--pos") + '"></i>séria ziskov (hore)</span><span><i style="background:' + cssVar("--neg") + '"></i>séria strát (dole)</span><span>čiarkované = medián</span><span>série idú za sebou v čase</span><span>priblíženie: ťahaj myšou cez úsek grafu (Ctrl + koliesko, na mobile dvoma prstami)</span></div></div>';
 
     // (e) OOS
-    html += '<div class="card section"><h2>Odložený rok (out-of-sample)</h2>' + oosBlock(st) + "</div>";
+    html += '<div class="card section"><h2>Rok A (kontrola, len negatívna: PF &lt; 1,0 = ❌)</h2>' + oosBlock(st) + "</div>";
 
     // (f) obchody
     html += '<div class="card section"><div class="row"><h2>Obchody</h2><span class="muted" id="tr-count"></span></div>' +
@@ -1196,7 +1196,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
   }
 
   function oosBlock(st) {
-    if (!st.oos) return '<p class="muted" style="margin:0">Toto nastavenie zatiaľ nemá výsledok na odloženom roku (od ' + fmtDate(OOS_START) + ").</p>";
+    if (!st.oos) return '<p class="muted" style="margin:0">Toto nastavenie nemá rok A v registri (cli run --hypothesis … --year-a; od ' + fmtDate(OOS_START) + ").</p>";
     var o = st.oos, i = st.is || {};
     function tile(label, a, b, fmt, c) {
       return '<div class="tile"><span>' + label + '</span><b class="' + (c || "") + '">' + fmt(a) + '</b><span>IS: ' + fmt(b) + "</span></div>";
@@ -1208,7 +1208,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       tile("Čistý PnL", o.pnl, i.pnl, function (v) { return money(v); }, cls(o.pnl)) +
       tile("Max. prepad", o.maxdd, i.maxdd, function (v) { return v == null ? "—" : "$" + num(v); }) +
       "</div>" +
-      '<p class="muted" style="margin:10px 0 0">PF odloženého roka ' + pfFmt(o.pf) + " oproti in-sample " + pfFmt(i.pf) +
+      '<p class="muted" style="margin:10px 0 0">PF roka A (kontrola) ' + pfFmt(o.pf) + " oproti L " + pfFmt(i.pf) +
       (i.pf ? " (" + num(100 * o.pf / i.pf) + " % in-sample)" : "") + (st.plateau_min != null ? "; plató min " + pfFmt(st.plateau_min) : "") + ".</p>";
   }
 
@@ -1267,7 +1267,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
     }
     $("cal").innerHTML = html;
     $("cal-sum").innerHTML = 'Mesiac: <b class="' + cls(total) + '">' + money(total) + "</b> · obchodných dní " + tradingDays +
-      (st.oos && ym >= OOS_START.slice(0, 7) ? ' · <span class="badge warn">odložený rok</span>' : "");
+      (st.oos && ym >= OOS_START.slice(0, 7) ? ' · <span class="badge muted">rok A (kontrola)</span>' : "");
     var months = calMonths(st);
     $("cal-prev").disabled = ym <= months[0];
     $("cal-next").disabled = ym >= months[months.length - 1];
@@ -1367,7 +1367,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
   var DV_MAX = 8;
   var DV_COLORS = ["--c1", "--c2", "--c3", "--c4", "--c5", "--c6", "--c7", "--c8"];
   var DV_YEARS = [["21/22", "2021-10-01", "2022-10-01"], ["22/23", "2022-10-01", "2023-10-01"], ["23/24", "2023-10-01", "2024-10-01"],
-                  ["24/25", "2024-10-01", OOS_START], ["25/26 (odložený)", OOS_START, "2026-09-05"]];
+                  ["24/25", "2024-10-01", OOS_START], ["25/26 (rok A, kontrola)", OOS_START, "2026-09-05"]];
   var DV_WD = ["Po", "Ut", "St", "Št", "Pi", "So", "Ne"];
   var dv = { items: null, result: null, open: {}, log: { view: "tr", item: "", year: "", res: "", page: 0, sort: null, dir: 1 } };
 
@@ -1564,14 +1564,14 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
   function dvRenderOut() {
     var R = dv.result, P = R.parts, out = $("dv-out");
     if (!R) { out.innerHTML = ""; return; }
-    var h = '<div class="card section"><h2>Súhrn</h2><div class="table-wrap"><table><thead><tr><th></th><th colspan="5" style="text-align:center">Posledný rok (odložený)</th><th colspan="6" style="text-align:center">Celé obdobie</th></tr>' +
+    var h = '<div class="card section"><h2>Súhrn</h2><div class="table-wrap"><table><thead><tr><th></th><th colspan="5" style="text-align:center">Rok A (kontrola)</th><th colspan="6" style="text-align:center">Celé obdobie</th></tr>' +
       '<tr><th class="l">Nastavenie</th><th>Obch.</th><th>WR</th><th>PF</th><th>Zisk</th><th>Max. DD</th><th>Obch.</th><th>WR</th><th>PF</th><th>Zisk</th><th>Max. DD</th><th>Zisk / DD</th></tr></thead><tbody>' +
       P.map(function (p) { return dvSumRow(dvSw(p.i) + esc(p.f.st.label) + (p.mult !== 1 ? ' <span class="muted">× ' + num(p.mult, 2) + "</span>" : ""), p.yearly[4], p.total); }).join("") +
       (P.length > 1 ? dvSumRow("Spolu", R.yearly[4], R.total, "sum") : "") + "</tbody></table></div></div>";
     if (P.length > 1) h += '<div class="card section"><h2>Čo z toho vyplýva</h2>' + dvFindings(R) + "</div>";
     h += '<div class="card section"><div class="row"><h2>Krivka kapitálu</h2><span class="muted">kumulatívny PnL podľa dní</span></div><div class="chart-box"><canvas id="dv-eq"></canvas></div>' +
       '<div class="legend">' + P.map(function (p) { return '<span><i style="background:' + cssVar(DV_COLORS[p.i % 8]) + '"></i>' + esc(p.name) + "</span>"; }).join("") +
-      (P.length > 1 ? '<span><i style="background:' + cssVar("--sum") + '"></i>Spolu</span>' : "") + '<span><i style="background:' + cssVar("--warn") + '"></i>začiatok odloženého roka</span></div></div>';
+      (P.length > 1 ? '<span><i style="background:' + cssVar("--sum") + '"></i>Spolu</span>' : "") + '<span><i style="background:' + cssVar("--warn") + '"></i>začiatok roka A (kontrola)</span></div></div>';
     if (P.length > 1) h += '<div class="card section"><div class="row"><h2>Spolu: kapitál a prepad</h2></div><div class="chart-box sm"><canvas id="dv-dd"></canvas></div></div>';
     if (P.length > 1) h += pieCard("dv-pie", "Podiel na zisku", dvPieItems(P), "celé obdobie");
     // po rokoch
@@ -1582,7 +1582,7 @@ tbody tr:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparen
       if (P.length > 1) { var c = R.yearly[yi];
         h += '<tr class="sum"><td></td><td class="l">Spolu</td><td>' + c.n + "</td><td>" + num(c.wr, 1) + ' %</td><td class="' + pfCls(c.pf) + '">' + pfFmt(c.pf) + '</td><td class="' + cls(c.pnl) + '">' + money(c.pnl) + "</td><td>" + money(-c.dd) + "</td><td>" + money(c.avgWin) + "</td><td>" + money(c.avgLoss) + "</td><td>" + c.lossStreak + "</td></tr>"; }
     });
-    h += '</tbody></table></div><p class="muted" style="margin:10px 0 0">Roky od októbra do septembra; 24/25 končí ' + fmtDate(OOS_START) + ", kde začína odložený rok.</p></div>";
+    h += '</tbody></table></div><p class="muted" style="margin:10px 0 0">Roky od októbra do septembra; 24/25 končí ' + fmtDate(OOS_START) + ", kde začína rok A (len kontrola).</p></div>";
     // mesiace
     var M = R.days.months, mvals = Object.keys(M).map(function (k) { return Math.abs(M[k]); }), mx = Math.max.apply(null, mvals.concat([1]));
     h += '<div class="card section"><h2>Mesiace' + (P.length > 1 ? " spolu" : "") + '</h2><div class="table-wrap"><table class="dv-months"><thead><tr><th class="l">Rok</th>' +

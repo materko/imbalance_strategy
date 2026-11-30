@@ -61,6 +61,19 @@ def instrument_json(inst: InstrumentSpec, fill: Any = None, blocked: Any = None)
     return json.dumps(d)
 
 
+def _inst_key(inst: InstrumentSpec) -> str:
+    """Kľúč `INSTRUMENTS` pre inštrument (tabuľka fill v2 je podľa kľúča)."""
+    from tradebot.core.types import INSTRUMENTS
+
+    for k, v in INSTRUMENTS.items():
+        if v is inst:
+            return k
+    for k, v in INSTRUMENTS.items():
+        if v == inst:
+            return k
+    return ""
+
+
 def window_ms(timerange: str) -> tuple[int, int]:
     """`YYYYMMDD-YYYYMMDD` -> (od, do) v ms UTC; prázdna strana = -1 (bez hranice, ako v C#)."""
     a, _, b = (timerange or "").partition("-")
@@ -220,7 +233,7 @@ class NativeRunner:
     """
 
     def __init__(self, strategy: str, inst: InstrumentSpec, timeframe: int, fee: float, threads: int = 0,
-                 mode: str = "processes", pool: WorkerPool | None = None, fill: Any = None,
+                 mode: str = "processes", pool: WorkerPool | None = None, fill: Any = "default",
                  skip_roll: str | None = "auto") -> None:
         self.spec = get_spec(strategy)
         self.key = csharp_key(strategy)
@@ -241,11 +254,29 @@ class NativeRunner:
         self.m1_path = engines.one_minute_file(inst)
         if not self.m1_path.exists():
             raise FileNotFoundError(f"chýbajú 1m dáta {self.m1_path}")
+        if isinstance(fill, str):
+            # "default" = predvolený fill v2 (29. 11. 2026; nástroj bez parametrov v2 spadne na v1 s varovaním),
+            # "v1" / "v2" výslovne; None alebo FillModel = presne to (None = v1)
+            from tradebot.core.fill import resolve as _fill
+
+            fill, _mode = _fill(None if fill == "default" else fill, _inst_key(inst))
         self.fill = fill
+        self.fill_mode = "v2" if fill is not None else "v1"
         from tradebot.core.rolls import resolve as _rolls
 
+        self.skip_roll = skip_roll or "auto"
+        self.strategy = strategy
         self.blocked = _rolls(skip_roll, strategy, inst)
         self._inst_json = instrument_json(inst, fill, self.blocked)
+        #: `auto` bez príznaku stratégie: okná rolovania podľa configu (filter špičky, denný HTF; 34_A A3)
+        self._inst_json_roll: str | None = None
+        if self.skip_roll == "auto" and not self.blocked:
+            from tradebot.core.rolls import blocked_ranges, load_rolls
+
+            okna = blocked_ranges(load_rolls(inst))
+            self._roll_ranges = okna
+            if okna:
+                self._inst_json_roll = instrument_json(inst, fill, okna)
         self._native = None
         if mode == "threads":
             from tradebot.adapters.csharp import bridge
@@ -254,6 +285,18 @@ class NativeRunner:
             from TradeBot.Backtest import NativeBacktest
 
             self._native = NativeBacktest
+
+    def _inst_for(self, cfg_json: str) -> str:
+        """JSON inštrumentu pre config: s oknami rolovania, keď ich `auto` zapne až config."""
+        if self._inst_json_roll is None:
+            return self._inst_json
+        from tradebot.strategies import _cfg_reads_prior_session
+
+        try:
+            cfg = self.spec.config_cls.from_dict(json.loads(cfg_json))
+        except Exception:  # noqa: BLE001 - neplatný config ohlási C# sám
+            return self._inst_json
+        return self._inst_json_roll if _cfg_reads_prior_session(self.spec, cfg) else self._inst_json
 
     def run(self, configs: list[str], timerange: str) -> list[dict[str, Any]]:
         """Config JSON-y na jednom okne -> výsledky (`trades`, `bars`, …, alebo `error`) v tom istom poradí."""
@@ -267,10 +310,11 @@ class NativeRunner:
             from System import Array, String
 
             out: list[dict[str, Any]] = [{}] * len(tasks)
-            for okno in dict.fromkeys(t for _c, t in tasks):
+            insts = [self._inst_for(c) for c, _t in tasks]
+            for okno, ij in dict.fromkeys((t, insts[i]) for i, (_c, t) in enumerate(tasks)):
                 a, b = window_ms(okno)
-                idx = [i for i, (_c, t) in enumerate(tasks) if t == okno]
-                raw = self._native.RunBatchJson(self.key, Array[String]([tasks[i][0] for i in idx]), self._inst_json,
+                idx = [i for i, (_c, t) in enumerate(tasks) if t == okno and insts[i] == ij]
+                raw = self._native.RunBatchJson(self.key, Array[String]([tasks[i][0] for i in idx]), ij,
                                                 str(self.m1_path), self.timeframe, a, b, self.fee, self.threads)
                 for i, r in zip(idx, raw):
                     out[i] = json.loads(r)
@@ -289,7 +333,7 @@ class NativeRunner:
                     return
                 cfg, okno = tasks[i]
                 a, b = window_ms(okno)
-                out2[i] = w.call({"op": "backtest", "key": self.key, "config": cfg, "instrument": self._inst_json,
+                out2[i] = w.call({"op": "backtest", "key": self.key, "config": cfg, "instrument": self._inst_for(cfg),
                                   "m1": str(self.m1_path), "tf": self.timeframe, "from": a, "to": b, "fee": self.fee})
 
         try:
@@ -342,6 +386,8 @@ def emulation_of(result: dict[str, Any]) -> EmulationResult:
         first_close=result.get("first_close"), last_close=result.get("last_close"),
         ambiguous=int(result.get("ambiguous") or 0),
         daily_closes=[(int(d), float(c)) for d, c in result.get("daily") or []],
+        rejected=int(result.get("rejected") or 0), limit_as_market=int(result.get("limit_as_market") or 0),
+        roll_windows=int(result.get("roll_windows") or 0), rejected_windows=int(result.get("rejected_windows") or 0),
     )
 
 
@@ -375,12 +421,15 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     cfg, _ = load_profile(profile, engine=engines.MULTICHARTS)
     tf = settings.get("timeframe") or "3m"
     fee = float(settings.get("fee") or 0.0)
-    from tradebot.core.fill import model_for
+    from tradebot.core.fill import coverage_warning, resolve as fill_resolve
 
-    fill = model_for(instrument_for_pair(settings["pair"]), settings.get("fill") or "v1")
+    fill, fill_mode = fill_resolve(settings.get("fill"), instrument_for_pair(settings["pair"]), log=log)
     runner = NativeRunner(settings.get("strategy") or "ibs", inst, timeframe_minutes(tf), fee, threads=1, fill=fill,
                           skip_roll=settings.get("skip_roll") or "auto")
-    log(f"$ natívny emulátor MultiCharts (C#) {inst.exchange_symbol} {tf} {settings['timerange']}")
+    log(f"$ natívny emulátor MultiCharts (C#) {inst.exchange_symbol} {tf} {settings['timerange']} (fill {fill_mode})")
+    varovanie = coverage_warning(fill, *window_ms(settings["timerange"]))
+    if varovanie:
+        log(varovanie)
     res = runner.run([json.dumps(cfg.to_dict())], settings["timerange"])[0]
     if "error" in res:
         raise RuntimeError(f"natívny beh zlyhal: {res['error']}")
@@ -392,4 +441,6 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     rows = rows_from_trades(result.trades, inst, fee, float(params.get("leverage") or 1.0))
     summary, series = summarize(rows, wallet, result, currency=inst.quote_currency)
     summary["native"] = True
+    summary["fill"] = fill_mode
+    summary["skip_roll"] = settings.get("skip_roll") or "auto"
     return summary, rows, series, None

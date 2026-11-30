@@ -3,7 +3,7 @@ v katalógu: výkon, analytika, posudok, nastavenie, behy a dokumenty na jednom 
 
 Nič sa tu nepočíta nanovo z dát trhu — všetko sa skladá z toho, čo už je:
 
-- **výkon** z behov profilu na piatich referenčných oknách (`REFERENCE_WINDOWS`), prednostne
+- **výkon** z behov profilu na oknách L trhu (`hyperopt.windows_for`, SMERNICA V2 §1; trezor ani rok A nie), prednostne
   z jedného `cli checkup` (`settings.checkup.id`); z `series.equity` behov (`[čas, zisk
   obchodu %, súčet]`) sa poskladá spojitá krivka a z nej čísla po obchodoch, rokoch a mesiacoch.
   Okná sa prekrývajú (3. a 4. o mesiac) — obchod, ktorý už bol v predošlom okne, sa vynechá;
@@ -27,7 +27,7 @@ from tradebot.core.paths import MERANIA_DIR
 from tradebot.strategies import STRATEGIES, canonical_key
 
 from ...checkup import DOC_NAME, doc_path, extract_posudok
-from ...hyperopt import REFERENCE_WINDOWS
+from ...hyperopt import windows_for
 from ..repo_profiles import default_params, profile_info
 from ..store import strategy_of
 from .catalog import _metrics, _profile_stem, explainer_lead, payoff_ratio, profile_group, realized_r, title_metrics
@@ -88,10 +88,16 @@ def _profile_runs(records: list[dict[str, Any]], key: str, profile: str) -> list
 
 
 def pick_windows(runs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str | None]:
-    """Behy piatich okien: najúplnejší `cli checkup` (pri zhode najnovší), inak najnovší beh
-    každého okna na tom istom páre a TF ako najnovší beh vôbec. Vráti (behy podľa okien, id checkupu)."""
-    done = [r for r in runs if r.get("status") == "done"
-            and (r.get("settings") or {}).get("timerange") in REFERENCE_WINDOWS]
+    """Behy okien L trhu (SMERNICA V2 §1; trh mimo §1: referenčné okná bez roka A): najúplnejší `cli checkup`
+    (pri zhode najnovší), inak najnovší beh každého okna na tom istom páre a TF ako najnovší beh vôbec. Behy na
+    trezore alebo roku A do výkonu nejdú (41_C3 C3-16). Vráti (behy podľa okien, id checkupu)."""
+    hotove = [r for r in runs if r.get("status") == "done" and (r.get("settings") or {}).get("timerange")]
+    if not hotove:
+        return [], None
+    market = lambda r: ((r.get("settings") or {}).get("pair"), (r.get("settings") or {}).get("timeframe"))  # noqa: E731
+    newest = max(hotove, key=lambda x: x.get("id") or "")
+    okna = windows_for(market(newest)[0])
+    done = [r for r in hotove if market(r) == market(newest) and r["settings"]["timerange"] in okna]
     if not done:
         return [], None
     groups: dict[str, dict[str, dict[str, Any]]] = {}
@@ -101,14 +107,11 @@ def pick_windows(runs: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], str 
             groups.setdefault(cid, {})[r["settings"]["timerange"]] = r
     if groups:
         cid, win = max(groups.items(), key=lambda kv: (len(kv[1]), max(x["id"] for x in kv[1].values())))
-        return [win[w] for w in REFERENCE_WINDOWS if w in win], cid
-    newest = max(done, key=lambda x: x.get("id") or "")
-    market = lambda r: ((r.get("settings") or {}).get("pair"), (r.get("settings") or {}).get("timeframe"))  # noqa: E731
+        return [win[w] for w in okna if w in win], cid
     latest: dict[str, dict[str, Any]] = {}
     for r in sorted(done, key=lambda x: x.get("id") or ""):
-        if market(r) == market(newest):
-            latest[r["settings"]["timerange"]] = r
-    return [latest[w] for w in REFERENCE_WINDOWS if w in latest], None
+        latest[r["settings"]["timerange"]] = r
+    return [latest[w] for w in okna if w in latest], None
 
 
 def chain_trades(full_runs: list[dict[str, Any] | None]) -> list[tuple[str, float]]:
@@ -219,7 +222,8 @@ def performance(runs: list[dict[str, Any]], load_run: Callable[[str], dict[str, 
     years, months = by_period(trades)
     head = (windows[-1].get("settings") or {}) if windows else {}
     return {
-        "checkup_id": checkup_id, "windows": rows, "expected_windows": list(REFERENCE_WINDOWS),
+        "checkup_id": checkup_id, "windows": rows,
+        "expected_windows": windows_for(((windows[-1].get("settings") or {}) if windows else {}).get("pair")),
         "positive_windows": sum(1 for r in rows if (r.get("pnl_pct") or 0) > 0),
         "pair": head.get("pair"), "timeframe": head.get("timeframe"), "engine": head.get("engine"),
         "fee": head.get("fee"), "wallet": head.get("wallet"),

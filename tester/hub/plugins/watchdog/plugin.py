@@ -7,7 +7,9 @@ agent_timeout + OFFLINE_GRACE` a hub beží aspoň toľko (po reštarte hubu sú
 
 **Inštancie** (SMERNICA V2 U1.5): aktívne nasadenie, ktorého inštancia počas seansy (predvolene Ne 23:00 – Pi 21:00
 UTC) neposlala heartbeat ani udalosť dlhšie ako `INSTANCE_SILENT_MIN` minút (30), a jej návrat — platforma spadla,
-zamrzla alebo stratila spojenie, hoci agent stroja beží. Stop účtu na tom nezávisí (je v EA / NT), alarm áno.
+zamrzla alebo stratila spojenie, hoci agent stroja beží; aj inštancia, ktorá sa od nasadenia ani raz neohlásila (odmietnutý
+štart, námietka 32 A18) — ticho od poslednej zmeny nasadenia, najskôr od štartu hubu. Mlčanie pri offline stroji
+hlási alarm stroja (nižšie), nie inštancie. Stop účtu na tom nezávisí (je v EA / NT), alarm áno.
 Stav sa číta priamo z `live.sqlite` hubu (len na čítanie), cesta `live_db` v config.json pluginu.
 
 **Pluginy**: nenačítal sa, `tick` padá dlhšie ako `PLUGIN_GRACE`, `tick` visí dlhšie ako jeho
@@ -123,14 +125,26 @@ class Watchdog(HubPlugin):
             a = agents.get(str(d.get("agent") or "")) or {}
             stroj_online = now - float(a.get("last_seen") or 0) <= limit
             last = seen.get(inst, 0)
-            ticho = (now * 1000 - last) / 60000 if last else None
+            nikdy = not last
+            if nikdy:
+                # inštancia sa od nasadenia (zapnutia) ani raz neohlásila — napr. EA odmietnuté pri štarte duplicitou
+                # alebo zlým nastavením (námietka 32 A18); ticho sa ráta od poslednej zmeny nasadenia, najskôr od
+                # štartu hubu (stará databáza nepozná `last_hb` spred reštartu)
+                od = max(float(d.get("updated") or d.get("created") or 0), float(self.started))
+                ticho = (now - od) / 60 if od > 0 else None
+            else:
+                ticho = (now * 1000 - last) / 60000
             mlci = stroj_online and self.in_session(now) and ticho is not None and ticho > minuty
             predtym = self.instances_reported.get(inst, False)
             if mlci and not predtym:
-                spravy.append((inst, True, f"🔴 inštancia {html.escape(inst)} na stroji {html.escape(str(d.get('agent') or ''))} "
-                                           f"mlčí {int(ticho)} min — žiadny heartbeat počas seansy (platforma spadla "
-                                           f"alebo zamrzla; stop účtu beží v EA / NT ďalej)"))
-            elif predtym and ticho is not None and ticho <= minuty:
+                kto = f"🔴 inštancia {html.escape(inst)} na stroji {html.escape(str(d.get('agent') or ''))} "
+                if nikdy:
+                    spravy.append((inst, True, kto + f"sa od nasadenia ({int(ticho)} min) ani raz neohlásila — platforma ju "
+                                                     f"nespustila (odmietnutý štart: duplicita, zlé nastavenie, chýbajúca DLL)"))
+                else:
+                    spravy.append((inst, True, kto + f"mlčí {int(ticho)} min — žiadny heartbeat počas seansy (platforma "
+                                                     f"spadla alebo zamrzla; stop účtu beží v EA / NT ďalej)"))
+            elif predtym and not nikdy and ticho is not None and ticho <= minuty:
                 spravy.append((inst, False, f"🟢 inštancia {html.escape(inst)} sa znova hlási"))
         for inst in [i for i in self.instances_reported if i not in sledovane]:
             self.instances_reported.pop(inst, None)        # nasadenie zmizlo - nesledovať

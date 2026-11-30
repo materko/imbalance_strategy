@@ -8,7 +8,9 @@ na nové nastavenia. Tento proces si body z fronty berie a jemne ich dolaďuje c
   ostatné z mriežky; štart vždy z hodnôt optima (enqueue_trial),
 * cieľ je to isté skóre ako v glsearch (PF, roky ≥ 0,9, ≥ 100 obch/rok),
 * výsledok, ktorý prejde ladením a je lepší než štart → plató (±10 % pri zmenených číselných parametroch
-  ≥ 80 % PF) → odložený rok raz. Kandidáti v hyper_state.json (gldash ich ukáže so značkou hyperopt).
+  ≥ 80 % PF). SMERNICA V2 (B4, 29. 11. 2026): len L trhu, fill v2 + skip-roll auto, každý pokus do registra
+  hypotézy (rozpočet 300), odložený rok / trezor / rok A sa NEPÚŠŤA (trezor len `tester.vault`); položky fronty
+  spred V2 (iné obdobie / fill) sa preskočia. Kandidáti v hyper_state.json (gldash ich ukáže so značkou hyperopt).
 
 python glhyper.py — beží donekonečna, procesy zo súboru gl_hyper_workers.txt (default 3)."""
 from __future__ import annotations
@@ -61,8 +63,21 @@ def suggest(trial, name, values):
     return round(trial.suggest_float(name, *a), 3)
 
 
-def run_batch(pool, key, items):
-    return list(pool.map(G.work, [(key, q) for q in items]))
+def run_batch(pool, key, items, source="hyperopt"):
+    out = []
+    for k, q, r, err in pool.map(G.work, [(key, q) for q in items]):
+        if r is not None and not getattr(pool, "registers", False):   # glhub.HubPool zapisuje do registra sám (remote)
+            try:
+                G.register_point(k, q, r, source)
+            except Exception as e:  # noqa: BLE001 — RegisterError: rozpočet / L -> bod neplatí, hyperopt kľúča končí
+                raise BudgetStop(str(e)) from e
+        out.append((k, q, r, err))
+    return out
+
+
+class BudgetStop(RuntimeError):
+    pass
+
 
 
 def plateau(pool, key, p, r, changed):
@@ -77,7 +92,7 @@ def plateau(pool, key, p, r, changed):
                 test.append(q)
     if not test:
         return None, []
-    ratios = [round((rr["profit_factor"] or 0) / r["profit_factor"], 3) for _, _, rr, _ in run_batch(pool, key, test) if rr]
+    ratios = [round((rr["profit_factor"] or 0) / r["profit_factor"], 3) for _, _, rr, _ in run_batch(pool, key, test, "plateau") if rr]
     return (min(ratios) if ratios else None), ratios
 
 
@@ -112,32 +127,35 @@ def refine(pool, st, item):
              "improved": improved}
     if improved and G.passes_is(best_r, key):
         pmin, ratios = plateau(pool, key, best, best_r, changed)
-        cand = {"p": best, "is": best_r, "plateau_min": pmin, "plateau": ratios, "t": entry["t"], "source": "hyperopt", "key": key}
-        if pmin is None or pmin >= 0.8:
-            import io, contextlib
-            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-                cand["oos"] = G.evaluate(key, best, G.oos_tr(key))          # odložený rok — raz
+        cand = {"p": best, "is": best_r, "plateau_min": pmin, "plateau": ratios, "t": entry["t"], "source": "hyperopt", "key": key,
+                "oos": None, "v2": True, "period": G.is_tr(key), "fill": G.FILL}   # bez odloženého roka (U6.5)
         st["candidates"].append(cand)
-        print("   KANDIDÁT (hyperopt)", key, "plató", pmin, "OOS", cand.get("oos", {}).get("profit_factor"), flush=True)
+        print("   KANDIDÁT (hyperopt)", key, "plató", pmin, "(trezor len cez tester.vault)", flush=True)
     st["log"].append(entry)
 
 
 def main():
     # pozastavené používateľom („pozastav testovanie“) — aj po reštarte ostať stáť, kým nepovie „zapni“
-    if (ROOT / "gl_paused").exists() if "ROOT" in globals() else (G.ROOT / "gl_paused").exists():
+    if (G.ROOT / "gl_paused").exists():
         import signal
         os.kill(os.getpid(), signal.SIGSTOP)
     st = load_state()
     while True:
         items = [json.loads(l) for l in open(Q)] if Q.exists() else []
-        todo = [x for x in items if x["sig"] not in st["done"] and x["key"] in G.active()]
+        act = G.active()
+        # V2: len položky počítané na L s fill v2 (staré z IS 2021–2025 / fill v1 sa nemiešajú)
+        todo = [x for x in items if x["sig"] not in st["done"] and x["key"] in act
+                and x.get("period") == G.is_tr(x["key"]) and x.get("fill") == G.FILL]
         if not todo:
             time.sleep(60); continue
         # najprv najsľubnejšie (najvyššie skóre)
         item = max(todo, key=lambda x: G.score(x["r"], x["key"]))
         print(time.strftime("%d. %H:%M"), "HYPEROPT štart", item["key"], f"PF {item['r']['profit_factor']:.2f}", flush=True)
         with ProcessPoolExecutor(hworkers()) as pool:
-            refine(pool, st, item)
+            try:
+                refine(pool, st, item)
+            except BudgetStop as e:
+                print(time.strftime("%d. %H:%M"), "HYPEROPT koniec (register):", item["key"], e, flush=True)
         st["done"].append(item["sig"]); save_state(st)
 
 

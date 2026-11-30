@@ -17,6 +17,17 @@ from pathlib import Path
 
 ROOT = Path("/Users/martin/IBS")
 sys.path.insert(0, str(ROOT))
+#: SMERNICA V2 (U10.6): `--apply` je vypnuté, kým používateľ výslovne nepovolí (súbor dash/V2_apply_povolene,
+#: vytvára ho len človek). Bez neho sa len vypíše, čo by sa spravilo.
+APPLY_OK = Path("/Users/martin/IBS/.nightsearch/dash/V2_apply_povolene")
+
+
+def apply_allowed(want: bool) -> bool:
+    if want and not APPLY_OK.exists():
+        print("SMERNICA V2: --apply vypnuté (chýba dash/V2_apply_povolene — povolí len používateľ); suchý beh")
+        return False
+    return want
+
 PROF = ROOT / "tester" / "profiles"
 OUT = ROOT / ".nightsearch" / "dash" / "vyradene" / "profily"
 PREFIX = "PRESIEL_SMERNICAMI_"
@@ -73,4 +84,4 @@ def main(apply: bool) -> None:
 
 
 if __name__ == "__main__":
-    main("--apply" in sys.argv)
+    main(apply_allowed("--apply" in sys.argv))

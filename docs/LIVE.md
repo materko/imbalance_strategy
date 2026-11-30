@@ -118,7 +118,7 @@ Freqtrade a graf webapp).
 | `fill` | `ft` (čas exekúcie ms UTC), `id` (id vstupu), `side` `in`/`out`, `exit` (meno výstupu: NT `Stop loss`/`Profit target`/`tb_close`/`tb_session_end`, MT5 `Stop loss`/`Profit target`/`close`/`manual`/`margin call`, staršie MT5 `sltp`; pri `in` prázdne), `price`, `qty`, `ready`; voliteľne `bid`, `ask`, `qt` (kurz pri plnení, nižšie) | vyplnenie u brokera (adaptér, nie engine) |
 | `stat` | `stats` (objekt: `Engine.Stats()` + `adapter_*` počítadlá) | pri ukončení |
 | `note` | `text`, `level` (`info`/`warn`/`error`) | varovania adaptéra (neskorý bar, chyba spoolu…) |
-| `account_guard` | `what` (`daily_stop` / `blocked` / `risk` / `no_sl` / `duplicate` / `off`), `text`, voliteľne `v` a `lim` (equity a hranica, riziko a limit) | ochrana účtu SMERNICE V2 U1 ([DAILY_STOP.md](DAILY_STOP.md)) |
+| `account_guard` | `what` (`daily_stop` / `blocked` / `risk` / `no_sl` / `duplicate` / `off` / `base_late` / `base_history`), `text`, voliteľne `v` a `lim` (equity a hranica, riziko a limit) | ochrana účtu SMERNICE V2 U1 ([DAILY_STOP.md](DAILY_STOP.md)) |
 | `reject` | `rt` (ms UTC), `id`, `code` (MT5 retcode, NT `ErrorCode`), `price` (cena príkazu), `text`, kurz `bid`/`ask`/`qt`/`spr` | broker príkaz odmietol (napr. 10015 invalid price, V2 U2.6) |
 | `hb` | `bars` (barov v session), `lb` (čas posledného baru, 0 = žiadny), `mode` (posledný `control`, keď bol), `pos` / `pos_px` / `pos_of` (pozícia u brokera — nižšie, keď ju adaptér hlási), `route` (stav MT5 exekútora pri smerovaní orderov — `ok`, `no_executor`, `stale` … [ROUTING.md](ROUTING.md)) | **ping** každých 60 s z časovača `LiveSpool` (mimo Strategy Testera/Analyzera), aj keď bary nechodia; **nečísluje `seq`** (nesie posledné pridelené) |
 | `bye` | `reason` | ukončenie stratégie (posledný riadok súboru, keď sa stihne) |
@@ -382,7 +382,10 @@ o platforme vie len **driver** na strane agenta (`tradebot/live/drivers/<platfor
 ### Hub API (mutácie len s hlavným tokenom; čítanie ktokoľvek s tokenom)
 
 `GET/POST /api/live/accounts`, `GET/PATCH/DELETE /api/live/accounts/{id}` (POST/PATCH smie niesť
-`password` — uloží sa šifrované; DELETE účtu s aktívnym nasadením je 409 aj s `force`), `GET/POST /api/live/deployments`,
+`password` — uloží sa šifrované; `daily_stop` — chýba = predvolený −4 % / 00:00 Praha, vypnúť len `{"on": false}`;
+`sum_group` — skupina účtov, ktoré sa sčítavajú: tá istá stratégia s tým istým profilom na dvoch účtoch skupiny
+alebo s tým istým loginom je pri `POST`/`PATCH` nasadenia 409, [DAILY_STOP.md](DAILY_STOP.md); DELETE účtu
+s aktívnym nasadením je 409 aj s `force`), `GET/POST /api/live/deployments`,
 `GET/PATCH/DELETE /api/live/deployments/{id}` (PATCH: `mode`, `profile`+`config`, `active`),
 `GET /api/live/audit?limit=`. Odpoveď deploymentu nesie aj `applied` a `instance` (a či inštancia
 v spoole žije).
@@ -783,8 +786,16 @@ Plugin hubu `watchdog` (docs/HUB.md, „Pluginy“). Raz za 20 s pozrie stroje s
 ďalej, ale bez dohľadu a bez príkazov z webapp`, návrat = `🟢 stroj … sa znova hlási`. Prvé 2–3 minúty
 po štarte hubu mlčí (agenti sa ešte neohlásili). Stráží aj ostatné pluginy: `⚠️ plugin … : nenačítal
 sa / padá N min / visí N min / <problém, ktorý plugin sám hlási>` a `🟢 plugin … je znova v poriadku`.
+Inštancie (SMERNICA V2 U1.5): aktívne nezastavené nasadenie, ktorého inštancia počas seansy (Ne 23:00 – Pi 21:00 UTC)
+mlčí > 30 min, = `🔴 inštancia … mlčí N min`; inštancia, ktorá sa od nasadenia (poslednej zmeny, najskôr od štartu
+hubu) ani raz neohlásila — odmietnutý štart EA —, = `🔴 inštancia … sa od nasadenia ani raz neohlásila`; návrat
+`🟢 inštancia … sa znova hlási`. Pri offline stroji hlási len stroj.
 Čo naposledy hlásil, si pamätá v `hub_data/plugins/watchdog/state.json` (prvý štart prevezme starý
 `HUB_TELEGRAM_STATE`).
+
+Aktualizácia na ochranu účtu SMERNICE V2 (fasáda 8) reštartuje inštancie všetkých účtov — robí sa mimo seansy:
+hub, potom DLL a preklad `.mq5` / NinjaScript, potom agenti; postup v [MT5.md](MT5.md), „Aktualizácia na ochranu
+účtu SMERNICE V2“.
 
 ## Testy
 

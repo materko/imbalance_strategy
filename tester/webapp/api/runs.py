@@ -16,6 +16,23 @@ from .models import RunRequest
 from .settings import run_settings
 
 
+def guard_period(req: RunRequest, settings: dict) -> None:
+    """Beh na trezor alebo rok A bez hypotézy odmietne (422 `peek_required`); s `peek` ho zapíše ako spálenie
+    (32_A A3b). Beh z `cli run --hypothesis` (trezor, rok A, 8c) alebo s `--peek` nesie `register_info` — webapp ho
+    **overí proti registru** (otvorenie trezoru, hlavička, L trhu, zapísané pozretie), neberie ho na slovo (C3-6)."""
+    from ... import register as rg
+
+    info = dict(req.register_info or {})
+    try:
+        burn = rg.check_run_request(req.timerange, req.pair, info, peek=req.peek, keys=[req.strategy], note=req.note)
+    except rg.RegisterError as exc:
+        raise HTTPException(422, {"code": "peek_required", "message": str(exc)})
+    if info:
+        settings["register_info"] = info
+    if burn:
+        settings["register_info"] = {**info, "peek": True, "peek_id": burn.get("id"), "zones": burn.get("zones")}
+
+
 def build(ctx: AppContext) -> APIRouter:
     router = APIRouter()
     store = ctx.store
@@ -47,6 +64,7 @@ def build(ctx: AppContext) -> APIRouter:
     @router.post("/api/runs")
     def submit(req: RunRequest):
         settings = run_settings(req)
+        guard_period(req, settings)
         try:
             job = runner.submit(req.params, settings, note=req.note, user=clean_user(req.user))
         except (ConfigError, ValueError) as exc:

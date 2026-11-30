@@ -318,10 +318,13 @@ def v2_neighbours(knobs: dict[str, str], center: dict[str, Any], *, random_pairs
 
 
 def v2_gate(center_pf: float | None, neighbour_pfs: Sequence[float | None]) -> dict[str, Any]:
-    """Plató V2: medián PF susedov ≥ 0,85 × PF stredu a minimum ≥ 0,70 × PF stredu. Sused bez výsledku = PF 0."""
+    """Plató V2: medián PF susedov ≥ 0,85 × PF stredu a minimum ≥ 0,70 × PF stredu.
+
+    Sused, ktorý **dobehol bez obchodov alebo zlyhal**, má PF 0 (volajúci posiela 0.0). Sused **neplatný**
+    (mimo CONSTRAINTS / rozsahu, config ho odmietol) je `None` a vypadne — nie je to výsledok stratégie (34_A A13)."""
     import statistics
 
-    vals = [float(v) if v is not None else 0.0 for v in neighbour_pfs]
+    vals = [float(v) for v in neighbour_pfs if v is not None]
     if center_pf is None or center_pf <= 0 or not vals:
         return {"passed": None, "neighbours": len(vals), "median_ratio": None, "min_ratio": None}
     med = statistics.median(vals) / center_pf

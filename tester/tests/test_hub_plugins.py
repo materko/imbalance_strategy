@@ -749,3 +749,39 @@ def test_strazca_hlasi_mlciacu_instanciu_pocas_seansy(tmp_path: Path):
     assert not Watchdog.in_session(datetime(2026, 11, 29, 22, tzinfo=timezone.utc).timestamp())   # nedeľa pred 23:00
     assert Watchdog.in_session(datetime(2026, 11, 29, 23, tzinfo=timezone.utc).timestamp())
     assert not Watchdog.in_session(datetime(2026, 11, 27, 21, tzinfo=timezone.utc).timestamp())   # piatok 21:00
+
+
+def test_strazca_hlasi_instanciu_ktora_sa_nikdy_neohlasila(tmp_path: Path):
+    """Námietka 32 A18: aktívne nasadenie, ktorého inštancia sa ani raz neohlásila (EA odmietnuté pri štarte), dá
+    alarm po 30 min od nasadenia (najskôr od štartu hubu); keď sa ohlási, príde návrat."""
+    import sqlite3
+
+    db = tmp_path / "live.sqlite"
+    con = sqlite3.connect(db)
+    con.execute("CREATE TABLE instances (id TEXT PRIMARY KEY, last_t INTEGER, last_hb INTEGER)")
+    con.commit()
+    con.close()
+    t = [datetime(2026, 11, 25, 15, 0, tzinfo=timezone.utc).timestamp()]   # streda
+    agents = {"nas": {"last_seen": t[0]}}
+    deps = [{"instance": "mt5_1_US100_3m_z", "agent": "nas", "active": True, "mode": "enabled",
+             "created": t[0] - 3600, "updated": t[0] + 60}]
+    hub = SimpleNamespace(deploy=SimpleNamespace(active_agents=lambda: ["nas"], deployments=lambda: deps), agent_timeout=45.0,
+                          agents=agents, agents_snapshot=lambda: {n: dict(a) for n, a in agents.items()})
+    (tmp_path / "plugins" / "watchdog").mkdir(parents=True)
+    (tmp_path / "plugins" / "watchdog" / "config.json").write_text(json.dumps({"live_db": str(db)}), encoding="utf-8")
+    n = Notifier()
+    host = _host(tmp_path, {"watchdog": Watchdog}, t, n, hub)
+    t[0] += 30 * 60                                                          # 29 min od zmeny nasadenia
+    agents["nas"]["last_seen"] = t[0]
+    host.run_once("watchdog")
+    assert n.sent == []
+    t[0] += 2 * 60
+    agents["nas"]["last_seen"] = t[0]
+    host.run_once("watchdog")
+    assert len(n.sent) == 1 and "mt5_1_US100_3m_z" in n.sent[0] and "ani raz neohlásila" in n.sent[0]
+    con = sqlite3.connect(db)
+    con.execute("INSERT INTO instances VALUES ('mt5_1_US100_3m_z', ?, ?)", (int(t[0] * 1000), int(t[0] * 1000)))
+    con.commit()
+    con.close()
+    host.run_once("watchdog")
+    assert n.sent[-1] == "[hub] 🟢 inštancia mt5_1_US100_3m_z sa znova hlási"

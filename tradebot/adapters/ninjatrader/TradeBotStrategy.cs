@@ -58,6 +58,15 @@ namespace NinjaTrader.NinjaScript.Strategies
             /// <summary>najlepsia cena od vyplnenia (vstup trailingu)</summary>
             public double? Extreme;
             public double LastStop;
+            /// <summary>Kontrola rizika po fille uz poslala zatvorenie (39 C10) a na kolko kontraktov - dalsi ciastocny
+            /// fill posle von len svoj prirastok, nie znova cely objem.</summary>
+            public bool RiskClosing;
+            public int RiskClosedQty;
+            /// <summary>Risk close: pozicia je zavreta, zaznam caka na zrusenie / vyplnenie zvysku vstupu (39 C12).</summary>
+            public bool AwaitEntryEnd;
+            /// <summary>Den (UTC), v ktorom pocas risk close vyplnil TP so ziskom - vyhra sa zarata raz pri skonceni
+            /// obchodu, hoci posledny vystup je tb_close (39 C1, kolo 5).</summary>
+            public string TpWinDay;
             /// <summary>Odlozeny vstup: engine ho chce, ale bezi pozicia, takze u brokera nie je (Pine `pyramiding=0`).</summary>
             public bool Parked;
             /// <summary>Od kedy pozicia nema zivy SL (UTC; V2 U1.3: po 5 s zavriet trhom).</summary>
@@ -171,6 +180,10 @@ namespace NinjaTrader.NinjaScript.Strategies
         [Display(Name = "Max. sucasne riziko (%)", Description = "Sucet rizik do SL vsetkych pozicii uctu a noveho obchodu najviac toto % equity, inak sa vstup neposle (SMERNICA V2 U1.2). 0 = vypnute. Len nazivo.", GroupName = "Denny stop", Order = 5)]
         public double MaxOpenRiskPct { get; set; }
 
+        [Range(0, 25)]
+        [Display(Name = "Tolerancia po fille (% limitu)", Description = "Kontrola rizika po fille zavrie poziciu az nad Max. sucasne riziko x (1 + toto/100) - rezerva na sklz vstupu a pohyb equity (39 C3). Predvolene 10, najviac 25.", GroupName = "Denny stop", Order = 7)]
+        public double PostFillTolPct { get; set; }
+
         [NinjaScriptProperty]
         [Display(Name = "Skupiny uctov", Description = "Ucty, ktore sa scitavaju (kontrola duplicity pri starte): skupiny nazvov uctov oddelene ';', ucty ',' - napr. APEX1,APEX2;TDF1,TDF2. Ta ista strategia s tym istym profilom na dvoch uctoch skupiny sa nespusti (SMERNICA V2 U1.4).", GroupName = "Denny stop", Order = 6)]
         public string AccountGroups { get; set; }
@@ -262,6 +275,7 @@ namespace NinjaTrader.NinjaScript.Strategies
                 FillDetailMinutes = 1;
                 DailyStop = true;     // SMERNICA V2 U1: -4 % od 00:00 Europe/Prague, vypnutie len vedome (varovanie pri starte)
                 MaxOpenRiskPct = TB.AccountGuard.DefaultMaxOpenRiskPct;
+                PostFillTolPct = TB.AccountGuard.DefaultPostFillTolerancePct;
                 AccountGroups = "";
                 DailyStopPct = TB.DailyStopRule.DefaultPct;
                 DailyStopZone = TB.DailyStopRule.DefaultZone;
@@ -329,6 +343,9 @@ namespace NinjaTrader.NinjaScript.Strategies
                 }
                 else if (!IsInStrategyAnalyzer)
                     Print("TradeBot " + EngineKey + ": POZOR, denny stop uctu je vypnuty - ucet nema poistku -4 % (SMERNICA V2 U1)");
+                if (!IsInStrategyAnalyzer && TB.AccountGuard.ClampTolerance(PostFillTolPct) != PostFillTolPct)
+                    Print("TradeBot " + EngineKey + ": POZOR, Tolerancia po fille " + PostFillTolPct.ToString(CultureInfo.InvariantCulture)
+                          + " je mimo 0-25 % - jadro pouzije " + TB.AccountGuard.ClampTolerance(PostFillTolPct).ToString(CultureInfo.InvariantCulture) + " (39 C11)");
                 if (!IsInStrategyAnalyzer && Account != null)
                 {
                     // duplicita: ta ista strategia s tym istym profilom na inom ucte skupiny - start sa odmietne
@@ -496,7 +513,105 @@ namespace NinjaTrader.NinjaScript.Strategies
             TB.TradePlan plan = intent.Plan;
             double entry = intent.OrderType == TB.OrderType.Market ? Close[0] : Tick(plan.Entry);
             double add = TB.AccountGuard.PositionRisk(entry, Tick(plan.StopLoss), qty, Instrument.MasterInstrument.PointValue);
-            return TB.AccountGuard.RiskVerdict(OpenRisk(), add, Account.Get(AccountItem.NetLiquidation, Account.Denomination), MaxOpenRiskPct);
+            // otvorene pozicie + cakajuce vstupy vsetkych instancii na ucte (rezervacie, namietka 32 A2)
+            double pend = TB.AccountGuard.PendingRisk(StateDir(), "nt-" + Account.Name, RiskKey(intent.OrderId), NowUtcMs());
+            return TB.AccountGuard.RiskVerdict(OpenRisk() + pend, add, Account.Get(AccountItem.NetLiquidation, Account.Denomination), MaxOpenRiskPct);
+        }
+
+        private static string StateDir() { return Path.Combine(NinjaTrader.Core.Globals.UserDataDir, "TradeBot", "state"); }
+        private string RiskKey(string id) { return "ntchart-" + EngineKey + "-" + (Account != null ? Account.Name : "") + "-" + Instrument.FullName + "|" + id; }
+        private readonly HashSet<string> _riskKeys = new HashSet<string>();
+
+        /// <summary>Risk close, pocas ktoreho vyplnil TP so ziskom: vyhra dna raz pri skonceni obchodu (39 C1, kolo 5).</summary>
+        private void CountTpWin(Tracked t)
+        {
+            if (t.TpWinDay == null) return;
+            int wins;
+            _dailyWins.TryGetValue(t.TpWinDay, out wins);
+            _dailyWins[t.TpWinDay] = wins + 1;
+            t.TpWinDay = null;
+        }
+
+        /// <summary>Vstupny order este pracuje u brokera (nie je vyplneny, zruseny ani odmietnuty).</summary>
+        private static bool EntryWorking(Tracked t)
+        {
+            return t.Entry != null && t.Entry.OrderState != OrderState.Filled && t.Entry.OrderState != OrderState.Cancelled
+                   && t.Entry.OrderState != OrderState.Rejected;
+        }
+
+        /// <summary>Kazde 2 s nazivo: rezervacie rizika = nevyplnene vstupy; ostatne prec (32 A2).</summary>
+        private void RiskSync()
+        {
+            if (State != State.Realtime || MaxOpenRiskPct <= 0 || Account == null) return;
+            HashSet<string> keep = new HashSet<string>();
+            foreach (KeyValuePair<string, Tracked> kv in _orders)
+            {
+                Tracked t = kv.Value;
+                if (t.Filled || t.Parked || t.Entry == null || t.Intent == null || t.Intent.Plan == null) continue;
+                if (t.Entry.OrderState == OrderState.Cancelled || t.Entry.OrderState == OrderState.Rejected || t.Entry.OrderState == OrderState.Filled) continue;
+                string key = RiskKey(kv.Key);
+                double entry = t.Intent.OrderType == TB.OrderType.Market ? Close[0] : Tick(t.Intent.Plan.Entry);
+                TB.AccountGuard.Reserve(StateDir(), "nt-" + Account.Name, key,
+                                        TB.AccountGuard.PositionRisk(entry, Tick(t.Intent.Plan.StopLoss), t.Entry.Quantity, Instrument.MasterInstrument.PointValue), NowUtcMs());
+                keep.Add(key);
+            }
+            foreach (string key in _riskKeys)
+                if (!keep.Contains(key)) TB.AccountGuard.Release(StateDir(), "nt-" + Account.Name, key);
+            _riskKeys.Clear();
+            foreach (string key in keep) _riskKeys.Add(key);
+        }
+
+        /// <summary>Po fille vstupu (32 A2): rezervacia prec, znova riziko uctu = ostatne pozicie so SL (bez tohto
+        /// instrumentu) + tato; nad limit = zavriet trhom, `account_guard risk`.</summary>
+        private void PostFillRisk(string id, Tracked t, double price)
+        {
+            if (Account == null) return;
+            TB.AccountGuard.Release(StateDir(), "nt-" + Account.Name, RiskKey(id));
+            _riskKeys.Remove(RiskKey(id));
+            if (State != State.Realtime || MaxOpenRiskPct <= 0 || t.OpenQty <= 0) return;
+            if (t.RiskClosing)
+            {
+                // dalsi ciastocny fill po zatvoreni: znova cele aktualne OpenQty pod tym istym menom tb_close - managed
+                // rezim pracujuci exit nahradi vacsim, prirastok by ho naopak zmensil (39 C10)
+                if (t.OpenQty <= t.RiskClosedQty) return;
+                t.RiskClosedQty = t.OpenQty;
+                if (t.Intent.Plan.Direction == TB.Direction.Long) ExitLong(_fillSeries, t.OpenQty, "tb_close", id);
+                else ExitShort(_fillSeries, t.OpenQty, "tb_close", id);
+                return;
+            }
+            double mine = TB.AccountGuard.PositionRisk(price, Tick(t.LastStop), t.OpenQty, Instrument.MasterInstrument.PointValue);
+            if (double.IsNaN(mine) || mine <= 0) return;
+            double others = 0;
+            List<Position> positions = new List<Position>();
+            lock (Account.Positions) positions.AddRange(Account.Positions);
+            foreach (Position p in positions)
+            {
+                if (p.Instrument == null || p.MarketPosition == MarketPosition.Flat || p.Quantity == 0) continue;
+                // pozicia uctu na vlastnom instrumente je spolocna s inymi instanciami - tie = objem nad vlastnym (39 C8)
+                int q = p.Instrument.FullName == Instrument.FullName ? Math.Max(0, p.Quantity - t.OpenQty) : p.Quantity;
+                if (q <= 0) continue;
+                bool isLong = p.MarketPosition == MarketPosition.Long;
+                double r = TB.AccountGuard.PositionRisk(p.AveragePrice, PositionStop(p.Instrument, isLong, p.AveragePrice), q,
+                                                        p.Instrument.MasterInstrument.PointValue);
+                if (!double.IsNaN(r)) others += r;
+            }
+            double equity = Account.Get(AccountItem.NetLiquidation, Account.Denomination);
+            if (TB.AccountGuard.AllowedVolume(others, mine / t.OpenQty, t.OpenQty, equity, MaxOpenRiskPct, PostFillTolPct, 1, 1) >= t.OpenQty) return;
+            double limit = equity * MaxOpenRiskPct / 100.0;
+            string text = "po fille " + id + ": riziko uctu " + (others + mine).ToString("0.00", CultureInfo.InvariantCulture) + " (ostatne "
+                          + others.ToString("0.00", CultureInfo.InvariantCulture) + " + tento " + mine.ToString("0.00", CultureInfo.InvariantCulture)
+                          + ") > " + MaxOpenRiskPct.ToString("0.##", CultureInfo.InvariantCulture) + " % equity = "
+                          + limit.ToString("0.00", CultureInfo.InvariantCulture) + " - zatvaram (SMERNICA V2 U1.2)";
+            ControlLog("error", text);
+            Guard("risk", text, others + mine, limit);
+            // zvysok vstupu (ciastocny fill) uz nechceme; co sa este vyplni, zatvori vetva RiskClosing vyssie (cele OpenQty)
+            t.RiskClosing = true;
+            t.RiskClosedQty = t.OpenQty;
+            if (t.Entry != null && t.Entry.OrderState != OrderState.Filled && t.Entry.OrderState != OrderState.Cancelled)
+                CancelOrder(t.Entry);
+            QuoteNow(out t.CloseBid, out t.CloseAsk, out t.CloseQuoteMs);
+            if (t.Intent.Plan.Direction == TB.Direction.Long) ExitLong(_fillSeries, t.OpenQty, "tb_close", id);
+            else ExitShort(_fillSeries, t.OpenQty, "tb_close", id);
         }
 
         /// <summary>Kazde 2 s nazivo: vlastna pozicia bez ziveho SL dlhsie ako 5 s -> von trhom (V2 U1.3).</summary>
@@ -645,6 +760,8 @@ namespace NinjaTrader.NinjaScript.Strategies
             catch (Exception e) { Print("TradeBot " + EngineKey + ": denny stop - " + e.Message); }
             try { StopGuard(); }
             catch (Exception e) { Print("TradeBot " + EngineKey + ": strazca SL - " + e.Message); }
+            try { RiskSync(); }
+            catch (Exception e) { Print("TradeBot " + EngineKey + ": rezervacie rizika - " + e.Message); }
             if (_dupPath != null && DateTime.UtcNow >= _dupRefreshAt)
             {
                 _dupRefreshAt = DateTime.UtcNow.AddSeconds(30);
@@ -657,6 +774,26 @@ namespace NinjaTrader.NinjaScript.Strategies
         /// (aj inou strategiou), zavri a zrus vsetko svoje a nove vstupy neposielaj. Zatvaranie sa opakuje najviac
         /// raz za minutu, kym je pozicia otvorena (managed ExitLong/ExitShort by sa inak posielal kazde 2 s).
         /// </summary>
+        private string _dailyStopBaseDay = "";
+
+        /// <summary>Zostatok k zaciatku dna pre neskory start (32 A4, 39 C6): NinjaTrader dava denny realizovany P&amp;L
+        /// uctu (`AccountItem.RealizedProfitLoss`), ktory broker / NinjaTrader nuluje na konci obchodneho dna CME
+        /// (17:00 Chicago = 18:00 New York). Len pre pravidlo s tou istou hranicou dna je CashValue - RealizedProfitLoss
+        /// zostatok k zaciatku dna; pre 00:00 Praha (FTMO) by mal iny den - vtedy NaN a varovanie `base_late`.
+        /// Kym zaklad dna nie je, inak NaN. Nevierohodna hodnota (&lt;= 0, alebo realizovany P&amp;L nad polovicu
+        /// zostatku) = NaN.</summary>
+        private double NtDayStartBalance(double balance)
+        {
+            if (_dailyStop.BaseSource.Length > 0 || Account == null || !(balance > 0)) return double.NaN;
+            bool cmeDay = (_dailyStopRule.Zone == "America/New_York" && _dailyStopRule.ResetMin == 18 * 60)
+                          || (_dailyStopRule.Zone == "America/Chicago" && _dailyStopRule.ResetMin == 17 * 60);
+            if (!cmeDay) return double.NaN;
+            double realized = Account.Get(AccountItem.RealizedProfitLoss, Account.Denomination);
+            if (double.IsNaN(realized) || Math.Abs(realized) > balance / 2) return double.NaN;
+            double start = balance - realized;
+            return start > 0 ? start : double.NaN;
+        }
+
         private void DailyStopCheck()
         {
             if (Account == null) return;
@@ -673,7 +810,17 @@ namespace NinjaTrader.NinjaScript.Strategies
             double equity = Account.Get(AccountItem.NetLiquidation, Account.Denomination);
             double balance = Account.Get(AccountItem.CashValue, Account.Denomination);
             bool was = _dailyStopped;
-            _dailyStopped = _dailyStop.Check(_dailyStopRule, nowMs, equity, balance);
+            _dailyStopped = _dailyStop.Check(_dailyStopRule, nowMs, equity, balance, NtDayStartBalance(balance));
+            if (_dailyStop.Day != _dailyStopBaseDay && _dailyStop.BaseSource.Length > 0)
+            {
+                // NinjaTrader historiu dealov k zaciatku dna nedava - neskory prvy pohlad = varovanie (32 A4)
+                _dailyStopBaseDay = _dailyStop.Day;
+                if (_dailyStop.BaseSource == "late")
+                {
+                    ControlLog("warn", _dailyStop.Text(_dailyStopRule));
+                    Guard("base_late", _dailyStop.Text(_dailyStopRule), equity, double.NaN);
+                }
+            }
             if (!_dailyStopped)
             {
                 if (was) ControlLog("info", "denny stop: novy obchodny den - vstupy znova povolene");
@@ -1119,6 +1266,13 @@ namespace NinjaTrader.NinjaScript.Strategies
                 // Ten isty vstup este drzi poziciu (engine po re-entry pouzije rovnake meno): Pine by druhy
                 // `strategy.entry` s rovnakym id pri otvorenej pozicii ignoroval - pozicia dobehne na svojom SL/TP.
                 if (_orders.TryGetValue(intent.OrderId, out t) && t.Filled && t.OpenQty > 0) return;
+                // risk close s rovnakym menom este caka na zrusenie zvysku vstupu (39 C12): novy vstup by prepisal
+                // zaznam a neskory fill stareho orderu by ostal nesledovany - vstup sa odmietne
+                if (t != null && t.AwaitEntryEnd)
+                {
+                    ControlLog("warn", "vstup " + intent.OrderId + " neodoslany - zvysok predosleho vstupu s tym istym menom sa este rusi (risk close)");
+                    return;
+                }
                 Tracked previous = t;
                 t = new Tracked();
                 t.Intent = intent;
@@ -1193,6 +1347,13 @@ namespace NinjaTrader.NinjaScript.Strategies
                 order = isLong ? EnterLongLimit(_fillSeries, true, qty, Tick(plan.Entry), id)
                                : EnterShortLimit(_fillSeries, true, qty, Tick(plan.Entry), id);
             if (order != null) t.Entry = order;
+            if (State == State.Realtime && MaxOpenRiskPct > 0 && Account != null)
+            {
+                double px = intent.OrderType == TB.OrderType.Market ? Close[0] : Tick(plan.Entry);
+                TB.AccountGuard.Reserve(StateDir(), "nt-" + Account.Name, RiskKey(id),
+                                        TB.AccountGuard.PositionRisk(px, Tick(plan.StopLoss), qty, Instrument.MasterInstrument.PointValue), NowUtcMs());
+                _riskKeys.Add(RiskKey(id));
+            }
             if (LogEvents)
                 Print("ENTRY " + id + " " + intent.OrderType + " @" + plan.Entry + " SL " + plan.StopLoss + " TP " + plan.TakeProfit + " qty " + qty);
         }
@@ -1302,6 +1463,16 @@ namespace NinjaTrader.NinjaScript.Strategies
             // neskora sprava o starom orderi s tym istym menom (zruseny pri odlozeni) - novy nechaj tak
             if (t.Entry != null && !ReferenceEquals(t.Entry, order)) return;
             t.Entry = order;
+            if (t.AwaitEntryEnd && t.OpenQty <= 0 && (orderState == OrderState.Cancelled || orderState == OrderState.Rejected))
+            {
+                // risk close (39 C12): zvysok vstupu je zruseny a pozicia je zavreta - az teraz zabudnut. Filled sa tu
+                // nezabuda: OnOrderUpdate(Filled) chodi pred OnExecutionUpdate posledneho fillu - ten zvysok pripocita,
+                // PostFillRisk ho posle von a zaznam zmaze vystupna vetva (vstup uz nepracuje)
+                _orders.Remove(order.Name);
+                ReleaseParked();
+                CountTpWin(t);
+                return;
+            }
             if ((orderState == OrderState.Cancelled || orderState == OrderState.Rejected) && !t.Filled)
             {
                 if (t.Parked && orderState == OrderState.Cancelled)
@@ -1328,7 +1499,15 @@ namespace NinjaTrader.NinjaScript.Strategies
             Order order = execution.Order;
             Tracked t;
 
-            if (_orders.TryGetValue(order.Name, out t))
+            // vyplnenie vstupu: podla objektu orderu, nie len mena (39 C1, kolo 5) - order s tym istym menom, ktory
+            // zaznam nevlastni (stary zruseny pri odlozeni), nie je tento vstup
+            if (_orders.TryGetValue(order.Name, out t) && t.Entry != null && !ReferenceEquals(t.Entry, order))
+            {
+                ControlLog("error", "fill orderu " + order.Name + " x" + quantity + " @" + price.ToString(CultureInfo.InvariantCulture)
+                           + ", ktory zaznam vstupu nevlastni - skontroluj poziciu uctu");
+                return;
+            }
+            if (t != null)
             {
                 // vyplnenie vstupu
                 t.Filled = true;
@@ -1337,6 +1516,7 @@ namespace NinjaTrader.NinjaScript.Strategies
                 ExportFill(time, order.Name, true, "", price, quantity);
                 SpoolFill(time, order.Name, true, "", price, quantity, KindOf(order), ReqOf(order), t.SendBid, t.SendAsk, t.SendQuoteMs);
                 ParkOthers(order.Name);
+                PostFillRisk(order.Name, t, price);
                 return;
             }
 
@@ -1348,12 +1528,28 @@ namespace NinjaTrader.NinjaScript.Strategies
             SpoolFill(time, entryName, false, order.Name, price, quantity, order.Name == "Stop loss" ? "sl" : (order.Name == "Profit target" ? "tp" : KindOf(order)),
                       ReqOf(order), slTp ? 0 : t.CloseBid, slTp ? 0 : t.CloseAsk, slTp ? 0 : t.CloseQuoteMs);
             t.OpenQty -= quantity;
+            // risk close (39 C10): vyplneny vystup uz nie je „na ceste von“ - dalsi ciastocny fill vstupu sa potom
+            // porovna so zvyskom a zvysok OpenQty odide znova, kontrakt neostane otvoreny
+            if (t.RiskClosing) t.RiskClosedQty = Math.Max(0, t.RiskClosedQty - quantity);
+            if (t.RiskClosing && order.Name == "Profit target" && t.TpWinDay == null)
+            {
+                TB.TradePlan p0 = t.Intent.Plan;
+                if ((p0.Direction == TB.Direction.Long ? price - p0.Entry : p0.Entry - price) > 0) t.TpWinDay = UtcDay(ToMs(time));
+            }
             if (t.OpenQty > 0) return;
+            if (t.RiskClosing && EntryWorking(t))
+            {
+                // risk close (39 C12): pozicia je von, ale zvysok vstupu sa este nezrusil - zaznam ostava, aby neskory
+                // fill zvysku bol sledovany (PostFillRisk ho zavrie, strazca SL ho vidi); prec az po potvrdeni
+                // zrusenia / vyplnenia vstupu v OrderUpdate (ako `_dying` v AddOne)
+                t.AwaitEntryEnd = true;
+                return;
+            }
             _orders.Remove(entryName);
             ReleaseParked();
 
             // Pine `dailyWinsCount`: vyhra = uzavrety obchod so ziskom > 0. Zavretie koncom seansy sa nepocita.
-            if (order.Name == "tb_session_end" || order.Name == "tb_close") return;
+            if (order.Name == "tb_session_end" || order.Name == "tb_close") { CountTpWin(t); return; }
             TB.TradePlan plan = t.Intent.Plan;
             double move = plan.Direction == TB.Direction.Long ? price - plan.Entry : plan.Entry - price;
             if (move > 0)

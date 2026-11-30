@@ -1,6 +1,6 @@
 /* TradeBot Backtester — okno „Hodnotenie stratégie" z karty Stratégie.
- * Dáta z /api/catalog/<kľúč>/report?profile=… (catalog_report.py): výkon z behov piatich
- * referenčných okien (krivka, roky, mesiace, okná), analytika a posudok z ANALYTIKA.md,
+ * Dáta z /api/catalog/<kľúč>/report?profile=… (catalog_report.py): výkon z behov okien L trhu
+ * (SMERNICA V2 §1; trezor ani rok A nie) (krivka, roky, mesiace, okná), analytika a posudok z ANALYTIKA.md,
  * parametre profilu odlišné od defaultov, posledné behy a dokumenty. Profil sa prepína
  * v okne — rodina stratégie (predloha + C# porty) má profily spolu, ako karta. */
 "use strict";
@@ -95,7 +95,7 @@ function srepKpis(s, perf) {
     ${k("Zisk / DD", catNum(s.recovery, 1), "", "recovery factor — zisk spolu / max drawdown")}
     ${k("Obchodov / rok", catNum(s.trades_year, 0), "", `${s.trades} obchodov spolu`)}
     ${k("Očakávanie", srepPct(s.expectancy, 3), srepCls(s.expectancy), "priemerný zisk na obchod")}
-    ${perf ? k("Ziskové okná", `${perf.positive_windows} / ${perf.windows.length}`, perf.positive_windows === perf.windows.length ? "pos" : "", "referenčné okná so ziskom") : ""}
+    ${perf ? k("Ziskové okná", `${perf.positive_windows} / ${perf.windows.length}`, perf.positive_windows === perf.windows.length ? "pos" : "", "okná L trhu so ziskom") : ""}
     ${k("Séria strát", s.loss_streak ?? "—", "", "najdlhšia séria strát za sebou")}
     ${k("Najhorší obchod", srepPct(s.worst), "neg")}
   </div>`;
@@ -160,7 +160,7 @@ function srepCharts(perf) {
   const neg = getComputedStyle(document.documentElement).getPropertyValue("--neg").trim() || "#f23645";
   const base = { template: plotlyTemplate(), paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", showlegend: false };
   const cfg = { displaylogo: false, responsive: true };
-  // hranice referenčných okien — krivka je z nich poskladaná
+  // hranice okien L trhu — krivka je z nich poskladaná
   const shapes = (perf.windows || []).slice(1).map(w => {
     const t = `${w.timerange.slice(0, 4)}-${w.timerange.slice(4, 6)}-${w.timerange.slice(6, 8)}`;
     return { type: "line", xref: "x", yref: "paper", y0: 0, y1: 1, x0: t, x1: t, line: { color: chartGridColor(), width: 1, dash: "dot" } };
@@ -184,7 +184,7 @@ function srepCharts(perf) {
 
 function srepPerf(d) {
   const perf = d.performance, single = d.single, p = d.profile;
-  const claimed = p?.claimed && Object.keys(p.claimed).length ? `<p class="small muted srep-claimed">Posudok smernice (z názvu profilu):
+  const claimed = p?.claimed && Object.keys(p.claimed).length ? `<p class="small muted srep-claimed">Stará smernica V1 (z názvu profilu, čísla z roka A — len informácia, do poradia ani súčtov nejdú):
     ${[p.claimed.pf != null && `PF ${catNum(p.claimed.pf, 2)}`, p.claimed.winrate != null && `WR ${catNum(p.claimed.winrate, 0)} %`,
       p.claimed.trades_year != null && `${catNum(p.claimed.trades_year, 0)} obch/rok`, p.claimed.max_dd_usd != null && `max DD ${catNum(p.claimed.max_dd_usd, 0)} $`,
       p.claimed.pf_last_year != null && `posl. rok PF ${catNum(p.claimed.pf_last_year, 2)}`].filter(Boolean).join(" · ")}</p>` : "";
@@ -193,8 +193,8 @@ function srepPerf(d) {
     const src = [perf.checkup_id ? `checkup <code>${esc(perf.checkup_id)}</code>` : "najnovšie behy profilu po oknách",
       `${esc(perf.pair || "")} ${esc(perf.timeframe || "")}`, perf.engine && esc(perf.engine),
       perf.fee != null && `poplatok ${catNum(perf.fee * 100, 4)} %/stranu`, perf.wallet && `účet ${catNum(perf.wallet, 0)}`].filter(Boolean).join(" · ");
-    const nw = perf.windows.length, okien = nw === perf.expected_windows.length ? "piatich referenčných okien"
-      : `${nw} z ${perf.expected_windows.length} referenčných okien (ostatné v histórii nie sú)`;
+    const nw = perf.windows.length, okien = nw === perf.expected_windows.length ? "všetkých okien L trhu"
+      : `${nw} z ${perf.expected_windows.length} okien L trhu (ostatné v histórii nie sú)`;
     return `${claimed}<p class="small muted">Spojené obchody z ${okien} (${esc(perf.stats.first?.slice(0, 10) || "")} – ${esc(perf.stats.last?.slice(0, 10) || "")}) · ${src}</p>
       ${srepKpis(perf.stats, perf)}
       ${verd}
@@ -207,7 +207,7 @@ function srepPerf(d) {
       <h4>Po mesiacoch</h4>${srepMonths(perf.months)}`;
   }
   if (single?.stats && Object.keys(single.stats).length) {
-    return `${claimed}<p class="notice small">Behy tohto profilu na piatich referenčných oknách v histórii nie sú — čísla sú z posledného behu
+    return `${claimed}<p class="notice small">Behy tohto profilu na oknách L trhu v histórii nie sú — čísla sú z posledného behu
       <button type="button" class="linkish" data-srep-run="${esc(single.id)}">${esc(single.id)}</button> (${esc(single.pair || "")} ${esc(single.timeframe || "")} · ${esc(single.timerange || "")}).
       Celé hodnotenie dá <code>cli checkup --strategy ${esc(d.key)}${p ? ` --profile ${esc(p.name)}` : ""}</code>.</p>
       ${srepKpis(single.stats, null)}${verd}
@@ -215,7 +215,7 @@ function srepPerf(d) {
       <h4>Po rokoch</h4>${srepYearsTable(single.years)}<h4>Po mesiacoch</h4>${srepMonths(single.months)}`;
   }
   return `${claimed}<p class="notice">K tomuto ${p ? "profilu" : "výberu"} nie je v histórii žiadny hotový beh. Výkon sa zmeria
-    behmi na piatich oknách: <code>python -m tester.webapp.cli checkup --strategy ${esc(d.key)}${p ? ` --profile ${esc(p.name)}` : ""}</code>.</p>${verd}`;
+    behmi na oknách L trhu: <code>python -m tester.webapp.cli checkup --strategy ${esc(d.key)}${p ? ` --profile ${esc(p.name)}` : ""}</code>.</p>${verd}`;
 }
 
 // ------------------------------------------------------------------ ostatné záložky

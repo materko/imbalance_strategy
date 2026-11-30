@@ -605,8 +605,11 @@ class Mt5Driver(Driver):
         forced: dict[str, Any] = {"InpProfile": deployment.profile, "InpMagic": magic_for(deployment.id),
                                   "InpSlot": deployment.slot, **FORCED_INPUTS}
         # denný stop je vec účtu v hube, nie predvoľby šablóny (docs/DAILY_STOP.md)
-        stop = account.daily_stop if account is not None else None
+        # bez účtu (náhľad, testy) = predvolený stop ako pri účte bez záznamu v hube (32 A1)
+        stop = account.daily_stop if account is not None else Account.from_dict({}).daily_stop
         forced["InpDailyStop"] = stop is not None
+        if account is not None:   # skupina účtov z hubu (V2 U1.4) — výslovne, aj prázdna
+            forced["InpAccountGroups"] = str(account.raw.get("account_groups") or "")
         if stop is not None:
             forced.update({"InpDailyStopPct": stop["pct"], "InpDailyStopZone": stop["zone"],
                            "InpDailyStopTime": stop["time"]})
@@ -625,13 +628,16 @@ class Mt5Driver(Driver):
 
     @staticmethod
     def executor_inputs(account: Account | None) -> dict[str, str]:
-        """Inputy grafu TradeBotExecutor: predvolené, len denný stop MT5 účtu z hubu (docs/DAILY_STOP.md). Bez
-        stopu prázdne ako doteraz - graf exekútora účtu bez stopu sa nezmení a terminál sa nereštartuje."""
-        stop = account.daily_stop if account is not None else None
+        """Inputy grafu TradeBotExecutor: predvolené, cez ne denný stop MT5 účtu z hubu (docs/DAILY_STOP.md) — vždy
+        výslovne, aj vypnutý (`InpDailyStop=false`), aby graf exekútora nezávisel od predvoľby v .mqh (32 A1)."""
+        stop = account.daily_stop if account is not None else Account.from_dict({}).daily_stop
+        groups = {"InpAccountGroups": _fmt_input("string", str(account.raw.get("account_groups") or ""))} \
+            if account is not None and account.raw.get("account_groups") else {}
         if stop is None:
-            return {}
+            return {"InpDailyStop": "false", **groups}
         return {"InpDailyStop": "true", "InpDailyStopPct": _fmt_input("double", stop["pct"]),
-                "InpDailyStopZone": _fmt_input("string", stop["zone"]), "InpDailyStopTime": _fmt_input("string", stop["time"])}
+                "InpDailyStopZone": _fmt_input("string", stop["zone"]), "InpDailyStopTime": _fmt_input("string", stop["time"]),
+                **groups}
 
     def _charts(self, account: Account, deployments: list[Deployment]) -> list[dict[str, Any]]:
         charts = []

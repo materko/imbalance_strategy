@@ -86,16 +86,18 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
     }
     if getattr(args, "skip_roll", "auto") != "auto":
         settings["skip_roll"] = args.skip_roll
-    if getattr(args, "fill", "v1") == "v2":
-        if engine != engines.MULTICHARTS:
-            raise SystemExit("--fill v2 je len pre emulátor MultiCharts (--engine multicharts); Freqtrade sa nemení")
-        from tradebot.core.fill import model_for
+    fill = getattr(args, "fill", None)
+    if fill == "v2" and engine != engines.MULTICHARTS:
+        raise SystemExit("--fill v2 je len pre emulátor MultiCharts (--engine multicharts); Freqtrade sa nemení")
+    if engine == engines.MULTICHARTS:
+        # fill v2 je predvolený (29. 11. 2026); efektívny režim ide do nastavení behu, aby história vedela, čím sa plnilo
+        from tradebot.core.fill import resolve as fill_resolve
 
         try:
-            model_for(instrument_for_pair(pair), "v2", news=())
+            _model, settings["fill"] = fill_resolve(fill, instrument_for_pair(pair), news=(),
+                                                    log=lambda m: print(f"varovanie: {m}"))
         except ValueError as exc:
             raise SystemExit(str(exc))
-        settings["fill"] = "v2"
     return params, settings
 
 
@@ -239,50 +241,115 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     vault = getattr(args, "vault", None)
     hyp = getattr(args, "hypothesis", None)
-    if vault and not hyp:
-        raise SystemExit("--vault potrebuje --hypothesis (trezor sa otvára raz na hypotézu)")
+    year_a = getattr(args, "year_a", False)
+    other = getattr(args, "other_market", None)
+    peek = getattr(args, "peek", False)
+    if (vault or year_a or other) and not hyp:
+        raise SystemExit("--vault / --year-a / --other-market potrebujú --hypothesis (zapisujú sa do registra)")
+    if sum(bool(x) for x in (vault, year_a, other)) > 1:
+        raise SystemExit("--vault, --year-a a --other-market sa nekombinujú")
     if vault:
         # obdobie trezoru dosadí register; pár sa pozná až z profilu, preto najprv provizórne
         args.timerange = "20220101-20220102"
+    if year_a:
+        args.timerange = rg.year_a_timerange()
     params, settings = _prepare(args)
-    market = rg.market_of(settings.get("pair"))
+    pair = settings.get("pair")
+    market = rg.market_of(pair)
+    keys = [x.strip() for x in (getattr(args, "keys", None) or args.strategy).split(",") if x.strip()]
+    otvorene: dict = {}
+    peek_id = None
+    run_token = None
+    if (vault or year_a) and getattr(args, "remote", False):
+        raise SystemExit("trezor a rok A sa púšťajú len lokálne (token otvorenia je v registri tohto klonu), nie --remote")
+    konfig = rg.config_of(args.strategy, pair, settings.get("timeframe"), params)
     if vault:
-        if market is None:
-            raise SystemExit(f"pár {settings.get('pair')} nemá v SMERNICI V2 §1 trezor")
-        keys = [x.strip() for x in (args.keys or args.strategy).split(",") if x.strip()]
+        if market is None or rg.is_proxy(pair):
+            raise SystemExit(f"pár {pair} nemá v SMERNICI V2 §1 trezor (náhradný nástroj nie je trezor)")
+        if settings.get("fill") != "v2":
+            raise SystemExit("trezor ide len s fill v2 (§3) — nespúšťaj ho s --fill v1")
+        if settings.get("skip_roll") == "off":
+            raise SystemExit("trezor ide s predvoleným rolovaním (--skip-roll auto)")
         try:
-            otvorene = rg.open_vault(hyp, market, vault, keys)
+            otvorene = rg.open_vault(hyp, market, vault, keys, config_id=konfig)
         except rg.RegisterError as e:
             raise SystemExit(str(e))
-        settings["timerange"] = rg.vault_timerange(market, vault)
+        run_token = otvorene["run_token"]
+        settings["timerange"] = otvorene["timerange"]
         print(f"trezor {market} {vault} otvorený pre {hyp}: {settings['timerange']}, k {otvorene['k']}, "
               f"t_req {otvorene['t_req']:.2f}" + ("" if otvorene["regime_measured"] else
-                                                   " (iný režim nie je zmeraný -> najviac ⏳)"), flush=True)
-    elif hyp:
+                                                   " (iný režim nie je zmeraný alebo je ten istý -> najviac ⏳)")
+              + " — commitni tester/register/vaults.json (zámok), potom python -m tester.vault <beh> --hypothesis "
+              + hyp, flush=True)
+    elif hyp and not year_a:
         try:
             rg.require_header(hyp)
-            rg.check_search(settings["timerange"], settings.get("pair"), "pokus")
+            if other:
+                rg.check_search(settings["timerange"], "BTC" if str(pair).upper().startswith("ETH") else pair, "8c")
+            else:
+                rg.check_search(settings["timerange"], pair, "pokus")
         except rg.RegisterError as e:
             raise SystemExit(str(e))
     elif not args.timerange:
-        raise SystemExit("--timerange je povinné (bez neho len s --vault)")
+        raise SystemExit("--timerange je povinné (bez neho len s --vault alebo --year-a)")
+    if year_a:
+        try:   # rok A raz na hypotézu, token viazaný na túto konfiguráciu (41_C3 C3-19)
+            run_token = rg.open_year_a(hyp, konfig)["run_token"]
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+    if not vault and not (hyp and not year_a):
+        # obyčajný beh, rok A hypotézy, --peek: na trezor ani rok A bez výslovného zápisu nesmie (32_A A3b)
+        try:
+            burn = rg.guard_run(settings["timerange"], pair, hypothesis=hyp, year_a=year_a, peek=peek, keys=keys,
+                                note=args.note or "")
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+        if burn:
+            peek_id = burn.get("id")
+            print(f"POZOR: pozretie {', '.join(burn['zones'])} na {market} zapísané do vaults.json ako spálenie "
+                  f"({', '.join(burn['keys'])}) — commitni ho", file=sys.stderr)
     note = args.note or ""
     if vault:
         note = f"[{hyp}: trezor {market} {vault}, k {otvorene['k']}, t_req {otvorene['t_req']:.2f}] {note}".strip()
+    elif year_a:
+        note = f"[{hyp}: rok A] {note}".strip()
+    elif other:
+        note = f"[{hyp}: 8c {market or pair}] {note}".strip()
     elif hyp:
         note = f"[{hyp}] {note}".strip()
+    elif peek:
+        note = f"[peek: spálenie] {note}".strip()
+    # webapp aj hub obdobie overia znova proti registru (otvorenie, hlavička, L, zapísané pozretie `peek_id`) —
+    # pozretie zapísal CLI, druhýkrát sa nezapíše
+    # trezor / rok A: jednorazový token otvorenia — prijatie behu (`BacktestRunner.submit`) ho spotrebuje a zapíše
+    # `vault_run` / `year_a_run` pod id behu (41_C3 C3-19)
+    info = {"hypothesis": hyp, "vault": vault, "year_a": bool(year_a) or None, "other_market": other, "peek_id": peek_id,
+            "run_token": run_token}
+    settings["register_info"] = {k: v for k, v in info.items() if v}
     rec = _execute(args, params, settings, note)
     if rec.get("status") == "queued":
-        if hyp and not vault:
-            print("POZOR: beh vo fronte sa do registra nezapíše sám — po dobehnutí ho zapíš ručne", file=sys.stderr)
+        if hyp:
+            print("POZOR: beh vo fronte sa do registra nezapíše sám — po dobehnutí ho zapíš ručne "
+                  "(python -m tester.register year-a|other-market, python -m tester.vault)", file=sys.stderr)
         return 0
     print(fmt_summary(rec))
-    if hyp and not vault and rec.get("status") == "done":
+    if hyp and rec.get("status") == "done":
         from ..store import RunStore
 
+        trades = RunStore().trades(rec["id"])
         try:
-            rg.append(hyp, rg.attempt_of_run(rec, RunStore().trades(rec["id"]), args.source))
-            print(f"zapísané do registra {hyp}: {rg.status(hyp)['budget_used']}/{rg.BUDGET} konfigurácií")
+            if vault:      # `vault_run` zapísalo už prijatie behu (token otvorenia)
+                print(f"beh trezoru {rec['id']} je v registri (vault_run) — vyhodnotenie raz: "
+                      f"python -m tester.vault {rec['id']} --hypothesis {hyp}")
+            elif year_a:
+                r = rg.record_year_a(hyp, rec, trades)
+                print(f"rok A {hyp}: PF {r.get('pf')} ({r['trades']} obchodov) zapísaný do registra")
+            elif other:
+                r = rg.record_other_market(hyp, rec, trades, home=other.upper())
+                print(f"8c {hyp}: {r['market']} PF {r.get('pf')} zapísané do registra")
+            else:
+                rg.append(hyp, rg.attempt_of_run(rec, trades, args.source))
+                print(f"zapísané do registra {hyp}: {rg.status(hyp)['budget_used']}/{rg.BUDGET} konfigurácií")
         except rg.RegisterError as e:
             print(f"POZOR: do registra sa nezapísalo: {e}", file=sys.stderr)
             return 1

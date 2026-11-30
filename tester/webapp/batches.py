@@ -39,7 +39,7 @@ from tradebot.core.config import DEFAULT_STRATEGY
 from tester.atomic import write_json_atomic
 from tradebot.core.paths import SWEEPS_DIR
 
-__all__ = ["KINDS", "BatchStore", "batch_tag", "strip_tag", "new_batch", "add_to"]
+__all__ = ["KINDS", "ORIGIN_TAGS", "BatchStore", "batch_tag", "strip_tag", "fresh_settings", "new_batch", "add_to"]
 
 #: Značky v `settings`, podľa ktorých beh patrí do celku a nie do histórie. Kľúč je zároveň
 #: druh celku a predpona súboru.
@@ -62,9 +62,20 @@ def batch_tag(settings: dict[str, Any] | None) -> tuple[str, dict[str, Any]] | N
     return None
 
 
+#: značky pôvodu, ktoré nový beh nesmie zdediť: `hub` (beh spočítaný na hube) a `register_info` (zápis v registri —
+#: trezor, rok A, pozretie — patril pôvodnému behu). Prehratie je nový beh a prejde zábranou obdobia znova (41_C3 C3-18).
+ORIGIN_TAGS = ("hub", "register_info")
+
+
 def strip_tag(settings: dict[str, Any]) -> dict[str, Any]:
-    """Nastavenia behu bez značiek celkov — s tým sa bod prehrá ako obyčajný beh."""
+    """Nastavenia behu bez značiek celkov (sweep, matrix, …)."""
     return {k: v for k, v in settings.items() if k not in KINDS}
+
+
+def fresh_settings(settings: dict[str, Any]) -> dict[str, Any]:
+    """Nastavenia pre **nový** beh z uloženého (prehratie bodu, plató, pokračovanie hyperoptu): bez značiek celkov
+    aj pôvodu (`hub`, `register_info`) — nový beh prejde zábranou obdobia znova (41_C3 C3-18)."""
+    return {k: v for k, v in strip_tag(settings).items() if k not in ORIGIN_TAGS}
 
 
 def _diff(full: dict[str, Any], base: dict[str, Any]) -> dict[str, Any]:

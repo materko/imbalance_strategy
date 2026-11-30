@@ -26,7 +26,7 @@ def _record(run_id: str, **settings) -> dict:
         "id": run_id, "status": "done", "created": "2026-09-05T10:00:00+00:00",
         "finished": "2026-09-05T10:01:00+00:00", "user": "t", "note": "",
         "settings": {"strategy": "ibs", "pair": "BTC/USDT:USDT", "timeframe": "3m",
-                     "timerange": "20250904-20260904", "fee": 0.0005, "wallet": 10000,
+                     "timerange": "20210908-20221001", "fee": 0.0005, "wallet": 10000,
                      "engine": "freqtrade", "instrument": "btcusdt_binance", **settings},
         "params": IBSConfig().to_dict(),
         "result": {"trades": 40, "pnl_pct": 3.0, "pnl_abs": 300.0, "profit_factor": 1.2, "winrate": 45.0, "max_drawdown_pct": 5.0,
@@ -229,7 +229,7 @@ def test_mriezka_z_vysledkov_a_bod_sa_prehra_ako_obycajny_beh(app_client):
     job = c.post("/api/points/20260905-120000-eeeeee/replay", json={"user": "ja"}).json()
     zaradeny = runner.jobs[job["id"]]
     assert batch_tag(zaradeny.settings) is None                 # obyčajný beh, pôjde do histórie
-    assert zaradeny.params["rrRatio"] == 4.0 and zaradeny.settings["timerange"] == "20250904-20260904"
+    assert zaradeny.params["rrRatio"] == 4.0 and zaradeny.settings["timerange"] == "20210908-20221001"
     assert "sweep s1" in zaradeny.note
     assert c.post("/api/points/20990101-000000-ffffff/replay").status_code == 404
 

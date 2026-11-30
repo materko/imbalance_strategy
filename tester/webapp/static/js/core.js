@@ -81,6 +81,7 @@ function currentUser() { return ($("#who").value || "").trim() || null; }
  *  „pole: správa; …" namiesto surového JSON (audit N-FE-4); čokoľvek iné ako JSON. */
 function apiErrorText(detail) {
   if (typeof detail === "string") return detail;
+  if (detail && typeof detail.message === "string") return detail.message;
   if (Array.isArray(detail)) {
     return detail.map(x => {
       if (!x || typeof x.msg !== "string") return JSON.stringify(x);
@@ -95,9 +96,11 @@ async function api(path, opts = {}) {
   const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts });
   if (!r.ok) {
     let msg = `${r.status} ${r.statusText}`;
-    try { const j = await r.json(); msg = apiErrorText(j.detail ?? j); } catch (_) { /* text */ }
+    let code = null;
+    try { const j = await r.json(); msg = apiErrorText(j.detail ?? j); code = j.detail?.code || null; } catch (_) { /* text */ }
     const err = new Error(msg);
-    err.status = r.status;   // poller podľa neho rozozná „už neexistuje" (404) od výpadku
+    err.status = r.status;
+    err.code = code;   // napr. „peek_required“: obdobie siaha na trezor / rok A (SMERNICA V2 §1)   // poller podľa neho rozozná „už neexistuje" (404) od výpadku
     throw err;
   }
   const ct = r.headers.get("content-type") || "";

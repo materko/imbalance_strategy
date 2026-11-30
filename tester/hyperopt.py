@@ -235,6 +235,8 @@ def search_problem(timerange: str | None, windows: Iterable[str] | None, pair: s
         check_windows(list(windows or ()) or ([timerange] if timerange else []), market_of(pair), "hyperopt")
     except RegisterError as e:
         return str(e)
+    except ValueError:   # zlý formát dátumu skôr, než sa dá posúdiť obdobie
+        return f"okná {list(windows or ()) or [timerange]} musia byť YYYYMMDD-YYYYMMDD"
     return None
 
 

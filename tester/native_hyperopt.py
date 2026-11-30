@@ -612,7 +612,8 @@ def verify(runner: NativeRunner, plan: Plan, profile: str | None, params: dict[s
     for okno, res in zip(okna, runner.run_many([(cj, w) for w in okna])):
         s = summary_of(res, runner.inst, runner.fee, wallet)
         out.append({"status": "done" if s is not None else "failed", "result": s or {},
-                    "settings": {"timerange": okno, "fee": runner.fee}, "tuned": okno in ladene})
+                    "settings": {"timerange": okno, "fee": runner.fee,
+                                                       "fill": getattr(runner, "fill_mode", "v1")}, "tuned": okno in ladene})
     return out
 
 
@@ -681,6 +682,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--jobs", type=int, default=0, help="pracovné procesy C# (0 = všetky jadrá); dávka sampleru je rovnaká")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--fee", type=float, default=0.0)
+    ap.add_argument("--fill", choices=("v1", "v2"), default=None,
+                    help="plnenie emulátora: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne, porovnanie)")
+    ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
+                    help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5)")
     ap.add_argument("--wallet", type=float, default=10000)
     ap.add_argument("--out", help="JSON s epochami a overením (default: nič sa neukladá)")
     a = ap.parse_args(argv)
@@ -695,7 +700,9 @@ def main(argv: list[str] | None = None) -> int:
     plan = build_plan(space, strategy=a.strategy, goal=a.goal, max_dd=a.max_dd, min_trades=a.min_trades)
     spec = get_spec(a.strategy)
     tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
-    runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs)
+    runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
+                          skip_roll=a.skip_roll)
+    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania)")
     objectives = [o.strip() for o in (a.objectives or "").split(",") if o.strip()]
     from .register import RegisterError, check_windows, default_windows, l_timerange, market_of_instrument
 
@@ -705,6 +712,9 @@ def main(argv: list[str] | None = None) -> int:
         a.timerange = l_timerange(market) if market else "20240904-20250904"
     okna = _windows_arg(a.windows, ref)
 
+    if a.walk_forward and market:
+        ap.error(f"--walk-forward na trhu {market} (SMERNICA V2 §1): starý walk-forward je bez zámku - použi "
+                 "`python -m tester.walkforward --hypothesis …` (krok 6, jednorazový zámok)")
     if a.walk_forward:
         wf_okna = okna or list(ref)
         try:
@@ -726,7 +736,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(a.out).write_text(json.dumps({
                 "mode": "walkforward", "plan": plan.to_dict(), "instrument": a.instrument, "timeframe": tf,
                 "windows": wf_okna, "anchored": a.anchored, "train_windows": max(1, a.train_windows),
-                "sampler": a.sampler, "fee": a.fee,
+                "sampler": a.sampler, "fee": a.fee, "fill": runner.fill_mode, "skip_roll": a.skip_roll,
                 "seconds": wf.seconds, "folds": wf.folds, "verdict": wf.verdict, "last": wf.last,
                 "epochs": [e.to_dict() for e in wf.epochs],
             }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
@@ -785,7 +795,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.out).write_text(json.dumps({
             "mode": "search", "plan": plan.to_dict(), "instrument": a.instrument, "timeframe": tf,
             "timerange": a.timerange, "windows": tuned, "aggregate": a.aggregate, "objectives": list(search.objectives),
-            "select": a.select, "sampler": a.sampler, "fee": a.fee, "seconds": search.seconds, "best": best,
+            "select": a.select, "sampler": a.sampler, "fee": a.fee, "fill": runner.fill_mode, "skip_roll": a.skip_roll, "seconds": search.seconds, "best": best,
             "pareto": search.pareto, "plateau": search.plateau, "pbo": pbo,
             "epochs": [e.to_dict() for e in search.epochs], "verification": records,
         }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")

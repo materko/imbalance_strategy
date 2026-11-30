@@ -168,8 +168,13 @@ def test_chain_trades_vynecha_obchody_z_prekryvu_okien():
 
 def test_report_vyberie_najuplnejsi_checkup_a_posklada_vykon(client):
     c, store = client
-    w = ("20211001-20221001", "20221001-20231001", "20231001-20241001", "20240904-20250904", "20250904-20260904")
-    # úplný checkup (5 okien) vyhrá nad novším neúplným (1 okno)
+    from tester.register import l_windows
+
+    # SMERNICA V2: výkon profilu len z okien L trhu (BTC: tri roky L); behy na trezore / roku A sa nerátajú
+    w = tuple(l_windows("BTC"))
+    store.save(_win("20261001-110000-ffffff", "20250904-20260904", [("2025-10-10T15:00:00+00:00", 50.0)],
+                    checkup="ck-old"))
+    # úplný checkup (všetky okná L) vyhrá nad novším neúplným (1 okno)
     for i, win in enumerate(w):
         y = 2022 + i
         store.save(_win(f"20261001-12000{i}-aaaaa{i}", win,
@@ -179,12 +184,13 @@ def test_report_vyberie_najuplnejsi_checkup_a_posklada_vykon(client):
     d = c.get("/api/catalog/ibs/report", params={"profile": "multicharts_mnq_3m"}).json()
     perf = d["performance"]
     assert d["profile"]["name"] == "multicharts_mnq_3m" and d["profile"]["group"] == "repo"
-    assert perf["checkup_id"] == "ck-old" and len(perf["windows"]) == 5 and perf["positive_windows"] == 5
-    assert perf["stats"]["trades"] == 10 and perf["stats"]["pnl_pct"] == 2.5
-    assert [y["year"] for y in perf["years"]] == ["2022", "2023", "2024", "2025", "2026"]
+    assert perf["checkup_id"] == "ck-old" and len(perf["windows"]) == 3 and perf["positive_windows"] == 3
+    assert perf["expected_windows"] == list(w)
+    assert perf["stats"]["trades"] == 6 and perf["stats"]["pnl_pct"] == 1.5          # rok A (+50) sa nezarátal
+    assert [y["year"] for y in perf["years"]] == ["2022", "2023", "2024"]
     assert perf["months"]["2022"] == {"01": 1.0, "03": -0.5}
-    assert perf["curve"][0][1] == 0.0 and perf["curve"][-1][1] == 2.5
-    assert d["runs"]["profile_total"] == 6 and d["runs"]["recent"][0]["id"] == "20261002-120000-bbbbbb"
+    assert perf["curve"][0][1] == 0.0 and perf["curve"][-1][1] == 1.5
+    assert d["runs"]["profile_total"] == 5 and d["runs"]["recent"][0]["id"] == "20261002-120000-bbbbbb"
 
     # profil bez behov: žiadny výkon, ale okno sa poskladá
     e = c.get("/api/catalog/ibs/report", params={"profile": "golden_coinbase_btcusd_3m"}).json()

@@ -34,7 +34,17 @@ MAP = {
     "noamgc": [("noamgcnet", None)], "mtkorb": [("mtkorbnet", None)],   # 12. 11. 2026: prešli smernicou (používateľ: aj na webapp)
 }
 NO_WEBAPP: set = set()
-APPROVED = {"spravyeur"}   # prešli so súhlasom používateľa mimo auditu (no_audit na stránke)
+APPROVED: set = set()   # SMERNICA V2 (U10): výnimka spravyeur zo starej smernice zrušená — navrchu len trieda A (= ✅ V2)
+#: SMERNICA V2 (U10.6): `--apply` je vypnuté, kým používateľ výslovne nepovolí (súbor dash/V2_apply_povolene,
+#: vytvára ho len človek). Bez neho sa len vypíše, čo by sa spravilo.
+APPLY_OK = Path("/Users/martin/IBS/.nightsearch/dash/V2_apply_povolene")
+
+
+def apply_allowed(want: bool) -> bool:
+    if want and not APPLY_OK.exists():
+        print("SMERNICA V2: --apply vypnuté (chýba dash/V2_apply_povolene — povolí len používateľ); suchý beh")
+        return False
+    return want
 EOD = {"ibsentryneteod", "tksneteod", "noaneteod", "vwaporbneteod", "vwapadxneteod"}
 
 
@@ -160,7 +170,7 @@ def main(apply):
     # navrchu len stratégie, ktoré prešli smernicou a Sortino (používateľ 8. 11. 2026); C# port, keď ho má, inak
     # Python stratégia s nastaveniami 1–3 zo stránky. Stratégia so živým nasadením ostáva navrchu vždy.
     audit = json.loads(AUDIT.read_text()).get("strategies", {}) if AUDIT.exists() else {}
-    good = {k for k, a in audit.items() if a.get("cls") in ("A", "B") and a.get("sortino_ok")} | APPROVED
+    good = {k for k, a in audit.items() if a.get("cls") == "A" and a.get("stav") == "✅"}   # V2: len ✅, nič mimo
     down, top_missing = {}, []
     for base, nets in MAP.items():
         for net, _ in nets:
@@ -175,7 +185,7 @@ def main(apply):
             top_missing.extend((base, n) for n in names if perf(base, n)[0] < 5)
     for net, names in sel.items():   # aj C# porty navrchu: Výkon musí byť z terajších parametrov (16. 11. 2026)
         top_missing.extend((net, n) for n in names if (net, n) not in top_missing and perf(net, n)[0] < 5)
-    print("navrchu:", sorted(sel), "| C# dole (neprešli Sortino):", sorted(down))
+    print("navrchu:", sorted(sel), "| C# dole (nie ✅ V2):", sorted(down))
     for c in changed:
         print("zmena", *c)
     for k, v in sel.items():
@@ -193,4 +203,4 @@ def main(apply):
 
 
 if __name__ == "__main__":
-    main("--apply" in sys.argv)
+    main(apply_allowed("--apply" in sys.argv))

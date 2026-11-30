@@ -474,10 +474,12 @@ def test_migracia_uctu_viazaneho_na_stroj(tmp_path: Path):
     assert st.deployment("d1")["terminal"] == "C:\\MT5" and st.deployment("d1")["portable"] is True
     want = st.desired_for_agent("trade-pc")
     assert want["accounts"][0] == {"id": "ic", "platform": "mt5", "label": "IC", "login": "1", "server": "S", "rev": "",
-                                   "terminal": "C:\\MT5", "portable": True, "secret": "tajne"}
+                                   "terminal": "C:\\MT5", "portable": True, "secret": "tajne",
+                                   "daily_stop": {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}}
     nt = st.desired_for_agent("nas-win11")
     assert nt["accounts"] == [{"id": "nt", "platform": "ninjatrader", "label": "NT", "login": "Sim101", "server": "",
-                               "rev": "", "terminal": "", "portable": False}]
+                               "rev": "", "terminal": "", "portable": False,
+                               "daily_stop": {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}}]
     assert [d["instance"] for d in nt["deployments"]] == ["ninjatrader_Sim101_MNQ_3m_ibsnet"]
     raw = sqlite3.connect(str(path)).execute("SELECT secret_pending, secret_enc FROM accounts WHERE id = 'ic'").fetchone()
     assert raw[0] is None and "tajne" not in raw[1]
@@ -605,7 +607,8 @@ def test_sklad_ma_stalu_identitu_a_reviziu_ktora_len_rastie(tmp_path: Path, stor
 def test_denny_stop_uctu_v_hube(store: DeployStore):
     """docs/DAILY_STOP.md: denný stop je pri účte, overí sa hneď v hube, nemení `rev` a ide strojom v heartbeate."""
     a = _acc(store)
-    assert a["daily_stop"] is None
+    # účet bez nastavenia = predvolený −4 % od 00:00 Praha (SMERNICA V2 U1, námietka 32 A1)
+    assert a["daily_stop"] == {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}
     b = store.upsert_account({"id": a["id"], "daily_stop": {"pct": "3.5", "zone": "Europe/Prague", "time": "00:00"}}, by="r")
     assert b["daily_stop"] == {"pct": 3.5, "zone": "Europe/Prague", "time": "00:00"} and b["rev"] == a["rev"]
     assert store.audit()[0]["new"] == {"daily_stop": {"pct": 3.5, "zone": "Europe/Prague", "time": "00:00"}}
@@ -618,9 +621,70 @@ def test_denny_stop_uctu_v_hube(store: DeployStore):
     for bad in ({"pct": 0}, {"pct": 100}, {"pct": "x"}, {"time": "18"}, {"time": "24:00"}, {"zone": "New York"}, 4):
         with pytest.raises(DeployError, match="daily_stop"):
             store.upsert_account({"id": a["id"], "daily_stop": bad}, by="r")
-    # vypnutie: null alebo on:false
+    # vypnutie len výslovne {"on": false}; stroj ho dostane výslovne (inak by platforma zapla predvolený)
     assert store.upsert_account({"id": a["id"], "daily_stop": {"on": False, "pct": 4}}, by="r")["daily_stop"] is None
-    assert "daily_stop" not in store.desired_for_agent("pc")["accounts"][0]
+    assert store.desired_for_agent("pc")["accounts"][0]["daily_stop"] == {"on": False}
+    assert store.audit()[0]["new"] == {"daily_stop": {"on": False}}
+    # null / {} = predvolený, nie vypnutý (API null vynechá = nemení)
+    assert store.upsert_account({"id": a["id"], "daily_stop": None}, by="r")["daily_stop"]["pct"] == 4.0
+    store.upsert_account({"id": a["id"], "daily_stop": False}, by="r")
+    assert store.upsert_account({"id": a["id"], "daily_stop": {}}, by="r")["daily_stop"]["pct"] == 4.0
     # nový účet rovno so stopom
     n = store.upsert_account({"platform": "ninjatrader", "login": "Sim101", "daily_stop": {"pct": 2}}, by="r")
     assert n["daily_stop"]["pct"] == 2.0
+
+
+def test_ucet_spred_v2_bez_denneho_stopu_dostane_predvoleny(tmp_path: Path):
+    """Námietka 32 A1: účty v hube spred SMERNICE V2 (prázdny `daily_stop`) majú po migrácii predvolený −4 % od
+    00:00 Praha výslovne v databáze aj v heartbeate; vypnutý `{"on": false}` ostane vypnutý."""
+    import sqlite3
+
+    path = tmp_path / "live.sqlite"
+    st = DeployStore(path, clock=Clock(), config_resolver=_resolver, vault=Vault(key=b"k" * 32),
+                     strategy_check=lambda k: k)
+    a = st.upsert_account({"platform": "mt5", "label": "A", "login": "1", "server": "S"}, by="r")
+    b = st.upsert_account({"platform": "mt5", "label": "B", "login": "2", "server": "S", "daily_stop": {"on": False}}, by="r")
+    st.close()
+    con = sqlite3.connect(path)
+    # ako pred V2: nikdy nenastavený aj výslovne vypnutý mali prázdny stĺpec; vypnutie prezradí len audit (39 C1)
+    con.execute("UPDATE accounts SET daily_stop = '' WHERE id IN (?, ?)", (a["id"], b["id"]))
+    con.execute("INSERT INTO audit (ts, by, action, account, new) VALUES (1, 'r', 'account_update', ?, ?)",
+                (b["id"], json.dumps({"daily_stop": None})))
+    con.commit()
+    con.close()
+    st = DeployStore(path, clock=Clock(), config_resolver=_resolver, vault=Vault(key=b"k" * 32),
+                     strategy_check=lambda k: k)
+    con = sqlite3.connect(path)
+    raw = dict(con.execute("SELECT id, daily_stop FROM accounts").fetchall())
+    con.close()
+    assert json.loads(raw[a["id"]]) == {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}
+    assert json.loads(raw[b["id"]]) == {"on": False}
+    assert st.account(a["id"])["daily_stop"]["pct"] == 4.0 and st.account(b["id"])["daily_stop"] is None
+    migr = [x for x in st.audit() if x["by"] == "migrácia"]
+    assert {x["account"]: x["new"]["daily_stop"] for x in migr} == {
+        a["id"]: {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}, b["id"]: {"on": False}}
+
+
+def test_duplicita_v_skupine_uctov_hub_odmietne_pri_nasadeni(store: DeployStore):
+    """Námietka 32 A20: tá istá stratégia s tým istým profilom na dvoch účtoch, ktoré sa sčítavajú (skupina
+    `sum_group` alebo ten istý login na inom zázname), hub odmietne naprieč strojmi; iný profil smie. Skupina ide
+    platformám ako `account_groups`."""
+    a = store.upsert_account({"platform": "mt5", "label": "A", "login": "111", "server": "S", "sum_group": "FTMO-200k"}, by="r")
+    b = store.upsert_account({"platform": "mt5", "label": "B", "login": "222", "server": "S", "sum_group": "ftmo-200k"}, by="r")
+    c = store.upsert_account({"platform": "mt5", "label": "C", "login": "111", "server": "S"}, by="r")   # ten istý login
+    assert a["sum_group"] == "ftmo-200k" == b["sum_group"]
+    store.create_deployment({"account": a["id"], "agent": "pc1", "strategy": "ibsnet", "symbol": "NAS100", "tf": 3,
+                             "profile": "p1"}, by="r")
+    with pytest.raises(Conflict, match="sčítava"):
+        store.create_deployment({"account": b["id"], "agent": "pc2", "strategy": "ibsnet", "symbol": "US100", "tf": 3,
+                                 "profile": "p1"}, by="r")
+    d2 = store.create_deployment({"account": b["id"], "agent": "pc2", "strategy": "ibsnet", "symbol": "US100", "tf": 3,
+                                  "profile": "p2"}, by="r")
+    with pytest.raises(Conflict, match="sčítava"):
+        store.update_deployment(d2["id"], {"profile": "p1"}, by="r")
+    with pytest.raises(Conflict, match="ten istý login"):
+        store.create_deployment({"account": c["id"], "agent": "pc3", "strategy": "ibsnet", "symbol": "US500", "tf": 3,
+                                 "profile": "p1"}, by="r")
+    assert store.desired_for_agent("pc2")["accounts"][0]["account_groups"] == "111,222"
+    with pytest.raises(DeployError, match="sum_group"):
+        store.upsert_account({"id": a["id"], "sum_group": "zlá skupina"}, by="r")

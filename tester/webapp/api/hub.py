@@ -231,7 +231,10 @@ def build(ctx: AppContext) -> APIRouter:
     @router.post("/api/hub/runs")
     def hub_run(req: HubRunRequest):
         """Beh z formulára na hub — rovnaká validácia ako `/api/runs`, len ho spočíta agent."""
+        from .runs import guard_period
+
         settings = run_settings(req)
+        guard_period(req, settings)
         try:
             get_spec(req.strategy).config_cls.from_dict(
                 {k: v for k, v in req.params.items() if not k.startswith("_")})

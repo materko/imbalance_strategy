@@ -186,6 +186,8 @@ core/
 ├── clr.py               pythonnet (CLR inside Python) housekeeping
 ├── env.py               TRADEBOT_* environment variables (old IBS_* still accepted)
 ├── version.py           short HEAD commit of the code
+├── fill.py, fill_v2.json   order filling v1 / v2 (SMERNICA V2 §3: tick, cost, slippage, CFD bid + spread)
+├── rolls.py             futures roll windows from `rolls.json` (skip-roll: no entries on roll day + 1 session)
 ├── paths.py             every path in the repository — the only place paths are written
 └── ports/csharp/        the C# runtime:
     ├── TradeBot.Core/       engine contract, bar history, orders, sessions, VWAP, MAs, warmup, drawing,
@@ -309,7 +311,10 @@ tester/
 ├── vault.py, account_risk.py   SMERNICA V2 vault 8b/8c + Monte Carlo sizing; account portfolio and prop risk (step 11)
 ├── rolls_check.py           contract roll check (returns by contract year from date)
 ├── walkforward.py           SMERNICA V2 walk-forward: 18/24-month train, 6-month test within L, lock, gates
-├── register.py              SMERNICA V2 register: hypothesis headers, attempts and budget, vaults with locks and initial k
+├── register.py              SMERNICA V2 register: hypothesis headers, attempts and budget, events (vault, year A, 8c,
+│                            robust, status, signature), vaults with locks, peeks (burns) and initial k, regime
+│                            measurement, legacy N; guards every plain run against vault / year A
+│                            (`tester/vault.py` = the statistical vault 8b, not `tradebot/live/vault.py` = secrets)
 ├── trade_metrics.py, trade_features.py, trade_splits.py   basic numbers, trade features, splitting into groups
 ├── sweep.py, hyperopt.py, matrix.py   parameter grids, hyperopt, markets × timeframes matrix
 ├── portfolio.py, prop.py    portfolio of several runs, prop challenge simulation
@@ -322,7 +327,9 @@ tester/
 │
 ├── runs/                    DATA: run history — never bulk-delete; old runs go via `cli archive`
 ├── archive/                 DATA: archived runs (reversible with `--restore`)
-├── register/                DATA: hypothesis headers `<h>.md`, attempts `<h>.jsonl` (append-only), `vaults.json` (in git)
+├── register/                DATA: hypothesis headers `<h>.md`, attempts and events `<h>.jsonl` (append-only),
+│                            `vaults.json` (in git). Here, not in `.nightsearch/register/` as ZADANIE U6 says:
+│                            `.nightsearch` is outside git, and the locks must be committed (SMERNICA §2 note)
 ├── sweeps/, analytics/      DATA: grid / hyperopt results and analytics
 └── profiles/                DATA: testers' own profiles (incl. PRESIEL_SMERNICAMI_*)
 ```

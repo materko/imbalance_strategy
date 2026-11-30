@@ -66,6 +66,7 @@ input double InpDailyStopPct        = 4.0;    // ...pokles v % od zaciatku obcho
 input string InpDailyStopZone       = "Europe/Prague"; // ...casove pasmo zaciatku dna (IANA; CME/Apex: America/New_York)
 input string InpDailyStopTime       = "00:00"; // ...zaciatok obchodneho dna HH:MM v tom pasme (CME: 18:00)
 input double InpMaxOpenRiskPct      = 1.5;    // Sucasne riziko uctu: sucet rizik do SL vsetkych pozicii a noveho obchodu najviac % equity, inak sa vstup neposle; 0 = vypnute (len nazivo)
+input double InpPostFillTolPct      = 10.0;   // Kontrola rizika po fille: zmensit / zavriet az nad InpMaxOpenRiskPct x (1 + toto/100) - rezerva na sklz vstupu a pohyb equity (39 C3); 0 = presne, najviac 25
 input string InpAccountGroups       = "";     // Ucty, ktore sa scitavaju (kontrola duplicity pri starte): skupiny loginov oddelene ';', loginy ',' - napr. 111,222;333,444
 
 //--- stav adaptera
@@ -424,8 +425,8 @@ int OnInit()
    RefreshGmtOffset();   // pred predhistoriou: casy barov idu do engine-u v UTC
    g_hedging = AccountInfoInteger(ACCOUNT_MARGIN_MODE) == ACCOUNT_MARGIN_MODE_RETAIL_HEDGING;
 
-   if(StaticHost::Version() != 7)
-     { Print("TradeBot: ina verzia fasady TradeBot.dll (cakam 7, docs/MT5.md), preinstaluj: python -m tradebot.adapters.mt5 install"); return INIT_FAILED; }
+   if(StaticHost::Version() != 8)
+     { Print("TradeBot: ina verzia fasady TradeBot.dll (cakam 8, docs/MT5.md), preinstaluj: python -m tradebot.adapters.mt5 install"); return INIT_FAILED; }
    if(DailyStopOn() && StaticHost::DailyStopText(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime) == "")
      { Print("TradeBot: denny stop - zle nastavenie: ", StaticHost::LastError()); return INIT_PARAMETERS_INCORRECT; }
 
@@ -469,6 +470,9 @@ int OnInit()
       Report("warn", off);
       SpoolGuard("off", off, -1, -1);
      }
+   if(StaticHost::RiskTolerance(InpPostFillTolPct) != InpPostFillTolPct)
+      Report("warn", StringFormat("TradeBot: InpPostFillTolPct %.1f je mimo 0-25 %% - jadro pouzije %.1f (39 C11)",
+                                  InpPostFillTolPct, StaticHost::RiskTolerance(InpPostFillTolPct)));
    if(!DupCheck())
      {
       string dup = "TradeBot: " + TRADEBOT_ENGINE_KEY + " s profilom " + g_profile + " uz bezi na ucte skupiny " + AccountGroup()
@@ -860,6 +864,7 @@ void OnTimer()
    if(!MQLInfoInteger(MQL_TESTER)) RefreshGmtOffset();
    if(g_engine > 0) SpoolBrokerPosition();
    if(g_engine > 0) DailyStopCheck();
+   if(g_engine > 0) RiskSync();
    DupRefresh();
    if(g_engine > 0 && g_controlOn)
      {
@@ -876,6 +881,7 @@ void OnTimer()
   }
 
 bool     g_dailyStopped = false;  // denny stop uctu: ucet je dnes zastaveny (nove vstupy sa neposielaju)
+long     g_dailyStopStartMs = 0;  // zaciatok obchodneho dna (UTC ms), pre ktory sa uz zaklad hlasil
 string   g_dailyStopDay = "";     // obchodny den, v ktorom sa zastavenie uz hlasilo
 
 /// Stav denneho stopu je za ucet spolocny (docs/DAILY_STOP.md): subor v Common\Files\TradeBot\state; v testeri
@@ -926,6 +932,48 @@ void FlattenAccount()
      }
   }
 
+/// Balance uctu k zaciatku obchodneho dna (32 A4): dnesna balance - zisk, komisie, swap a poplatky dealov dna
+/// (obchody, komisie, poplatky, swap) od zaciatku dna; vklady / vybery dna v nej ostavaju (39 C2). -1 = nevie (historia sa nenacitala).
+double DayStartBalance(long nowMs)
+  {
+   long startMs = StaticHost::DailyStopDayStartMs(InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs);
+   if(startMs <= 0) return -1;
+   // cas servera zaciatku dna: od casu servera teraz odratat, kolko ubehlo od zaciatku dna (bez posunu servera)
+   datetime fromSrv = TimeCurrent() - (datetime)((nowMs - startMs) / 1000);
+   if(!HistorySelect(fromSrv, TimeCurrent() + 3600)) return -1;
+   double sum = 0;
+   for(int k = 0; k < HistoryDealsTotal(); k++)
+     {
+      ulong d = HistoryDealGetTicket(k);
+      if(d == 0) continue;
+      if((datetime)HistoryDealGetInteger(d, DEAL_TIME) < fromSrv) continue;
+      // vysledok dna (39 C2): obchodne dealy aj samostatne komisie, poplatky, swap / urok, dane (DEAL_TYPE_COMMISSION*,
+      // CHARGE, INTEREST ...); vklad / vyber / credit / bonus nie su zisk ani strata dna - balance ich uz obsahuje,
+      // takze zaklad = zostatok k zaciatku dna + dnesne vklady - vybery (vyber nespusti stop, vklad ho neuvolni)
+      ENUM_DEAL_TYPE dt = (ENUM_DEAL_TYPE)HistoryDealGetInteger(d, DEAL_TYPE);
+      if(dt == DEAL_TYPE_BALANCE || dt == DEAL_TYPE_CREDIT || dt == DEAL_TYPE_BONUS) continue;
+      sum += HistoryDealGetDouble(d, DEAL_PROFIT) + HistoryDealGetDouble(d, DEAL_COMMISSION)
+             + HistoryDealGetDouble(d, DEAL_SWAP) + HistoryDealGetDouble(d, DEAL_FEE);
+     }
+   return AccountInfoDouble(ACCOUNT_BALANCE) - sum;
+  }
+
+/// Raz za obchodny den: odkial je zaklad dna; neskore prve pozorovanie bez historie = varovanie `account_guard`.
+void DailyStopBaseNote(long nowMs)
+  {
+   long startMs = StaticHost::DailyStopDayStartMs(InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs);
+   string src = StaticHost::DailyStopBaseSource(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime);
+   if(src == "" || startMs == g_dailyStopStartMs) return;
+   g_dailyStopStartMs = startMs;
+   string text = StaticHost::DailyStopText(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime);
+   if(src == "late")
+     {
+      Report("warn", "TradeBot: " + text);
+      SpoolGuard("base_late", text, AccountInfoDouble(ACCOUNT_EQUITY), -1);
+     }
+   else if(src == "history") SpoolGuard("base_history", text, AccountInfoDouble(ACCOUNT_EQUITY), -1);
+  }
+
 /// Denny stop uctu (InpDailyStop, InpDailyStopPct > 0): equity a balance uctu idu do jadra na kazdom tiku a
 /// v OnTimer; ked je ucet dnes zastaveny (aj inou instanciou), zavrie sa vsetko uctu a nove vstupy sa neposielaju.
 void DailyStopCheck()
@@ -933,8 +981,13 @@ void DailyStopCheck()
    if(!DailyStopOn()) { g_dailyStopped = false; return; }
    long nowMs = (long)TimeGMT() * 1000;
    double equity = AccountInfoDouble(ACCOUNT_EQUITY), balance = AccountInfoDouble(ACCOUNT_BALANCE);
-   int r = StaticHost::DailyStopCheckBal(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs, equity, balance);
+   // balance k zaciatku dna z historie dealov len kym dnesny zaklad nie je (raz za den, nie na kazdom tiku) - 32 A4
+   bool fresh = StaticHost::DailyStopBaseSource(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime) == ""
+                || StaticHost::DailyStopDayStartMs(InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs) != g_dailyStopStartMs;
+   double dayStart = fresh && !MQLInfoInteger(MQL_TESTER) ? DayStartBalance(nowMs) : -1;
+   int r = StaticHost::DailyStopCheckDay(DailyStopDir(), DailyStopAccount(), InpDailyStopPct, InpDailyStopZone, InpDailyStopTime, nowMs, equity, balance, dayStart);
    if(r < 0) { EngineFail("DailyStopCheck"); return; }
+   if(fresh) DailyStopBaseNote(nowMs);
    bool was = g_dailyStopped;
    g_dailyStopped = r == 1;
    if(!g_dailyStopped) return;
@@ -1000,13 +1053,99 @@ double OpenRisk()
    return sum;
   }
 
-/// "" = vstup smie ist, inak dovod (kontrola len nazivo - backtest v Strategy Testeri ostava ako Tester).
+string RiskKey(string id) { return g_instance + "|" + id; }
+
+/// Riziko vstupu do planovaneho SL v mene uctu; -1 = bez SL.
+double EntryRisk(const Tracked &t)
+  {
+   double entry = t.ot == "Market" ? SymbolInfoDouble(_Symbol, t.dir > 0 ? SYMBOL_ASK : SYMBOL_BID) : Tick(t.entry);
+   return StaticHost::PositionRisk(entry, Tick(t.lastStop), t.lots, ValuePerPoint(_Symbol));
+  }
+
+/// "" = vstup smie ist, inak dovod (kontrola len nazivo - backtest v Strategy Testeri ostava ako Tester). Sucet:
+/// otvorene pozicie uctu + cakajuce vstupy vsetkych instancii TradeBotu na ucte (rezervacie, 32 A2) + tento vstup.
 string RiskVerdict(const Tracked &t)
   {
    if(InpMaxOpenRiskPct <= 0 || MQLInfoInteger(MQL_TESTER)) return "";
-   double entry = t.ot == "Market" ? SymbolInfoDouble(_Symbol, t.dir > 0 ? SYMBOL_ASK : SYMBOL_BID) : Tick(t.entry);
-   double add = StaticHost::PositionRisk(entry, Tick(t.lastStop), t.lots, ValuePerPoint(_Symbol));
-   return StaticHost::OpenRiskVerdict(OpenRisk(), add, AccountInfoDouble(ACCOUNT_EQUITY), InpMaxOpenRiskPct);
+   double open = OpenRisk();
+   double pend = StaticHost::RiskPending(DailyStopDir(), DailyStopAccount(), RiskKey(t.id), (long)TimeGMT() * 1000);
+   double sum = open < 0 || pend < 0 ? -1 : open + pend;
+   return StaticHost::OpenRiskVerdict(sum, EntryRisk(t), AccountInfoDouble(ACCOUNT_EQUITY), InpMaxOpenRiskPct);
+  }
+
+string g_riskKeys[];   // rezervacie rizika cakajucich vstupov tejto instancie
+
+/// Kazdu sekundu: rezervacie rizika = nevyplnene vstupy u brokera (aj odoslany market bez dealu); ostatne prec.
+void RiskSync()
+  {
+   if(InpMaxOpenRiskPct <= 0 || MQLInfoInteger(MQL_TESTER)) return;
+   long nowMs = (long)TimeGMT() * 1000;
+   string keep[];
+   for(int i = 0; i < ArraySize(g_orders); i++)
+     {
+      if(g_orders[i].filled || (g_orders[i].orderTicket == 0 && !g_orders[i].isMarket) || g_orders[i].parked) continue;
+      string key = RiskKey(g_orders[i].id);
+      StaticHost::RiskReserve(DailyStopDir(), DailyStopAccount(), key, EntryRisk(g_orders[i]), nowMs);
+      int n = ArraySize(keep); ArrayResize(keep, n + 1); keep[n] = key;
+     }
+   for(int k = 0; k < ArraySize(g_riskKeys); k++)
+     {
+      bool still = false;
+      for(int j = 0; j < ArraySize(keep); j++) if(keep[j] == g_riskKeys[k]) { still = true; break; }
+      if(!still) StaticHost::RiskRelease(DailyStopDir(), DailyStopAccount(), g_riskKeys[k]);
+     }
+   ArrayResize(g_riskKeys, ArraySize(keep));
+   for(int j = 0; j < ArraySize(keep); j++) g_riskKeys[j] = keep[j];
+  }
+
+/// Sucet znamych rizik pozicii uctu okrem vlastnej pozicie `idx` (hedging: jej ticket; netting: z pozicie symbolu
+/// len objem nad vlastnym - ine instancie na tom istom symbole sa ratatu, 39 C8); pozicie bez SL sa vynechaju (tie
+/// zavrie strazca SL do 5 s).
+double OpenRiskOthers(int idx)
+  {
+   double sum = 0;
+   for(int p = 0; p < PositionsTotal(); p++)
+     {
+      ulong ticket = PositionGetTicket(p);
+      if(ticket == 0) continue;
+      string sym = PositionGetString(POSITION_SYMBOL);
+      if(g_hedging && ticket == g_orders[idx].positionTicket) continue;
+      double vol = PositionGetDouble(POSITION_VOLUME);
+      // netting: pozicia symbolu je spolocna - ine instancie na tom istom symbole = jej objem nad vlastnym (39 C8)
+      if(!g_hedging && sym == _Symbol) vol = MathMax(0, vol - g_orders[idx].openQty);
+      if(vol <= 0) continue;
+      double r = StaticHost::PositionRisk(PositionGetDouble(POSITION_PRICE_OPEN), SelectedPositionStop(), vol, ValuePerPoint(sym));
+      if(r > 0) sum += r;
+     }
+   return sum;
+  }
+
+/// Po fille (32 A2): rezervacia prec a znova kontrola rizika uctu - cakajuce vstupy viacerych instancii sa mohli
+/// vyplnit naraz. Nad limit = poziciu zmensit (hedging) alebo zavriet (netting / pod minimum lotu), `account_guard risk`.
+void PostFillRisk(int idx, double price)
+  {
+   if(MQLInfoInteger(MQL_TESTER) || g_replaying) return;
+   StaticHost::RiskRelease(DailyStopDir(), DailyStopAccount(), RiskKey(g_orders[idx].id));
+   if(InpMaxOpenRiskPct <= 0 || g_orders[idx].lastStop <= 0 || g_orders[idx].openQty <= 0) return;
+   double perLot = MathAbs(price - Tick(g_orders[idx].lastStop)) * ValuePerPoint(_Symbol);
+   if(perLot <= 0) return;
+   double equity = AccountInfoDouble(ACCOUNT_EQUITY), others = OpenRiskOthers(idx), vol = g_orders[idx].openQty;
+   double keep = StaticHost::RiskAllowedVolume(others, perLot, vol, equity, InpMaxOpenRiskPct, InpPostFillTolPct,
+                                               SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP), SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN));
+   if(keep >= vol - 1e-9) return;
+   if(!g_hedging) keep = 0;   // netting: SL/TP su samostatne ordery na cely objem - zmensenie by ich rozbilo
+   double limit = equity * InpMaxOpenRiskPct / 100.0;
+   string text = StringFormat("po fille %s: riziko uctu %.2f (ostatne %.2f + tento %.2f) > %.2f %% equity = %.2f - %s",
+                              g_orders[idx].id, others + perLot * vol, others, perLot * vol, InpMaxOpenRiskPct, limit,
+                              keep > 0 ? StringFormat("zmensujem z %.2f na %.2f lotu", vol, keep) : "zatvaram");
+   Report("error", "TradeBot: " + text + " (InpMaxOpenRiskPct, SMERNICA V2 U1.2)");
+   SpoolGuard("risk", text, others + perLot * vol, limit);
+   if(keep <= 0) { ClosePosition(idx); return; }
+   if(!g_trade.PositionClosePartial(g_orders[idx].positionTicket, vol - keep) || !Sent())
+     {
+      Report("error", "TradeBot: zmensenie " + g_orders[idx].id + " zlyhalo (" + IntegerToString(g_trade.ResultRetcode()) + ") - zatvaram celu");
+      ClosePosition(idx);
+     }
   }
 
 /// Kurz symbolu teraz (bid, ask, cas v ms UTC) - k odoslaniu prikazu (V2 U2).
@@ -1028,10 +1167,11 @@ void SpoolRejectLast(string id, double price)
 
 //--- duplicita (SMERNICA V2 U1.4): ta ista strategia s tym istym profilom na dvoch uctoch, ktore sa scitavaju
 
-string g_dupFile  = "";     // zamok v Common\Files (FILE_COMMON)
+string g_dupFile  = "";     // "on" = zamok je nas (subor drzi jadro v Common\Files\TradeBot\state)
+string g_dupGroup = "";
+string g_dupProfile = "";
 string g_dupOther = "";     // kto zamok drzi, ked je start odmietnuty
 datetime g_dupRefreshAt = 0;
-const int DupFreshSec = 120;   // zamok starsi ako toto (pad terminalu bez OnDeinit) neplati
 
 /// Skupina uctu: skupina z InpAccountGroups, v ktorej je login; inak samotny ucet.
 string AccountGroup()
@@ -1052,64 +1192,47 @@ string AccountGroup()
    return AccountId();
   }
 
-string SafeName(string s)
-  {
-   string out = "";
-   for(int i = 0; i < StringLen(s); i++)
-     {
-      ushort c = StringGetCharacter(s, i);
-      bool ok = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '-' || c == '.' || c == ',';
-      out += ok ? ShortToString(c) : "-";
-     }
-   return out;
-  }
-
 /// Vlastnik zamku: ucet a terminal. Ten isty ucet v tom istom terminali (iny slot, restart) duplicitou nie je.
 string DupOwner() { return AccountId() + "|" + TerminalInfoString(TERMINAL_DATA_PATH); }
 
-/// Pri starte: zamok skupiny uctov pre kluc strategie a profil. false = drzi ho iny ucet / terminal skupiny.
+/// Pri starte: zamok skupiny uctov pre kluc strategie a profil (v jadre, atomicky - 32 A20). false = drzi ho iny ucet
+/// / terminal skupiny. Medzi strojmi kontroluje to iste hub pri nasadeni (`sum_group` uctu, docs/DAILY_STOP.md).
 bool DupCheck()
   {
    if(MQLInfoInteger(MQL_TESTER)) return true;
-   string file = "TradeBot\\state\\dup\\" + SafeName(AccountGroup() + "_" + TRADEBOT_ENGINE_KEY + "_" + g_profile) + ".txt";
-   if(FileIsExist(file, FILE_COMMON))
+   g_dupGroup = AccountGroup();
+   g_dupProfile = g_profile;
+   string other = StaticHost::DupClaim(DailyStopDir(), g_dupGroup, TRADEBOT_ENGINE_KEY, g_dupProfile, DupOwner(), (long)TimeGMT() * 1000);
+   if(other == "") { g_dupFile = "on"; g_dupRefreshAt = TimeLocal() + 30; return true; }
+   if(StringGetCharacter(other, 0) == '!')
      {
-      int h = FileOpen(file, FILE_READ | FILE_TXT | FILE_COMMON | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_ANSI);
-      if(h != INVALID_HANDLE)
-        {
-         string owner = FileReadString(h);
-         long ts = StringToInteger(FileReadString(h));
-         FileClose(h);
-         if(owner != "" && owner != DupOwner() && (long)TimeGMT() - ts < DupFreshSec) { g_dupOther = owner; return false; }
-        }
+      Report("warn", "TradeBot: zamok duplicity sa nedal overit (" + StringSubstr(other, 1) + ") - start pokracuje");
+      return true;
      }
-   g_dupFile = file;
-   DupWrite();
-   return true;
-  }
-
-void DupWrite()
-  {
-   if(g_dupFile == "") return;
-   int h = FileOpen(g_dupFile, FILE_WRITE | FILE_TXT | FILE_COMMON | FILE_SHARE_READ | FILE_ANSI);
-   if(h == INVALID_HANDLE) return;
-   FileWriteString(h, DupOwner() + "\r\n" + IntegerToString((long)TimeGMT()) + "\r\n");
-   FileClose(h);
-   g_dupRefreshAt = TimeLocal() + 30;
+   g_dupOther = other;
+   return false;
   }
 
 string DupOtherOwner() { return g_dupOther; }
 
-void DupRefresh() { if(g_dupFile != "" && TimeLocal() >= g_dupRefreshAt) DupWrite(); }
+void DupRefresh()
+  {
+   if(g_dupFile == "" || TimeLocal() < g_dupRefreshAt) return;
+   g_dupRefreshAt = TimeLocal() + 30;
+   if(StaticHost::DupRefresh(DailyStopDir(), g_dupGroup, TRADEBOT_ENGINE_KEY, g_dupProfile, DupOwner(), (long)TimeGMT() * 1000) == 0)
+     {
+      string text = "TradeBot: zamok duplicity " + TRADEBOT_ENGINE_KEY + " / " + g_dupProfile + " prevzal iny ucet skupiny " + g_dupGroup
+                    + " (tento terminal ho dlhsie neobnovil) - skontroluj, ci nebezia dve kopie (SMERNICA V2 U1.4)";
+      Report("error", text);
+      SpoolGuard("duplicate", text, -1, -1);
+     }
+  }
 
 /// Pri ukonceni: zamok prec, ak je nas (iny slot toho isteho uctu ho do 30 s zapise znova).
 void DupRelease()
   {
    if(g_dupFile == "") return;
-   int h = FileOpen(g_dupFile, FILE_READ | FILE_TXT | FILE_COMMON | FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_ANSI);
-   string owner = "";
-   if(h != INVALID_HANDLE) { owner = FileReadString(h); FileClose(h); }
-   if(owner == DupOwner()) FileDelete(g_dupFile, FILE_COMMON);
+   StaticHost::DupRelease(DailyStopDir(), g_dupGroup, TRADEBOT_ENGINE_KEY, g_dupProfile, DupOwner());
    g_dupFile = "";
   }
 
@@ -1234,6 +1357,8 @@ void OnDeinit(const int reason)
   {
    EventKillTimer();
    DupRelease();
+   for(int k = 0; k < ArraySize(g_riskKeys); k++) StaticHost::RiskRelease(DailyStopDir(), DailyStopAccount(), g_riskKeys[k]);
+   ArrayResize(g_riskKeys, 0);
    // Cakajuce vstupy (GTC) bez EA nesmu ostat u brokera: v nettingu by sa vyplnili bez SL/TP a bez sledovania
    // (audit N-LIVE-5). Pri restarte by ich RestoreState aj tak zrusil a platny vstup engine posle znova;
    // SL/TP otvorenych pozicii ostavaju - chrania ich aj bez EA. Zmena uctu: tickety su z ineho uctu.
@@ -1684,6 +1809,8 @@ bool SendEntry(Tracked &t)
       return false;
      }
    t.orderTicket = g_trade.ResultOrder();
+   if(InpMaxOpenRiskPct > 0 && !MQLInfoInteger(MQL_TESTER))
+      StaticHost::RiskReserve(DailyStopDir(), DailyStopAccount(), RiskKey(t.id), EntryRisk(t), (long)TimeGMT() * 1000);
    if(InpLogEvents) Print("ENTRY ", t.id, " ", t.ot, " @", t.entry, " SL ", t.stopLoss, " TP ", t.takeProfit, " lots ", t.lots);
    return true;
   }
@@ -2319,6 +2446,7 @@ void HandleDeal(const MqlTradeTransaction &trans)
          PlaceExits(idx);
          if(!g_replaying && !MQLInfoInteger(MQL_TESTER)) ReportEntry(idx, price, volume - closed);
          ParkOthers(idx);
+         PostFillRisk(idx, price);
         }
       else RemoveOrder(idx);
       return;

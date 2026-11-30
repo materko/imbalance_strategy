@@ -6,22 +6,25 @@
 
 ```bash
 PY -m tester.webapp.cli run --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json \
-   --timerange 20250904-20260904 --note "základ, rok 2025-26"
+   --timerange 20210908-20221001 --note "základ, posledný rok L BTC"
 
 PY -m tester.webapp.cli run --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json \
    --set rrRatio=4 --set minSlDistance=0.25@pct \
-   --timerange 20250904-20260904 --note "RR 4, SL filter 0,25 %"
+   --timerange 20210908-20221001 --note "RR 4, SL filter 0,25 %"
 
 PY -m tester.webapp.cli run --profile docs/profily_archiv/ibs/ethusdt_3m_binance_ny_sl_risk1.json --pair ETH/USDT:USDT \
-   --timerange 20240904-20250904 --note "ETH kontrola"
+   --timerange 20200908-20210908 --note "ETH kontrola (ETH smie len na L BTC)"
 ```
 
 - Ak webapp beží, beh ide do jej fronty a tester ho vidí v prehliadači naživo; CLI
   počká na výsledok a vypíše súhrn. Ak nebeží, CLI spustí backtest priamo a uloží ho
   do toho istého `tester/runs/` — história je rovnaká.
-- Vždy zopakuj **päť referenčných okien**, keď hodnotíš zmenu parametra — jeden rok
-  o stratégii nič nepovie: `20211001-20221001`, `20221001-20231001`, `20231001-20241001`,
-  `20240904-20250904`, `20250904-20260904`.
+- Vždy zopakuj **všetky okná L trhu** (SMERNICA V2 §1), keď hodnotíš zmenu parametra — jeden rok
+  o stratégii nič nepovie. Okná vypíše `PY -m tester.register periods <TRH>` (BTC aj ETH: `20190908-20200908`,
+  `20200908-20210908`, `20210908-20221001`; NAS100 = L MNQ, len od 2021). Trezor B a rok A `20250904-20260904` CLI aj
+  webapp odmietnu — trezor púšťa vývojár raz (`--hypothesis … --vault B`), rok A je len kontrola (`--year-a`);
+  výslovné pozretie `--peek` sa zapíše ako spálenie (webapp sa opýta), Push ho odnesie do gitu. Plnenie emulátora
+  je predvolene **fill v2** (náklady a sklz §3), `--fill v1` len na porovnanie s TradingView.
 - `--set` hodnoty: `true/false`, čísla, text; veľkostné polia `hodnota@jednotka`
   (`abs`, `ticks`, `atr`, `pct`). Zoznam parametrov: `PY -m tester.webapp.cli params [filter]`.
 - Hľadanie parametra: `PY -m tester.webapp.cli sweep --param rrRatio=2:6:1 --goal break_even
@@ -31,8 +34,7 @@ PY -m tester.webapp.cli run --profile docs/profily_archiv/ibs/ethusdt_3m_binance
   (alebo ponuka **Predošlá mriežka** vo webapp) sa k nej vráti
   ([tester/AI_TESTING.md §7](tester/AI_TESTING.md)).
 - Od troch parametrov `cli hyperopt --param rrRatio=2:8:0.5 …` (alebo `--suggested`): to
-  isté zadanie, ale hľadá sa v rozsahu a víťaz sa sám preverí na piatich referenčných
-  oknách — [docs/HYPEROPT.md](docs/HYPEROPT.md). C# stratégia s `--engine multicharts`
+  isté zadanie, ale hľadá sa v rozsahu (len na L trhu) a víťaz sa sám preverí na oknách L — [docs/HYPEROPT.md](docs/HYPEROPT.md). C# stratégia s `--engine multicharts`
   počíta epochy natívne v C# (`--sampler tpe|cmaes|nsga2|qmc|random`, ~20× rýchlejšie).
   **Parametre hľadaj týmto, nepíš vlastný optimalizátor** (cyklus cez `cli run`, GA, scipy, vlastný
   walk-forward) — kritérium cez okná (`--windows ref`), výber podľa okolia (`--select plateau`),

@@ -1,10 +1,12 @@
-"""Hľadanie podľa smernice testovania (SMERNICA-TESTOVANIA, 8. 10. 2026) — VWAP ORB, IBS Entry Zone, SPX sila.
+"""Hľadanie podľa SMERNICE V2 (27. 11. 2026, docs/SMERNICA_TESTOVANIA.md) — automat mriežky skupín.
 
-* ladenie (in-sample) 2021-10-01 – 2025-09-04, s poplatkom 1,755e-05, emulátor MultiCharts,
+* ladenie LEN na L trhu stratégie (obdobia z `tester.register.MARKETS`, trh z `StrategySpec.market` / INSTR,
+  nikde inde sa dátumy nepíšu); každé vyhodnotenie prejde `tester.register.check_search` (U6.5),
+* plnenie fill v2 (`tradebot.core.fill.model_for`, §3) a bez vstupov v deň rolovania podľa `tradebot.core.rolls`
+  (`auto`), ak to stratégia potrebuje,
 * naraz najviac 4 parametre (skupina), ostatné na doterajšom najlepšom — postupne skupina po skupine, dokola,
-* cieľ: PF na ladení a stabilita po rokoch (žiadny rok pod PF 0,9), min. 100 obchodov za rok — nikdy winrate,
-* počíta sa, koľko kombinácií sa skúsilo (smernica: nad 1000 prísnejšie hranice),
-* kandidát (PF ≥ 1,3, roky OK) → plató (susedné hodnoty ≥ 80 % PF) → odložený rok 2025-09-04 – 2026-09-04 raz.
+* kandidát (PF ≥ 1,3, roky L OK) → plató (susedné hodnoty ≥ 80 % PF). ODLOŽENÝ ROK (OOS) SA NEPÚŠŤA:
+  trezor sa otvára len cez `tester.vault` / `cli run --vault` (človek), rok A je len kontrola (gldash, sivou).
 Pravidlá používateľa: bez trailingu a bez konca seansy.
 
 python glsearch.py — beží donekonečna; počet procesov sa číta zo súboru gl_workers.txt pri každej skupine.
@@ -17,32 +19,170 @@ from pathlib import Path
 
 sys.path.insert(0, "/Users/martin/IBS/.nightsearch"); sys.path.insert(0, "/Users/martin/IBS")
 ROOT = Path("/Users/martin/IBS/.nightsearch")
-FEE = 1.755e-05
-IS = "20211001-20250904"
-OOS = "20250904-20260904"
-WINDOWS = [("21/22", "2021-10-01", "2022-10-01"), ("22/23", "2022-10-01", "2023-10-01"),
-           ("23/24", "2023-10-01", "2024-09-04"), ("24/25", "2024-09-04", "2025-09-04")]
-YEARS = 3.93
-#: Vlastné obdobie ladenia (používateľ 11. 11. 2026, MTK ORB na zlate): všetky dáta MGC, odložené 2 roky.
-_MGC_WINDOWS = [(f"{y % 100:02d}/{(y + 1) % 100:02d}", f"{y}-10-01" if y > 2010 else "2010-11-01",
-                 f"{y + 1}-10-01" if y < 2023 else "2024-09-04") for y in range(2010, 2024)]
-PERIODS = {"mtkorb": ("20101101-20240904", "20240904-20260904", _MGC_WINDOWS, 13.84)}
+FEE = 1.755e-05   # len maxDailyWins v emulátore; náklad obchodu pri fill v2 berie emulátor z tradebot/core/fill_v2.json
+#: SMERNICA V2 (B4, 29. 11. 2026): staré IS 20211001-20250904 a OOS 20250904-20260904 sú zrušené — IS videlo trezory
+#: MNQ/MYM/BTC/6E, OOS je rok A. Obdobie ladenia je L trhu z `tester.register`, OOS neexistuje.
+IS = None
+OOS = None
+#: Staré vlastné obdobia (MTK ORB 2010–2024, EUR 2016–2021 + päť okien) zrušené — platí L z registra.
+PERIODS: dict = {}
+FILL = "v2"          # SMERNICA V2 §3; `v1` len na porovnanie, nikdy do záverov
+SKIP_ROLL = "auto"   # SMERNICA V2 U5: deň rolovania + 1 seansa bez vstupov pre stratégie čítajúce predošlú seansu
+
+
+class SearchPeriodError(RuntimeError):
+    """Pokus siahnuť mimo L (trezor, rok A, mimo dát §1) alebo trh bez rozdelenia §1."""
+
+
+def market(key=None) -> str:
+    """Trh §1 stratégie (MNQ, ES, MYM, MGC, 6E, BTC). Trh mimo §1 automat neladí."""
+    from tester import register as REG
+    m = REG.market_of(instr(key)[1]) if key else "MNQ"
+    if m is None:
+        raise SearchPeriodError(f"{key}: trh {instr(key)[1]} nemá rozdelenie SMERNICE V2 §1 — automat ho neladí")
+    return m
+
+
+def _iso(d: str) -> str:
+    return f"{d[:4]}-{d[4:6]}-{d[6:8]}"
 
 
 def is_tr(key=None) -> str:
-    return PERIODS[key][0] if key in PERIODS else IS
+    """Obdobie ladenia = L trhu (Freqtrade `od-do`, koniec bez)."""
+    from tester import register as REG
+    return REG.l_timerange(market(key))
 
 
 def oos_tr(key=None) -> str:
-    return PERIODS[key][1] if key in PERIODS else OOS
+    raise SearchPeriodError("SMERNICA V2: automat nepúšťa odložený rok / trezor / rok A — trezor len `tester.vault`")
+
+
+def year_a_tr() -> str:
+    """Rok A (všade spálený) ako Freqtrade obdobie — LEN kontrola na stránke, nikdy do poradia ani výberu."""
+    from datetime import date, timedelta
+    from tester import register as REG
+    a, b = REG.YEAR_A
+    return a.replace("-", "") + "-" + (date.fromisoformat(b) + timedelta(days=1)).strftime("%Y%m%d")
 
 
 def windows(key=None) -> list:
-    return PERIODS[key][2] if key in PERIODS else WINDOWS
+    """Roky L (z `tester.register.l_windows`) ako (meno, od, do) v ISO; do je bez."""
+    from tester import register as REG
+    out = []
+    for w in REG.l_windows(market(key)):
+        a, b = w.split("-")
+        out.append((f"{a[2:4]}/{b[2:4]}" if a[:4] != b[:4] else a[2:4], _iso(a), _iso(b)))
+    return out
 
 
 def years(key=None) -> float:
-    return PERIODS[key][3] if key in PERIODS else YEARS
+    from datetime import date
+    a, b = is_tr(key).split("-")
+    return round((date.fromisoformat(_iso(b)) - date.fromisoformat(_iso(a))).days / 365.25, 2)
+
+
+def check_period(key, timerange: str, *, control: bool = False) -> None:
+    """Každý beh automatu: len L; `control=True` pripustí aj presne rok A (kontrola na stránke). Trezor nikdy."""
+    from tester import register as REG
+    if control and timerange == year_a_tr():
+        return
+    market(key)
+    try:
+        REG.check_search(timerange, instr(key)[1], f"automat ({key})")
+    except REG.RegisterError as e:
+        raise SearchPeriodError(str(e)) from e
+
+
+#: kľúč -> hypotéza registra (`tester/register/<h>.md`, commitnutá hlavička). Bez riadku automat kľúč NELADÍ (U6.2).
+HYP_FILE = ROOT / "gl_hypotheses.json"
+
+
+def hypothesis(key: str) -> str | None:
+    try:
+        return (json.loads(HYP_FILE.read_text()) or {}).get(key)
+    except (OSError, ValueError):
+        return None
+
+
+_READY: dict = {}   # kľúč -> (čas, výsledok); hlavičku overuje git (2 podprocesy) — najviac raz za 10 min
+
+
+def register_ready(key: str) -> str | None:
+    """None = smie sa ladiť; inak dôvod, prečo nie (bez hypotézy, nehotová/necommitnutá hlavička, trh mimo §1)."""
+    hit = _READY.get(key)
+    if hit and time.time() - hit[0] < 600:
+        return hit[1]
+    why = _register_ready(key)
+    _READY[key] = (time.time(), why)
+    return why
+
+
+def _register_ready(key: str) -> str | None:
+    from tester import register as REG
+    try:
+        market(key)
+    except SearchPeriodError as e:
+        return str(e)
+    h = hypothesis(key)
+    if not h:
+        return f"{key}: bez hypotézy v {HYP_FILE.name} (SMERNICA V2 U6.2)"
+    try:
+        REG.require_header(h)
+    except REG.RegisterError as e:
+        return str(e)
+    return None
+
+
+def register_point(key: str, params: dict, r: dict | None, source: str = "grid") -> None:
+    """Zapíše pokus do registra hypotézy; RegisterError (rozpočet 300, 5 voľných parametrov, mimo L) prepadne ďalej."""
+    if not r:
+        return
+    from tester import register as REG
+    h = hypothesis(key)
+    if not h:
+        raise REG.RegisterError(f"{key}: bez hypotézy — pokus sa nezapíše, automat ho nesmie počítať")
+    REG.append(h, {"key": key, "pair": instr(key)[1], "tf": f"{int(params['_tf'])}m",
+                   "params": {k: v for k, v in params.items() if not k.startswith("_")}, "timerange": is_tr(key),
+                   "source": source, "pf": r.get("profit_factor"), "trades": r.get("trades"),
+                   "monthly": r.get("monthly") or [], "fill": FILL, "skip_roll": SKIP_ROLL})
+
+
+def v2_state(S: dict, key: str) -> dict:
+    """Stav kľúča z gl_state.json z čias pred V2 (staré IS, fill v1) sa nemieša s L: zálohuje sa do `pre_v2` a hľadanie
+    začne znova z východiska (`best` ostáva ako štart, výsledky sa prerátajú na L)."""
+    tag = {"period": is_tr(key), "fill": FILL, "skip_roll": SKIP_ROLL}
+    if S.get("v2") == tag:
+        return S
+    old = {k: S.get(k) for k in ("best_r", "cur", "cur_r", "combos", "candidates", "round") if k in S}
+    S.setdefault("pre_v2", []).append(dict(old, seen_count=len(S.get("seen") or []), t=time.strftime("%Y-%m-%d %H:%M")))
+    S.update({"best_r": None, "cur": None, "cur_r": None, "combos": 0, "seen": [], "candidates": [], "round": 0, "v2": tag})
+    return S
+
+
+_RUNTIME: dict = {}
+
+
+def run_kwargs(key: str, inst_key: str, inst) -> dict:
+    """`fill` a `blocked` pre `emulate()` podľa SMERNICE V2 (fill v2, skip-roll auto). Overená signatúra emulate:
+    `fill: FillModel | None` (None = v1), `blocked: list[(od, do)] | None`, `skip_roll="auto"` (29. 11.: `blocked=None`
+    emulátor vyhodnotí sám podľa `skip_roll`). Fill v2 sa posiela výslovne (nevypína sa, aj keď bude predvolený); okná
+    rolovania sa rátajú tu tým istým `tradebot.core.rolls.resolve` — prázdne = None, emulátor to isté zopakuje."""
+    ck = (key, inst_key)
+    if ck not in _RUNTIME:
+        from tradebot.core.fill import model_for
+        from tradebot.core.rolls import resolve
+        _RUNTIME[ck] = {"fill": model_for(inst_key, FILL), "blocked": resolve(SKIP_ROLL, key, inst) or None}
+    return dict(_RUNTIME[ck])
+
+
+def emulate_v2(key: str, cfg, inst_key: str, m1, tf: int, from_ms, to_ms, fee: float, **kw):
+    """`emulate` s fill v2 a skip-roll auto — jediná cesta automatu k emulátoru."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.core.types import INSTRUMENTS
+    inst = INSTRUMENTS[inst_key]
+    return emulate(cfg, inst, m1, tf, from_ms=from_ms, to_ms=to_ms, fee=fee, **run_kwargs(key, inst_key, inst), **kw)
+
+
 MIN_TRADES_YEAR = 75   # 8. 11. 2026 používateľ: smernica 75 obchodov za rok (predtým 150)
 #: trh stratégie (inštrument, pár pre CLI); čo tu nie je, je MNQ (používateľ 20. 10. 2026: IBS EZ MGC na zlate)
 INSTR = {"ibsentrymgc": ("mgc_databento", "MGC/USD"), "scalp3mamgc": ("mgc_databento", "MGC/USD"), "fibomgc": ("mgc_databento", "MGC/USD"), "ibsentryes": ("es_databento", "ES/USD"), "nyvaes": ("es_databento", "ES/USD"),
@@ -87,8 +227,18 @@ def one_contract(key: str, p: dict) -> dict:
 RISK_SIZED = {"spravy", "spravynet", "spravyeur", "spravyeurnet"}   # 21. 11.: SPRÁVY EUR/USD tiež riziko 500 $
 
 
+#: trh stratégie pre jeden trh (`StrategySpec.market`, U12) → dáta; ručný INSTR má prednosť
+_MARKET_INSTR = {"MNQ": ("mnq_databento", "MNQ/USD"), "ES": ("es_databento", "ES/USD"), "MYM": ("mym_databento", "MYM/USD"),
+                 "MGC": ("mgc_databento", "MGC/USD"), "6E": ("6e_databento", "6E/USD"),
+                 "BTC": ("btcusdt_binance", "BTC/USDT:USDT")}
+
+
 def instr(key: str) -> tuple:
-    return INSTR.get(key, ("mnq_databento", "MNQ/USD"))
+    if key in INSTR:
+        return INSTR[key]
+    from tradebot.strategies import STRATEGIES
+    m = STRATEGIES[key].market if key in STRATEGIES else None
+    return _MARKET_INSTR.get(m, ("mnq_databento", "MNQ/USD"))
 B = [False, True]
 A = lambda v: {"value": v, "unit": "atr"}   # prah v násobkoch ATR (stratégie na iných trhoch ako NQ)
 
@@ -602,7 +752,7 @@ _EUR_OOS = [("21/22", "2021-10-01", "2022-10-01"), ("22/23", "2022-10-01", "2023
 EUR_KEYS = ("asiasweepeur", "mtkzoneeur", "lliqeur", "silverbulleteur", "wpreur", "ibsentryeur", "sweepengulfeur")
 for _k in EUR_KEYS:
     INSTR[_k] = _EUR
-    PERIODS[_k] = ("20160101-20211001", "20211001-20260904", _EUR_WINDOWS, 5.75, _EUR_OOS)
+    # PERIODS[_k] (2016-01 → 2021-09 + päť okien) zrušené SMERNICOU V2: ladenie len na L 6E z tester.register
     _tf = {"mtkzoneeur": 3, "ibsentryeur": 3, "wpreur": 15, "sweepengulfeur": 240}.get(_k, 5)
     _tfs = {3: "3m", 5: "5m", 15: "15m", 240: "4h"}[_tf]
     BASE[_k] = (f"/Users/martin/IBS/tradebot/strategies/{_k}/configs/6e_databento_{_tfs}.json", _tf)
@@ -682,20 +832,36 @@ def valid(key: str, p: dict) -> bool:
     except ConfigError:
         return False
 
-def active() -> list:
+def active(check_register: bool = True) -> list:
+    """Kľúče na ladenie: gl_active.txt (bez súboru všetky) a len tie s hotovou hypotézou registra a trhom §1."""
     f = ROOT / "gl_active.txt"
     if f.exists():
         ks = [l.strip() for l in f.read_text().splitlines() if l.strip() and not l.startswith("#")]
-        return [k for k in ks if k in GROUPS]
-    return list(GROUPS)
+        ks = [k for k in ks if k in GROUPS]
+    else:
+        ks = list(GROUPS)
+    if not check_register:
+        return ks
+    out = []
+    for k in ks:
+        why = register_ready(k)
+        if why is None:
+            out.append(k)
+        elif k not in _REFUSED:
+            _REFUSED.add(k); print(time.strftime("%d. %H:%M"), "NELADÍ SA", why, flush=True)
+    return out
 
 
-def evaluate(key: str, params: dict, timerange: str) -> dict:
+_REFUSED: set = set()
+
+
+def evaluate(key: str, params: dict, timerange: str, *, control: bool = False) -> dict:
+    """Jeden bod na L (SMERNICA V2). `control=True` len pre rok A na stránke (gldash), nikdy pri hľadaní."""
+    check_period(key, timerange, control=control)
     import allcore as A
-    import pandas as pd
     from tradebot.core import load_profile
     from tradebot.core.types import INSTRUMENTS
-    from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades, summarize
+    from tradebot.adapters.multicharts.emulator import rows_from_trades, summarize
     from tester.webapp.results import timerange_ms
     K = instr(key)[0]; inst = INSTRUMENTS[K]
     p = {k: v for k, v in params.items() if k != "_tf"}
@@ -704,10 +870,13 @@ def evaluate(key: str, params: dict, timerange: str) -> dict:
     fn = A.TMP / f"gl{os.getpid()}.json"; fn.write_text(json.dumps(p))
     cfg, _ = load_profile(fn, engine="multicharts")
     f, t = timerange_ms(timerange)
-    res, _ = emulate(cfg, inst, A.m1(K), int(params["_tf"]), from_ms=f, to_ms=t, fee=fee(key))
+    res, _ = emulate_v2(key, cfg, K, A.m1(K), int(params["_tf"]), f, t, fee(key))
     rows = rows_from_trades(res.trades, inst, fee(key), 1.0)
     s, _ = summarize(rows, 60000.0, res, currency="USD")
     out = {k: s.get(k) for k in ("trades", "wins", "winrate", "pnl_abs", "profit_factor", "max_drawdown_abs")}
+    from tester import register as REG
+    out["monthly"] = REG.monthly_pnl(rows)   # pre register (N_eff, PBO)
+    out["fill"] = FILL
     if timerange == is_tr(key):
         yrs = {}
         for name, a, b in windows(key):
@@ -748,7 +917,7 @@ _STABLE = None
 def _stable() -> bool:
     global _STABLE
     if _STABLE is None:
-        _STABLE = bool(active()) and set(active()) <= STABLE_KEYS
+        _STABLE = bool(active(False)) and set(active(False)) <= STABLE_KEYS
     return _STABLE
 
 
@@ -777,7 +946,7 @@ def workers() -> int:
 
 def main() -> None:
     # pozastavené používateľom („pozastav testovanie“) — aj po reštarte ostať stáť, kým nepovie „zapni“
-    if (ROOT / "gl_paused").exists() if "ROOT" in globals() else (G.ROOT / "gl_paused").exists():
+    if (ROOT / "gl_paused").exists():
         import signal
         os.kill(os.getpid(), signal.SIGSTOP)
     sf = ROOT / "gl_state.json"
@@ -787,18 +956,35 @@ def main() -> None:
             p = {k: v for k, v in json.load(open(prof)).items() if not k.startswith("_")}
             p.update(NO_EXIT[key]); p["_tf"] = tf
             st[key] = {"best": p, "best_r": None, "combos": 0, "seen": [], "candidates": [], "round": 0}
+    for key in active():
+        v2_state(st[key], key)
+        if st[key].get("cur") is None:
+            st[key]["cur"] = st[key]["best"]
     seen = {k: set(v["seen"]) for k, v in st.items()}
+    stopped: set = set()   # vyčerpaný rozpočet / odmietnutie registra — do konca behu sa kľúč neladí
 
     def save():
         for k in st:
             st[k]["seen"] = sorted(seen[k])
         tmp = sf.with_suffix(".tmp"); tmp.write_text(json.dumps(st, ensure_ascii=False)); tmp.replace(sf)  # atómovo — ranné nahrávanie číta počas behu
 
+    source = ["grid"]
+
     def run(batch):
+        batch = [(k, q) for k, q in batch if k not in stopped]
+        if not batch:
+            return
         with ProcessPoolExecutor(workers()) as ex:
             for key, params, r, err in ex.map(work, batch):
                 with open(ROOT / f"gl_{key}.jsonl", "a") as fh:
-                    fh.write(json.dumps({"p": params, "r": r, "err": err, "t": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False) + "\n")
+                    fh.write(json.dumps({"p": params, "r": r, "err": err, "t": time.strftime("%Y-%m-%d %H:%M"),
+                                         "period": is_tr(key), "fill": FILL}, ensure_ascii=False) + "\n")
+                try:
+                    register_point(key, params, r, "plateau" if source[0] == "plateau" else "grid")
+                except Exception as e:  # noqa: BLE001 — RegisterError: rozpočet / L / hlavička -> kľúč končí
+                    if key not in stopped:
+                        stopped.add(key); print(time.strftime("%d. %H:%M"), key, "KONIEC (register):", e, flush=True)
+                    continue
                 yield key, params, r
 
     def plateau(key, best, r_best, group):
@@ -812,18 +998,33 @@ def main() -> None:
                 if 0 <= j < len(vals):
                     q = dict(best); q[name] = vals[j]; batch.append((key, q))
         ratios = []
+        source[0] = "plateau"
         for _, q, r in run(batch):
             st[key]["combos"] += 1
             if r and r_best["profit_factor"]:
                 ratios.append(round((r["profit_factor"] or 0) / r_best["profit_factor"], 3))
+        source[0] = "grid"
         return min(ratios) if ratios else None, ratios
 
     while True:
-        for key in active():
-            S = st[key]
+        if (ROOT / "gl_paused").exists():   # pauza aj počas behu: nič nové nezadať
+            time.sleep(60); continue
+        keys = [k for k in active() if k not in stopped]
+        if not keys:
+            print(time.strftime("%d. %H:%M"), "nič na ladenie (bez hypotézy / rozpočet) — koniec", flush=True)
+            save(); return
+        for key in keys:
+            was = st[key].get("v2")
+            S = v2_state(st[key], key)
+            if S.get("v2") != was:
+                seen[key] = set()
+            if S.get("cur") is None:
+                S["cur"] = S["best"]
             if S["best_r"] is None:
                 for _, _, r in run([(key, S["best"])]):
                     S["best_r"] = r; S["combos"] += 1
+                if S["best_r"] is None:   # register odmietol / chyba výpočtu — kľúč v tomto kole preskočiť
+                    continue
             if not S.get("cur_r"):
                 S["cur"], S["cur_r"] = S["best"], S["best_r"]
             new_in_round, improved_in_round = 0, False
@@ -858,12 +1059,11 @@ def main() -> None:
                         pmin, ratios = plateau(key, S["cur"], S["cur_r"], group)
                         cand = {"p": S["cur"], "is": S["cur_r"], "plateau_min": pmin, "plateau": ratios,
                                 "combos_at": S["combos"], "t": time.strftime("%Y-%m-%d %H:%M")}
-                        if pmin is None or pmin >= 0.8:
-                            import io, contextlib
-                            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-                                cand["oos"] = evaluate(key, S["cur"], oos_tr(key))      # odložený rok — raz, nikdy na ladenie
+                        # SMERNICA V2: odložený rok / trezor / rok A sa z automatu NEPÚŠŤA (U6.5) — kandidát čaká na
+                        # človeka (`tester.vault`); `fill`/`period` zapísané, aby sa nemiešal so starými kandidátmi
+                        cand.update({"oos": None, "v2": True, "fill": FILL, "period": is_tr(key)})
                         S["candidates"].append(cand)
-                        print("   KANDIDÁT", key, "plató", pmin, "OOS", cand.get("oos", {}).get("profit_factor"), flush=True)
+                        print("   KANDIDÁT", key, "plató", pmin, "(trezor len cez tester.vault)", flush=True)
                 save()
             S["round"] += 1
             # Zaseknuté (nič nové alebo bez zlepšenia) -> skok: pracovný bod sa presunie na náhodného
@@ -872,12 +1072,13 @@ def main() -> None:
             if new_in_round == 0 or not improved_in_round:
                 # zaseknuté optimum -> do hyperoptu (glhyper.py), ak stojí za doladenie
                 if (S["cur_r"].get("profit_factor") or 0) >= 1.2:
-                    qsig = key + json.dumps(S["cur"], sort_keys=True)
+                    qsig = key + is_tr(key) + FILL + json.dumps(S["cur"], sort_keys=True)   # V2: iné obdobie = iný bod
                     qf = ROOT / "hyper_queue.jsonl"
                     known = {json.loads(l)["sig"] for l in open(qf)} if qf.exists() else set()
                     if qsig not in known:
                         with open(qf, "a") as fh:
                             fh.write(json.dumps({"sig": qsig, "key": key, "p": S["cur"], "r": S["cur_r"],
+                                                 "period": is_tr(key), "fill": FILL,
                                                  "t": time.strftime("%Y-%m-%d %H:%M")}) + "\n")
                         print(time.strftime("%d. %H:%M"), key, "-> HYPEROPT fronta", f"PF {S['cur_r']['profit_factor']:.2f}", flush=True)
                 base = S["best"] if random.random() < 0.5 else S["cur"]

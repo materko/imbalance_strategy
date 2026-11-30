@@ -38,7 +38,7 @@ from typing import Any
 
 from tester.atomic import write_json_atomic
 from tradebot.core.env import getenv
-from tradebot.core.paths import ANALYTICS_DIR, ARCHIVE_DIR, REPO, SWEEPS_DIR
+from tradebot.core.paths import ANALYTICS_DIR, ARCHIVE_DIR, REPO, SWEEPS_DIR, VAULTS_FILE
 from .profiles import LEGACY_STRATEGY, PROFILES_DIR
 from .store import RUNS_DIR
 
@@ -108,10 +108,21 @@ def _auth_failed(output: str) -> bool:
 
 
 def _paths() -> list[str]:
-    """Adresáre, ktoré Push commituje — prázdny (neexistujúci) sa vynechá, git by naň nadával."""
+    """Adresáre, ktoré Push commituje — prázdny (neexistujúci) sa vynechá, git by naň nadával.
+
+    Patrí sem aj `tester/register/vaults.json`: pozretie trezoru / roka A (`--peek`, webapp sa opýta) sa zapisuje
+    ako spálenie do neho a musí sa dostať do gitu, inak by k trezoru na ostatných klonoch nerástlo (41_C3 C3-15)."""
     dirs = [Path(RUNS_DIR), Path(SWEEPS_DIR), Path(PROFILES_DIR), Path(ANALYTICS_DIR),
-            Path(ARCHIVE_DIR)]
-    return [d.relative_to(REPO).as_posix() for d in dirs if d.exists()]
+            Path(ARCHIVE_DIR), Path(VAULTS_FILE)]
+    out = []
+    for d in dirs:
+        if not d.exists():
+            continue
+        try:
+            out.append(d.relative_to(REPO).as_posix())
+        except ValueError:          # TRADEBOT_REGISTER mimo repa (testy): nie je čo commitovať
+            continue
+    return out
 
 
 #: Čo smie git v adresároch histórie ignorovať: kresby grafu (lokálna cache, prepočítajú sa)

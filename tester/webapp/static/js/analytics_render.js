@@ -230,7 +230,7 @@ function anKpisHtml(r) {
     { k: "Break-even", v: `${fmt(r.break_even_pct, 4)} %`, s: "poplatok na stranu", cls: r.break_even_pct > 0 ? "pos" : "neg" },
     { k: "Winrate", v: `${fmt(r.winrate, 1)} %`, s: esc((r.pairs || []).join(", ")) },
   ];
-  if (trh && trh.done_ref) tiles.push({ k: "Okná nad poplatkom", v: `${trh.positive} / ${trh.done_ref}`, s: "referenčné okná",
+  if (trh && trh.done_ref) tiles.push({ k: "Okná nad poplatkom", v: `${trh.positive} / ${trh.done_ref}`, s: "okná L trhu",
     cls: trh.positive === trh.done_ref ? "pos" : (trh.positive * 2 < trh.done_ref ? "neg" : "") });
   if (nt) tiles.push({ k: "Proti náhode", v: `${nt.sigma > 0 ? "+" : ""}${fmt(nt.sigma, 1)} σ`, s: `${fmt(nt.percentile, 0)}. percentil`,
     cls: nt.sigma >= 2 ? "pos" : (nt.sigma <= -1 ? "neg" : "") });
@@ -241,10 +241,11 @@ function anKpisHtml(r) {
     + `${t.s ? `<small>${t.s}</small>` : ""}</div>`).join("")}</div>`;
 }
 
-/** Päť referenčných okien ako stĺpce: break-even mínus poplatok trhu v každom okne (jeden trh). */
+/** Okná L trhu (SMERNICA V2 §1; trh mimo §1: referenčné bez roka A) ako stĺpce: break-even mínus poplatok trhu
+ *  v každom okne (jeden trh). Trezor ani rok A sa v analytike nerátajú. */
 function anWindowsHtml(r) {
   const trh = (r.by_market || [])[0];
-  const refW = r.reference_windows || state.anReferenceWindows || [];
+  const refW = (trh && trh.reference_windows) || r.reference_windows || state.anReferenceWindows || [];
   if (!trh || (r.by_market || []).length > 1 || !refW.length) return "";
   const vals = refW.map(w => (trh.windows[w] || {}).edge);
   const max = Math.max(...vals.filter(v => v != null).map(Math.abs), 1e-9);
@@ -256,9 +257,9 @@ function anWindowsHtml(r) {
       <div class="an-bar-col"><i class="${v > 0 ? "pos" : "neg"}" style="height:${h}%"></i></div>
       <span>${esc(w.slice(2, 4))}/${esc(w.slice(11, 13))}</span></div>`;
   }).join("");
-  return `<div class="ch-box"><div class="ch-head"><h3>Päť okien</h3>
+  return `<div class="ch-box"><div class="ch-head"><h3>Okná L trhu</h3>
       <span class="chip">${trh.positive} z ${trh.done_ref} nad poplatkom</span></div>
-    <p class="an-note">Break-even mínus poplatok trhu (% na stranu) v každom referenčnom okne — stratégia, ktorá žije z jedného roka, tu vyzerá ako jeden stĺpec.</p>
+    <p class="an-note">Break-even mínus poplatok trhu (% na stranu) v každom okne L trhu (trezor a rok A sem nepatria) — stratégia, ktorá žije z jedného roka, tu vyzerá ako jeden stĺpec.</p>
     <div class="an-bars">${bars}</div></div>`;
 }
 
@@ -301,7 +302,8 @@ function renderAnalytics(r) {
   // Po trhoch: to isté nastavenie na viacerých trhoch - drží myšlienka aj inde?
   const trhy = r.by_market || [];
   if (trhy.length > 1) {
-    const refW = r.reference_windows || state.anReferenceWindows || [];
+    // každý trh má svoje L: stĺpce = zjednotenie okien L všetkých trhov (prázdna bunka = okno mimo L toho trhu)
+    const refW = [...new Set(trhy.flatMap(t => t.reference_windows || []))].sort();
     const hlav = refW.map(w => `<th title="${esc(fmtWindow(w))}">${w.slice(2, 4)}/${w.slice(11, 13)}</th>`).join("");
     const rows = trhy.map(t => `<tr><td style="text-align:left">${esc(t.pair)} ${esc(t.timeframe)}</td>`
       + `<td>${t.trades}</td><td class="${t.positive === t.done_ref && t.done_ref ? "pos" : ""}">${t.positive} z ${t.done_ref}</td>`

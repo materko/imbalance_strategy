@@ -97,28 +97,33 @@ st = merge_hyper(json.loads((G.ROOT / "gl_state.json").read_text()))
 day = time.strftime("%Y-%m-%d")
 fmt_years = lambda r: " · ".join(f"{k} {v['pf']:.2f}" for k, v in r.get("years", {}).items())
 md = [f"# Testovanie podľa smernice — priebeh {time.strftime('%d. %m. %Y %H:%M')}\n",
-      "Ladenie 2021-10 – 2025-09 s poplatkom 1,755e-05 (emulátor MultiCharts, MNQ), bez trailingu a konca seansy. "
-      "Odložený rok 2025-09 – 2026-09 sa púšťa len raz na kandidáta. Hranice smernice: PF na ladení ≥ 1,3, ≥ 75 obch./rok, "
-      "žiadny rok pod PF 0,9, plató ≥ 80 %, odložený rok PF ≥ 1,2 a ≥ 70 % PF z ladenia (nad 1000 kombinácií PF ≥ 1,3).\n",
-      "## Súhrn\n", "| stratégia | krok 1 | skúsených kombinácií | najlepšie na ladení: obch/rok · PF | PF po rokoch | kandidátov | prešli odloženým rokom |",
+      "SMERNICA V2: ladenie len na L trhu stratégie (tester.register), plnenie fill v2, bez vstupov v deň rolovania, "
+      "emulátor MultiCharts, bez trailingu a konca seansy. Odložený rok / trezor / rok A automat NEPÚŠŤA — trezor otvára "
+      "len človek (tester.vault), rok A je len kontrola na stránke. Kandidát: PF na L ≥ 1,3, ≥ 75 obch./rok, žiadny rok L "
+      "pod PF 0,9, plató ≥ 80 %. Body spred V2 (IS 2021–2025, fill v1) sa tu neukazujú.\n",
+      "## Súhrn\n", "| stratégia | krok 1 | skúsených kombinácií (V2) | najlepšie na L: obch/rok · PF | PF po rokoch L | kandidátov | čaká na trezor |",
       "|---|---|---|---|---|---|---|"]
 detail = []
 for key, S in st.items():
     if key in G.REMOVED:
         continue
-    r = S.get("best_r") or {}
-    c = S.get("candidates", [])
-    strict = 1.3 if S["combos"] > 1000 else 1.2
-    ok = [x for x in c if x.get("oos") and x["oos"]["profit_factor"] >= strict and x["oos"]["profit_factor"] >= 0.7 * x["is"]["profit_factor"]]
-    md.append(f"| {NAMES.get(key) or G.title(key)} | {STEP1.get(key, "✓")} | {S['combos']} | {r.get('trades', 0) / G.years(key):.0f} · **{r.get('profit_factor', 0):.2f}** | "
+    try:
+        per = G.is_tr(key)
+    except G.SearchPeriodError:
+        continue
+    tag_ok = S.get("v2") == {"period": per, "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
+    r = (S.get("best_r") or {}) if tag_ok else {}
+    c = [x for x in S.get("candidates", []) if x.get("v2") and x.get("period") == per and x.get("fill") == G.FILL]
+    ok = [x for x in c if x.get("plateau_min") is None or x["plateau_min"] >= 0.8]
+    md.append(f"| {NAMES.get(key) or G.title(key)} | {STEP1.get(key, "✓")} | {S['combos'] if tag_ok else 0} | {r.get('trades', 0) / G.years(key):.0f} · **{r.get('profit_factor', 0):.2f}** | "
               f"{fmt_years(r)} | {len(c)} | **{len(ok)}** |")
     rows = []
     fn = G.ROOT / f"gl_{key}.jsonl"
     for l in (open(fn) if fn.exists() else []):
         d = json.loads(l)
-        if d["r"]:
+        if d["r"] and d.get("period") == per and d.get("fill") == G.FILL:   # len body V2 na L
             rows.append(d)
-    rows.sort(key=lambda d: -G.score(d["r"]))
+    rows.sort(key=lambda d: -G.score(d["r"], key))
     detail += [f"\n## {NAMES.get(key) or G.title(key)} — 5 najlepších na ladení\n", "| obch/rok | PF | WR | zisk $ | max DD $ | PF po rokoch | nastavenie |", "|---|---|---|---|---|---|---|"]
     for d in rows[:5]:
         r2, p = d["r"], d["p"]
@@ -126,13 +131,11 @@ for key, S in st.items():
                       f"{fmt_years(r2)} | " + ", ".join(f"{k}={p[k]}" for k in (SHOW.get(key) or list(G.GROUPS.get(key, [{}])[0])) if k in p) + " |")
     if c:
         detail += [f"\n### {NAMES.get(key) or G.title(key)} — kandidáti (PF ≥ 1,3 na ladení, roky ≥ 0,9)\n",
-                   "| čas | ladenie PF · obch/rok | plató (min) | odložený rok: obch · WR · PF · zisk | prešiel? |", "|---|---|---|---|---|"]
+                   "| čas | L: PF · obch/rok | plató (min) | čaká na trezor (tester.vault) |", "|---|---|---|---|"]
         for x in c:
-            o = x.get("oos")
-            okx = o and x["is"]["trades"] / G.years(key) >= G.MIN_TRADES_YEAR and o["profit_factor"] >= strict and o["profit_factor"] >= 0.7 * x["is"]["profit_factor"]
-            detail.append(f"| {x['t']} | {x['is']['profit_factor']:.2f} · {x['is']['trades'] / G.years(key):.0f} | {x['plateau_min']} | "
-                          + (f"{o['trades']} · {o['winrate']:.1f} % · {o['profit_factor']:.2f} · {o['pnl_abs']:+.0f}" if o else "nespustený (plató < 80 %)")
-                          + f" | {'**ÁNO**' if okx else 'nie'} |")
+            okx = x in ok
+            detail.append(f"| {x['t']} | {x['is']['profit_factor']:.2f} · {x['is']['trades'] / G.years(key):.0f} | "
+                          f"{x['plateau_min'] if x['plateau_min'] is not None else '—'} | {'**áno**' if okx else 'nie (plató < 80 %)'} |")
 out = "\n".join(md + detail) + "\n"
 dst = Path.home() / "Library/Mobile Documents/com~apple~CloudDocs/SMERNICA-TESTOVANIA/PRIEBEH"
 dst.mkdir(parents=True, exist_ok=True)

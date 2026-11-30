@@ -153,20 +153,10 @@ def test_freqtrade_queue_extensions_end_to_end(ft_runner):
     zlucene = store.extra(job2.id, "epochs.json")
     assert [e["params"] for e in zlucene[:6]] == [e["params"] for e in epochs]
 
-    # walk-forward: hyperopt na N, víťaz ako backtest na N+1 — ten istý výsledok ako obyčajný beh
+    # walk-forward: starý walk-forward je na trhu SMERNICE V2 §1 (BTC) zakázaný — ide len cez `tester.walkforward`
     zaradene.clear()
     s3 = {**zaklad, "hyperopt": {**z, "windows": [W1, W2, W3], "mode": "walkforward", "epochs": 4}}
     job3 = runner_mod.Job(id=make_run_id(params, s3), params=params, settings=s3, note="wf", user="t")
-    br._run(job3)
-    assert job3.status == "done", job3.error
-    wf = store.get(job3.id)["settings"]["hyperopt"]["walk_forward"]
-    assert [(f["train"], f["test"]) for f in wf["folds"]] == [([W1], W2), ([W2], W3)]
-    assert wf["verdict"].startswith("WALK-FORWARD") and zaradene == []
-    f0 = wf["folds"][0]
-    beh = runner_mod.Job(id="20260101-000000-abcdef", params={**params, **f0["params"]},
-                         settings={**zaklad, "timerange": W2}, note="kontrola", user="t")
-    br._run(beh)
-    assert beh.status == "done", beh.error
-    kontrola = store.get(beh.id)["result"]
-    for k in ("trades", "pnl_abs", "break_even_pct", "winrate"):
-        assert kontrola[k] == f0["result"][k], k
+    with pytest.raises(ValueError, match="tester.walkforward"):
+        br._run(job3)
+    assert zaradene == []

@@ -33,7 +33,7 @@ from typing import Any, Sequence
 
 from tradebot.core.paths import MERANIA_DIR
 
-from .hyperopt import REFERENCE_WINDOWS
+from .hyperopt import windows_for
 
 __all__ = ["Section", "Paper", "build", "write", "filename", "render"]
 
@@ -115,8 +115,24 @@ def _po_oknach(records: Sequence[dict[str, Any]]) -> Section:
         if okno:
             podla_okna.setdefault(okno, []).append(rec)
 
-    znama = [w for w in REFERENCE_WINDOWS if w in podla_okna]
-    ostatne = sorted(k for k in podla_okna if k not in REFERENCE_WINDOWS)
+    # SMERNICA V2 §1: merania na oknách L trhu (trh mimo §1: referenčné okná bez roka A). Behy na trezore alebo
+    # roku A sa ukážu zvlášť ako „mimo L“ a do „kladné v … z …“ sa nerátajú (41_C3 C3-16).
+    pary = sorted({(r.get("settings") or {}).get("pair") for r in records if (r.get("settings") or {}).get("pair")})
+    ocakavane = windows_for(pary[0] if len(pary) == 1 else None)
+    from . import register as rg
+
+    trh = rg.market_of(pary[0]) if len(pary) == 1 else None
+
+    def mimo_l(okno: str) -> bool:
+        try:
+            if trh is None:                       # trh mimo §1: mimo = siaha na rok A alebo za neho
+                return rg._span(okno)[1] >= rg._d(rg.YEAR_A[0])
+            return any(z in ("B", "A", "C") for z in rg.zones(okno, trh))
+        except (rg.RegisterError, ValueError):
+            return False
+
+    znama = [w for w in ocakavane if w in podla_okna]
+    ostatne = sorted(k for k in podla_okna if k not in ocakavane)
     poradie = znama + ostatne
     if not poradie:
         return Section("Po oknách", "", gap="behy nemajú uložené okno (`timerange`)")
@@ -129,21 +145,22 @@ def _po_oknach(records: Sequence[dict[str, Any]]) -> Section:
         rec = max(pre, key=lambda r: (r.get("result") or {}).get("trades") or 0)
         v = rec.get("result") or {}
         be = v.get("break_even_pct")
-        if be is not None:
+        mimo = mimo_l(okno)
+        if be is not None and not mimo:
             spolu += 1
             kladne += be > 0
-        riadky.append([okno, v.get("trades", "—"), _num(v.get("winrate"), 1, plus=False),
+        riadky.append([okno + (" (mimo L — len informácia)" if mimo else ""), v.get("trades", "—"), _num(v.get("winrate"), 1, plus=False),
                        _num(v.get("pnl_pct"), 3), _num(be),
                        _num(v.get("max_drawdown_pct"), 2, plus=False),
                        f"`{rec['id']}`" + (f" (+{len(pre) - 1})" if len(pre) > 1 else "")])
 
-    chybaju = [w for w in REFERENCE_WINDOWS if w not in podla_okna]
+    chybaju = [w for w in ocakavane if w not in podla_okna]
     telo = [_tabulka(["okno", "obchodov", "WR %", "PnL %", "break-even %", "max DD %", "beh"],
                      riadky), ""]
     telo.append(f"**Kladné v {kladne} z {spolu} okien.** PnL v % závisí od sizingu a "
                 f"peňaženky, break-even nie — preto je rozhodujúci on.")
     if chybaju:
-        telo += ["", f"Chýbajú referenčné okná: {', '.join('`' + w + '`' for w in chybaju)}. "
+        telo += ["", f"Chýbajú okná L: {', '.join('`' + w + '`' for w in chybaju)}. "
                      f"Bez nich je záver o stabilite slabší."]
     verdikt = f"kladné v {kladne} z {spolu} okien" if spolu else "nedá sa určiť"
     return Section("Po oknách", "\n".join(telo), verdict=verdikt)
@@ -407,7 +424,7 @@ LIMITY = (
     "Ani jeden z testov nehovorí, že to tak bude ďalej.",
     "**Preoptimalizovanie sa z týchto čísel nezistí.** Obchody preladenej konfigurácie "
     "naozaj ziskové boli; chyba býva vo výbere najlepšej z dvesto epoch. Proti tomu "
-    "chránia len dáta, ktoré optimalizátor nevidel — u nás päť referenčných okien.",
+    "chránia len dáta, ktoré optimalizátor nevidel — u nás walk-forward v L a trezor B, ktorý sa otvára raz (SMERNICA V2).",
     "**Fill model je backtestový.** Beží sa s 1m detailom, takže sa vie, či prišiel skôr "
     "stop alebo take profit, ale sklz, čiastočné plnenie ani hĺbka trhu v tom nie sú.",
     "**Poplatok je jedno číslo.** Break-even hovorí, koľko smie burza brať; financovanie "

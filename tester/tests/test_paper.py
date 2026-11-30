@@ -102,9 +102,11 @@ def test_referencne_okna_idu_v_poradi_a_pocita_sa_znamienko():
                for i, w in enumerate(REFERENCE_WINDOWS)]
     s = pp._po_oknach(zaznamy)
 
-    assert "kladné v 4 z 5 okien" in s.verdict
+    # SMERNICA V2: rok A (posledné okno) je mimo L — ukáže sa, ale do „kladné v … z …“ sa neráta
+    assert "kladné v 4 z 4 okien" in s.verdict
     poradie = [r for r in s.body.split("\n") if r.startswith("| 20")]
-    assert [p.split(" | ")[0].lstrip("| ") for p in poradie] == list(REFERENCE_WINDOWS)
+    assert [p.split(" | ")[0].lstrip("| ") for p in poradie][:4] == list(REFERENCE_WINDOWS)[:4]
+    assert "mimo L" in poradie[4] and poradie[4].lstrip("| ").startswith("20250904-20260904")
 
 
 def test_chybajuce_referencne_okno_sa_povie_nahlas():
@@ -112,14 +114,14 @@ def test_chybajuce_referencne_okno_sa_povie_nahlas():
 
     s = pp._po_oknach([beh("r0", REFERENCE_WINDOWS[0])])
 
-    assert "Chýbajú referenčné okná" in s.body
-    for w in REFERENCE_WINDOWS[1:]:
+    assert "Chýbajú okná L" in s.body
+    for w in REFERENCE_WINDOWS[1:4]:
         assert w in s.body
 
 
 def test_z_viacerych_behov_v_okne_ide_do_riadku_ten_s_najviac_obchodmi():
     """Dva behy v jednom okne sú alternatívy; zmiešať ich do riadku by bola chyba."""
-    okno = "20250904-20260904"
+    okno = "20221001-20231001"
     s = pp._po_oknach([beh("maly", okno, obchodov=5, break_even=-0.2),
                        beh("velky", okno, obchodov=40, break_even=0.3)])
 

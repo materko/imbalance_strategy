@@ -63,12 +63,17 @@ for s in data["strategies"]:
                      "_title": f"{s['name']} — smernica {x['id']}: ladenie PF {x['is']['pf']:.2f}, {x['status']}"})
         pf = G.ROOT / "dash" / "profiles" / f"{x['id']}.json"
         pf.write_text(json.dumps(prof, ensure_ascii=False, indent=1))
-        tr = "20211001-20260904" if x["oos"] else "20211001-20250904"
-        note = (f"Smernica {x['id']} ({x['status']}): ladenie 2021-10–2025-09 PF {x['is']['pf']:.2f}"
-                + (f", odložený rok PF {x['oos']['pf']:.2f}" if x["oos"] else "") + f" — {x.get('params_label', x['label'])}")
+        try:   # SMERNICA V2: beh do histórie len na L trhu (tester.register), nikdy trezor ani rok A
+            tr = G.is_tr(key)
+            G.check_period(key, tr)
+        except Exception as e:  # noqa: BLE001
+            print(x["id"], "| preskočené (SMERNICA V2):", str(e)[:150], flush=True); continue
+        note = (f"Smernica {x['id']} ({x['status']}): L {tr} fill v2 PF {x['is']['pf']:.2f}"
+                + f" — {x.get('params_label', x['label'])}")
         r = subprocess.run([f"{ROOT}/.venv/bin/python", "-m", "tester.webapp.cli", "run", "--strategy", key, "--profile", str(pf),
                             "--pair", G.instr(key)[1], "--engine", "multicharts", "--timeframe", tf, "--timerange", tr,
-                            "--fee", str(G.fee(key)), "--wallet", "60000", "--note", note], capture_output=True, text=True, cwd=ROOT)
+                            "--fee", str(G.fee(key)), "--wallet", "60000", "--note", note,
+                            "--fill", G.FILL, "--skip-roll", G.SKIP_ROLL], capture_output=True, text=True, cwd=ROOT)
         line = [l for l in r.stdout.splitlines() if "obchodov" in l][-1:]
         print(x["id"], "|", line[0][:150] if line else (r.stdout[-200:] + r.stderr[-200:]), flush=True)
         if line:

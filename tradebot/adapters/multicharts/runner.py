@@ -108,6 +108,8 @@ class MCRunner:
         self.htf_ms = getattr(self.htf, "htf_ms", None)
         #: order_id -> LiveOrder; posiela sa znova, kým z množiny nevypadne
         self._live: dict[str, LiveOrder] = {}
+        #: ordery zamietnuté brokerom (`reject`): ďalší ENTRY s tým istým id sa ignoruje, kým ho engine nezruší
+        self.dead: set[str] = set()
         #: plán obchodu, ktorý sa práve drží (na SL/TP výstupy)
         self._open_plan: TradePlan | None = None
         self._open_id: str | None = None
@@ -214,6 +216,7 @@ class MCRunner:
         result = BarOutput(drawings=list(out.drawings), close_session=out.close_session)
         for intent in out.orders:
             if intent.action is OrderAction.CANCEL:
+                self.dead.discard(intent.order_id)
                 if self._live.pop(intent.order_id, None) is not None:
                     result.cancelled.append(intent.order_id)
                 # Engine na konci seansy posle CANCEL aj na order, ktory drzi poziciu
@@ -224,7 +227,7 @@ class MCRunner:
                     self._open_plan = None
                     self._open_id = None
                     self._open_extreme = None
-            elif intent.plan is not None:
+            elif intent.plan is not None and intent.order_id not in self.dead:
                 self._live[intent.order_id] = self._to_live(intent)
 
         # Pozícia je otvorená -> ordre na vstup už nemajú čo robiť, ale SL/TP áno.
@@ -297,6 +300,13 @@ class MCRunner:
             market=intent.order_type is OrderType.MARKET,
             stop=intent.order_type is OrderType.STOP,
         )
+
+    def reject(self, order_id: str) -> None:
+        """Broker order zamietol (emulátor: vstup v okne rolovania, SMERNICA V2 U5): vypadne z množiny živých
+        a znova sa neposiela, ani keď ho engine pošle znova — kým ho sám nezruší (CANCEL). Engine o zamietnutí
+        nedostane osobitnú správu (kontrakt `MarketContext` ju nemá); vidí len, že sa order nevyplnil."""
+        self._live.pop(order_id, None)
+        self.dead.add(order_id)
 
     def forget_orders(self) -> None:
         """Po predhistórii emulátora: čakajúce ordery z nej sa brokerovi neposlali (engine ich zruší sám)."""

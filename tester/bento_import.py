@@ -363,7 +363,9 @@ def main(argv: list[str] | None = None, stderr: TextIO | None = None) -> int:
         print("po filtrovani neostal ziadny bar", file=err)
         return 1
     if args.rolls_only:
-        path = Path(args.archive) / inst.data_source / "futures" / f"{inst.data_stem}-1m.rolls.json"
+        from tradebot.core.paths import rolls_file
+
+        path = rolls_file(inst.data_source, inst.data_stem, Path(args.archive))
         if not path.exists():
             print(f"{path} nie je - najprv riadny import", file=err)
             return 1

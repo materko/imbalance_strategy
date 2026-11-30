@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException
 from tradebot.core.config import ConfigError, DEFAULT_STRATEGY
 from tradebot.strategies import STRATEGIES, get_spec
 
-from ..batches import strip_tag
+from ..batches import fresh_settings
 from ..runner import check_market_rules
 from ..store import strategy_of
 from .common import SECONDS_PER_YEAR, clean_user, fmt_value
@@ -83,6 +83,10 @@ def build(ctx: AppContext) -> APIRouter:
                 raise HTTPException(422, f"bod {_point_note(point)}: {exc}")
 
         base = run_settings(req)
+        from ... import hyperopt as ho
+
+        if (problem := ho.search_problem(req.timerange, None, req.pair)):     # mriežka = hľadanie: len L (V2 §2)
+            raise HTTPException(422, problem)
         # Kým mriežka čaká vo fronte, nič sa v tabuľke nedeje — a tester klikne znova.
         # Rovnaké zadanie preto odmietneme a povieme, kde ho má hľadať.
         podpis = json.dumps([base, points], sort_keys=True, default=str)
@@ -239,7 +243,9 @@ def build(ctx: AppContext) -> APIRouter:
         if rec is None:
             raise HTTPException(404, "taký bod ani beh nie je")
         batch = rec.get("batch") or {}
-        settings = strip_tag(dict(rec.get("settings") or {}))
+        # zápis v registri (trezor, rok A, pozretie) aj značka hubu patrili pôvodnému behu: prehratie je nový beh
+        # a prejde zábranou znova (`BacktestRunner.submit`) — trezor / rok A len s novým zápisom (41_C3 C3-17, C3-18)
+        settings = fresh_settings(dict(rec.get("settings") or {}))
         povod = f"{batch.get('kind')} {batch.get('id')}" if batch else f"beh {run_id}"
         note = f"prehratý bod ({povod}): {rec.get('note') or ''}".strip()
         try:

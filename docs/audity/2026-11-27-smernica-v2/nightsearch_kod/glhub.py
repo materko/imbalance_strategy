@@ -104,7 +104,9 @@ def stats(rows: list, timerange: str | None = None, key: str | None = None) -> d
     wins = sum(1 for x in pnl if x > 0)
     out = {"trades": len(rows), "wins": wins, "winrate": round(100 * wins / len(rows), 2) if rows else 0.0,
            "pnl_abs": round(sum(pnl), 2), "profit_factor": round(gw / gl, 3) if gl > 0 else (9.0 if gw > 0 else 0.0),
-           "max_drawdown_abs": round(dd, 2)}
+           "max_drawdown_abs": round(dd, 2), "fill": G.FILL}
+    from tester import register as REG
+    out["monthly"] = REG.monthly_pnl(rows)   # pre register hypotézy (N_eff, PBO)
     if timerange not in (None, G.is_tr(key)):
         return out
     yrs = {}
@@ -160,7 +162,7 @@ def _plan_count() -> None:
         _PLAN["times"].append(time.time())
 
 
-def remote(key: str, p: dict, timerange: str | None = None) -> tuple[dict | None, str | None]:
+def remote(key: str, p: dict, timerange: str | None = None, source: str = "grid") -> tuple[dict | None, str | None]:
     """Jeden bod na hube priamo z tohto procesu — bez CLI podprocesu a bez `git status` pri každom zadaní
     (21 podprocesov s git status vyťažilo Mac mini ~4 jadrami). Parametre a nastavenia skladá tá istá
     funkcia ako `cli run` (_prepare), takže výpočet je ten istý."""
@@ -172,13 +174,21 @@ def remote(key: str, p: dict, timerange: str | None = None) -> tuple[dict | None
     prof.update({"_strategy": key, "_instrument": G.instr(key)[0], "_timeframe": f"{tf}m"})
     G.one_contract(key, prof)                      # ako glsearch.evaluate: výsledky smernice na 1 kontrakt
     tr = timerange or G.is_tr(key)
+    try:   # SMERNICA V2 U6.5: len L trhu, nikdy trezor ani rok A; bez hypotézy registra nič na hub
+        G.check_period(key, tr)
+        why = G.register_ready(key)
+        if why:
+            raise G.SearchPeriodError(why)
+    except Exception as e:  # noqa: BLE001
+        return None, f"odmietnuté (SMERNICA V2): {str(e)[:200]}"
     fn = TMP / f"{key}_{threading.get_ident()}.json"; fn.write_text(json.dumps(prof))
     a, b = tr.split("-")
     note = f"SMERNICA hub: {key} bod okolia najlepšieho (ladenie {a}–{b})"
     try:
         args = build_parser("glhub").parse_args(
             ["run", "--strategy", key, "--profile", str(fn), "--timerange", tr, "--timeframe", f"{tf}m",
-             "--engine", "multicharts", "--pair", G.instr(key)[1], "--fee", str(G.fee(key)), "--wallet", "60000", "--note", note])
+             "--engine", "multicharts", "--pair", G.instr(key)[1], "--fee", str(G.fee(key)), "--wallet", "60000", "--note", note,
+             "--fill", G.FILL, "--skip-roll", G.SKIP_ROLL])
         # bez redirect_stdout: vo vláknach si ho prepisujú navzájom a výstup procesu sa stratí
         params, settings = _prepare(args)
         c = client()
@@ -204,7 +214,12 @@ def remote(key: str, p: dict, timerange: str | None = None) -> tuple[dict | None
         tf_ = root / rid / "trades.json"
         if not tf_.exists():
             return None, f"beh {rid} bez trades.json"
-        return stats(json.loads(tf_.read_text()), tr, key), rid
+        r = stats(json.loads(tf_.read_text()), tr, key)
+        try:
+            G.register_point(key, p, r, source)
+        except Exception as e:  # noqa: BLE001 — RegisterError (rozpočet 300, 5 voľných parametrov): bod neplatí
+            return None, f"register: {str(e)[:200]}"
+        return r, rid
     finally:
         shutil.rmtree(root, ignore_errors=True)   # dočasný priečinok bodu (nie história)
 
@@ -294,30 +309,30 @@ def neighbor(key: str, best: dict) -> dict:
 
 
 def oos_eval(args):
-    key, q = args
-    import io, contextlib
-    with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-        return G.evaluate(key, q, G.oos_tr(key))
+    """SMERNICA V2: odložený rok / trezor / rok A automat nepúšťa (U6.5) — trezor len `tester.vault`."""
+    raise G.SearchPeriodError("automat nepúšťa odložený rok (SMERNICA V2 U6.5)")
 
 
 def check(st, key, q, r, best, pool):
-    """Kandidát: plató lokálne, odložený rok raz lokálne — ako glhyper.refine."""
+    """Kandidát: plató na L (ako glhyper.refine). Odložený rok sa NEpúšťa (SMERNICA V2), trezor len `tester.vault`."""
     changed = {n for n in q if q.get(n) != best.get(n)}
-    pmin, ratios = H.plateau(pool, key, q, r, changed)
+    try:
+        pmin, ratios = H.plateau(pool, key, q, r, changed)
+    except H.BudgetStop as e:   # register: rozpočet vyčerpaný — kandidát sa nezapíše
+        log("   KANDIDÁT (hub) bez plató — register:", key, str(e)[:150]); return
     cand = {"p": q, "is": r, "plateau_min": pmin, "plateau": ratios, "t": time.strftime("%Y-%m-%d %H:%M"),
-            "source": "hub", "key": key}
-    if pmin is None or pmin >= 0.8:
-        # v procese poolu, nie v tomto (17. 10.: výpočet tu bral glhubu 2 jadrá a redirect_stdout vo vláknach rozbíjal log)
-        cand["oos"] = pool.submit(oos_eval, (key, q)).result()
+            "source": "hub", "key": key, "oos": None, "v2": True, "period": G.is_tr(key), "fill": G.FILL}
     with LOCK:
         st["candidates"].append(cand); save_state(st)
-    log("   KANDIDÁT (hub)", key, "plató", pmin, "OOS", cand.get("oos", {}).get("profit_factor"))
+    log("   KANDIDÁT (hub)", key, "plató", pmin, "(trezor len cez tester.vault)")
 
 
 class HubPool:
     """Náhrada lokálneho ProcessPoolExecutor pre plató a odložený rok: každý bod ide na hub (používateľ 8. 11. 2026:
     „Mac mini na tieto testy vynechaj“, súbor gl_hub_only). `map(G.work, [(kľúč, bod)…])` a `submit(oos_eval, …)`
     vrátia to isté, čo lokálny pool."""
+
+    registers = True   # každý bod zapíše do registra `remote` (glhyper.run_batch ho druhýkrát nezapíše)
 
     def map(self, fn, items):
         from concurrent.futures import ThreadPoolExecutor
@@ -328,9 +343,13 @@ class HubPool:
     @staticmethod
     def _one(arg):
         fn, (key, q) = arg
-        tr = G.oos_tr(key) if fn is oos_eval else G.is_tr(key)
+        if fn is oos_eval:
+            raise G.SearchPeriodError("automat nepúšťa odložený rok (SMERNICA V2 U6.5)")
+        tr = G.is_tr(key)
         for _ in range(3):
-            r, info = remote(key, q, tr)
+            r, info = remote(key, q, tr, "plateau")
+            if r is None and info and info.startswith(("odmietnuté", "register")):
+                break
             if r is not None:
                 break
             time.sleep(60)
@@ -365,7 +384,13 @@ def local_workers() -> int:
 
 
 def local_eval(key, q):
+    if G.register_ready(key):
+        return None, f"odmietnuté (SMERNICA V2): {G.register_ready(key)}"
     _, _, r, err = LOCAL_POOL.submit(G.work, (key, q)).result()
+    try:
+        G.register_point(key, q, r, "grid")
+    except Exception as e:  # noqa: BLE001
+        return None, f"register: {str(e)[:200]}"
     return r, (err or "lokálne Mac mini (hub bez kapacity)")
 
 
@@ -391,6 +416,9 @@ def worker(st, pool, best_seen, local=False):
         if G.score(best_seen.get(key, {}).get("r"), key) > G.score(best_r, key):   # hub našiel lepšie než glsearch
             best, best_r = best_seen[key]["p"], best_seen[key]["r"]
         with LOCK:
+            tag = {"period": G.is_tr(key), "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
+            if st.setdefault("v2", {}).get(key) != tag:   # body pred V2 (staré IS, fill v1) neplatia
+                st["seen"][key] = []; SEEN.pop(key, None); st["v2"][key] = tag
             if key not in SEEN:                      # množina sa zloží raz, nie pri každom pokuse
                 SEEN[key] = set(st["seen"].get(key, []))
             for i in range(90):                      # nový, ešte neskúšaný sused; keď ho niet, chvíľu počkať
@@ -446,8 +474,18 @@ def main():
             if mt == BEST.get("_mtime"):
                 raise FileNotFoundError   # nezmenený — netreba čítať 190 MB znova
             gs = json.loads((G.ROOT / "gl_state.json").read_text()); BEST["_mtime"] = mt
-            BEST.update({k: {"best": v["best"], "best_r": v.get("best_r")} for k, v in gs.items()
-                         if v.get("best_r") or not (BEST.get(k) or {}).get("best_r")}); del gs   # východisko z hubu neprepísať prázdnym
+            # SMERNICA V2: best_r z obdobia pred V2 (staré IS, fill v1) neplatí — východisko sa prepočíta na L
+            for k, v in gs.items():
+                if not isinstance(v, dict) or "best" not in v:
+                    continue
+                try:
+                    ok = v.get("v2") == {"period": G.is_tr(k), "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
+                except Exception:  # noqa: BLE001 — trh mimo §1: hub ho neladí
+                    continue
+                br = v.get("best_r") if ok else None
+                if br or not (BEST.get(k) or {}).get("best_r"):   # východisko z hubu neprepísať prázdnym
+                    BEST[k] = {"best": v["best"], "best_r": br}
+            del gs
         except FileNotFoundError:
             pass
         except Exception as e:  # noqa: BLE001 — glsearch práve zapisuje: použiť staré

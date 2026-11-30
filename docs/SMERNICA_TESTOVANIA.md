@@ -30,7 +30,7 @@ MNQ, MYM, BTC a 6E majú trezor v oknách, na ktorých sa ladilo všetko, takže
      sklz na SL, stop vstup a market MNQ/MYM +2 ticky (0,5 b / 2 b), ES a MGC +1 tick, 6E +0,5 ticku.
    - **CFD (graf = bid):** predaj sa spustí pri prechode bidu o 0,25 b (US100) / 0,05 b (US500) / 0,05 $ (XAU),
      nákup až keď bid prejde o celý spread (US100 2,0 b, US500 0,8 b, XAU 0,40 $). Sklz SL US100 1,0 b, US500 0,3 b,
-     XAU 0,25 $; market 0,5 b / 0,3 b / 0,15 $. NY open spread ×2, správy ×4–5. Limit za trhom sa neplní.
+     XAU 0,25 $; market 0,5 b / 0,3 b / 0,15 $. NY open spread ×2, správy ×4–5. Limit, ktorý je pri prvom odoslaní už za trhom, sa vyplní ako market so sklzom (ako živý EA, §3).
    - Zlepšenie ceny sa nikdy nepočíta. SL aj TP v jednej minúte → SL.
 6. **Prop riziko sa počíta z equity** (MAE, typ DD účtu, súčasné riziko ≤ 1,5 %). **Denný stop účtu −4 %** je priamo
    v EA a NT a funguje aj bez hubu; celkový stop sa nedáva (používateľ 27. 11.).
@@ -150,10 +150,28 @@ Každý trh má vlastné rozdelenie. Rok A je všade spálený (len negatívna k
   2. **Indikátory naprieč dňami** (PDH/PDL, predošlé zatvorenie, overnight H/L, gap, denné ATR, SMA dní, filter
      špičky) sa počítajú na **ratio back-adjustovanom** rade, obchod a fill na surovom.
   3. Kým to nie je hotové, je **`skipRoll` (deň rolovania + 1 seansa bez vstupov) predvolene zapnutý** pre každú
-     stratégiu, ktorá číta predošlú seansu.
+     stratégiu, ktorá číta predošlú seansu. V kóde (`tradebot/core/rolls.py`, 29.–30. 11. 2026): okno v čase burzy od
+     18:00 New York dňa pred rollom do 17:00 New York posledného dňa okna; dátum rollu na víkend alebo sviatok (UTC deň
+     nedeľného otvorenia) = najbližší obchodný deň; sviatky CME (aj dni so skrátenou seansou) sa za seansu nerátajú;
+     vstup v okne broker zamietne a po okne sa nevyplní.
+     **Kto „číta predošlú seansu“** (`StrategySpec.prior_session`, `reads_prior_session(kľúč, config)`): úrovne a
+     štatistiky z **uzavretých predošlých dní** — PDH/PDL, predošlé zatvorenie / otvorenie, overnight H/L, gap, POC alebo
+     value area predošlej seansy, priemer / sigma / medián za N dní, SMA denných zavretí, filter špičky (`spikeFilter`),
+     filter trendu na dennom TF (`trendTF` ≥ 1440) a HTF ≥ 1 deň (`…TF` / `…Minutes` ≥ 1440, informatívne TF).
+     Dnes: gap, noa, nyva, onbiasorb, tks, voltbreak, vwapadx, asiasweep, ivb, mag7, nocpon, orb15, sigma,
+     silverbullet, svp, tmr, varev a ich kópie a `…net`.
+     **Hraničné prípady bez príznaku** (rozhodnutie B2 30. 11., `40_C2` C2-8; zmenu schvaľuje používateľ):
+     - `liquidity` — úrovne zo swingov HTF (4h) trvajú cez viac dní, ale sú to ceny swingov, nie denné štatistiky;
+       skok pri rolle ich posunie rovnako ako každý pohyb ceny, nie je to „predošlá seansa“;
+     - `sdzone`, `mtkzone` — zóny ponuky a dopytu z histórie barov (viac dní) — to isté: ceny z grafu, nie denný súhrn;
+     - `orb` (a odnože bez dennej logiky) — EMA / ATR na TF grafu cez viac dní; kĺzavý priemer sa skoku prispôsobí
+       za pár barov, nečíta uzavretý deň;
+     - `ibs` — `srLookbackDays` sú len kresby úrovní, do vstupu nevstupujú.
+     Pravidlo: **indikátor na TF grafu alebo intradennom HTF cez viac dní (EMA, ATR, zóny, swingy) príznak nemá;
+     hodnota z uzavretého dňa alebo za N dní áno.** Po U5.2 (back-adjust) sa skip-roll zruší pre všetky.
   4. Kontrola prepínania: indexy a 6E 4× za rok, GC podľa aktívnych mesiacov. Návrat na predošlý kontrakt = chyba
-     dát. Dnes sa to stáva len v MGC 1/2011. **Detektor `dq_night_rolls.py` má chybu** (jednociferný rok kontraktu sa po 10 rokoch
-     opakuje → falošné návraty pri ES, 6E, MGC); pred automatickou kontrolou opraviť.
+     dát. Dnes sa to stáva len v MGC 1/2011. Detektor je opravený (`tester.rolls_check`: rok kontraktu z dátumu,
+     počet rollov za rok, kód 1 pri chybe; `dq_night_rolls.py` ho používa).
 - **Externé kalendáre a dáta** (napr. ForexFactory) sa pred použitím overia proti nášmu kalendáru v prekryve, so
   zhodou dní ≥ 95 % na každý typ udalosti.
 
@@ -196,7 +214,9 @@ Beh 1/2020–9/2021 zároveň otvoril trezor MGC 2020–22 (pripočíta sa do je
 
 ## 3. Náklady a fill model (platí už v ladení)
 
-**Futures (emulátor a C# jadro, prepínač `--fill v2`, predvolený):**
+**Futures (emulátor a C# jadro, prepínač `--fill v2`, predvolený pre všetky behy — `cli run`, webapp, natívne dávky,
+hyperopt, walk-forward, odolnosť, trezor, checkup, hub; rozhodnutie používateľa 29. 11. 2026). `--fill v1` len výslovne
+(golden testy proti TradingView, parita v1, porovnanie):**
 
 | | MNQ | MYM | ES / MES | MGC | 6E | BTC |
 |---|---|---|---|---|---|---|
@@ -221,8 +241,14 @@ M = namerané na živých filloch bez duplikátov Demo/Server3, O = voľba alebo
 | XAUUSD | 0,40 $ (O) | podľa hodiny (O) | L + 0,05 / L − S | 0,25 $ (O; M 0,15, n=4) | 0,15 $ (O) | S×2, +0,5 $ (O) | S×5, +1,5 $ (O) |
 | US30, EURUSD, BTCUSD | odhad `19_B` (bez fillov) | — | 0 / S | O | O | O | O |
 
-- **Limit a TP sa plnia presne na úrovni**, zlepšenie sa nepočíta. **Limit, ktorý je pri odoslaní už za trhom, sa neplní**
-  (MT5 ho odmietne `10015`; emulátor ho dnes vyplní na otvorení). SL aj TP v jednej minúte → SL.
+- **Limit a TP sa plnia presne na úrovni**, zlepšenie sa nepočíta. **Limit, ktorý je pri prvom odoslaní už za trhom**
+  (long P ≥ ask, short P ≤ bid v prvej minúte baru, v ktorom ho broker dostal prvýkrát), **sa vyplní ako market so sklzom**
+  (pri futures ako marketable limit na burze — NinjaTrader 8 limitku posiela bez úpravy: `min(P, O + sklz)` pri nákupe,
+  `max(P, O − sklz)` pri predaji; `40_C2` C2-9)
+  (nákup O + S + sklz marketu, predaj O − sklz) — presne ako živý EA (`TradeBotExecutor.mqh`: pending by broker odmietol
+  `10015`, preto ho EA pošle trhom). Rozhodnutie používateľa 29. 11. 2026 (`33_A` A2). Ležiaca limitka, ktorú preskočí
+  otvorenie ďalšieho baru, sa plní na úrovni. SL aj TP v jednej minúte → SL. Stop vstup vyplnený uprostred minúty, ktorej
+  low/high je za SL, sa berie ako zásah SL v tej istej minúte (nerozhodnuteľná minúta, konzervatívne).
 - **Market nákup** = bid + S + sklz, **market predaj** = bid − sklz.
 - **Spread sa zmeria hneď, nečaká sa na demo:** jednorazový skript z histórie ticku brokera (`CopyTicks` bid/ask, spread M1)
   → p75 podľa hodiny a okolo správ; násobky pre NY open a správy z Dukascopy bid/ask 2021–26. Potom tabuľka nahradí O.
@@ -233,10 +259,16 @@ M = namerané na živých filloch bez duplikátov Demo/Server3, O = voľba alebo
 - **US500 so SL pod 15 b** (NY VA, IBS EZ ES) nedostanú 🟡 ani ✅, kým PF po tomto modeli nie je ≥ 1,15 — náklad 0,06–0,09 R
   zje edge ~0,10 R.
 - **Prepočet:** ak sa nameraný spread alebo sklz odchýli od tabuľky o > 0,5 S, kroky 3–11 sa prepočítajú.
-- Swap za každú noc. Víkendový gap proti stopu sa rieši pri stratégiách, ktoré držia cez víkend.
+- Swap za každý rollover 17:00 New York (DST podľa NY), trojnásobný v deň z tabuľky nástroja (`swap_triple_weekday`,
+  predvolene streda — FX; indexy a kovy majú u brokera často piatok, doplniť z MT5 pred prvým nenulovým swapom). Víkendový gap proti stopu sa rieši pri
+  stratégiách, ktoré držia cez víkend. Výstup v čase (koniec seansy) berie okno CFD podľa poslednej minúty baru.
+- **Okno správ ±5 min** stojí na `tester/calendar_us.json` (FOMC, CPI, NFP od 2021). Beh CFD pred 2021 (US500/ES L od 2015)
+  vypíše varovanie, že tam okno správ chýba a plnenie je optimistickejšie; kalendár 2010–2020 treba doplniť z oficiálnych
+  stránok (sťahovanie, mimo kódu).
 - CFD ide len cez emulátor (Python + C#, parita); Freqtrade spread podľa strany nevie.
-- **Fill v2 dnes nie je naprogramovaný ani pre futures** (v `emulator.py` ani `McEmulator.cs` nie je spread, sklz ani
-  prechod; prepínač `--fill` neexistuje) — „platí už v ladení“ je cieľ, nie stav (⛔).
+- **Stav (29. 11. 2026):** fill v2 je naprogramovaný v Python emulátore aj C# jadre (parita Python = C# na všetkých
+  C# stratégiách a CFD US100, US500, XAU, US30, EURUSD) a je **predvolený**. BTCUSD CFD je z tabuľky vylúčený (zmluva
+  brokera chýba, po U3); nástroj bez parametrov v2 beží na v1 s varovaním a beh to zapíše (`settings.fill`).
 - **Rýchly filter:** konfigurácia s PF < 1,15 na L pri fill v2 ďalej nejde.
 
 ---
@@ -556,3 +588,31 @@ pluginy) a ranné nahrávanie s novými stavmi, pravidlo „Pine nie do repa“ 
 7. webapp.
 
 Výpočet: ~1 200 behov na hypotézu, teda ~2–3 h na Mac mini + hube, čo je ~1 000× menej než dnes.
+
+---
+
+## 11. Poznámky k zavedeniu v kóde (vývojár, 29. 11. 2026 — rozpory nahlásené, rozhoduje používateľ)
+
+Smernica sa týmito poznámkami **nemení**; píšu, ako ju kód číta tam, kde text pripúšťa viac výkladov, a kde sa kód
+od zadania (`ZADANIE_IT.md`) odchyľuje. Podrobne `.nightsearch/kritika/37_B3_register_brany.md`.
+
+- **Miesto registra:** `tester/register/` (cesta `tradebot.core.paths.REGISTER_DIR`), nie `.nightsearch/register/` (§2,
+  U6). `.nightsearch` je mimo gitu, a hlavičky, zámky trezorov a WF aj spálenia musia byť commitnuté. Na schválenie.
+- **Náhradné nástroje = ten istý trezor:** CFD a iné zdroje toho istého podkladu (NAS100 → MNQ, US500 → ES, DJ30 → MYM,
+  XAU → MGC, EURUSD → 6E, BTC CFD/Coinbase → BTC) majú L, trezor aj rok A svojho trhu; ETH perp/spot len L BTC (8c).
+  Trezor sa na náhradnom nástroji neotvára.
+- **Pozretie (`--peek`):** obyčajný beh na trezor alebo rok A bez hypotézy sa odmietne; výslovné pozretie sa zapíše do
+  `vaults.json` ako spálenie a do k trezoru B pridá +1 za každý kľúč (ako otvorenie).
+- **Haircut (krok 7):** BHY podľa Harvey–Liu — p-hodnota stratégie sa zaradí medzi p-hodnoty ostatných skúšok registra
+  (Sharpe z mesačného PnL každej konfigurácie, zhustené na M − 1 = N_eff − 1). Bez nich (žiadny register) sa berie
+  poradie 1 (p · M · c(M)), čo je najprísnejší krok BHY = horná hranica haircutu.
+- **DSR:** V[SR] skúšok = rozptyl denného Sharpe konfigurácií registra (mesačný Sharpe / √21); bez registra 1 / T.
+  Test proti numerickému príkladu Bailey & López de Prado 2014 (DSR ≈ 0,90).
+- **Iný režim (8b, U7.6):** medzikvartilové rozpätie sa berie zo **štvrťročných mediánov** denného ATR(14) % v L
+  (porovnáva sa štvrťrok so štvrťrokom); pokles podkladu > 15 % od vrcholu, ktorý je väčší ako najväčší pokles v L.
+  Riadok do hlavičky vyrobí `python -m tester.register regime <TRH>`; bez neho alebo pri „rovnaký“ je trezor najviac ⏳.
+- **Stav ✅** vyžaduje okrem trezoru ✅ aj zmeraný rok A (`--year-a`) a podpis používateľa (`register sign`, len
+  interaktívne). Rok A ani trezor do poradia nevstupujú.
+- **Denný stop v portfóliu (krok 11):** `tester.account_risk` počíta navyše **len informačne** „ako by to šlo
+  s denným stopom −4 % od 00:00 Praha“ (z uzavretých obchodov; otvorené pri stope: strata ostane, zisk sa zahodí;
+  vstupy po stope sa zahodia). Do brán, stavu, poradia ani registra nevstupuje (používateľ 29. 11. 2026).

@@ -11,15 +11,16 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | súbor | čo | kedy |
 |---|---|---|
 | `<hypotéza>.md` | hlavička: dôvod edge, zdroj, štúdie, mriežka, trhy, L, hranice brán, typ vstupu, pevné parametre, výnimka, iný režim | commit **pred prvým behom**; zmena po ňom = nová hypotéza |
-| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL | každý pokus |
-| `vaults.json` | trezory na trh: L, B, A, `c_from`, počiatočné k s rozpisom, kto trezor otvoril, zámok walk-forwardu | k0 commit **pred prvým otvorením** |
+| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL; a **udalosti** (`event`): `vault_run`, `vault_result` (nemenný), `year_a` (nemenný), `other_market` (8c), `robust`, `wf_result`, `status`, `signed` | každý pokus a výsledok |
+| `vaults.json` | trezory na trh: L, B, A, `c_from`, počiatočné k s rozpisom, kto trezor otvoril (s obdobím, bonusom, výnimkou, hranicami a režimom z hlavičky), výsledok, pozretia `peeks` (spálenia), zámok walk-forwardu | k0 commit **pred prvým otvorením**, otvorenie commit **pred vyhodnotením** |
 
 ## Pravidlá v kóde
 
 | pravidlo | kde sa vynúti |
 |---|---|
 | hľadanie len na L trhu (nie trezor B, rok A ani C) | `check_search`: `native_hyperopt`, `cli hyperopt`, `cli sweep`, `cli matrix` (iný trh len na jeho L), webapp hyperopt, `cli run --hypothesis` |
-| `checkup` a hyperopt bez prepínača počítajú na **L po rokoch** (`l_windows`), nie na piatich referenčných oknách | `hyperopt.windows_for`; pre trh mimo §1 (CFD, akcie, ETH) ostávajú referenčné okná |
+| `checkup`, analytika a hyperopt bez prepínača počítajú na **L po rokoch** (`l_windows`); CFD a iné nástroje toho istého podkladu majú L svojho trhu, ETH L BTC | `hyperopt.windows_for`; trh mimo §1 (akcie, iné komodity) má referenčné okná **bez roka A** |
+| obyčajný beh (`cli run`, webapp, hub) na trezor B, rok A alebo C sa odmietne; `--hypothesis … --vault`, `--hypothesis … --year-a` alebo výslovné `--peek` (webapp sa opýta), ktoré sa zapíše ako spálenie (+1 do k za kľúč) | `guard_run` / `check_run_request`: `cli run`, `/api/runs`, `/api/hub/runs`, hub `/api/jobs` (overuje sám, `register_info` neberie na slovo); hľadanie `search_problem`: mriežka webapp, natívne `/api/native/backtests`, analytika (`/api/analytics/prepare`, `fill-windows`) |
 | hlavička hotová a commitnutá | `require_header` pri každom pokuse a otvorení trezoru |
 | ≤ 300 konfigurácií na hypotézu (všetky kópie a trhy, aj plató; WF, štúdia a legacy sa nerátajú) | `append` |
 | ≤ 5 voľných parametrov vrátane TF (bez `## Pevné parametre` z hlavičky) | `append` |
@@ -67,17 +68,37 @@ python -m tester.webapp.cli run --hypothesis orb-pondelok --profile ZAKLAD_MNQ -
 python -m tester.register status orb-pondelok       # N, N_eff, rozpočet, voľné parametre, trezory
 python -m tester.register legacy ibsentry --keys ibsentry,ibsentrynet,ibsentryneteod --n 20710   # odhad N legacy
 python -m tester.robust --hypothesis orb-pondelok …  # DSR s N z registra namiesto ručného --trials
+python -m tester.webapp.cli plateau <hyperopt_id> --v2 --hypothesis orb-pondelok   # plató V2 do registra
+python -m tester.register regime MNQ                # iný režim -> riadok do hlavičky „## Iný režim“ (pred otvorením)
 python -m tester.webapp.cli run --hypothesis orb-pondelok --vault B --profile … --strategy orb --keys orb,orbnet --note "trezor"
+git commit tester/register/vaults.json             # zámok otvorenia
+python -m tester.vault <beh> --hypothesis orb-pondelok   # vyhodnotenie raz; podmienky z otvorenia, rok A a 8c z registra
+python -m tester.webapp.cli run --hypothesis orb-pondelok --year-a --profile … --note "rok A"   # 8a, PF do registra
+python -m tester.webapp.cli run --hypothesis orb-pondelok --other-market MNQ --pair ES/USD --timerange 20160101-20170101 …   # 8c
+python -m tester.overfit status orb-pondelok [--profile cesta.json]   # stav len z registra (+ kópia `_robust` do profilu)
+python -m tester.register sign orb-pondelok --by Martin   # podpis ✅ (len interaktívne)
+python -m tester.register legacy-all [--write]       # legacy N všetkých rodín (história + gl/hyper/wr/rr state)
 ```
 
-`run --vault` najprv zapíše otvorenie (zámok, k + počet kľúčov) a až potom spustí beh na celom trezore.
-Spadnutý beh trezor nevracia, lebo otvorený je už výberom nastavenia.
+**Jeden beh trezoru / roka A (41_C3 C3-19):** otvorenie (`open_vault`, `open_year_a` — rok A raz na hypotézu) dá
+jednorazový token viazaný na konfiguráciu (`config_id`). Beh ho nesie v `register_info.run_token`; prijatie behu
+(`BacktestRunner.submit`, jediné miesto zábrany) overí token aj konfiguráciu, spotrebuje ho a zapíše `vault_run` /
+`year_a_run` pod id behu. Druhý beh (aj s inými parametrami) → 422. `tester.vault` vyhodnotí len beh z `vault_run`
+(id aj konfigurácia), `register.record_year_a` len beh z `year_a_run`. Cez hub sa trezor ani rok A nepúšťajú.
+
+`run --vault` najprv zapíše otvorenie (zámok, k + počet kľúčov, obdobie a podmienky z hlavičky) a až potom spustí
+beh na celom trezore s fill v2 a predvoleným rolovaním. Spadnutý beh trezor nevracia, lebo otvorený je už výberom
+nastavenia. `tester.vault` overí, že beh je beh otvorenia (obdobie, značka v poznámke, fill v2, skip-roll nie off),
+že otvorenie je commitnuté, a výsledok zapíše raz (druhé vyhodnotenie sa odmietne).
 
 ## Čo ešte nie je
 
 - Automat `.nightsearch` (glsearch, glhyper, glwr, glrr) na Mac mini zapisuje do registra cez `tester.register.append`.
   Napojenie treba spraviť tam (U6). Z repa vidno len snímku jeho kódu v `docs/audity/2026-11-27-smernica-v2/nightsearch_kod/`.
-- Meranie „iného režimu“ sa nepočíta. Do hlavičky ho píše človek. Bez neho otvorenie trezoru ohlási, že výsledok je najviac ⏳.
-- Trezor 8b (t z obchodov a mesačného PnL s HAC, t_req, 🟡/✅ podľa počtu obchodov), Monte Carlo veľkosti a portfólio
-  (krok 11) ešte nie sú v kóde. Brány z kroku 7, walk-forward a stav sú (`tester.overfit`, `tester.walkforward`,
-  `tester.robust`).
+- Stav je viazaný na konfiguráciu (`config_id` = kľúč, trh, TF, parametre): udalosti `robust`, `vault_run`,
+  `vault_result`, `year_a` ho nesú, 8c `params_id`; podpis ✅ neplatí po novom výsledku. Webapp ukáže stav len
+  z `_robust` so `source: register`.
+- Legacy N: `register legacy-all --write` (história + stav automatu z `.nightsearch/archiv_pred_V2/`, `gl_state.json`
+  má ~1 GB) treba pustiť raz a commitnúť spolu so zmrazením `GROUPS` a profilov.
+- Počiatočné k v `vaults.json` je spočítané pred tým, ako sa CFD zarátali do trezoru svojho trhu; nový
+  `k0 --write` ho môže len zvýšiť (prísnejšie) — pustiť pred prvým otvorením.

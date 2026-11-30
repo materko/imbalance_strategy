@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException
 from tradebot.core.config import ConfigError, DEFAULT_STRATEGY
 from tradebot.strategies import STRATEGIES, get_spec
 
-from ..batches import strip_tag
+from ..batches import fresh_settings
 from ..store import strategy_of
 from .common import clean_user, plateau_note, goal_note, hyperopt_settings
 from .context import AppContext
@@ -25,7 +25,7 @@ def build(ctx: AppContext) -> APIRouter:
     DEFAULTS = ctx.defaults
 
     @router.get("/api/hyperopt/meta")
-    def hyperopt_meta(strategy: str = DEFAULT_STRATEGY):
+    def hyperopt_meta(strategy: str = DEFAULT_STRATEGY, pair: str | None = None):
         """Čo o ladení vie stratégia — odporúčaný priestor a varovania.
 
         Vedomosť je pri stratégii (`hyperopt_cls`), nie v appke; stránka ju len ukáže.
@@ -38,7 +38,8 @@ def build(ctx: AppContext) -> APIRouter:
         return {"strategy": strategy, "note": znalosti,
                 "suggested": ho.suggested(strategy),
                 "warn": dict(ho.knowledge(get_spec(strategy)).WARN),
-                "windows": list(ho.REFERENCE_WINDOWS),
+                # SMERNICA V2: okná hľadania = L trhu páru (bez páru: referenčné okná bez roka A)
+                "windows": ho.windows_for(pair),
                 "default_epochs": ho.DEFAULT_EPOCHS,
                 # emulátor MultiCharts: epochy počíta C# jadro stratégie (tester.native_hyperopt)
                 "native": getattr(get_spec(strategy).engine_factory, "csharp_key", None) is not None,
@@ -194,7 +195,7 @@ def build(ctx: AppContext) -> APIRouter:
         nove = {k: zadanie.get(k) for k in ("knobs", "goal", "max_dd", "min_trades", "verify", "native",
                                             "sampler", "windows", "aggregate", "objectives", "select", "mode")}
         nove.update(epochs=req.epochs, seed=req.seed, continue_from=run_id)
-        settings = {**{k: v for k, v in rec["settings"].items() if k != "hyperopt"}, "hyperopt": nove}
+        settings = {**{k: v for k, v in fresh_settings(rec["settings"]).items() if k != "hyperopt"}, "hyperopt": nove}
         note = f"pokračovanie {run_id}" + (f" — {req.note}" if req.note else (f" — {rec.get('note')}" if rec.get("note") else ""))
         try:
             job = runner.submit(rec.get("params") or {}, settings, note=note, user=clean_user(req.user))
@@ -231,7 +232,7 @@ def build(ctx: AppContext) -> APIRouter:
         if not susedia:
             raise HTTPException(422, "víťaz nemá v rozsahu plánu žiadnych susedov")
 
-        base = strip_tag(vitaz["settings"])
+        base = fresh_settings(vitaz["settings"])
         ids, preskocene = [], {}
         for sused in susedia:
             params = {**(vitaz.get("params") or {}), sused.param: sused.value}

@@ -43,6 +43,15 @@ class HyperoptJobMixin:
 
         settings = job.settings
         zadanie = settings["hyperopt"]
+        if zadanie.get("mode") == "walkforward":
+            from ..register import market_of
+
+            trh = market_of(settings.get("pair"))
+            if trh is not None:
+                # starý WF (okná podľa zadania, bez zámku) je pri trhu §1 zakázaný - ladenie by videlo test aj viackrát;
+                # walk-forward V2 so zámkom hypotézy je `python -m tester.walkforward` (krok 6, 37_B3 „Pre B2“ bod 3)
+                raise ValueError(f"walk-forward na trhu {trh} (SMERNICA V2 §1) ide len cez `python -m tester.walkforward "
+                                 "--hypothesis …` (jednorazový zámok, okná L); starý walk-forward je len pre trhy mimo §1")
         plan = ho.build_plan(zadanie["knobs"], strategy=settings.get("strategy") or DEFAULT_STRATEGY,
                              goal=zadanie.get("goal") or "break_even",
                              max_dd=zadanie.get("max_dd"), min_trades=zadanie.get("min_trades"),
@@ -387,7 +396,9 @@ class HyperoptJobMixin:
         try:
             runner = nh.NativeRunner(plan.strategy, INSTRUMENTS[instrument],
                                      timeframe_minutes(settings.get("timeframe") or "3m"), fee,
-                                     int(zadanie.get("jobs") or 0))
+                                     int(zadanie.get("jobs") or 0), fill=settings.get("fill") or "default",
+                                     skip_roll=settings.get("skip_roll") or "auto")
+            _log(f"plnenie fill {runner.fill_mode}, skip-roll {settings.get('skip_roll') or 'auto'}")
             spolocne = dict(sampler=sampler, seed=zadanie.get("seed"), wallet=wallet, log=_log,
                             aggregate_how=zadanie.get("aggregate") or "min", select=zadanie.get("select") or "best",
                             should_stop=lambda: job.cancel_requested, on_progress=_priebeh)

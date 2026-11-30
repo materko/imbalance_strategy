@@ -1297,6 +1297,12 @@ function ldSecretCell(a) {
   return `<span class="chip ok" title="uložené na hube šifrované; všetky stroje s nasadením ho majú">uložené</span>`;
 }
 
+/** Denný stop účtu je vypnutý (`{"on": false}` alebo starý `null`): zobrazí sa výrazné varovanie, nie prázdne pole
+ *  s „predvoleným“ — aby nikto nemyslel, že stop beží (zadanie U1.1: vypnutie len s varovaním, 41_C3 C3-12). */
+function ldStopOff(a) {
+  return a.daily_stop === null || (a.daily_stop && a.daily_stop.on === false);
+}
+
 function renderLiveAccounts(deps) {
   const list = ld.accounts;
   $("#ld-acc-count").textContent = list.length ? String(list.length) : "";
@@ -1305,7 +1311,9 @@ function renderLiveAccounts(deps) {
   $("#ld-accounts tbody").innerHTML = list.map(a => {
     const bezi = ldActiveOn(a.id).length;
     const plat = LD_PLATFORMS[a.platform];
-    const stop = a.daily_stop ? ` <span class="muted small" title="denný stop účtu: od ${esc(a.daily_stop.time)} ${esc(a.daily_stop.zone)}">· stop −${esc(String(a.daily_stop.pct))} %</span>` : "";
+    const stop = ldStopOff(a)
+      ? ' <span class="neg small" title="denný stop účtu je VYPNUTÝ (výslovne {&quot;on&quot;: false}) — platforma pri strate −4 % nič nezavrie">⚠ stop VYPNUTÝ</span>'
+      : a.daily_stop ? ` <span class="muted small" title="denný stop účtu: od ${esc(a.daily_stop.time)} ${esc(a.daily_stop.zone)}">· stop −${esc(String(a.daily_stop.pct))} %</span>` : "";
     return `<tr class="plain" data-acc="${esc(a.id)}"><td>${esc(a.label)} <span class="muted small"><code>${esc(a.id)}</code></span>${stop}</td>
       <td>${esc(plat ? plat.title : a.platform)}</td><td>${esc(a.login)}</td><td>${esc(a.server || "—")}</td>
       <td>${ldSecretCell(a)}</td><td>${ldAccountUsage(a, deps)}</td>
@@ -1509,12 +1517,14 @@ function ldAccountForm() {
            password: (LD_PLATFORMS[platform] || {}).password ? $("#ld-a-password").value : "" };
 }
 
-/** Denný stop účtu z formulára (docs/DAILY_STOP.md) — tvar ako `normalize_daily_stop` v hube; null = vypnutý. */
+/** Denný stop účtu z formulára (docs/DAILY_STOP.md) — tvar ako `normalize_daily_stop` v hube; null = nič nezadané,
+ *  hub dá **predvolený stop −4 % od 00:00 Europe/Prague** (SMERNICA V2 krok 12). Vypnutie je len výslovné
+ *  `{"on": false}` v hube, prázdnym poľom sa stop nevypína. */
 function ldDailyStopForm() {
   const pct = $("#ld-a-stop-pct").value.trim();
   if (!pct) return null;
-  return { pct: Number(pct), zone: $("#ld-a-stop-zone").value.trim() || "America/New_York",
-           time: $("#ld-a-stop-time").value.trim() || "18:00" };
+  return { pct: Number(pct), zone: $("#ld-a-stop-zone").value.trim() || "Europe/Prague",
+           time: $("#ld-a-stop-time").value.trim() || "00:00" };
 }
 
 /** `NAS100=US100.cash, XAUUSD=XAUUSD.r` → {NAS100: "US100.cash", …} (aliasy symbolov MT5 účtu pre route). */
@@ -1532,6 +1542,7 @@ function ldResetAccountForm(status = "") {
   ld.editing = null;
   for (const id of ["#ld-a-label", "#ld-a-id", "#ld-a-login-mt5", "#ld-a-server-mt5", "#ld-a-login-nt", "#ld-a-server-nt", "#ld-a-password", "#ld-a-symbols",
                     "#ld-a-stop-pct", "#ld-a-stop-zone", "#ld-a-stop-time"]) $(id).value = "";
+  $("#ld-a-stop-pct").placeholder = "predvolený −4 %"; $("#ld-a-stop-pct").title = "";
   $("#ld-a-id").disabled = false; $("#ld-a-platform").disabled = false;
   $("#ld-a-title").textContent = "Pridať účet";
   $("#ld-a-submit").textContent = "Pridať účet";
@@ -1558,9 +1569,12 @@ function ldEditAccount(id) {
   $(`#ld-a-server-${sfx}`).value = a.server || "";
   $("#ld-a-password").placeholder = a.secret ? "uložené — nechať prázdne = nemeniť" : "";
   $("#ld-a-symbols").value = ldAliasesText(a.symbols);
-  $("#ld-a-stop-pct").value = a.daily_stop ? String(a.daily_stop.pct) : "";
-  $("#ld-a-stop-zone").value = a.daily_stop ? a.daily_stop.zone : "";
-  $("#ld-a-stop-time").value = a.daily_stop ? a.daily_stop.time : "";
+  const off = ldStopOff(a), ds = off ? null : a.daily_stop;
+  $("#ld-a-stop-pct").value = ds ? String(ds.pct) : "";
+  $("#ld-a-stop-pct").placeholder = off ? "⚠ VYPNUTÝ — zadaj % na zapnutie" : "predvolený −4 %";
+  $("#ld-a-stop-pct").title = off ? "denný stop tohto účtu je VYPNUTÝ; zadaním % ho zapneš" : "";
+  $("#ld-a-stop-zone").value = ds ? ds.zone : "";
+  $("#ld-a-stop-time").value = ds ? ds.time : "";
   $("#ld-a-title").textContent = `Upraviť účet ${a.label}`;
   $("#ld-a-submit").textContent = "Uložiť zmeny";
   $("#ld-a-cancel").hidden = false;
@@ -1591,7 +1605,8 @@ async function ldSaveAccount() {
     if (f.symbols && JSON.stringify(f.symbols) !== JSON.stringify(a.symbols || {})) zmena.symbols = f.symbols;
     // denný stop: hub vráti pct ako číslo, porovnáva sa po prevode
     const stopText = s => s ? `${Number(s.pct)}|${s.zone}|${s.time}` : "";
-    if (stopText(f.daily_stop) !== stopText(a.daily_stop)) zmena.daily_stop = f.daily_stop || { on: false };
+    // vyprázdnené pole stop nevypne (vypnutie je len výslovné `{"on": false}` v hube) — zmení sa len zadaná hodnota
+    if (f.daily_stop && stopText(f.daily_stop) !== stopText(a.daily_stop)) zmena.daily_stop = f.daily_stop;
     if (!Object.keys(zmena).length) { ldResetAccountForm("bez zmeny"); return; }
     // nové prihlásenie (login, server, heslo) = stroje inštancie zastavia, prihlásia sa znova a spustia
     const prihlasenie = ["platform", "login", "server", "password"].some(k => k in zmena);

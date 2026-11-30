@@ -80,7 +80,8 @@ def profile_haircut(claimed: dict[str, Any], best_run: dict[str, Any] | None,
                     robust: dict[str, Any] | None) -> dict[str, Any] | None:
     """PF po haircute Harvey–Liu (`tester.robust … --save` -> `_robust.pf_live`); nezmerané = None („—“ vo webapp,
     nikdy odhad z PF smernice ani z behu — SMERNICA V2 U10)."""
-    if robust and robust.get("smernica") == "V2" and robust.get("pf_live") is not None:
+    if (robust and robust.get("smernica") == "V2" and robust.get("source") == "register"
+            and robust.get("pf_live") is not None):
         return {"pf": robust.get("pf"), "pf_live": robust["pf_live"], "src": "robust"}
     return None
 
@@ -90,8 +91,15 @@ def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
     nesplnila bránu (červená). Pri legacy sú DSR, PBO a haircut len informácia (`info`)."""
     from ...overfit import GATES
 
-    r = robust if robust and robust.get("smernica") == "V2" else {}
+    # stav a stĺpce len z kópie stavu registra (`tester.overfit status --profile`): `_robust` bez `source: register`
+    # a hypotézy (ručná úprava, starý skript, glaudit) sa ukazuje ako nezmerané (41_C3 C3-4)
+    r = robust if (robust and robust.get("smernica") == "V2" and robust.get("source") == "register"
+                   and robust.get("hypothesis")) else {}
     other = r.get("other_market") or {}
+    if isinstance(other, list):          # kópia z registra (`tester.overfit status --profile`): zoznam 8c behov
+        rel = [o["pf"] for o in other if o.get("related") and o.get("pf") is not None]
+        typ = [o["pf"] for o in other if not o.get("related") and o.get("pf") is not None]
+        other = {"related_pf": min(rel) if rel else None, "type_pf": min(typ) if typ else None}
     out: dict[str, Any] = {
         "stav": r.get("status"), "stav_reason": r.get("status_reason") or ("nezmerané" if not r else ""),
         "pf_v2": r.get("pf_v2"), "pf_live": r.get("pf_live"), "dsr_neff": r.get("dsr_neff"), "dsr": r.get("dsr"),
@@ -100,6 +108,9 @@ def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
         "mc_dd95": r.get("mc_dd95"), "other_related": other.get("related_pf"), "other_type": other.get("type_pf"),
         "year_a": r.get("year_a_pf"), "wfe": r.get("wfe"), "walk_forward": r.get("walk_forward"),
         "legacy": bool(r.get("legacy")), "info": list(r.get("info") or []), "date": r.get("date"),
+        "wr": r.get("wr"), "source": r.get("source"), "hypothesis": r.get("hypothesis"),
+        "detail": {"wfe": r.get("wfe"), "k": r.get("k"), "tp_touch_share": r.get("tp_touch_share"),
+                   "burned": r.get("burned"), "vault_status": r.get("vault_status"), "risk_pct": r.get("risk_pct")},
     }
     out["fail"] = {
         "pf_live": out["pf_live"] is not None and out["pf_live"] < GATES["pf_haircut_min"],
@@ -116,9 +127,11 @@ def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
-def profile_order(view: dict[str, Any]) -> tuple:
-    """Zoraďovací kľúč profilu (menší = vyššie): stav, potom PF po haircute. Rok A ani trezor v ňom nie sú."""
-    return (STAV_RANK.get(view.get("stav") or "", 2.5), -(view.get("pf_live") or 0.0))
+def profile_order(view: dict[str, Any], name: str = "") -> tuple:
+    """Zoraďovací kľúč profilu (menší = vyššie): stav, potom PF po haircute z L a WF, potom meno. Rok A, trezor ani
+    PF z titulu (stará smernica, rok A) v ňom nie sú (U10.3, 32_A A11). Nespočítaný stav ide za ⏳."""
+    pf = view.get("pf_live")
+    return (STAV_RANK.get(view.get("stav") or "", 2.5), -(pf if pf is not None else -1.0), name)
 
 
 def explainer_lead(markdown: str) -> str:
@@ -255,6 +268,10 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
                 "haircut": profile_haircut(claimed, best_run, info.get("robust")),
                 "v2": v2_view(info.get("robust")),
             })
+        # poradie profilov počíta server (UI ho len preberá cez `rank`): stav -> PF po haircute (32_A A11)
+        profiles.sort(key=lambda p: profile_order(p["v2"], p["name"]))
+        for i, p in enumerate(profiles):
+            p["rank"] = i
 
         best_out = None
         if best:

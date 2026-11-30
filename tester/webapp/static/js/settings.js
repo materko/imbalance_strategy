@@ -585,10 +585,9 @@ function auditBadges(k) {
   const a = auditOf(k);
   if (!a) return "";
   const rules = (state.meta.audit.rules || {})[a.cls] || "";
-  const min = state.meta.audit.sortino_min;
-  const s = a.sortino == null ? "—" : String(a.sortino).replace(".", ",");
-  return `<span class="au-mark cls-${esc(a.cls)}" title="Audit ${esc(state.meta.audit.date || "")}: trieda ${esc(a.cls)} — ${esc(rules)}">${esc(a.cls)}</span>`
-    + `<span class="au-mark s-${a.sortino_ok ? "ok" : "no"}" title="Sortino ${s} (hranica ${min}; počíta sa len pri stratégii, ktorá prešla smernicou)">S</span>`;
+  // starý audit (smernica V1: trieda podľa roka A, Sortino z ladenia) — len informácia, do poradia nejde (U10.5);
+  // Sortino z neho sa neukazuje (V2 ho počíta len z WF OOS a trezorov)
+  return `<span class="au-mark cls-${esc(a.cls)}" title="STARÝ audit ${esc(state.meta.audit.date || "")} (smernica V1, len informácia, do poradia nejde): trieda ${esc(a.cls)} — ${esc(rules)}">${esc(a.cls)}<small>V1</small></span>`;
 }
 /** Kľúč predlohy C# portu: `ibsentryneteod` → `ibsentry`, `tksnet` → `tks`, `ibsnet` → `ibs`. Povie ho server
  *  (`base_key` zo `StrategySpec`), z mena kľúča sa neháda (audit M-WEB-10); čo nie je prepis, je samo sebe predlohou. */

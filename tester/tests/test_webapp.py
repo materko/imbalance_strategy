@@ -139,7 +139,7 @@ def test_dva_rovnake_behy_v_tej_istej_sekunde_maju_rozne_id(tmp_path: Path, monk
     monkeypatch.setattr(runner_mod, "datetime", _Hodiny)
     runner = runner_mod.BacktestRunner(RunStore(tmp_path / "runs"), command_builder=lambda *a: ["python", "-c", ""])
     monkeypatch.setattr(runner, "start", lambda: None)
-    nast = {"pair": "BTC/USDT:USDT", "timerange": "20260801-20260802", "timeframe": "3m"}
+    nast = {"pair": "BTC/USDT:USDT", "timerange": "20210801-20210802", "timeframe": "3m"}
     a = runner.submit({}, dict(nast))
     b = runner.submit({}, dict(nast))
     assert a.id != b.id and a.id[:15] == b.id[:15] == "20260905-123000"
@@ -249,11 +249,11 @@ def test_profile_endpoint(client):
 
 def test_submit_rejects_invalid_config_and_pair(client):
     c, _ = client
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901"}
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901"}
     assert c.post("/api/runs", json={**base, "params": {**base["params"], "rrRatio": 99}}).status_code == 422
     assert c.post("/api/runs", json={**base, "pair": "XRP/USDT:USDT"}).status_code == 422
     assert c.post("/api/runs", json={**base, "timerange": "2026-08"}).status_code == 422
-    assert c.post("/api/runs", json={**base, "timerange": "20260901-20260801"}).status_code == 422
+    assert c.post("/api/runs", json={**base, "timerange": "20210901-20210801"}).status_code == 422
 
 
 def test_runs_listing_and_detail(client):
@@ -273,7 +273,7 @@ def test_runs_listing_and_detail(client):
 def test_build_command_passes_timeframe_and_drops_useless_detail():
     from tester.webapp.runner import build_command, tf_minutes
 
-    base = {"pair": "BTC/USDT:USDT", "timerange": "20260801-20260901", "wallet": 10000, "fee": 0.0005}
+    base = {"pair": "BTC/USDT:USDT", "timerange": "20210801-20210901", "wallet": 10000, "fee": 0.0005}
     cmd = build_command("py", Path("p.json"), {**base, "timeframe": "15m", "timeframe_detail": "1m"})
     assert cmd[cmd.index("--timeframe") + 1] == "15m" and "--timeframe-detail" in cmd
     cmd = build_command("py", Path("p.json"), {**base, "timeframe": "1m", "timeframe_detail": "1m"})
@@ -290,7 +290,7 @@ def test_submit_validates_timeframe(client, monkeypatch):
     # test je o kontrole timeframu, nie o tom, pre ktory engine su na disku data
     monkeypatch.setattr(app_mod.engines, "available", lambda inst, tf="3m", exchange=None: ["freqtrade", "multicharts"])
     c, _ = client
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901"}
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901"}
     assert c.post("/api/runs", json={**base, "timeframe": "2m"}).status_code == 422
     assert c.post("/api/runs", json={**base, "timeframe": "15m"}).status_code == 422  # nie sú dáta
     job = c.post("/api/runs", json={**base, "timeframe": "5m"}).json()
@@ -320,7 +320,7 @@ def test_meta_carries_every_strategy_and_runs_default_to_ibs(client):
     lst = c.get("/api/runs", params={"q": "strat=ibs"}).json()
     assert lst["total"] == 1 and lst["runs"][0]["settings"]["strategy"] == "ibs"
     assert c.get("/api/runs/20260905-120000-aaaaaa").json()["record"]["settings"]["strategy"] == "ibs"
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901"}
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901"}
     assert c.post("/api/runs", json={**base, "strategy": "neexistuje"}).status_code == 422
     job = c.post("/api/runs", json={**base, "strategy": "ibs"}).json()
     assert job["settings"]["strategy"] == "ibs"
@@ -337,7 +337,7 @@ def test_submit_uses_tester_name_from_request(client, monkeypatch):
     # test je o mene testera, nie o tom, pre ktory engine su na disku data
     monkeypatch.setattr(app_mod.engines, "available", lambda inst, tf="3m", exchange=None: ["freqtrade", "multicharts"])
     c, _ = client
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901"}
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901"}
     job = c.post("/api/runs", json={**base, "user": "  Jana  "}).json()
     assert job["user"] == "Jana"
     job2 = c.post("/api/runs", json={**base, "user": ""}).json()
@@ -352,7 +352,7 @@ def test_proxy_user_from_authelia_header_wins(client, monkeypatch):
     monkeypatch.delenv("TRADEBOT_WEB_AUTH_HEADER", raising=False)
     monkeypatch.setattr(app_mod.engines, "available", lambda inst, tf="3m", exchange=None: ["freqtrade", "multicharts"])
     c, _ = client
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901"}
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901"}
     prihlaseny = {"Remote-User": "rasto"}
     assert c.post("/api/runs", json={**base, "user": "Jana"}, headers=prihlaseny).json()["user"] == "rasto"
     m = c.get("/api/meta", headers=prihlaseny).json()
@@ -421,7 +421,7 @@ def test_submit_rejects_shorts_on_spot(client, monkeypatch):
     monkeypatch.setattr(app_mod.engines, "available", lambda inst, tf="3m", exchange=None: ["freqtrade", "multicharts"])
     c, _ = client
     body = {"params": {**IBSConfig().to_dict(), "tradeDirection": "Both"}, "pair": "BTC/USDT",
-            "timerange": "20260801-20260901"}
+            "timerange": "20210801-20210901"}
     r = c.post("/api/runs", json=body)
     assert r.status_code == 422 and "spotový" in r.json()["detail"]
     ok = {**body, "params": {**IBSConfig().to_dict(), "tradeDirection": "Long only", "leverage": 1}}
@@ -1020,7 +1020,7 @@ def test_odkazy_na_skript_a_styly_maju_verziu(client):
 
 def _sweep_body(**over):
     body = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT",
-            "timerange": "20250904-20260904", "space": {"rrRatio": "2:4:1"},
+            "timerange": "20210101-20220101", "space": {"rrRatio": "2:4:1"},
             "goal": "break_even", "note": "test"}
     body.update(over)
     return body
@@ -1304,9 +1304,11 @@ def test_analytics_configs_zoskupi_behy_s_rovnakymi_parametrami(tmp_path: Path):
     from tester.webapp import app as app_mod
 
     store = RunStore(tmp_path)
-    store.save(_record("20260905-120000-aaaaaa"))
+    prvy = _record("20260905-120000-aaaaaa")
+    prvy["settings"] = {**prvy["settings"], "timerange": "20200908-20210908"}     # okná L BTC (SMERNICA V2 §1)
+    store.save(prvy)
     ine_okno = _record("20260906-120000-bbbbbb")
-    ine_okno["settings"] = {**ine_okno["settings"], "timerange": "20240904-20250904"}
+    ine_okno["settings"] = {**ine_okno["settings"], "timerange": "20190908-20200908"}
     store.save(ine_okno)
     store.save(_record("20260907-120000-cccccc", params={"rrRatio": 5.0}))
     c = TestClient(app_mod.create_app(store))
@@ -1318,24 +1320,31 @@ def test_analytics_configs_zoskupi_behy_s_rovnakymi_parametrami(tmp_path: Path):
     assert [g["runs"] for g in out] == [1, 2]
     assert [g["first"] for g in out] == ["20260907-120000-cccccc", "20260905-120000-aaaaaa"]
     povodne = out[1]
-    assert povodne["timeranges"] == ["20240904-20250904", "20250904-20260904"]
+    assert povodne["timeranges"] == ["20190908-20200908", "20200908-20210908"]
     assert povodne["profile"] == "btcusdt_3m_binance_ny" and povodne["trades"] == 298
     trh = povodne["markets"][0]
     assert trh["pair"] == "BTC/USDT:USDT" and trh["run_ids"] == ["20260905-120000-aaaaaa", "20260906-120000-bbbbbb"]
     # edge = break-even mínus poplatok behu: 0,141 - 0,05 > 0 v oboch oknách
     assert trh["positive"] == 2 and trh["done_ref"] == 2
-    assert set(trh["windows"]) == {"20240904-20250904", "20250904-20260904"}
+    assert set(trh["windows"]) == {"20190908-20200908", "20200908-20210908"}
+    assert trh["reference_windows"] == ["20190908-20200908", "20200908-20210908", "20210908-20221001"]
+    # beh na roku A (starý, z histórie) sa do okien analytiky nepočíta
+    rok_a = _record("20260908-120000-dddddd", params={"rrRatio": 7.0})              # timerange = rok A
+    store.save(rok_a)
+    t7 = next(g for g in c.get("/api/analytics/configs?strategy=ibs").json()["settings"]
+              if g["first"] == "20260908-120000-dddddd")["markets"][0]
+    assert t7["done_ref"] == 0 and "20250904-20260904" not in t7["missing"]
     # Ten istý profil, iné rrRatio: názov nesie parameter, v ktorom sa nastavenia líšia.
     assert list(povodne["variant"]) == ["rrRatio"] and out[0]["variant"]["rrRatio"] == 5.0
 
 
 def test_doplnenie_okien_zaradi_len_chybajuce_referencne_okna(tmp_path: Path, monkeypatch):
-    """Konfigurácia s jedným rokom: doplnia sa štyri ostatné referenčné okná s tými istými
-    parametrami; konfigurácia so všetkými piatimi nedostane nič."""
+    """Konfigurácia s jedným rokom L: doplnia sa ostatné okná L trhu s tými istými parametrami (SMERNICA V2 §1);
+    trezor ani rok A sa nikdy nedoplnia (41_C3 C3-2)."""
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from tester.hyperopt import REFERENCE_WINDOWS
+    from tester import register as rg
     from tester.webapp import app as app_mod
     from tester.webapp.runner import BacktestRunner
 
@@ -1343,15 +1352,18 @@ def test_doplnenie_okien_zaradi_len_chybajuce_referencne_okna(tmp_path: Path, mo
                         lambda inst, tf="3m", exchange=None: ["freqtrade", "multicharts"])
     monkeypatch.setattr(app_mod.chart_data, "available_timeframes", lambda pair: ["3m"])
     store = RunStore(tmp_path)
-    store.save(_record("20260905-120000-aaaaaa", params={"rrRatio": 5.0}))
+    vzor = _record("20260905-120000-aaaaaa", params={"rrRatio": 5.0})
+    vzor["settings"] = {**vzor["settings"], "timerange": "20190908-20200908"}
+    store.save(vzor)
     runner = BacktestRunner(store, command_builder=lambda *a: ["python", "-c", "raise SystemExit(0)"])
     c = TestClient(app_mod.create_app(store, runner))
 
     konfig = c.get("/api/analytics/configs?strategy=ibs").json()["settings"][0]["markets"][0]
-    assert konfig["missing"] == [w for w in REFERENCE_WINDOWS if w != "20250904-20260904"]
+    assert konfig["missing"] == [w for w in rg.l_windows("BTC") if w != "20190908-20200908"]
 
     out = c.post("/api/analytics/fill-windows", json={"run_id": konfig["sample"]}).json()
-    assert out["windows"] == konfig["missing"] and len(out["queued"]) == 4
+    assert out["windows"] == konfig["missing"] and len(out["queued"]) == 2
+    assert all(rg.zones(w, "BTC") == ["L"] for w in out["windows"])
     # Falošný runner behy hneď dokončí: počká sa, kým fronta dobehne, a záznamy sa
     # čítajú zo skladu - medzi frontou a skladom je krátke okno, kde beh nie je nikde.
     import time as _time
@@ -1442,7 +1454,7 @@ def test_analytics_prepare_pouzije_hotove_behy_a_zaradi_len_chybajuce_okna(tmp_p
     pytest.importorskip("fastapi")
     from fastapi.testclient import TestClient
 
-    from tester.hyperopt import REFERENCE_WINDOWS
+    from tester import register as rg
     from tester.webapp import app as app_mod
     from tester.webapp.runner import BacktestRunner
 
@@ -1454,15 +1466,16 @@ def test_analytics_prepare_pouzije_hotove_behy_a_zaradi_len_chybajuce_okna(tmp_p
     # Pine defaulty, uložené len ako prázdne parametre (starší beh) - stále tá istá konfigurácia.
     hotovy = _record("20260905-120000-aaaaaa", params={})
     hotovy["params"] = {}
-    hotovy["settings"] = {**hotovy["settings"], "timeframe": "3m", "engine": "freqtrade", "profile": None}
+    hotovy["settings"] = {**hotovy["settings"], "timeframe": "3m", "engine": "freqtrade", "profile": None,
+                          "timerange": "20210908-20221001"}
     store.save(hotovy)
     # iné parametre v inom okne - nepatrí sem
     iny = _record("20260906-120000-bbbbbb", params={"rrRatio": 5.0})
-    iny["settings"] = {**iny["settings"], "timeframe": "3m", "engine": "freqtrade", "timerange": "20240904-20250904"}
+    iny["settings"] = {**iny["settings"], "timeframe": "3m", "engine": "freqtrade", "timerange": "20200908-20210908"}
     store.save(iny)
     # bod mriežky s defaultmi v ďalšom okne - skúška parametra, nie hotový beh
     bod = _record("20260907-120000-cccccc")
-    bod["settings"] = {**bod["settings"], "timeframe": "3m", "engine": "freqtrade", "timerange": "20231001-20241001",
+    bod["settings"] = {**bod["settings"], "timeframe": "3m", "engine": "freqtrade", "timerange": "20190908-20200908",
                        "sweep": {"id": "s1", "values": {}}}
     store.save(bod)
     runner = BacktestRunner(store, command_builder=lambda *a: ["python", "-c", "raise SystemExit(0)"])
@@ -1472,19 +1485,23 @@ def test_analytics_prepare_pouzije_hotove_behy_a_zaradi_len_chybajuce_okna(tmp_p
 
     dry = c.post("/api/analytics/prepare", json={**body, "dry_run": True}).json()
     assert dry["ready"] == ["20260905-120000-aaaaaa"] and dry["queued"] == [] and dry["pending"] == []
-    assert dry["missing"] == [w for w in REFERENCE_WINDOWS if w != "20250904-20260904"]
+    assert dry["missing"] == ["20190908-20200908", "20200908-20210908"] == rg.l_windows("BTC")[:2]
     assert dry["market"] == "BTC/USDT:USDT|3m" and dry["engine"] == "freqtrade"
     stav = {w["window"]: w["status"] for w in dry["windows"]}
-    assert stav["20250904-20260904"] == "done" and stav["20231001-20241001"] == "missing"
+    assert stav["20210908-20221001"] == "done" and stav["20190908-20200908"] == "missing"
+    assert "20250904-20260904" not in stav and "20221001-20231001" not in stav      # rok A ani trezor B nie
+    # trezor alebo rok A výslovne -> 422 (SMERNICA V2 §1, 41_C3 C3-2)
+    zle = c.post("/api/analytics/prepare", json={**body, "windows": ["20250904-20260904"]})
+    assert zle.status_code == 422 and "mimo L" in zle.text
 
     # okno mimo dát páru sa nedá dopočítať (kontroluje sa pred zaradením)
-    monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2024-01-01", "to": "2026-09-10"}])
+    monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2020-10-01", "to": "2026-09-10"}])
     mimo = c.post("/api/analytics/prepare", json={**body, "dry_run": True}).json()
-    assert "20211001-20221001" in mimo["no_data"] and "20221001-20231001" in mimo["no_data"]
+    assert "20190908-20200908" in mimo["no_data"]
     monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2019-01-01", "to": "2026-09-10"}])
 
     out = c.post("/api/analytics/prepare", json=body).json()
-    assert out["ready"] == ["20260905-120000-aaaaaa"] and len(out["queued"]) == 4
+    assert out["ready"] == ["20260905-120000-aaaaaa"] and len(out["queued"]) == 2
     assert set(out["queued"]) <= set(out["pending"])          # pending nesie aj syntetické dvojča
     for job_id in out["queued"]:
         j = runner.job(job_id)
@@ -1514,7 +1531,8 @@ def test_analytics_prepare_planuje_aj_synteticke_dvojca(tmp_path: Path, monkeypa
     monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2019-01-01", "to": "2026-09-10"}])
     store = RunStore(tmp_path)
     synt = _record("20260905-120000-aaaaaa")
-    synt["settings"] = {**synt["settings"], "pair": "SYNTH/USDT:USDT", "timeframe": "3m", "engine": "freqtrade"}
+    synt["settings"] = {**synt["settings"], "pair": "SYNTH/USDT:USDT", "timeframe": "3m", "engine": "freqtrade",
+                        "timerange": "20210908-20221001"}
     store.save(synt)
     runner = BacktestRunner(store, command_builder=lambda *a: ["python", "-c", "raise SystemExit(0)"])
     monkeypatch.setattr(runner, "start", lambda: None)
@@ -1525,14 +1543,16 @@ def test_analytics_prepare_planuje_aj_synteticke_dvojca(tmp_path: Path, monkeypa
     s = dry["synthetic"]
     assert s["pair"] == "SYNTH/USDT:USDT" and s["key"] == "synth"
     stav = {w["window"]: w["status"] for w in s["windows"]}
-    assert stav["20250904-20260904"] == "done" and stav["20231001-20241001"] == "missing"
-    # recept dvojčaťa siaha od 2021-10, staršie okno je bez dát
-    assert stav["20211001-20221001"] in ("missing", "no_data")
+    # dvojča ide na tie isté okná L skutočného páru
+    assert stav["20210908-20221001"] == "done" and stav["20200908-20210908"] in ("missing", "no_data")
 
     out = c.post("/api/analytics/prepare", json=body).json()
-    assert len(out["queued"]) == 5                                  # skutočný pár: všetkých päť
+    assert len(out["queued"]) == 3                                  # skutočný pár: všetky tri okná L BTC
     assert out["synthetic"]["ready"] == ["20260905-120000-aaaaaa"]
-    assert out["synthetic"]["queued"] and set(out["synthetic"]["pending"]) <= set(out["pending"])
+    # recept dvojčaťa siaha od 2021-10: staršie okná L BTC sú preň bez dát, nič sa nezaradí na trezor ani rok A
+    assert set(out["synthetic"]["pending"]) <= set(out["pending"])
+    assert set(out["synthetic"]["no_data"]) | set(out["synthetic"]["missing"]) | {"20210908-20221001"} >= \
+        {w["window"] for w in out["synthetic"]["windows"]}
     for job_id in out["synthetic"]["queued"]:
         j = runner.job(job_id)
         assert j.settings["pair"] == "SYNTH/USDT:USDT" and "syntetický" in j.note
@@ -1560,7 +1580,7 @@ def test_beh_zapise_cely_efektivny_config_nie_len_poslane_polia(client, monkeypa
                  if not k.startswith(("st", "adx", "rule", "ind")) and k not in INERT_INPUTS}
     ciastocne["rrRatio"] = 4
     r = c.post("/api/runs", json={"params": ciastocne, "pair": "BTC/USDT:USDT",
-                                  "timerange": "20260801-20260901"})
+                                  "timerange": "20210801-20210901"})
     assert r.status_code == 200, r.text
     job = c.app.state.runner.job(r.json()["id"])
     assert set(job.params) == set(IBSConfig().to_dict())
@@ -1705,7 +1725,7 @@ def test_vypnutie_webapp_zabije_beh_a_zapise_ho(tmp_path):
 
     store = RunStore(tmp_path)
     runner = BacktestRunner(store, command_builder=lambda *a: [sys.executable, "-c", "import time; time.sleep(60)"])
-    job = runner.submit({}, {"pair": "BTC/USDT:USDT", "timerange": "20260801-20260802", "timeframe": "3m",
+    job = runner.submit({}, {"pair": "BTC/USDT:USDT", "timerange": "20210801-20210802", "timeframe": "3m",
                              "engine": "freqtrade"})
     for _ in range(100):
         if job.proc is not None and job.status == "running":
@@ -1729,7 +1749,7 @@ def test_zatvorena_fronta_odmietne_novy_beh(tmp_path):
     from tester.webapp.runner import BacktestRunner, RunnerClosed
 
     runner = BacktestRunner(RunStore(tmp_path), command_builder=lambda *a: [sys.executable, "-c", ""])
-    settings = {"pair": "BTC/USDT:USDT", "timerange": "20260801-20260802", "timeframe": "3m", "engine": "freqtrade"}
+    settings = {"pair": "BTC/USDT:USDT", "timerange": "20210801-20210802", "timeframe": "3m", "engine": "freqtrade"}
     runner.close("webapp sa práve reštartuje po aktualizácii kódu")
     with pytest.raises(RunnerClosed, match="reštartuje"):
         runner.submit({}, settings)
@@ -1760,7 +1780,7 @@ def test_worker_prezije_zlyhanie_zapisu(tmp_path, monkeypatch):
 
     monkeypatch.setattr(runner, "_run", run)
     monkeypatch.setattr(runner, "_persist", persist)
-    s = {"pair": "BTC/USDT:USDT", "timerange": "20260801-20260802", "timeframe": "3m"}
+    s = {"pair": "BTC/USDT:USDT", "timerange": "20210801-20210802", "timeframe": "3m"}
     a = runner.submit({}, s)
     b = runner.submit({"rrRatio": 2.0}, s)
     for _ in range(100):

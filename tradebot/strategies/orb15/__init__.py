@@ -16,6 +16,7 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="orb15",
+    prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="ORB 15/5 1.0",
     config_cls=Orb15Config,
     profile_dir=CONFIG_DIR,

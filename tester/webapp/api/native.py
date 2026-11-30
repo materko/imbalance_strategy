@@ -46,7 +46,7 @@ def build(ctx: AppContext) -> APIRouter:
         from tradebot.core.types import INSTRUMENTS
 
         from ... import engines, native
-        from ...hyperopt import REFERENCE_WINDOWS
+        from ... import hyperopt as ho
         from ..market import instrument_for_pair
 
         if req.strategy not in STRATEGIES:
@@ -59,10 +59,14 @@ def build(ctx: AppContext) -> APIRouter:
             raise HTTPException(422, str(exc))
         spec = get_spec(req.strategy)
         tf = req.timeframe or spec.default_timeframe
-        okna = req.windows or list(REFERENCE_WINDOWS)
+        # SMERNICA V2 §1: natívne behy sú hľadanie -> len L trhu (trh mimo §1: referenčné okná bez roka A);
+        # trezor sa púšťa len `cli run --hypothesis … --vault`, rok A `--year-a` (32_A A3b, 41_C3 C3-1)
+        okna = req.windows or ho.windows_for(req.pair)
         for w in okna:
             if not TIMERANGE_RE.match(w):
                 raise HTTPException(422, f"okno {w!r} musí byť YYYYMMDD-YYYYMMDD")
+        if (problem := ho.search_problem(None, okna, req.pair)):
+            raise HTTPException(422, problem)
         if len(req.points) * len(okna) > 20000:
             raise HTTPException(422, "najviac 20 000 behov (body × okná) v jednej dávke")
         try:
@@ -73,7 +77,10 @@ def build(ctx: AppContext) -> APIRouter:
             raise HTTPException(422, str(exc))
         fee = fee_for(req.fee, req.pair, tf, okna[0])["fee"]
         try:
-            runner = native.NativeRunner(req.strategy, inst, timeframe_minutes(tf), fee)
+            if req.fill not in (None, "", "v1", "v2") or req.skip_roll not in (None, "", "auto", "on", "off"):
+                raise ValueError(f"fill {req.fill!r} (v1, v2) / skip_roll {req.skip_roll!r} (auto, on, off)")
+            runner = native.NativeRunner(req.strategy, inst, timeframe_minutes(tf), fee, fill=req.fill or "default",
+                                         skip_roll=req.skip_roll or "auto")
         except (ValueError, FileNotFoundError) as exc:
             raise HTTPException(422, str(exc))
         t0 = time.perf_counter()
@@ -98,6 +105,7 @@ def build(ctx: AppContext) -> APIRouter:
                     row["trades"] = rows_from_trades(native.emulation_of(res).trades, inst, fee)
             out.append(row)
         return {"strategy": req.strategy, "pair": req.pair, "timeframe": tf, "fee": fee, "windows": okna,
+                "fill": runner.fill_mode, "skip_roll": req.skip_roll or "auto",
                 "runs": len(ulohy), "seconds": round(time.perf_counter() - t0, 3), "results": out}
 
     return router

@@ -31,8 +31,8 @@ CASES = [
     ("ibsentrynet", None, "btcusdt_binance", "2026-06-01", "2026-08-01", {}),
     ("ibsnet", "multicharts_mnq_3m", "mnq_databento", "2025-01-01", "2025-03-01", {}),
     ("orbnet", None, "nas100_dukascopy", "2025-01-01", "2025-03-01", {}),
-    ("vwaporbnet", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("vwaporbneteod", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
+    ("vwaporbnet", None, "mnq_databento", "2021-01-01", "2022-01-01", {}),   # ZAKLAD_MNQ: riedke obchody
+    ("vwaporbneteod", None, "mnq_databento", "2021-01-01", "2022-01-01", {}),   # ZAKLAD_MNQ: riedke obchody
     ("vwapadxnet", None, "mnq_databento", "2025-01-01", "2025-02-01", {}),
     ("noanet", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
     ("tksnet", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),

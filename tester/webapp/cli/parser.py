@@ -74,9 +74,9 @@ def _run_args(p: argparse.ArgumentParser, *, timerange: bool = True) -> None:
     p.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
                    help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5); auto = pre stratégie, "
                         "ktoré čítajú predošlú seansu")
-    p.add_argument("--fill", choices=("v1", "v2"), default="v1",
-                   help="plnenie emulátora MultiCharts: v1 (dnešné, golden testy) alebo v2 (SMERNICA V2 §3: tick, "
-                        "náklad a sklz futures, bid + spread CFD)")
+    p.add_argument("--fill", choices=("v1", "v2"), default=None,
+                   help="plnenie emulátora MultiCharts: v2 (predvolené, SMERNICA V2 §3: tick, náklad a sklz futures, "
+                        "bid + spread CFD) alebo v1 (len výslovne: golden testy proti TradingView, porovnanie)")
     p.add_argument("--note", help="poznámka do histórie — napíš, čo beh testuje")
     p.add_argument("--user", help="meno testera (default TRADEBOT_USER)")
     _remote_args(p)
@@ -114,7 +114,14 @@ def build_parser(description: str) -> argparse.ArgumentParser:
                                         "a musí byť na L trhu (SMERNICA V2 §2)")
     p.add_argument("--vault", choices=("B", "C"), help="otvoriť trezor hypotézy (raz; obdobie sa dosadí samo, "
                                                        "--timerange netreba) — python -m tester.register open")
-    p.add_argument("--keys", help="pri --vault: kľúče kópií rodiny, ktoré trezor uvidia (default --strategy)")
+    p.add_argument("--keys", help="pri --vault / --peek: kľúče kópií rodiny, ktoré obdobie uvidia (default --strategy)")
+    p.add_argument("--year-a", dest="year_a", action="store_true",
+                   help="kontrola roka A hypotézy (8a, len negatívna kontrola): obdobie sa dosadí samo, PF ide do registra")
+    p.add_argument("--other-market", dest="other_market", metavar="DOMOVSKY_TRH",
+                   help="8c: beh bez zmeny parametrov na L iného trhu; výsledok do registra (domovský trh hypotézy, napr. MNQ)")
+    p.add_argument("--peek", action="store_true",
+                   help="výslovné pozretie na trezor / rok A bez hypotézy — zapíše sa do vaults.json ako spálenie "
+                        "(trezor B: k + 1 za každý kľúč)")
     p.add_argument("--source", default="manual", choices=("grid", "hyperopt", "manual", "plateau", "study"),
                    help="pri --hypothesis: zdroj pokusu do registra (default manual)")
     p.add_argument("--no-wait", action="store_true", help="len zaradiť do fronty webapp, nečakať")
@@ -154,6 +161,9 @@ def build_parser(description: str) -> argparse.ArgumentParser:
     p.add_argument("--note", default="", help="poznámka k susedným behom")
     p.add_argument("--user", help="meno testera (inak TRADEBOT_USER)")
     p.add_argument("--no-wait", action="store_true", help="nečakať na dobehnutie")
+    p.add_argument("--v2", action="store_true", help="plató SMERNICE V2: ±1 krok + 20 náhodných susedov s 2 parametrami, "
+                                                     "medián PF ≥ 0,85 × stred a minimum ≥ 0,70")
+    p.add_argument("--hypothesis", help="pri --v2: susedia do registra (zdroj plateau) a výsledok plató do udalosti robust")
     _remote_args(p)
     p.set_defaults(func=cmd_plateau)
 
@@ -334,7 +344,7 @@ def build_parser(description: str) -> argparse.ArgumentParser:
     p = sub.add_parser("pull", help="stiahni históriu behov z GitHubu (git pull --rebase)")
     p.set_defaults(func=cmd_pull)
 
-    p = sub.add_parser("push", help="commitni LEN runs/, sweeps/, profiles/ a analytics/ a pushni")
+    p = sub.add_parser("push", help="commitni LEN runs/, sweeps/, profiles/, analytics/ a register/vaults.json (spálenia) a pushni")
     p.add_argument("--user", help="autor commitu (default TRADEBOT_USER)")
     p.set_defaults(func=cmd_push)
 

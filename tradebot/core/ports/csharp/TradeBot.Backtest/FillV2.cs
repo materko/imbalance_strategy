@@ -15,7 +15,8 @@ namespace TradeBot.Backtest
         private static readonly DateTime Epoch = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc);
         private static readonly TimeZoneInfo Ny = TimeZones.Get("America/New_York");
         private const int RthFrom = 9 * 60 + 30, RthTo = 16 * 60, OpenFrom = 9 * 60 + 30, OpenTo = 9 * 60 + 40;
-        private const int RollHourUtc = 21;
+        /// <summary>Rollover swapu CFD: 17:00 New York (Po-Pi), v stredu trojnasobny - Python `_ROLL_NY`.</summary>
+        private const int RollHourNy = 17;
 
         public string Kind = "futures";
         public string Instrument = "";
@@ -23,6 +24,8 @@ namespace TradeBot.Backtest
         public double Spread, OffMult = 2, PassSell, SlipSl, SlipMkt, OpenMult = 2, OpenSlip, NewsMult = 4, NewsSlip;
         public double Commission, Swap;
         public int NewsMin = 5;
+        /// <summary>Den trojiteho swapu (0 = pondelok ... 4 = piatok), Python `swap_triple_weekday`.</summary>
+        public int SwapTripleWeekday = 2;
         public long[] News = new long[0];
 
         public bool Cfd { get { return Kind == "cfd"; } }
@@ -44,6 +47,7 @@ namespace TradeBot.Backtest
             f.OpenSlip = Json.GetDouble(d, "open_slip", 0); f.NewsMult = Json.GetDouble(d, "news_mult", 4);
             f.NewsSlip = Json.GetDouble(d, "news_slip", 0); f.Commission = Json.GetDouble(d, "commission", 0);
             f.Swap = Json.GetDouble(d, "swap", 0); f.NewsMin = (int)Json.GetDouble(d, "news_min", 5);
+            f.SwapTripleWeekday = (int)Json.GetDouble(d, "swap_triple_weekday", 2);
             List<object> news = Json.Get(d, "news") as List<object>;
             if (news != null)
             {
@@ -79,12 +83,22 @@ namespace TradeBot.Backtest
             s = Spread * OffMult; extra = 0;
         }
 
-        /// <summary>Vstup: true + cena a `atOpen`, false = nevyplnene, `rejected` = CFD limit za trhom pri odoslani.
-        /// `kind` = market / stop / limit.</summary>
-        public bool Entry(long ms, double o, double h, double l, bool isLong, string kind, double price, bool firstMinute,
-                          out double px, out bool atOpen, out bool rejected)
+        /// <summary>CFD limitka za trhom pri odoslani (long P &gt;= O + S, short P &lt;= O) - Python `limit_crossed`.</summary>
+        public bool LimitCrossed(long ms, double o, bool isLong, double price)
         {
-            px = 0; atOpen = false; rejected = false;
+            if (!Cfd) return (isLong && price >= o + Tick) || (!isLong && price <= o - Tick);   // 40_C2 C2-12
+            double s, extra;
+            Window(ms, out s, out extra);
+            return (isLong && price >= o + s) || (!isLong && price <= o);
+        }
+
+        /// <summary>Vstup: true + cena a `atOpen`, false = nevyplnene. `kind` = market / stop / limit; `firstSend` =
+        /// prva minuta baru, v ktorom broker order dostal prvykrat - CFD limitka za trhom sa vtedy vyplni ako market
+        /// so sklzom (zivy EA, 33_A A2).</summary>
+        public bool Entry(long ms, double o, double h, double l, bool isLong, string kind, double price, bool firstMinute,
+                          bool firstSend, out double px, out bool atOpen)
+        {
+            px = 0; atOpen = false;
             if (kind == "market")
             {
                 if (!firstMinute) return false;
@@ -105,7 +119,7 @@ namespace TradeBot.Backtest
                     if (l <= price) { px = Math.Min(price, o) - SlipSl - extra; atOpen = o <= price; return true; }
                     return false;
                 }
-                if (firstMinute && ((isLong && price >= o + s) || (!isLong && price <= o))) { rejected = true; return false; }
+                if (firstSend && ((isLong && price >= o + s) || (!isLong && price <= o))) { px = Market(ms, o, isLong); atOpen = true; return true; }
                 if (isLong) { if (l <= price - s) { px = price; return true; } return false; }
                 if (h >= price + PassSell) { px = price; return true; }
                 return false;
@@ -116,6 +130,14 @@ namespace TradeBot.Backtest
                 if (isLong) { if (h >= price) { px = Math.Max(price, o) + sl; atOpen = o >= price; return true; } return false; }
                 if (l <= price) { px = Math.Min(price, o) - sl; atOpen = o <= price; return true; }
                 return false;
+            }
+            if (firstSend && ((isLong && price >= o + Tick) || (!isLong && price <= o - Tick)))
+            {
+                // futures: marketable limit na burze (NT8) - ako market so sklzom, nikdy horsie ako P (40_C2 C2-9)
+                double sl = Slip(o);
+                px = isLong ? Math.Min(price, o + sl) : Math.Max(price, o - sl);
+                atOpen = true;
+                return true;
             }
             double p = Pass();
             if (isLong) { if (l <= price - p) { px = price; return true; } return false; }
@@ -171,13 +193,23 @@ namespace TradeBot.Backtest
             return CostTicks * Tick / price;
         }
 
-        /// <summary>Pocet rolloverov (21:00 UTC) medzi otvorenim a zatvorenim - swap CFD.</summary>
+        /// <summary>Noci swapu CFD: rollovery 17:00 New York (Po-Pi) s openMs &lt; rollover &lt;= closeMs, streda trikrat
+        /// - Python `FillModel.nights` (33_A A12).</summary>
         public int Nights(long openMs, long closeMs)
         {
-            long day = 86400000L, roll = RollHourUtc * 3600000L;
-            long first = CandleOps.FloorDiv(openMs - roll, day) + 1;
-            long last = CandleOps.FloorDiv(closeMs - roll, day);
-            return (int)Math.Max(0, last - first + 1);
+            if (closeMs <= openMs) return 0;
+            DateTime d = TimeZoneInfo.ConvertTimeFromUtc(Epoch.AddMilliseconds(openMs), Ny).Date;
+            DateTime end = TimeZoneInfo.ConvertTimeFromUtc(Epoch.AddMilliseconds(closeMs), Ny).Date;
+            int n = 0;
+            for (; d <= end; d = d.AddDays(1))
+            {
+                if (d.DayOfWeek == DayOfWeek.Saturday || d.DayOfWeek == DayOfWeek.Sunday) continue;
+                DateTime local = DateTime.SpecifyKind(d.AddHours(RollHourNy), DateTimeKind.Unspecified);
+                long r = (long)(TimeZoneInfo.ConvertTimeToUtc(local, Ny) - Epoch).TotalMilliseconds;
+                int wd = ((int)d.DayOfWeek + 6) % 7;   // pondelok = 0 ako Python weekday()
+                if (openMs < r && r <= closeMs) n += wd == SwapTripleWeekday ? 3 : 1;
+            }
+            return n;
         }
     }
 }

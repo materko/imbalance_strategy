@@ -13,6 +13,7 @@ presne tak „naslepo" ako z MQL5.
 from __future__ import annotations
 
 import json
+import os
 
 import pytest
 
@@ -58,7 +59,12 @@ def static_host():
     try:
         bridge._load_clr()
     except bridge.BridgeError as exc:
-        pytest.skip(f"pythonnet/CLR nie je k dispozícii: {exc}")
+        # námietka 32 A24: ochrana účtu sa nesmie preskočiť potichu — v CI je to chyba; inde ju bez pythonnet overí
+        # `test_account_guard_mono.py` (Mono + csc), tu zostáva dôvod v skip správe
+        if os.environ.get("CI"):
+            pytest.fail(f"pythonnet/CLR v CI chýba — fasáda StaticHost (ochrana účtu) by sa neoverila: {exc}")
+        pytest.skip(f"pythonnet/CLR nie je k dispozícii ({exc}) — fasádu StaticHost tu neoverím; jadro ochrany účtu "
+                    "bez pythonnet overuje test_account_guard_mono.py")
     from System import AppDomain
 
     for asm in AppDomain.CurrentDomain.GetAssemblies():
@@ -79,8 +85,8 @@ def _instrument_json(inst) -> str:
 
 def test_verzia_strategie_a_chyba_bez_vynimky(static_host):
     # docs/LIVE.md: Spool* (2), slot v id inštancie (3), SpoolMinute (4), EodDue (5), DailyStop* (6),
-    # ochrana účtu V2 U1/U2 (7); EA kontroluje 7
-    assert static_host.Version() == 7
+    # ochrana účtu V2 U1/U2 (7), základ dňa z histórie, rezervácie rizika a zámok duplicity v jadre (8); EA kontroluje 8
+    assert static_host.Version() == 8
     assert {"ibsnet", "orbnet"} <= set(static_host.Strategies().split(","))
     # chyba nesmie letieť cez hranicu .NET -> MQL5 ako výnimka: -1 a text v LastError
     inst = '{"symbol":"X","venue":"mt5","tick_size":0.25,"point_value":2.0,"qty_step":1,"min_qty":1}'
@@ -726,3 +732,28 @@ def test_spool_ochrana_uctu_odmietnutie_a_fill_s_typom_prikazu(static_host, tmp_
     assert (fin["ok"], fin["req"], fin["sb"], fin["sa"], fin["st"], fin["sspr"]) == ("limit", 20002.0, 19999.0, 20001.0, 1_790_000_000_050, 2.0)
     assert fin["price"] - fin["req"] == pytest.approx(0.5)                                     # sklz
     assert (fout["ok"], fout["req"]) == ("sl", 19990.0) and "sb" not in fout
+
+
+def test_denny_stop_neskory_start_so_stratou_a_riziko_cakajucich(static_host, tmp_path):
+    """Námietky 32 A4 a A2 cez fasádu: EA spustené po polnoci so stratou zastaví podľa zostatku k začiatku dňa
+    z histórie dealov; čakajúci vstup inej inštancie sa ráta do rizika účtu a po fille sa pozícia zmenší."""
+    _reset_daily_stop()
+    d, z = str(tmp_path), "Europe/Prague"
+    t = _utc_ms("2026-11-25T08:00:00")
+    assert static_host.DailyStopDayStartMs(4.0, z, "00:00", t) == _utc_ms("2026-11-24T23:00:00")
+    assert static_host.DailyStopCheckDay(d, "mt5-a", 4.0, z, "00:00", t, 93_500.0, 97_000.0, 100_000.0) == 1
+    assert static_host.DailyStopBaseSource(d, "mt5-a", 4.0, z, "00:00") == "history"
+    assert static_host.DailyStopCheckDay(d, "mt5-b", 4.0, z, "00:00", t, 93_500.0, 97_000.0, -1.0) == 0
+    assert static_host.DailyStopBaseSource(d, "mt5-b", 4.0, z, "00:00") == "late"
+    assert "POZOR" in static_host.DailyStopText(d, "mt5-b", 4.0, z, "00:00")
+    assert static_host.RiskReserve(d, "mt5-a", "ea1|L-1", 1000.0, t) == 1
+    pend = static_host.RiskPending(d, "mt5-a", "ea2|L-2", t)
+    assert pend == 1000.0
+    assert static_host.OpenRiskVerdict(pend, 1000.0, 100_000.0, 1.5) != ""
+    assert static_host.RiskAllowedVolume(1000.0, 500.0, 2.0, 100_000.0, 1.5, 10.0, 1.0, 1.0) == 1.0
+    # 39 C3: 1,49 % a sklz 1 tick pri SL 20 tickov (1,56 %) je v tolerancii 10 % limitu - nezmenší
+    assert static_host.RiskAllowedVolume(0.0, 745.0 * 21 / 20, 2.0, 100_000.0, 1.5, -1.0, 1.0, 1.0) == 2.0
+    # 39 C11: tolerancia nad 25 % sa oreže (2,0 % pri nastavených 50 % sa zmenší); EA podľa RiskTolerance varuje
+    assert static_host.RiskAllowedVolume(0.0, 1000.0, 2.0, 100_000.0, 1.5, 50.0, 1.0, 1.0) == 1.0
+    assert static_host.RiskTolerance(50.0) == 25.0 and static_host.RiskTolerance(-1.0) == 10.0
+    assert static_host.RiskRelease(d, "mt5-a", "ea1|L-1") == 1 and static_host.RiskPending(d, "mt5-a", "", t) == 0

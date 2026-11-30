@@ -170,7 +170,9 @@ namespace TradeBot.Backtest
         {
             JsonWriter w = new JsonWriter();
             w.BeginObject();
-            w.Key("bars").Value(r.Bars).Key("ambiguous").Value(r.Ambiguous).Key("rejected").Value(r.Rejected);
+            w.Key("bars").Value(r.Bars).Key("ambiguous").Value(r.Ambiguous).Key("rejected").Value(r.Rejected)
+             .Key("limit_as_market").Value(r.LimitAsMarket).Key("roll_windows").Value(r.RollWindows)
+             .Key("rejected_windows").Value(r.RejectedWindows);
             w.Key("first_ms").Value(r.FirstMs).Key("last_ms").Value(r.LastMs);
             w.Key("first_close").Value(double.IsNaN(r.FirstClose) ? (double?)null : r.FirstClose);
             w.Key("last_close").Value(double.IsNaN(r.LastClose) ? (double?)null : r.LastClose);

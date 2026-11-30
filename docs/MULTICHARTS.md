@@ -190,17 +190,27 @@ cena v tej istej minúte prešla aj stop, končí stopom hneď v nej (audit 25. 
 rovnaký tvar ako Freqtrade beh, história ich nerozlišuje; v `result.engine` je
 `multicharts-emulator`. Dáta pripraví [DATA.md §B](DATA.md).
 
-**Fill v2** (SMERNICA V2 §3, zadanie U4; `--fill v2`, predvolené ostáva v1 kvôli golden testom). Plnenie podľa tabuliek
-v `tradebot/core/fill_v2.json`:
+**Fill v2** (SMERNICA V2 §3, zadanie U4) je **predvolený** pre všetky behy emulátora a C# jadra (rozhodnutie
+používateľa 29. 11. 2026); `--fill v1` len výslovne — golden testy proti TradingView, parita v1, porovnanie. Efektívny
+režim ide do `settings.fill` behu. Plnenie podľa tabuliek v `tradebot/core/fill_v2.json`:
 - **Futures:** limit a TP až pri prechode o `pass` tickov, SL a stop vstup `min/max(úroveň, open) ∓ sklz`, market
-  a výstup v čase `open ± sklz`; náklad `cost_ticks · tick · hodnota bodu` na stranu (BTC maker / taker %).
+  a výstup v čase `open ± sklz`; náklad `cost_ticks · tick · hodnota bodu` na stranu (BTC maker / taker %). Limitka
+  za trhom pri prvom odoslaní je marketable limit ako na NT8: `min(P, open + sklz)` pri nákupe, `max(P, open − sklz)`
+  pri predaji.
 - **CFD:** graf je bid, nákupná strana sa spúšťa na `bid + S`, S podľa okna v čase New York (seansa, otvorenie
-  9:30–9:40, ±5 min pri správach z `calendar_us.json`). Limitka za trhom pri odoslaní sa neplní (MT5 10015), swap
-  za noc podľa tabuľky.
-- **Obom:** SL aj TP v jednej minúte → SL, lepšia cena sa nepočíta.
+  9:30–9:40, ±5 min pri správach z `calendar_us.json`, od 2021 — pred tým varovanie). Limitka za trhom pri prvom
+  odoslaní sa vyplní **ako market so sklzom** (ako živý EA, MT5 by pending odmietol 10015); ležiaca limitka, ktorú
+  preskočí otvorenie baru, sa plní na úrovni. Swap za rollover 17:00 New York, trojitý v deň z tabuľky (predvolene
+  streda).
+- **Obom:** SL aj TP v jednej minúte → SL, lepšia cena sa nepočíta; stop vstup uprostred minúty so SL v tej istej
+  minúte → SL (nerozhodnuteľná minúta).
+- **Rolovanie futures (skip-roll `auto`, SMERNICA V2 U5):** stratégia, ktorá číta predošlú seansu, nemá vstupy
+  v seanse dňa rolovania a 1 seanse po ňom — okno v čase burzy od 18:00 New York dňa pred rollom do 17:00 New York,
+  víkend a sviatky CME sa za seansu nerátajú. Vstup v okne broker zamietne a po okne sa nevyplní (`rolls.py`).
+  Naživo NT ani MT5 rolovanie nevynechávajú (docs/NINJATRADER.md).
 
 Python (`tradebot.core.fill.FillModel`) a C# (`TradeBot.Backtest.FillV2`) sú zrkadlo. Paritu na v2 stráži
-`tester/tests/test_fill_v2.py`, porovnanie v1 / v2 robí `python -m tester.compare.fill_report`. Freqtrade sa nemení.
+`tester/tests/test_fill_v2.py`, porovnanie v1 / v2 robí `python -m tester.compare.fill_report` (posledné meranie [merania/2026-11-30-fill-v2.md](merania/2026-11-30-fill-v2.md)). Freqtrade sa nemení.
 
 **Predhistória.** Pred `from_ms` emulátor prehrá `max(300, required_history)` barov grafu (a HTF)
 bez obchodovania — ako Freqtrade `startup_candle_count` a `ready:false` naživo; ordery z nich broker

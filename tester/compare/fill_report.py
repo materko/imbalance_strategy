@@ -1,8 +1,15 @@
-"""Report fill v1 proti fill v2 (zadanie U4, akceptácia): PF, obchody, zisk a podiel TP „dotykov“ na L trhu.
+"""Report fill v1 proti fill v2 (zadanie U4, akceptácia): PF, obchody, zisk a TP, ktoré v1 vyplní a v2 nie, na L trhu.
 
-TP dotyk = výstup na TP, pri ktorom bol TP presne na high (long) / low (short) minúty výstupu — v1 ho plní, v2 nie
-(cena musí prejsť o tick, pri CFD o spread). CFD trh nemá v §1 vlastné rozdelenie; berie sa L príbuzného futures trhu
-(US100 → MNQ, US500 → ES, XAUUSD → MGC) v rozsahu dát Dukascopy.
+Rozpad (33_A A7): **v1** bez nákladu → **v1 + náklad** (obchody v1, náklad z tabuľky v2: futures `cost_ticks` na
+stranu, CFD spread hlavnej seansy za obchod + provízia) → **v2** (plnenie aj náklad v2). Rozdiel v1 + náklad → v2 je
+čisto plnenie (prechod o tick / spread, sklz, okná CFD).
+
+TP „nevyplnené v2“ = výstup v1 na TP, pri ktorom v minúte výstupu cena neprešla TP o `pass` (futures tick, CFD
+`pass_sell` pri predaji a spread pri nákupe) — v1 ho plní, v2 nie. Nie presná rovnosť s high/low: Dukascopy má 3
+desatinné miesta a TP je z float aritmetiky, presná rovnosť vychádzala 0 (artefakt). Odmietnuté = unikátne ordery
+(vstup v okne rolovania), „limit → market“ = CFD limitky za trhom pri prvom odoslaní vyplnené ako market.
+CFD trh nemá v §1 vlastné rozdelenie; berie sa L príbuzného futures trhu (US100 → MNQ, US500 → ES, XAUUSD → MGC)
+v rozsahu dát Dukascopy.
 
     PY -m tester.compare.fill_report                 # predvolená sada zadania U4
     PY -m tester.compare.fill_report --write         # aj docs/merania/<dnes>-fill-v2.md
@@ -40,10 +47,10 @@ def _l_range(inst_key: str) -> tuple[int, int, str]:
     return a, b, market
 
 
-def _touch_share(trades: list[dict[str, Any]], m1) -> tuple[int, int]:
-    """(TP výstupov, z toho dotykov) — TP presne na high/low minúty výstupu."""
+def _touch_share(trades: list[dict[str, Any]], m1, fill) -> tuple[int, int]:
+    """(TP výstupov v1, z toho takých, ktoré v2 nevyplní) — v minúte výstupu cena neprešla TP o `pass` v2."""
     idx = {int(t): i for i, t in enumerate(m1["ms"])}
-    tp = touch = 0
+    tp = miss = 0
     for t in trades:
         if t["reason"] != "take_profit":
             continue
@@ -52,9 +59,41 @@ def _touch_share(trades: list[dict[str, Any]], m1) -> tuple[int, int]:
         if i is None:
             continue
         hi, lo = float(m1["high"].iat[i]), float(m1["low"].iat[i])
-        if (t["dir"] == 1 and abs(hi - t["take_profit"]) < 1e-9) or (t["dir"] == -1 and abs(lo - t["take_profit"]) < 1e-9):
-            touch += 1
-    return tp, touch
+        if fill.cfd:
+            s, _x = fill.window(int(t["close_ms"]))
+            ok = hi >= t["take_profit"] + fill.pass_sell if t["dir"] == 1 else lo <= t["take_profit"] - s
+        else:
+            p = fill.pass_ticks * fill.tick
+            ok = hi >= t["take_profit"] + p if t["dir"] == 1 else lo <= t["take_profit"] - p
+        miss += int(not ok)
+    return tp, miss
+
+
+def _cost_rows(trades, inst, fill) -> list[dict[str, Any]]:
+    """Obchody v1 s nákladom v2 (bez zmeny plnenia): futures náklad strany; CFD spread **okna v čase nákupnej strany**
+    (long vstup / short výstup: seansa, mimo seansy, otvorenie NY, správy — `FillModel.window`) + provízia. Sklz
+    (SL, market, sklz navyše v otvorení a pri správach) ostáva v kroku „plnenie“ (40_C2 C2-3)."""
+    from dataclasses import replace
+
+    from tester.native import rows_from_trades
+
+    out = []
+    for t in trades:
+        if fill.cfd:
+            buy_ms = t.open_ms if t.is_long else int(t.close_ms or t.open_ms)
+            s_buy, _extra = fill.window(buy_ms)
+            out.append(replace(t, fee_open=fill.side_fee(t.entry, maker=False), fee_close=fill.side_fee(t.exit or 0.0, maker=False),
+                               extra_cost=s_buy * t.qty * inst.point_value))
+        else:
+            out.append(replace(t, fee_open=fill.side_fee(t.entry, maker=not t.market),
+                               fee_close=fill.side_fee(t.exit or 0.0, maker=t.reason == "take_profit")))
+    return rows_from_trades(out, inst, 0.0)
+
+
+def _stats(rows) -> dict[str, Any]:
+    gp = sum(r["profit_abs"] for r in rows if r["profit_abs"] > 0)
+    gl = -sum(r["profit_abs"] for r in rows if r["profit_abs"] < 0)
+    return {"trades": len(rows), "pf": gp / gl if gl > 0 else None, "pnl": round(gp - gl, 2)}
 
 
 def run_case(strategy: str, inst_key: str, profile: str) -> dict[str, Any]:
@@ -74,12 +113,14 @@ def run_case(strategy: str, inst_key: str, profile: str) -> dict[str, Any]:
     d = pd.to_datetime(m1["date"], utc=True)
     a = max(a, int(d.iloc[0].timestamp() * 1000))
     b = min(b, int(d.iloc[-1].timestamp() * 1000))
-    m1 = m1.assign(ms=(d.astype("int64") // 1_000_000))
+    # čas v ms nezávisle od jednotky datetime64 (feather môže mať ms aj ns - `astype(int64)` by dal iné číslo)
+    m1 = m1.assign(ms=((d - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)).astype("int64"))
     tf = timeframe_minutes(get_spec(strategy).default_timeframe)
 
     out: dict[str, Any] = {"strategy": strategy, "instrument": inst_key, "profile": profile, "market_L": market,
                            "from": datetime.fromtimestamp(a / 1000, timezone.utc).date().isoformat(),
                            "to": datetime.fromtimestamp(b / 1000, timezone.utc).date().isoformat()}
+    v2fill = model_for(inst_key, "v2")
     for mode in ("v1", "v2"):
         fill = model_for(inst_key, mode)
         fee = 0.0   # v1 bez poplatku (čistý rozdiel plnenia), v2 s nákladom z tabuľky
@@ -88,12 +129,16 @@ def run_case(strategy: str, inst_key: str, profile: str) -> dict[str, Any]:
             out[mode] = {"error": res["error"]}
             continue
         rows = rows_from_trades(_trades(res), inst, fee)
-        gp = sum(r["profit_abs"] for r in rows if r["profit_abs"] > 0)
-        gl = -sum(r["profit_abs"] for r in rows if r["profit_abs"] < 0)
-        tp, touch = _touch_share(res["trades"], m1)
-        out[mode] = {"trades": len(rows), "pf": gp / gl if gl > 0 else None, "pnl": round(gp - gl, 2),
-                     "tp": tp, "tp_touch": touch, "touch_share": touch / tp if tp else None,
-                     "rejected": int(res.get("rejected") or 0)}
+        tp, miss = _touch_share(res["trades"], m1, v2fill)
+        out[mode] = {**_stats(rows), "tp": tp, "tp_miss_v2": miss, "miss_share": miss / tp if tp else None,
+                     "rejected": int(res.get("rejected") or 0), "rejected_windows": int(res.get("rejected_windows") or 0),
+                     "limit_as_market": int(res.get("limit_as_market") or 0)}
+        if mode == "v2" and fill is not None and fill.cfd:
+            from tradebot.core.fill import coverage_warning
+
+            out["news_note"] = coverage_warning(fill, a, b)
+        if mode == "v1":
+            out["v1_cost"] = _stats(_cost_rows(_trades(res), inst, v2fill))
     return out
 
 
@@ -103,17 +148,29 @@ def markdown(rows: list[dict[str, Any]]) -> str:
 
     lines = [f"# Fill v1 proti fill v2 ({date.today().isoformat()})", "",
              "*Zadanie U4, akceptácia. Natívny emulátor MultiCharts (C#), profily ZAKLAD_<trh>, obdobie L trhu (§1); "
-             "CFD na L príbuzného futures trhu v rozsahu dát Dukascopy. v1 bez poplatku, v2 s nákladom z tabuľky "
-             "`tradebot/core/fill_v2.json`. TP dotyk = TP presne na high/low minúty výstupu.*", "",
+             "CFD na L príbuzného futures trhu v rozsahu dát Dukascopy; skip-roll auto. Rozpad: v1 bez nákladu → "
+             "v1 + náklad z tabuľky `tradebot/core/fill_v2.json` (obchody v1; futures `cost_ticks` na stranu, CFD spread "
+             "okna v čase nákupnej strany — seansa, mimo seansy, otvorenie NY, správy — a provízia) → v2 (plnenie aj "
+             "náklad: prechod o tick / spread, sklz SL a marketu, sklz navyše v otvorení a pri správach). TP nevyplnené "
+             "v2 = výstup v1 na TP, pri ktorom cena v minúte neprešla TP o tick (CFD o pass_sell / spread). "
+             "Odmietnuté = vstupy zamietnuté v okne rolovania: unikátne ordery / okná rolovania (stratégia, ktorá posiela "
+             "nové `order_id` každý bar, má na jeden signál stovky orderov — signály približuje počet okien). "
+             "Limit → market = limitky za trhom pri prvom odoslaní (CFD ako živý EA, futures marketable limit ako NT8). "
+             "Kalendár správ `tester/calendar_us.json` siaha od 2021: CFD obdobie pred ním je bez okna správ.*", "",
              "```", "python -m tester.compare.fill_report --write", "```", "",
-             "| stratégia | nástroj | obdobie | obchody v1 / v2 | PF v1 / v2 | zisk v1 / v2 | TP dotyky v1 | odmietnuté v2 |",
-             "|---|---|---|---|---|---|---|---|"]
+             "| stratégia | nástroj | obdobie | obchody v1 / v2 | PF v1 / v1+náklad / v2 | zisk v1 / v1+náklad / v2 "
+             "| TP v1 nevyplnené v2 | odmietnuté v2 (ordery / okná) | limit → market v2 |",
+             "|---|---|---|---|---|---|---|---|---|"]
     for r in rows:
-        a, b = r.get("v1") or {}, r.get("v2") or {}
+        a, c, b = r.get("v1") or {}, r.get("v1_cost") or {}, r.get("v2") or {}
+        podiel = f"{f((a.get('miss_share') or 0) * 100, 0)} % ({a.get('tp_miss_v2', 0)}/{a.get('tp', 0)})" if a.get("tp") else "—"
         lines.append(f"| {r['strategy']} | {r['instrument']} | {r['from']} – {r['to']} | {f(a.get('trades'))} / {f(b.get('trades'))} "
-                     f"| {f(a.get('pf'))} / {f(b.get('pf'))} | {f(a.get('pnl'), 0)} / {f(b.get('pnl'), 0)} "
-                     f"| {f((a.get('touch_share') or 0) * 100, 0) if a.get('tp') else '—'} % ({a.get('tp_touch', 0)}/{a.get('tp', 0)}) "
-                     f"| {b.get('rejected', '—')} |")
+                     f"| {f(a.get('pf'))} / {f(c.get('pf'))} / {f(b.get('pf'))} "
+                     f"| {f(a.get('pnl'), 0)} / {f(c.get('pnl'), 0)} / {f(b.get('pnl'), 0)} "
+                     f"| {podiel} | {b.get('rejected', '—')} / {b.get('rejected_windows', '—')} | {b.get('limit_as_market', '—')} |")
+    poznamky = [f"- {r['strategy']} {r['instrument']}: {r['news_note']}" for r in rows if r.get("news_note")]
+    if poznamky:
+        lines += ["", "**Okno správ:**", ""] + poznamky
     lines += ["", "## Záver", "", "_(dopíše človek: či je v2 pripravený byť predvolený — SMERNICA V2 U4)_", ""]
     return "\n".join(lines)
 

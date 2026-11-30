@@ -26,7 +26,7 @@ enginmi na ktoromkoľvek páre, pre ktorý sú dáta. Práve to je podstata poro
 
 ```bash
 PY -m tester.webapp.cli run --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json \
-   --timerange 20250904-20260904 --note "co tento beh testuje"
+   --timerange 20210101-20220101 --note "co tento beh testuje"
 ```
 
 - **Keď má stratégia .NET verziu, testuj tú.** Stratégia s C# jadrom má kľúč `…net` (`ibs` → `ibsnet`,
@@ -82,9 +82,13 @@ napísal. To isté z príkazového riadku: `list "strategy=ibs pair=NAS100/USD t
 
 ## 4. Čomu neveriť
 
-- **Jeden rok o stratégii nič nepovie.** Každý záver over na piatich referenčných oknách:
-  `20211001-20221001`, `20221001-20231001`, `20231001-20241001`, `20240904-20250904`,
-  `20250904-20260904`. Pozeraj **znamienko po rokoch**, nie súčet.
+- **Jeden rok o stratégii nič nepovie.** Každý záver over na **oknách L trhu po rokoch** (SMERNICA V2 §1,
+  `python -m tester.register periods <TRH>`; napr. BTC `20190908-20200908`, `20200908-20210908`,
+  `20210908-20221001`). Trezor B a rok A `20250904-20260904` sa pri ladení nepúšťajú — CLI aj webapp beh na ne
+  odmietnu (trezor raz `--hypothesis … --vault B`, rok A len `--hypothesis … --year-a`, inak výslovné `--peek`,
+  ktoré sa zapíše ako spálenie). CFD toho istého podkladu (NAS100 = MNQ, XAU = MGC, …) má to isté L. Pozeraj
+  **znamienko po rokoch**, nie súčet. Plnenie emulátora je predvolene **fill v2** (§3); `--fill v1` len na golden
+  testy a porovnanie.
 - **Beh s 0 obchodmi nie je výsledok.** Ak engine dal signály a nevznikol obchod, súhrn to
   napíše (`POZOR: …`) — typicky je malá peňaženka na profil s `legacyPineSizing`.
   Riešenie: `--wallet 1000000`, alebo profil s risk-based sizingom.
@@ -142,7 +146,7 @@ počíta veľkosť z behu tak, ako je, a odporúčanie k riziku sa nevypíše.
 
 - **Pretrénovanie to nemeria.** Obchody preladenej konfigurácie naozaj ziskové boli, chyba
   bola vo výbere najlepšej z dvesto epoch — proti tomu chránia len dáta, ktoré optimalizátor
-  nevidel (§4, päť okien).
+  nevidel (§4, okná L — trezor až raz na konci).
 - **Počíta len uzavreté obchody.** Pozícia, ktorá išla hlboko proti a nakoniec vyšla na TP,
   je neviditeľná — pre margin a likvidáciu pri páke je pritom rozhodujúca.
 - Nie sú tu denné limity strát (séria nemá dátumy), zmena režimu trhu ani korelácia medzi
@@ -181,16 +185,16 @@ porovnať, vidieť v grafe alebo prehnať Monte Carlom, prehráš ako beh:
 `PY -m tester.webapp.cli replay <id bodu>` (vo webapp klik na riadok).
 
 ```bash
-PY -m tester.webapp.cli sweep --param rrRatio=2:6:1    --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json    --timerange 20250904-20260904 --goal break_even --min-trades 20
+PY -m tester.webapp.cli sweep --param rrRatio=2:6:1    --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json    --timerange 20210101-20220101 --goal break_even --min-trades 20
 
-PY -m tester.webapp.cli sweep --param rrRatio=3,5 --param slLookback=10,20,30    --goal winrate --max-dd 15 --timerange 20250904-20260904
+PY -m tester.webapp.cli sweep --param rrRatio=3,5 --param slLookback=10,20,30    --goal winrate --max-dd 15 --timerange 20210101-20220101
 ```
 
 Hodnoty sú buď rozsah `od:do:krok` (vrátane hornej hranice), alebo zoznam `a,b,c`
 (aj `true,false`, `Long only,Both`, `0.25@pct`). `--param` sa dá opakovať — vznikne
 kartézsky súčin. Strop nie je žiadny (`--max-runs 0`) — mriežka smie bežať cez noc alebo
 na serveri. Cena je čas: každý bod je celý backtest, rok je asi 30 sekúnd, takže 40 bodov
-na piatich referenčných oknách je hodina a pol. Vo webapp sa celá mriežka dá zrušiť jedným
+na oknách L je hodina a pol. Vo webapp sa celá mriežka dá zrušiť jedným
 tlačidlom, z CLI Ctrl+C.
 
 K hotovej mriežke sa dá kedykoľvek vrátiť — súbor v `tester/sweeps/` je v gite:
@@ -233,9 +237,9 @@ nepíše dvakrát: `2:8:0.5` je pre sweep 13 hodnôt, pre hyperopt rozsah, v kto
 ```bash
 PY -m tester.webapp.cli hyperopt --param rrRatio=2:8:0.5 --param slLookback=5:40:1 \
    --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json \
-   --timerange 20250904-20260904 --goal break_even --min-trades 15 --epochs 200
+   --timerange 20210101-20220101 --goal break_even --min-trades 15 --epochs 200
 
-PY -m tester.webapp.cli hyperopt --suggested --timerange 20250904-20260904 --epochs 200
+PY -m tester.webapp.cli hyperopt --suggested --timerange 20210101-20220101 --epochs 200
 ```
 
 `--suggested` vezme priestor, ktorý **odporúča stratégia** — to, čo na nej prežilo
@@ -244,7 +248,7 @@ out-of-sample. To isté robí `./deploy/freqtrade/scripts/hyperopt.sh <okno> [ep
 Beh ide tou istou cestou ako vo webapp: keď webapp beží, CLI ho zaradí do jej fronty,
 inak ho odohrá lokálny runner — záznam v histórii je v oboch prípadoch rovnaký a
 `cli hyperopts [id]` ho vypíše (aj s bežiacim overením, keď webapp beží).
-Po dobehnutí sa víťaz **sám** pustí na piatich referenčných oknách a výsledky sa ukážu
+Po dobehnutí sa víťaz **sám** pustí na oknách L trhu (pre trh mimo §1 na referenčných oknách bez roka A) a výsledky sa ukážu
 vedľa seba (ladené okno označené) s jednou vetou na záver: `VITAZ PREZIL` / `NEJASNE` /
 `PRETRENOVANE`. Nie je to doplnok — hyperopt nájde optimum práve toho okna, ktoré videl,
 a už sa raz stalo, že víťaz mal na ladenom roku +34,8 % a stratu vo všetkých štyroch
@@ -277,7 +281,7 @@ sa s históriou, sweepom ani verdiktom nedajú porovnať.
 | **kritérium** | `--goal break_even|profit|winrate|drawdown|pf` + mantinely `--max-dd`, `--min-trades` (za rok, prepočíta sa na okno) — tie isté čísla, aké ukazuje história (`summary_money`) a podľa akých radí sweep |
 | **priestor** | rozsahy z `CONSTRAINTS` configu (Pine), typy z dataclass, väzby medzi parametrami opraví stratégia (`hyperopt_cls.constrain`); `--suggested` = priestor, ktorý na stratégii prežil out-of-sample |
 | **parita** | epocha je ten istý backtest ako obyčajný beh: Freqtrade, alebo emulátor MultiCharts v C#, ktorého obchody sú bit po bite ako Python emulátor (`tester/tests/test_csharp_backtest.py`) |
-| **overenie** | víťaz sa sám pustí na piatich referenčných oknách a dostane verdikt `VITAZ PREZIL` / `NEJASNE` / `PRETRENOVANE`; okolie víťaza (§8a) jedným príkazom |
+| **overenie** | víťaz sa sám pustí na oknách L trhu a dostane verdikt `VITAZ PREZIL` / `NEJASNE` / `PRETRENOVANE`; okolie víťaza (§8a) jedným príkazom |
 | **algoritmy** | natívne (C#) Optuna: `--sampler tpe` (bayesovský), `cmaes` (evolučná stratégia), `nsga2` (genetický), `qmc` (pokrytie priestoru), `random`; Freqtrade má svoj. „Skúsim evolučný algoritmus" = `--sampler cmaes` alebo `nsga2`, nie nový kód |
 | **proti pretrénovaniu** | oba enginy (natívne v sekundách, cez Freqtrade pomalšie — epocha beží cez celé rozpätie okien): `--windows ref --aggregate min` (epocha = beh na každom okne, skóre = najhoršie okno), `--select plateau` (víťaz s najlepším okolím, nie ostrá špička), `--walk-forward` (ladí na N, meria na N+1), `--objectives drawdown,trades` (Pareto namiesto jedného čísla s pokutami) |
 | **pokračovanie** | `--continue <hyperopt_id>` / `POST /api/hyperopts/<id>/continue` — natívne sa staré epochy vložia do štúdie; Freqtrade ich len zlúči s novým behom (iný seed), optimalizátor sa z nich neučí |
@@ -292,7 +296,7 @@ sa s históriou, sweepom ani verdiktom nedajú porovnať.
 | 1–2 parametre, chceš vidieť tvar | sweep (§7) — body C# stratégie na emulátore počíta C# sám |
 | stratégia s C# jadrom (`…net`, `…neteod`), fill model NT8/MT5 | `cli hyperopt --engine multicharts --sampler tpe …` (natívne v C#) |
 | chceš parametre, ktoré držia vo viacerých rokoch | `… --engine multicharts --windows ref --aggregate min --select plateau` |
-| plnenie podľa SMERNICE V2 (tick, náklad a sklz futures, bid + spread CFD) | `python -m tester.webapp.cli run … --engine multicharts --fill v2` (predvolené v1); porovnanie `python -m tester.compare.fill_report --write` |
+| plnenie podľa SMERNICE V2 (tick, náklad a sklz futures, bid + spread CFD) | `python -m tester.webapp.cli run … --engine multicharts` (fill v2 je predvolený; `--fill v1` len výslovne pre golden testy); porovnanie `python -m tester.compare.fill_report --write` ([docs/merania/2026-11-30-fill-v2.md](../docs/merania/2026-11-30-fill-v2.md)); limitka za trhom pri prvom odoslaní: CFD market so sklzom, futures marketable limit `min(P, O + sklz)` |
 | walk-forward SMERNICE V2 (krok 6, raz na hypotézu) | `python -m tester.walkforward --hypothesis <h> --strategy <kľúč> --instrument mnq_databento --param … --out wf.json` (učenie 18 / 24 mes., test 6, posun 6 v L; PF OOS ≥ 1,15, WFE ≥ 0,5, ≥ 75 % kúskov v pluse, stabilné parametre) |
 | pravdepodobnosť pretrénovania (PBO) | `python -m tester.overfit pbo <h>` (CSCV, 16 blokov mesačného PnL všetkých konfigurácií registra; ≤ 0,20) |
 | brány a stav SMERNICE V2 (DSR, PBO, haircut, WF, Sortino, odolnosť) | `python -m tester.robust --profile <cesta> --pair MNQ/USD --hypothesis <h> --hyperopt wf.json --save` (na L trhu; N, N_eff a PBO z registra; stav ✅ 🟡 ⏳ ⚠ ❌ do `_robust`) |
@@ -305,8 +309,8 @@ sa s históriou, sweepom ani verdiktom nedajú porovnať.
 | drží optimum? | `cli plateau <hyperopt_id>` (§8a), `--seeds 4 --remote`, `cli matrix` (§8e) |
 
 ```bash
-# C# stratégia na emulátore MultiCharts — epochy v C#, víťaz overený na piatich oknách
-PY -m tester.webapp.cli hyperopt --strategy tksnet --pair MNQ/USD --engine multicharts --timeframe 3m    --param loLevel=10:40:5 --param hiLevel=60:90:5 --param rrRatio=0.5:2:0.25    --sampler nsga2 --epochs 400 --timerange 20240904-20250904 --note "TKS: hladanie urovni"
+# C# stratégia na emulátore MultiCharts — epochy v C#, víťaz overený na oknách L trhu
+PY -m tester.webapp.cli hyperopt --strategy tksnet --pair MNQ/USD --engine multicharts --timeframe 3m    --param loLevel=10:40:5 --param hiLevel=60:90:5 --param rrRatio=0.5:2:0.25    --sampler nsga2 --epochs 400 --timerange 20210101-20220101 --note "TKS: hladanie urovni"
 ```
 
 **HTTP API webapp** (to isté, čo robí formulár a CLI; webapp beží na `http://127.0.0.1:8765`; celý manuál
@@ -314,10 +318,10 @@ s poliami a príkladmi je [docs/API.md](../docs/API.md), schéma `http://127.0.0
 
 | | |
 |---|---|
-| `GET /api/hyperopt/meta?strategy=<kľúč>` | odporúčaný priestor, varovania, referenčné okná, `native` (má C# jadro), `samplers` |
+| `GET /api/hyperopt/meta?strategy=<kľúč>[&pair=<pár>]` | odporúčaný priestor, varovania, okná L trhu páru (bez páru referenčné bez roka A), `native` (má C# jadro), `samplers` |
 | `POST /api/hyperopts` | zaradí hyperopt: telo ako `/api/runs` (`params`, `strategy`, `pair`, `engine`, `timeframe`, `timerange`, `fee`, `wallet`, `profile`, `note`, `user`) + `space` (`{"rrRatio": "2:8:0.5"}`), `goal`, `max_dd`, `min_trades`, `epochs`, `seed`, `verify`, `sampler`; natívne aj `windows`, `aggregate`, `objectives`, `select`, `mode` (`walkforward`), `anchored`, `continue_from` |
 | `POST /api/hyperopts/<id>/continue` | natívny hyperopt: `{"epochs": 200}` ďalších epoch, nový záznam so starými aj novými |
-| `POST /api/native/backtests` | body × okná natívne, **bez histórie**: `{"strategy", "pair", "points": [{"rrRatio": 1.5}, …], "windows": [...]}` → súhrn každého behu (tie isté čísla ako v histórii) |
+| `POST /api/native/backtests` | body × okná natívne, **bez histórie**: `{"strategy", "pair", "points": [{"rrRatio": 1.5}, …], "windows": [...]}` → súhrn každého behu (tie isté čísla ako v histórii); predvolené okná = L trhu, okno na trezore alebo roku A → 422 (je to hľadanie) |
 | `GET /api/native/status` | pracovné procesy C# a stratégie, ktoré vedia bežať natívne |
 | `GET /api/hyperopts/<id>` | stav, `progress` (`done`, `total`, `eta_s`, `s_per_epoch`), epochy, víťaz (`overrides`), overovacie behy, `verdict` |
 | `GET /api/hyperopts?strategy=<kľúč>` | hyperopty z histórie |
@@ -584,7 +588,7 @@ len jej výsledok v `tester/sweeps/matrix-<id>.json` (bunku prehrá `cli replay 
 
 ```bash
 PY -m tester.webapp.cli matrix --profile <profil> --pairs all --timeframes 3m \
-   --timerange 20250904-20260904 --wallet 40000000
+   --timerange 20210101-20220101 --wallet 40000000
 PY -m tester.webapp.cli matrices              # matice z tester/sweeps/ (aj staré z histórie)
 ```
 
@@ -655,7 +659,7 @@ jedného terminálu:
 PY -m tester.webapp.cli checkup --strategy ibs    --profile docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json --timeframe 3m
 ```
 
-Päť referenčných okien → charakter → skupiny obchodov → test proti náhode → slabnúci edge
+Okná L trhu → charakter → skupiny obchodov → test proti náhode → slabnúci edge
 → Monte Carlo, z toho dva zoznamy („v čom je dobrá", „kde má chyby") a dokument
 `tradebot/strategies/<key>/docs/ANALYTIKA.md`. Behy sú obyčajné behy v histórii, takže sa
 dajú otvoriť aj použiť znova (`--runs id,id,…` poskladá dokument bez nových backtestov).
@@ -811,7 +815,7 @@ Prvé použitie a čo z neho vyšlo: [docs/merania/SYNTETICKY_trh_2026-09-10.md]
 
 ### Ako to čítať
 Na syntetickom trhu má vyjsť **nula**. Jedno okno nič nehovorí — pri dvadsiatich obchodoch
-vyjde občas aj +0,12 %, presne ako na skutočnom trhu. Pozeraj **všetkých päť okien**: keď
+vyjde občas aj +0,12 %, presne ako na skutočnom trhu. Pozeraj **všetky okná**: keď
 sa čísla motajú okolo nuly a striedajú znamienko, engine je v poriadku. Keby vyšli
 súvisle kladné, je to nález — ale o **nás**, nie o stratégii.
 
@@ -825,7 +829,7 @@ pod prahom sa preskočia. Zapnutý filter paritu **poruší** — obchodov bude 
 to rozšírenie mimo Pine a je **predvolene vypnuté**.
 
 ```bash
-PY -m tester.webapp.cli run --profile <profil> --timerange 20250904-20260904 --ai
+PY -m tester.webapp.cli run --profile <profil> --timerange 20210101-20220101 --ai
 PY -m tester.webapp.cli run … --ai --ai-min-prob 0.45 --ai-adjust size=0.5:1.5
 ```
 
@@ -952,4 +956,4 @@ Na MNQ treba `--wallet 2000000`, inak Freqtrade odmietne všetky vstupy. Podrobn
 - Needituj `tradebot/core`, adaptéry ani referenčné profily kvôli tomu, aby beh „vyšiel".
 - Nesťahuj dáta z burzy pri bežnom testovaní — páry a obdobia sú tie, čo sú v archíve
   ([docs/DATA.md](../docs/DATA.md)).
-- Nezapisuj závery z jedného okna. Ak nemáš päť okien, napíš, že ich nemáš.
+- Nezapisuj závery z jedného okna. Ak nemáš všetky okná L trhu, napíš, že ich nemáš.

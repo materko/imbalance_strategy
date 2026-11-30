@@ -11,9 +11,13 @@
 * **PF_MC** — veľkosť pozície (krok 8b): 1 + (PF − 1) / 2, kým je obchodov < 300 (`pf_mc`, nie haircut).
 * **Sortino** — ročné z denného PnL (každý pracovný deň, bez obchodu = 0), len z walk-forward OOS a trezorov, ≥ 1,0.
 * **DSR** (`tester.robust.deflated_sharpe`) — ≥ 0,95 pri N_eff **a** ≥ 0,50 pri surovom N.
-* **Stav** (`status`) — z brán: ❌ hypotéza uzavretá, ⏳ chýba meranie alebo PF po haircute < 1,10, 🟡 brány prešli
-  (bez trezoru, legacy, hypotéza zo štúdie), ✅ len s podpisom používateľa v registri, ⚠ legacy so zápornou správou.
+* **Stav** (`status_of_register`) — **len z registra** (pokusy + udalosti robust, wf_result, vault_result, year_a,
+  other_market, signed): ❌ hypotéza uzavretá (aj ohaircutovaný SR = 0, krok 3 PF < 0,95 pri ≥ 200 obch, odolnosť,
+  plató, break-even < 2× náklad, T2 legacy), ⏳ chýba meranie alebo slabý výsledok (PF po haircute < 1,10, krok 3
+  PF < 1,15, nie kandidát, test proti náhode), 🟡 brány prešli (bez trezoru, legacy, štúdia, bez roka A), ✅ len
+  s trezorom ✅, rokom A a podpisom používateľa v registri (`register sign`), ⚠ legacy so zápornou správou.
 
+    PY -m tester.overfit status <hypotéza> [--profile cesta.json]   # stav z registra (+ kópia do profilu)
     PY -m tester.overfit pbo <hypotéza>                 # PBO z mesačného PnL registra
     PY -m tester.overfit haircut --sr 1.4 --days 900 --tests 40 --pf 1.45
     PY -m tester.overfit blocks 20211001-20250904 16    # bloky obdobia pre native_hyperopt --pbo
@@ -28,8 +32,10 @@ from datetime import datetime, timedelta, timezone
 from statistics import NormalDist
 from typing import Any, Iterable, Sequence
 
-__all__ = ["blocks", "cscv", "pbo_of_epochs", "pbo_of_register", "month_blocks", "haircut_hl", "pf_after_haircut",
-           "pf_mc", "sortino", "gates", "status", "GATES", "PBO_BLOCKS", "STATUS_TEXT", "main"]
+__all__ = ["blocks", "cscv", "pbo_of_epochs", "pbo_of_register", "month_blocks", "haircut_hl", "bhy_adjust",
+           "register_pvalues", "trials_sr_variance", "dsr", "pf_after_haircut", "pf_mc", "sortino", "gates", "status",
+           "candidate_ok", "record_robust", "status_of_register", "profile_view", "GATES", "HARD", "PBO_BLOCKS",
+           "STATUS_TEXT", "main"]
 
 #: Bloky CSCV (V2 U9: S = 16 blokov mesačného PnL).
 PBO_BLOCKS = 16
@@ -126,16 +132,13 @@ def month_blocks(months: Sequence[str], n: int = PBO_BLOCKS) -> list[list[str]]:
 def pbo_of_register(rows: Sequence[dict[str, Any]], n_blocks: int = PBO_BLOCKS) -> dict[str, Any] | None:
     """PBO hypotézy z registra (V2 U9): mesačný PnL všetkých konfigurácií (bez WF) v `n_blocks` blokoch.
     Mesiac, v ktorom konfigurácia nemá obchod, je 0. None, keď sú menej ako 2 konfigurácie s mesačným PnL."""
-    from .register import config_id
+    from .register import full_months, monthly_by_config
 
-    per: dict[str, dict[str, float]] = {}
-    for r in rows:
-        if r.get("source") in ("wf", "legacy", "study") or not r.get("monthly"):
-            continue
-        per.setdefault(config_id(r), {m["month"]: float(m["pnl"]) for m in r["monthly"] if "month" in m})
+    # rad konfigurácie zo všetkých jej riadkov (napr. L po rokoch), všetky kalendárne mesiace (32_A A5)
+    per = {k: v for k, v in monthly_by_config(rows).items() if v}
     if len(per) < 2:
         return None
-    months = sorted({m for v in per.values() for m in v})
+    months = full_months(per.values())
     try:
         bl = month_blocks(months, n_blocks)
     except ValueError:
@@ -147,9 +150,42 @@ def pbo_of_register(rows: Sequence[dict[str, Any]], n_blocks: int = PBO_BLOCKS) 
     return out
 
 
-def haircut_hl(sr_annual: float, n_days: int, tests: float, *, periods: int = 252) -> dict[str, Any]:
+def bhy_adjust(pvals: Sequence[float]) -> list[float]:
+    """Benjamini–Hochberg–Yekutieli: upravené p-hodnoty v pôvodnom poradí (step-up, c(M) = Σ 1/i)."""
+    m = len(pvals)
+    if m == 0:
+        return []
+    c = sum(1.0 / i for i in range(1, m + 1))
+    order = sorted(range(m), key=lambda i: pvals[i])
+    adj = [0.0] * m
+    best = 1.0
+    for rank in range(m, 0, -1):            # od najväčšej p dole: kumulatívne minimum
+        i = order[rank - 1]
+        best = min(best, m * c * float(pvals[i]) / rank)
+        adj[i] = min(1.0, best)
+    return adj
+
+
+def _others_for(others: Sequence[float] | None, m: int) -> list[float] | None:
+    """p-hodnoty ostatných skúšok zhustené/doplnené na M − 1 (kvantily rozdelenia registra)."""
+    if not others or m < 2:
+        return None
+    xs = sorted(float(x) for x in others)
+    k = m - 1
+    if len(xs) == k:
+        return xs
+    return [xs[min(len(xs) - 1, int(round(i * (len(xs) - 1) / max(1, k - 1))))] for i in range(k)]
+
+
+def haircut_hl(sr_annual: float, n_days: int, tests: float, *, periods: int = 252,
+               others: Sequence[float] | None = None) -> dict[str, Any]:
     """Harvey & Liu (2015), BHY: ohaircutovaný ročný Sharpe najlepšej z `tests` skúšok pri `n_days` denných
-    pozorovaniach. `ratio` = SR_h / SR (0 = edge zmizol), `haircut` = 1 − ratio."""
+    pozorovaniach. `ratio` = SR_h / SR (0 = edge zmizol), `haircut` = 1 − ratio.
+
+    Postup HL: p-hodnota stratégie sa zaradí medzi p-hodnoty **ostatných M − 1 skúšok** a upraví sa BHY podľa
+    svojho poradia (`others` = p ostatných konfigurácií z registra, `register_pvalues`). Bez nich sa berie
+    stratégia ako najvýznamnejšia (poradie 1: p · M · c(M)) — najprísnejší BHY krok, horná hranica haircutu;
+    výsledok to nesie v `method`."""
     out: dict[str, Any] = {"sr": sr_annual, "n_days": int(n_days), "tests": float(tests)}
     if not (sr_annual > 0) or n_days < 2:
         out.update(sr_haircut=0.0 if sr_annual is not None and sr_annual <= 0 else None, ratio=0.0, haircut=1.0)
@@ -158,15 +194,77 @@ def haircut_hl(sr_annual: float, n_days: int, tests: float, *, periods: int = 25
     years = n_days / periods
     t = sr_annual * math.sqrt(years)
     p = 2 * (1 - nd.cdf(t))
-    m = max(1.0, float(tests))
-    mi = max(1, int(round(m)))
-    c = sum(1.0 / i for i in range(1, mi + 1))
-    p_adj = min(1.0, p * m * c)
+    mi = max(1, int(round(max(1.0, float(tests)))))
+    rest = _others_for(others, mi)
+    if rest is not None:
+        p_adj = bhy_adjust([p] + rest)[0]
+        method = f"BHY s p-hodnotami {len(rest)} ostatných skúšok registra"
+    else:
+        c = sum(1.0 / i for i in range(1, mi + 1))
+        p_adj = min(1.0, p * mi * c)
+        method = "BHY poradie 1 (bez p ostatných skúšok: horná hranica)"
     t_adj = nd.inv_cdf(1 - p_adj / 2) if p_adj < 1.0 else 0.0
     sr_h = max(0.0, t_adj / math.sqrt(years))
     ratio = sr_h / sr_annual
-    out.update(t=t, p=p, p_bhy=p_adj, sr_haircut=sr_h, ratio=ratio, haircut=1 - ratio)
+    out.update(t=t, p=p, p_bhy=p_adj, sr_haircut=sr_h, ratio=ratio, haircut=1 - ratio, method=method)
     return out
+
+
+def _series_stats(series: dict[str, float], months: Sequence[str]) -> tuple[float, float, int]:
+    xs = [series.get(m, 0.0) for m in months]
+    n = len(xs)
+    if n < 2:
+        return 0.0, 0.0, n
+    mean = sum(xs) / n
+    sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / (n - 1))
+    return mean, sd, n
+
+
+def register_pvalues(rows: Sequence[dict[str, Any]]) -> list[float]:
+    """Dvojstranné p-hodnoty Sharpe každej konfigurácie registra z mesačného PnL (všetky mesiace, prázdny = 0)."""
+    from .register import full_months, monthly_by_config
+
+    per = [v for v in monthly_by_config(rows).values() if v]
+    months = full_months(per)
+    out = []
+    nd = NormalDist()
+    for v in per:
+        mean, sd, n = _series_stats(v, months)
+        t = mean / sd * math.sqrt(n) if sd > 0 else 0.0
+        out.append(2 * (1 - nd.cdf(abs(t))))
+    return out
+
+
+def trials_sr_variance(rows: Sequence[dict[str, Any]], days_per_month: float = 21.0) -> float | None:
+    """V[SR] skúšok pre DSR (Bailey & López de Prado 2014): rozptyl denného Sharpe konfigurácií registra
+    (mesačný Sharpe / √21). None pri menej ako 2 konfiguráciách s mesačným PnL."""
+    from .register import full_months, monthly_by_config
+
+    per = [v for v in monthly_by_config(rows).values() if v]
+    if len(per) < 2:
+        return None
+    months = full_months(per)
+    srs = []
+    for v in per:
+        mean, sd, _n = _series_stats(v, months)
+        srs.append(mean / sd / math.sqrt(days_per_month) if sd > 0 else 0.0)
+    m = sum(srs) / len(srs)
+    return sum((x - m) ** 2 for x in srs) / (len(srs) - 1)
+
+
+_EULER = 0.5772156649015329
+
+
+def dsr(sr: float, t: int, skew: float, kurt: float, trials: int, var_trials: float | None = None) -> dict[str, float]:
+    """Deflated Sharpe Ratio (Bailey & López de Prado 2014), všetko v jednotkách periódy (deň).
+    SR0 = √V[SR_n] · ((1 − γ) Φ⁻¹(1 − 1/N) + γ Φ⁻¹(1 − 1/(N e))); bez `var_trials` je V = 1 / T (nulový edge)."""
+    nd = NormalDist()
+    n = max(1, int(trials))
+    v = var_trials if var_trials is not None and var_trials > 0 else 1.0 / t
+    sr0 = math.sqrt(v) * ((1 - _EULER) * nd.inv_cdf(1 - 1 / n) + _EULER * nd.inv_cdf(1 - 1 / (n * math.e))) if n > 1 else 0.0
+    den = 1 - skew * sr + (kurt - 1) / 4 * sr * sr
+    z = (sr - sr0) * math.sqrt(t - 1) / math.sqrt(den) if den > 0 else 0.0
+    return {"sr": sr, "sr0": sr0, "dsr": nd.cdf(z), "var_trials": v, "trials": n, "days": t}
 
 
 def pf_after_haircut(pf: float | None, ratio: float | None) -> float | None:
@@ -197,34 +295,79 @@ def sortino(daily: Sequence[float], periods: int = 252) -> float | None:
     return mean / downside * math.sqrt(periods)
 
 
+#: brány, ktorých neprejdenie hypotézu uzavrie (❌); ostatné neprejdené = ⏳ (slabý výsledok, „ďalej nejde“)
+HARD = ("walk_forward", "dsr", "pbo", "sortino", "haircut_zero", "breakeven", "robust", "plateau", "t2", "step3_fail")
+
+
+def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | None]:
+    """(krok 3 prešiel?, krok 3 = ❌?). PF < 0,95 pri ≥ 200 obchodoch -> ❌, PF < 1,15 -> ďalej nejde (⏳)."""
+    if pf is None:
+        return None, None
+    fail = trades is not None and trades >= 200 and pf < 0.95
+    return pf >= 1.15, fail
+
+
+def candidate_ok(pf: float | None, years: dict[str, dict[str, Any]] | None) -> bool | None:
+    """Kandidát krok 4: PF ≥ 1,25, žiadny rok L pod 0,95 a ≥ 75 obchodov v každom roku (neúplný rok pomerne
+    75 × mesiace / 12). `years` = {rok: {"pf", "trades", "months"}}."""
+    if pf is None or not years:
+        return None
+    if pf < 1.25:
+        return False
+    for y in years.values():
+        if y.get("pf") is not None and y["pf"] < 0.95:
+            return False
+        need = 75 * float(y.get("months") or 12) / 12
+        if int(y.get("trades") or 0) < need:
+            return False
+    return True
+
+
 def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: float | None = None,
           walk_forward: dict[str, Any] | str | None = None, pf: float | None = None, haircut_ratio: float | None = None,
-          sortino_oos: float | None = None, legacy: bool = False, limits: dict[str, float] | None = None) -> dict[str, Any]:
-    """Brány z čísel, ktoré sú: `True` / `False`, `None` = nezmerané. `passed` len keď sú zmerané a prejdú všetky
-    povinné. Pri legacy (a hypotéze zo štúdie) sú DSR, PBO a haircut len informácia (`info`), nie podmienka."""
+          sortino_oos: float | None = None, legacy: bool = False, limits: dict[str, float] | None = None,
+          step3_pf: float | None = None, step3_trades: int | None = None, candidate: bool | None = None,
+          breakeven: float | None = None, cost: float | None = None, nulltest: float | None = None,
+          robust: dict[str, bool] | None = None, plateau: bool | None = None,
+          t2: dict[str, float] | None = None) -> dict[str, Any]:
+    """Brány z čísel: `True` / `False`, `None` = nezmerané. `passed` len keď sú zmerané a prejdú všetky povinné.
+
+    Povinné (32_A A6): krok 3 (`step3_pf` na L s fill v2), kandidát krok 4, plató V2, walk-forward V2, DSR, PBO,
+    haircut, Sortino OOS, break-even ≥ 2× náklad (`breakeven` a `cost` v tej istej jednotke), test proti náhode
+    (> 95 %, doplnok: neprejdenie = ⏳), odolnosť krok 9 (`robust` = {fee2, delay, atr}). Legacy: DSR, PBO
+    a haircut len informácia, povinná je T2 (`t2` = {"tp_touch_share", "pf_after"}: ≤ 30 % a ≥ 1,10).
+    Starý walk-forward (reťazec z `native_hyperopt` / webapp) sa ako brána **neberie** (32_A A15)."""
     lim = {**GATES, **(limits or {})}
     pf_h = pf_after_haircut(pf, haircut_ratio)
-    if isinstance(walk_forward, str):
-        wf_ok: bool | None = walk_forward.upper().startswith("WALK-FORWARD DRZI") if walk_forward else None
-    elif isinstance(walk_forward, dict):
+    wf_ok: bool | None = None
+    if isinstance(walk_forward, dict) and walk_forward.get("mode", "walkforward_v2") == "walkforward_v2":
         wf_ok = walk_forward.get("passed")
-    else:
-        wf_ok = None
+    s3_ok, s3_fail = _step3(step3_pf, step3_trades)
     dsr_ok = None
     if dsr_neff is not None and dsr_n is not None:
         dsr_ok = dsr_neff >= lim["dsr_neff_min"] and dsr_n >= lim["dsr_n_min"]
-    elif dsr_neff is not None and dsr_neff < lim["dsr_neff_min"]:
+    elif (dsr_neff is not None and dsr_neff < lim["dsr_neff_min"]) or (dsr_n is not None and dsr_n < lim["dsr_n_min"]):
         dsr_ok = False
     out: dict[str, Any] = {
+        "step3": s3_ok, "step3_fail": None if s3_fail is None else not s3_fail,
+        "candidate": candidate, "plateau": plateau,
         "dsr": dsr_ok,
         "pbo": None if pbo is None else pbo <= lim["pbo_max"],
         "walk_forward": wf_ok,
-        "haircut": None if pf_h is None else (pf_h >= lim["pf_haircut_min"] and (haircut_ratio or 0) > 0),
+        "haircut_zero": None if haircut_ratio is None else haircut_ratio > 0,
+        "haircut": None if pf_h is None else pf_h >= lim["pf_haircut_min"],
         "sortino": None if sortino_oos is None else sortino_oos >= lim["sortino_min"],
+        "breakeven": None if breakeven is None or not cost else breakeven >= 2 * cost,
+        "nulltest": None if nulltest is None else nulltest > 0.95,
+        "robust": None if not robust else all(bool(v) for v in robust.values()),
+        "t2": None if not legacy else (None if not t2 else (t2.get("tp_touch_share", 1) <= 0.30
+                                                            and t2.get("pf_after", 0) >= 1.10)),
         "pf_live": pf_h, "legacy": legacy,
-        "info": ["dsr", "pbo", "haircut"] if legacy else [],
+        "info": ["dsr", "pbo", "haircut", "haircut_zero"] if legacy else [],
     }
-    povinne = [k for k in ("dsr", "pbo", "walk_forward", "haircut", "sortino") if k not in out["info"]]
+    keys = ["step3", "step3_fail", "candidate", "plateau", "dsr", "pbo", "walk_forward", "haircut_zero", "haircut",
+            "sortino", "breakeven", "nulltest", "robust"] + (["t2"] if legacy else [])
+    povinne = [k for k in keys if k not in out["info"]]
     out["required"] = povinne
     out["missing"] = [k for k in povinne if out[k] is None]
     out["failed"] = [k for k in povinne if out[k] is False]
@@ -232,31 +375,196 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
     return out
 
 
-def status(g: dict[str, Any], *, vault: str | None = None, year_a_pf: float | None = None, signed: bool = False,
-           negative: bool = False, from_study: bool = False) -> tuple[str, str]:
-    """Stav (✅ 🟡 ⏳ ⚠ ❌) a dôvod. `vault` = výsledok trezoru 8b („✅“, „🟡“, „⏳“, „❌“ alebo None = neotvorený),
-    `year_a_pf` = PF na roku A (len negatívna kontrola: < 1,0 → ❌), `signed` = podpis používateľa v registri."""
+def _vault_status(vault: Any) -> str | None:
+    if isinstance(vault, dict):
+        return vault.get("status")
+    return vault
+
+
+def status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = None, signed: Any = None,
+           negative: bool = False, from_study: bool = False, year_a_measured: bool | None = None,
+           other_markets: Sequence[dict[str, Any]] = ()) -> tuple[str, str]:
+    """Stav (✅ 🟡 ⏳ ⚠ ❌) a dôvod. `vault` = výsledok trezoru 8b (dict zo `vault_result` registra alebo text),
+    `year_a_pf` = PF roka A (< 1,0 -> ❌; bez merania najviac 🟡), `signed` = záznam podpisu z registra (dict
+    s dátumom; `True` z prepínača sa neráta — 32_A A8), `other_markets` = 8c z registra."""
+    measured_a = year_a_measured if year_a_measured is not None else year_a_pf is not None
     if year_a_pf is not None and year_a_pf < 1.0:
         return "❌", f"rok A PF {year_a_pf:.2f} < 1,0"
-    if vault == "❌":
+    vs = _vault_status(vault)
+    if vs == "❌":
         return "❌", "trezor neprešiel"
-    hard = [k for k in g.get("failed") or [] if k in ("walk_forward", "dsr", "pbo", "sortino")]
+    for o in other_markets:
+        if o.get("related") and o.get("pf") is not None and o["pf"] < 0.95:
+            return "❌", f"8c príbuzný trh {o.get('market')} PF {o['pf']:.2f} < 0,95"
+    hard = [k for k in g.get("failed") or [] if k in HARD]
     if hard:
         return "❌", "neprešlo: " + ", ".join(hard)
     if g.get("legacy"):
-        return ("⚠", "legacy so zápornou správou") if negative else ("🟡" if g.get("passed") else "⏳",
-                                                                     "legacy: DSR, PBO a haircut len informácia, najviac 🟡")
+        if negative:
+            return "⚠", "legacy so zápornou správou"
+        if g.get("missing") or g.get("failed"):
+            return "⏳", "legacy: chýba/neprešlo " + ", ".join((g.get("missing") or []) + (g.get("failed") or []))
+        return "🟡", "legacy: DSR, PBO a haircut len informácia, najviac 🟡"
     if g.get("missing"):
         return "⏳", "chýba: " + ", ".join(g["missing"])
-    if "haircut" in (g.get("failed") or []):
-        return "⏳", "PF po haircute < 1,10"
-    if vault in (None, "⏳") or from_study:
-        return "🟡", "brány prešli; trezor " + ("neotvorený" if vault is None else "⏳") + (" (hypotéza zo štúdie)" if from_study else "")
-    if vault == "🟡":
+    if g.get("failed"):
+        why = {"haircut": "PF po haircute < 1,10", "step3": "krok 3: PF < 1,15, ďalej nejde",
+               "candidate": "nie je kandidát (krok 4)", "nulltest": "test proti náhode ≤ 95 %"}
+        return "⏳", "; ".join(why.get(k, k) for k in g["failed"])
+    if any(o.get("points") for o in other_markets):
+        return "⏳", "8c s bodovými prahmi (len ATR alebo %)"
+    if vs in (None, "⏳") or from_study:
+        return "🟡", "brány prešli; trezor " + ("neotvorený" if vs is None else "⏳") + (" (hypotéza zo štúdie)" if from_study else "")
+    if vs == "🟡":
         return "🟡", "trezor 🟡"
-    if vault == "✅" and signed:
-        return "✅", "trezor ✅ a podpis používateľa"
+    if not measured_a:
+        return "🟡", "trezor ✅, rok A nezmeraný (povinný pred ✅)"
+    weak = [o for o in other_markets if not o.get("related") and o.get("pf") is not None and o["pf"] < 1.05]
+    if weak:
+        return "🟡", f"8c iný typ trhu {weak[0].get('market')} PF {weak[0]['pf']:.2f} < 1,05"
+    if vs == "✅" and isinstance(signed, dict) and signed.get("date"):
+        return "✅", f"trezor ✅ a podpis {signed.get('by', '')} {signed['date']}".strip()
     return "🟡", "trezor ✅, čaká na podpis používateľa"
+
+
+def record_robust(hypothesis: str, rep: Any, *, fill: str | None = None, cost: float | None = None,
+                  extra: dict[str, Any] | None = None, root: Any = None, config: dict[str, Any] | None = None,
+                  fee_mult: float | None = None, windows: Sequence[str] | None = None,
+                  market: str | None = None) -> dict[str, Any]:
+    """Výsledok `tester.robust` (Report) do registra ako udalosť `robust` — stav sa potom počíta len z registra
+    (`status_of_register`). Ukladajú sa čísla, nie stav: N/N_eff sa pri výpočte stavu berú z registra znova.
+
+    `config` = {key, pair, tf, params} profilu: udalosť nesie odtlačok konfigurácie (`config_id`, `params_id`), aby sa
+    stav nezlieval naprieč profilmi (41_C3 C3-5). `fee_mult`, `windows` (mená okien) a trh idú do udalosti, aby
+    stav vedel odmietnuť miernejší náklad, podmnožinu L alebo skip-roll off (C3-7)."""
+    from .register import append_event, config_of, params_of
+
+    total = getattr(rep, "total", {}) or {}
+    d = getattr(rep, "dsr", {}) or {}
+    dn = getattr(rep, "dsr_neff", {}) or {}
+    h = getattr(rep, "haircut", {}) or {}
+    data = {"profile": getattr(rep, "profile", None), "fill": fill or getattr(rep, "fill", None), "cost": cost,
+            "skip_roll": getattr(rep, "skip_roll", None),
+            "pf": total.get("pf"), "trades": total.get("trades"), "trades_per_year": total.get("trades_per_year"),
+            "pf_fee2": total.get("pf_fee2"), "pf_delay": total.get("pf_delay"), "wr": total.get("wr"),
+            "dsr": d.get("dsr"), "dsr_neff": dn.get("dsr"), "dsr_trials": d.get("trials"),
+            "sr_annual": d.get("sr_annual"), "days": d.get("days"),
+            "haircut_ratio": h.get("ratio"), "pf_live": h.get("pf_live"),
+            "verdict": getattr(rep, "verdict", None), "windows": getattr(rep, "windows", None),
+            "terciles": getattr(rep, "terciles", None), **(extra or {})}
+    if config:
+        data.update(key=config.get("key"), pair=config.get("pair"), tf=config.get("tf"),
+                    config_id=config_of(config.get("key"), config.get("pair"), config.get("tf"), config.get("params")),
+                    params_id=params_of(config.get("key"), config.get("tf"), config.get("params")))
+    data.update(fee_mult=fee_mult, window_names=list(windows) if windows is not None else None, market=market)
+    return append_event(hypothesis, "robust", data, root)
+
+
+def robust_problems(rb: dict[str, Any]) -> list[str]:
+    """Prečo sa výsledok odolnosti nedá vziať za bránu (prázdne = dá): fill ≠ v2, náklad miernejší ako 2× **alebo
+    nezapísaný**, okná ≠ celé L trhu **alebo nezapísané**, skip-roll off (32_A A7, 41_C3 C3-7 a kolo 3: chýbajúci
+    údaj nie je „prešlo“)."""
+    from .register import MARKETS, l_windows
+
+    out = []
+    if rb.get("fill") != "v2":
+        out.append("odolnosť nie je na fill v2")
+    if rb.get("fee_mult") is None:
+        out.append("násobok nákladu nie je zapísaný")
+    elif float(rb["fee_mult"]) < 2.0:
+        out.append(f"náklad × {rb['fee_mult']:g} je miernejší ako 2× (smernica krok 9)")
+    if rb.get("skip_roll") == "off":
+        out.append("skip-roll off (predvolené auto)")
+    mk = rb.get("market")
+    if rb.get("window_names") is None:
+        out.append("okná nie sú zapísané")
+    elif mk in MARKETS and list(rb["window_names"]) != l_windows(mk):
+        out.append(f"okná nie sú celé L {mk} ({len(rb['window_names'])} z {len(l_windows(mk))})")
+    return out
+
+
+def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True,
+                       config: str | None = None) -> dict[str, Any]:
+    """Stav hypotézy **len z registra** (U9, 32_A A8): N, N_eff, PBO, legacy/štúdia z pokusov a hlavičky; DSR,
+    haircut, odolnosť, krok 3/4, plató, break-even a test proti náhode z udalosti `robust` **jednej konfigurácie**
+    (`config`, bez neho poslednej); WF z `wf_result` (len V2); trezor, rok A, 8c a podpis z ich udalostí s tou istou
+    konfiguráciou. Výsledok sa zapíše ako udalosť `status`."""
+    from .register import append_event, context
+
+    ctx = context(hypothesis, root, config=config)
+    rb = ctx["robust"] or {}
+    wf = ctx["wf"] or {}
+    limits = ctx["header"].get("limits") or {}
+    notes = []
+    if rb and rb.get("dsr_trials") is not None and int(rb["dsr_trials"]) < int(ctx["N"]):
+        notes.append(f"DSR spočítané pri N {rb['dsr_trials']}, register má N {ctx['N']} -> prepočítať")
+        dsr_n = dsr_neff = None
+    else:
+        dsr_n, dsr_neff = rb.get("dsr"), rb.get("dsr_neff")
+    zle = robust_problems(rb) if rb.get("verdict") is not None or rb.get("pf") is not None else []
+    if zle:
+        notes.append("; ".join(zle) + " -> brány nezmerané")
+        rb = {k: v for k, v in rb.items() if k == "plateau"}
+        dsr_n = dsr_neff = None
+    g = gates(dsr_neff=dsr_neff, dsr_n=dsr_n, pbo=ctx["pbo"], walk_forward=wf.get("gates"), pf=rb.get("pf"),
+              haircut_ratio=rb.get("haircut_ratio"), sortino_oos=(wf.get("gates") or {}).get("sortino_oos"),
+              legacy=ctx["legacy"], limits=limits, step3_pf=rb.get("step3_pf", rb.get("pf")),
+              step3_trades=rb.get("step3_trades", rb.get("trades")), candidate=rb.get("candidate"),
+              breakeven=rb.get("breakeven"), cost=rb.get("cost"), nulltest=rb.get("nulltest"),
+              robust=rb.get("verdict"), plateau=rb.get("plateau"), t2=rb.get("t2"))
+    vaults = ctx["vault"]
+    order = {"❌": 0, "⏳": 1, "🟡": 2, "✅": 3}
+    vault = min(vaults, key=lambda v: order.get(v.get("status"), 1)) if vaults else None
+    ya = ctx["year_a"]
+    st, why = status(g, vault=vault, year_a_pf=(ya or {}).get("pf") if not (ya or {}).get("pf_inf") else math.inf,
+                     year_a_measured=ya is not None, signed=ctx["signed"], from_study=ctx["from_study"],
+                     other_markets=ctx["other_market"])
+    out = {"status": st, "reason": why, "notes": notes, "N": ctx["N"], "N_eff": ctx["N_eff"], "pbo": ctx["pbo"],
+           "config_id": ctx["config_id"],
+           "gates": {k: g[k] for k in g["required"]}, "missing": g["missing"], "failed": g["failed"],
+           "info": g["info"], "legacy": g["legacy"], "pf_live": g["pf_live"],
+           "vault_green": bool(vault and vault.get("status") == "✅"), "signed": ctx["signed"]}
+    if record:
+        out = {**append_event(hypothesis, "status", out, root)}
+    return out
+
+
+def profile_view(hypothesis: str, st: dict[str, Any], root: Any = None) -> dict[str, Any]:
+    """`_robust` do profilu (webapp) ako **kópia** stavu z registra so všetkými stĺpcami U10.1 a detailom U10.4
+    (32_A A12): PF v2, PF po haircute, WR, DSR, PBO, N/N_eff, t/t_req/k trezoru, Sortino, obchody za rok,
+    MC 95 % DD, iné trhy, rok A; detail WFE, k, podiel TP dotykov, dátumy spálenia."""
+    from datetime import date
+
+    from .register import context, load_vaults
+
+    ctx = context(hypothesis, root, config=st.get("config_id"))
+    rb = ctx["robust"] or {}
+    wf = (ctx["wf"] or {}).get("gates") or {}
+    vault = (ctx["vault"] or [None])[-1] or {}
+    mc = vault.get("mc") or {}
+    burned = []
+    for mk, m in (load_vaults(root).get("markets") or {}).items():
+        for o in m.get("opened") or []:
+            if o.get("hypothesis") == hypothesis:
+                burned.append(f"{mk} {o.get('vault')} {o.get('date')}")
+    ya = ctx["year_a"] or {}
+    return {
+        "date": date.today().isoformat(), "smernica": "V2", "hypothesis": hypothesis, "source": "register",
+        "status": st["status"], "status_reason": st["reason"], "legacy": st["legacy"], "info": st["info"],
+        "trials": ctx["N"], "n_eff": ctx["N_eff"], "pbo": ctx["pbo"], "dsr": rb.get("dsr"), "dsr_neff": rb.get("dsr_neff"),
+        "pf": rb.get("pf"), "pf_v2": rb.get("pf") if rb.get("fill") == "v2" else None, "pf_live": st.get("pf_live"),
+        "haircut": None if rb.get("haircut_ratio") is None else 1 - rb["haircut_ratio"], "wr": rb.get("wr"),
+        "pf_fee2": rb.get("pf_fee2"), "pf_delay": rb.get("pf_delay"), "robust": rb.get("verdict"),
+        "trades_per_year": rb.get("trades_per_year"),
+        "walk_forward": wf.get("passed"), "wfe": wf.get("wfe"), "sortino": wf.get("sortino_oos"),
+        "t": vault.get("t"), "t_req": vault.get("t_req"), "k": vault.get("k"), "vault_status": vault.get("status"),
+        "mc_dd95": mc.get("dd95_r"), "risk_pct": mc.get("risk_pct"),
+        "other_market": [{"market": o.get("market"), "pf": o.get("pf"), "related": o.get("related"),
+                          "points": bool(o.get("points"))} for o in ctx["other_market"]] or None,
+        "year_a_pf": ya.get("pf"), "tp_touch_share": (rb.get("t2") or {}).get("tp_touch_share"),
+        "burned": burned or None, "passed": not st["missing"] and not st["failed"], "missing": st["missing"],
+        "failed": st["failed"], "config_id": st.get("config_id"),
+    }
 
 
 def main(argv: Iterable[str] | None = None) -> int:
@@ -268,6 +576,10 @@ def main(argv: Iterable[str] | None = None) -> int:
     pp = sub.add_parser("pbo", help="PBO hypotézy z mesačného PnL registra (16 blokov)")
     pp.add_argument("hypothesis")
     pp.add_argument("--blocks", type=int, default=PBO_BLOCKS)
+    sp = sub.add_parser("status", help="stav hypotézy len z registra (zapíše udalosť status)")
+    sp.add_argument("hypothesis")
+    sp.add_argument("--profile", help="profil (cesta k súboru), do ktorého sa zapíše kópia `_robust` pre webapp")
+    sp.add_argument("--dry-run", action="store_true", help="nezapisovať do registra ani profilu")
     hp = sub.add_parser("haircut", help="Harvey–Liu haircut Sharpe a PF")
     hp.add_argument("--sr", type=float, required=True, help="ročný Sharpe")
     hp.add_argument("--days", type=int, required=True, help="počet denných pozorovaní")
@@ -286,6 +598,28 @@ def main(argv: Iterable[str] | None = None) -> int:
             return 1
         print(f"{a.hypothesis}: PBO {r['pbo']:.3f} ({r['trials']} konfigurácií × {r['blocks']} blokov z {r['months']} mesiacov, "
               f"{r['splits']} delení) — hranica ≤ {GATES['pbo_max']:.2f}: {'prešlo' if r['pbo'] <= GATES['pbo_max'] else 'NEPREŠLO'}")
+        return 0
+    if a.cmd == "status":
+        st = status_of_register(a.hypothesis, record=not a.dry_run)
+        print(f"{a.hypothesis}: {st['status']} {st['reason']} (N {st['N']}, N_eff {st['N_eff']}, PBO "
+              + ("—" if st["pbo"] is None else f"{st['pbo']:.3f}") + ")")
+        for n in st["notes"]:
+            print(f"  {n}")
+        if st["missing"]:
+            print("  nezmerané: " + ", ".join(st["missing"]))
+        if a.profile and not a.dry_run:
+            from pathlib import Path
+
+            from tradebot.core.atomic import read_json, write_json_atomic
+
+            p = Path(a.profile)
+            if not p.is_file():
+                print(f"  profil {p} nie je súbor - nezapísané")
+                return 1
+            data = read_json(p, {}) or {}          # čítané tesne pred zápisom
+            data["_robust"] = profile_view(a.hypothesis, st)
+            write_json_atomic(p, data, indent=1)
+            print(f"  zapísané do {p} (_robust = kópia stavu z registra)")
         return 0
     h = haircut_hl(a.sr, a.days, a.tests)
     print(f"SR {a.sr:.3f} pri {a.days} dňoch a {a.tests:g} skúškach -> po haircute {h['sr_haircut']:.3f} "

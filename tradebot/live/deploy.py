@@ -157,7 +157,8 @@ _MIGRATIONS = (("deployments", "version", "TEXT NOT NULL DEFAULT ''"),
                ("deployments", "route", "TEXT NOT NULL DEFAULT ''"),
                ("accounts", "symbols", "TEXT NOT NULL DEFAULT ''"),
                ("accounts", "exec_symbols", "TEXT NOT NULL DEFAULT ''"),
-               ("accounts", "daily_stop", "TEXT NOT NULL DEFAULT ''"))
+               ("accounts", "daily_stop", "TEXT NOT NULL DEFAULT ''"),
+               ("accounts", "sum_group", "TEXT NOT NULL DEFAULT ''"))
 #: Ako často sa smie prepísať nezmenený zoznam symbolov exekútora (len čas hlásenia) — nie v každom heartbeate.
 EXEC_SYMBOLS_REFRESH = 300.0
 
@@ -311,6 +312,9 @@ class DeployStore:
             self._db.execute("UPDATE deployments SET terminal = COALESCE((SELECT a.terminal FROM accounts a "
                              "WHERE a.id = deployments.account), ''), portable = COALESCE((SELECT a.portable FROM "
                              "accounts a WHERE a.id = deployments.account), 0)")
+        # Denný stop účtu (SMERNICA V2 U1, námietka 32 A1): účet bez záznamu (spred V2) dostane výslovne predvolený
+        # −4 % od 00:00 Praha; vypnutý ostáva len ten, kto má uložené {"on": false}.
+        self._migrate_daily_stop()
         # Heslo čakajúce po starom (čitateľné `secret_pending`) → šifrované; doručí sa znova.
         for r in self._db.execute("SELECT id, secret_pending FROM accounts WHERE secret_pending IS NOT NULL").fetchall():
             self._db.execute("UPDATE accounts SET secret_enc = ?, secret_rev = ?, secret_pending = NULL WHERE id = ?",
@@ -323,6 +327,29 @@ class DeployStore:
             except KeyError:
                 continue   # nasadenie bez účtu (nemalo by nastať) — nechať tak
         self._db.commit()
+
+    def _migrate_daily_stop(self) -> None:
+        """Prázdny `daily_stop` (účty spred SMERNICE V2) → výslovný záznam (námietky 32 A1, 39 C1). Pred V2 sa do
+        prázdneho stĺpca ukladalo aj **výslovné vypnutie** (`normalize_daily_stop` vracal None) — rozozná ho
+        posledný záznam auditu účtu s kľúčom `daily_stop`: `new.daily_stop` null = vypnutý → `{"on": false}`;
+        nikdy nenastavený → predvolený −4 % / 00:00 Praha. Čo sa ktorému účtu zapísalo, ide do logu hubu."""
+        prazdne = [r["id"] for r in self._db.execute("SELECT id FROM accounts WHERE daily_stop = ''")]
+        for acc_id in prazdne:
+            vypnuty = False
+            for r in self._db.execute("SELECT new FROM audit WHERE account = ? AND new LIKE '%daily_stop%' "
+                                      "ORDER BY id DESC", (acc_id,)):
+                try:
+                    new = json.loads(r["new"] or "{}")
+                except ValueError:
+                    continue
+                if isinstance(new, dict) and "daily_stop" in new:
+                    vypnuty = new["daily_stop"] is None or new["daily_stop"] is False
+                    break
+            stop = {"on": False} if vypnuty else default_daily_stop()
+            self._db.execute("UPDATE accounts SET daily_stop = ? WHERE id = ?", (json.dumps(stop, sort_keys=True), acc_id))
+            self._audit("migrácia", "account_update", account=acc_id, old={"daily_stop": ""}, new={"daily_stop": stop})
+            log.warning("deploy: migrácia denného stopu účtu %s → %s (%s)", acc_id, stop,
+                        "výslovne vypnutý pred SMERNICOU V2" if vypnuty else "nikdy nenastavený = predvolený −4 % / 00:00 Praha")
 
     def version(self) -> str:
         """Predvolená verzia kódu pre nasadenia (commit hubu)."""
@@ -378,7 +405,10 @@ class DeployStore:
         # symboly v Market Watch MT5 účtu z heartbeatu exekútora (hlási agent); None = ešte nikto nehlásil
         d["exec_symbols"] = ex["symbols"] if ex else None
         d["exec_symbols_at"] = ex["ts"] if ex else None
-        d["daily_stop"] = json.loads(r["daily_stop"]) if r["daily_stop"] else None
+        # účinný denný stop (prázdny stĺpec = predvolený −4 % / 00:00 Praha); None = výslovne vypnutý
+        stop = _stored_daily_stop(r["daily_stop"])
+        d["daily_stop"] = None if stop.get("on") is False else stop
+        d["sum_group"] = r["sum_group"]
         d["secret"] = bool(r["secret_enc"])
         d["secret_waiting"] = self._secret_waiting(r) if r["secret_enc"] else []
         d["secret_pending"] = bool(d["secret_waiting"])
@@ -508,8 +538,10 @@ class DeployStore:
                             new={**{k: v for k, v in row.items() if k != "rev"}, "password": bool(heslo)})
                 if data.get("symbols"):
                     self._set_symbols(acc_id, data["symbols"], by)
-                if data.get("daily_stop"):
-                    self._set_daily_stop(acc_id, data["daily_stop"], by)
+                # denný stop je zapnutý vždy, keď ho nikto výslovne nevypne (SMERNICA V2 U1, námietka 32 A1)
+                self._set_daily_stop(acc_id, data.get("daily_stop"), by, audit=data.get("daily_stop") is not None)
+                if data.get("sum_group") is not None:
+                    self._set_sum_group(acc_id, data["sum_group"], by)
             else:
                 acc_id = existing["id"]
                 old = self._account_row(existing)
@@ -541,8 +573,11 @@ class DeployStore:
                         raise DeployError(str(exc)) from None
                     if aliases != old.get("symbols"):
                         self._set_symbols(acc_id, data["symbols"], by)
-                if "daily_stop" in data and normalize_daily_stop(data["daily_stop"]) != old.get("daily_stop"):
+                if "daily_stop" in data and (normalize_daily_stop(data["daily_stop"])
+                                             != _stored_daily_stop(existing["daily_stop"])):
                     self._set_daily_stop(acc_id, data["daily_stop"], by)
+                if data.get("sum_group") is not None and _norm_group(data["sum_group"]) != existing["sum_group"]:
+                    self._set_sum_group(acc_id, data["sum_group"], by)
                 if not sets:
                     return self._account_row(self._account_or_404(acc_id))
                 if heslo or any(k in sets for k in _LOGIN_FIELDS):
@@ -574,16 +609,62 @@ class DeployStore:
         self._audit(by, "account_update", account=acc_id,
                     old={"symbols": json.loads(old["symbols"]) if old and old["symbols"] else {}}, new={"symbols": aliases})
 
-    def _set_daily_stop(self, acc_id: str, raw: Any, by: str) -> None:
+    def _set_daily_stop(self, acc_id: str, raw: Any, by: str, audit: bool = True) -> None:
         """Denný stop účtu (docs/DAILY_STOP.md) — nie nové prihlásenie (bez `rev`); stroje ho dostanú v heartbeate
-        a platforma ho použije po reštarte inštancie (driver ho má v podpise nasadenia)."""
+        a platforma ho použije po reštarte inštancie (driver ho má v podpise nasadenia). Uloží sa vždy výslovne:
+        nastavenie, alebo `{"on": false}` pri vypnutí."""
         stop = normalize_daily_stop(raw)
         old = self._db.execute("SELECT daily_stop FROM accounts WHERE id = ?", (acc_id,)).fetchone()
         self._db.execute("UPDATE accounts SET daily_stop = ?, updated = ?, by = ? WHERE id = ?",
-                         (json.dumps(stop, sort_keys=True) if stop else "", self.clock(), by or "", acc_id))
-        self._audit(by, "account_update", account=acc_id,
-                    old={"daily_stop": json.loads(old["daily_stop"]) if old and old["daily_stop"] else None},
-                    new={"daily_stop": stop})
+                         (json.dumps(stop, sort_keys=True), self.clock(), by or "", acc_id))
+        if audit:
+            self._audit(by, "account_update", account=acc_id,
+                        old={"daily_stop": _stored_daily_stop(old["daily_stop"] if old else "")},
+                        new={"daily_stop": stop})
+
+    def _set_sum_group(self, acc_id: str, raw: Any, by: str) -> None:
+        """Skupina účtov, ktoré sa sčítavajú (SMERNICA V2 U1.4, napr. dva účty jedného prop programu): tá istá
+        stratégia s tým istým profilom smie bežať len na jednom z nich (hub pri nasadení, EA / AddOn pri štarte)."""
+        group = _norm_group(raw)
+        old = self._db.execute("SELECT sum_group FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+        self._db.execute("UPDATE accounts SET sum_group = ?, updated = ?, by = ? WHERE id = ?",
+                         (group, self.clock(), by or "", acc_id))
+        self._audit(by, "account_update", account=acc_id, old={"sum_group": old["sum_group"] if old else ""},
+                    new={"sum_group": group})
+
+    @staticmethod
+    def _dup_keys(acc: sqlite3.Row | dict[str, Any]) -> set[tuple[str, ...]]:
+        """Kľúče „účty sa sčítavajú“: ten istý login a server na tej istej platforme, a skupina účtu, keď ju má."""
+        keys = {(acc["platform"], "login", str(acc["login"]).strip(), str(acc["server"]).strip())}
+        if acc["sum_group"]:
+            keys.add((acc["platform"], "grp", acc["sum_group"]))
+        return keys
+
+    def _check_group_duplicate(self, acc: sqlite3.Row | dict[str, Any], strategy: str, profile: str,
+                               exclude: str = "") -> None:
+        """Zámok duplicity naprieč strojmi (námietka 32 A20): EA a AddOn ho držia v súbore len na svojom stroji —
+        hub pozná všetky účty aj profily, takže druhé aktívne nasadenie tej istej stratégie s tým istým profilom
+        na účte, ktorý sa sčítava s týmto (skupina `sum_group`, alebo ten istý login), odmietne už tu."""
+        keys = self._dup_keys(acc)
+        for r in self._db.execute(
+                "SELECT d.id, d.agent, d.account, a.platform, a.login, a.server, a.sum_group FROM deployments d "
+                "JOIN accounts a ON a.id = d.account WHERE d.active = 1 AND d.strategy = ? AND d.profile = ? "
+                "AND d.account != ? AND d.id != ?", (strategy, profile, acc["id"], exclude)):
+            spolu = keys & self._dup_keys(r)
+            if spolu:
+                key = sorted(spolu)[0]
+                raise Conflict(f"{strategy} s profilom {profile or '—'} už beží na účte {r['account']!r} (nasadenie "
+                               f"{r['id']}, stroj {r['agent'] or '?'}), ktorý sa s účtom {acc['id']!r} sčítava "
+                               f"({'skupina ' + key[2] if key[1] == 'grp' else 'ten istý login'}) — "
+                               "SMERNICA V2 U1.4; zvoľ iný profil alebo to nasadenie najprv odstráň")
+
+    def _group_logins(self, r: sqlite3.Row) -> str:
+        """`InpAccountGroups` / `account_groups` pre platformu: loginy skupiny účtu oddelené čiarkou ("" = bez)."""
+        if not r["sum_group"]:
+            return ""
+        logins = sorted({str(x["login"]).strip() for x in self._db.execute(
+            "SELECT login FROM accounts WHERE platform = ? AND sum_group = ?", (r["platform"], r["sum_group"]))})
+        return ",".join(x for x in logins if x)
 
     def _free_id(self, base: str) -> str:
         cand, n = base, 1
@@ -739,6 +820,7 @@ class DeployStore:
                                    (inst,)).fetchone()
             if dup is not None:
                 raise Conflict(self._duplicate_text(dup, agent, strategy, symbol, tf, inst, bool(schopnosti.get("slot"))))
+            self._check_group_duplicate(acc, strategy, profile)
             now = self.clock()
             dep_id = str(data.get("id") or "").strip() or uuid.uuid4().hex[:12]
             row = {"id": dep_id, "account": account_id, "agent": agent, "strategy": strategy, "symbol": symbol,
@@ -831,6 +913,10 @@ class DeployStore:
             zmena = {k: v for k, v in sets.items() if k != "config" and old.get(k) != (bool(v) if k == "active" else v)}
             if not zmena:
                 return self.deployment(dep_id)  # type: ignore[return-value]
+            if (sets.get("active", 1 if old["active"] else 0)) and ("active" in zmena or "profile" in zmena):
+                acc_row = self._db.execute("SELECT * FROM accounts WHERE id = ?", (old["account"],)).fetchone()
+                if acc_row is not None:
+                    self._check_group_duplicate(acc_row, old["strategy"], sets.get("profile", old["profile"]), dep_id)
             sets.update(updated=self.clock(), by=by or "")
             cols = ", ".join(f"{k} = ?" for k in sets)
             self._db.execute(f"UPDATE deployments SET {cols} WHERE id = ?", (*sets.values(), dep_id))
@@ -885,8 +971,11 @@ class DeployStore:
                 if r is None:
                     continue
                 a: dict[str, Any] = {k: r[k] for k in ("id", "platform", "label", "login", "server", "rev")}
-                if r["daily_stop"]:
-                    a["daily_stop"] = json.loads(r["daily_stop"])
+                # vždy výslovne: nastavenie, alebo {"on": false}; stroj bez záznamu by aj tak zapol predvolený
+                a["daily_stop"] = _stored_daily_stop(r["daily_stop"])
+                groups = self._group_logins(r)
+                if groups:
+                    a["account_groups"] = groups   # EA InpAccountGroups / AddOn account_groups (V2 U1.4)
                 vlastne = [d for d in deps if d["account"] == acc_id]
                 # terminál účtu = spoločný terminál; nasadenia s vlastným terminálom ho neurčujú
                 spolocne = [d for d in vlastne if not d["own_terminal"]] or vlastne
@@ -1076,15 +1165,24 @@ def _route_of(dep_id: str, raw: str | None) -> dict[str, Any] | None:
 _HHMM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
-def normalize_daily_stop(raw: Any) -> dict[str, Any] | None:
-    """Denný stop účtu z API/webapp: `{"pct": 4, "zone": "America/New_York", "time": "18:00"}`; None, False alebo
-    `"on": false` = vypnutý. Zlé hodnoty sú chyba hneď v hube, nie až pri štarte EA na stroji."""
-    if raw is None or raw is False or raw == "":
-        return None
+def default_daily_stop() -> dict[str, Any]:
+    """Predvolený denný stop účtu (SMERNICA V2 U1): −4 % od 00:00 Europe/Prague."""
+    return {"pct": DAILY_STOP_PCT, "zone": DAILY_STOP_ZONE, "time": DAILY_STOP_TIME}
+
+
+def normalize_daily_stop(raw: Any) -> dict[str, Any]:
+    """Denný stop účtu z API/webapp do uloženého tvaru: `{"pct": 4, "zone": "Europe/Prague", "time": "00:00"}`.
+    Vypína ho len výslovné `{"on": false}` (aj `False`) — vtedy `{"on": False}`; None / "" / chýbajúce polia =
+    predvolený −4 % od 00:00 Europe/Prague (námietka 32 A1). Zlé hodnoty sú chyba hneď v hube, nie až pri štarte
+    EA na stroji."""
+    if raw is None or raw == "":
+        return default_daily_stop()
+    if raw is False:
+        return {"on": False}
     if not isinstance(raw, dict):
-        raise DeployError("daily_stop: očakáva sa objekt {pct, zone, time} alebo null")
-    if not raw.get("on", True):
-        return None
+        raise DeployError("daily_stop: očakáva sa objekt {pct, zone, time}, alebo {\"on\": false} na vypnutie")
+    if raw.get("on", True) is False or raw.get("on", True) in (0, "false", "off"):
+        return {"on": False}
     try:
         pct = float(raw.get("pct", DAILY_STOP_PCT))
     except (TypeError, ValueError):
@@ -1098,6 +1196,34 @@ def normalize_daily_stop(raw: Any) -> dict[str, Any] | None:
     if not _HHMM.match(time_):
         raise DeployError(f"daily_stop.time {time_!r} má byť HH:MM")
     return {"pct": pct, "zone": zone, "time": time_}
+
+
+def _norm_group(raw: Any) -> str:
+    group = str(raw or "").strip().lower()
+    if group and not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,39}", group):
+        raise DeployError(f"sum_group {raw!r}: malé písmená, číslice, '.', '-' a '_' (napr. ftmo-200k)")
+    return group
+
+
+def _stored_daily_stop(text: str | None) -> dict[str, Any]:
+    """Uložený denný stop účtu: prázdny stĺpec (účet spred SMERNICE V2, migrácia) = predvolený, poškodený JSON tiež
+    (bezpečnejšie s poistkou než bez nej); `{"on": False}` = výslovne vypnutý."""
+    if not text:
+        return default_daily_stop()
+    try:
+        d = json.loads(text)
+    except ValueError:
+        log.warning("deploy: poškodený denný stop účtu v hube (%r) — platí predvolený", text)
+        return default_daily_stop()
+    if not isinstance(d, dict):
+        return default_daily_stop()
+    if d.get("on", True) is False:
+        return {"on": False}
+    try:
+        return normalize_daily_stop(d)
+    except DeployError:
+        log.warning("deploy: neplatný denný stop účtu v hube (%r) — platí predvolený", text)
+        return default_daily_stop()
 
 
 def _exec_symbols_of(r: sqlite3.Row) -> dict[str, Any] | None:

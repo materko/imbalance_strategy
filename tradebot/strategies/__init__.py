@@ -373,8 +373,47 @@ def get_spec(key: str) -> StrategySpec:
         raise KeyError(f"neznáma stratégia {key!r}; známe: {sorted(STRATEGIES)}") from None
 
 
-def reads_prior_session(key: str) -> bool:
-    """Číta stratégia (alebo jej predloha cez `base_key` / `logic_of`) predošlú seansu? SMERNICA V2 U5: `skip_roll`."""
+#: polia configu s TF v minútach, ktoré pri hodnote ≥ 1 deň čítajú predošlé dni (HTF dennej sviečky)
+_DAY_TF_SUFFIXES = ("TF", "Minutes", "Tf")
+
+
+def _cfg_reads_prior_session(spec: StrategySpec | None, cfg) -> bool:
+    """Vrstvy podľa configu (34_A A3): filter špičky (`spikeFilter`, Ø denných rozsahov), filter trendu na dennom TF
+    (`trendTF` ≥ 1440), informatívne TF ≥ 1 deň a polia `…TF` / `…Minutes` ≥ 1440 (HTF denná sviečka)."""
+    if cfg is None:
+        return False
+    if getattr(cfg, "spikeFilter", False):
+        return True
+    tf = getattr(cfg, "trendTF", 0) or 0
+    if str(getattr(cfg, "trendFilter", "off")).lower().split(".")[-1] not in ("off", "") and int(tf) >= 1440:
+        return True
+    names = getattr(type(cfg), "__dataclass_fields__", {}) or {}
+    for name in names:
+        if name.endswith(_DAY_TF_SUFFIXES) and name != "trendTF":
+            v = getattr(cfg, name, None)
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 1440:
+                return True
+            if isinstance(v, str) and v.upper() in ("D", "1D", "1440"):
+                return True
+    if spec is not None and spec.informative_tfs is not None:
+        from tradebot.core.candles import timeframe_minutes
+
+        try:
+            if any(timeframe_minutes(t) >= 1440 for t in spec.informative_tfs(cfg)):
+                return True
+        except (TypeError, ValueError, AttributeError):
+            pass
+    return False
+
+
+def reads_prior_session(key: str, cfg=None) -> bool:
+    """Číta stratégia (alebo jej predloha cez `base_key` / `logic_of`) predošlú seansu? SMERNICA V2 U5: `skip_roll`.
+    S `cfg` aj podľa configu (`_cfg_reads_prior_session`: filter špičky, denný trend / HTF)."""
+    try:
+        if _cfg_reads_prior_session(STRATEGIES.get(canonical_key(key)), cfg):
+            return True
+    except KeyError:
+        pass
     seen: set[str] = set()
     k: str | None = canonical_key(key)
     while k and k not in seen and k in STRATEGIES:

@@ -6,7 +6,9 @@ pôvodnému — podľa smernice: skóre glsearch.score (PF, žiadny rok pod 0,9,
 
 * bod = sused najlepšieho v úlohe: 1 skupina z glsearch.GROUPS["ibsentry"] bez rrRatio, 1–3 parametre (≤ 4 naraz),
   pravidlá smernice (bez trailingu a konca seansy) vždy; počíta hub (glhub.remote, emulátor MultiCharts, obdobie ladenia),
-* úloha má rozpočet BUDGET bodov; potom najlepší bod: prejde ladením → plató lokálne → odložený rok raz lokálne,
+* úloha má rozpočet BUDGET bodov; potom najlepší bod: prejde ladením → plató lokálne. SMERNICA V2 (B4, 29. 11. 2026):
+  ladenie len na L trhu (glsearch.is_tr = tester.register), fill v2 + skip-roll auto, každý bod do registra hypotézy
+  (gl_hypotheses.json; bez nej glrr neštartuje), odložený rok / trezor / rok A sa NEPÚŠŤA (trezor len `tester.vault`),
 * stav v rr_state.json, log glrr.log, tabuľka rr_report.md.
 
 python glrr.py — skončí, keď sú všetky úlohy hotové."""
@@ -48,6 +50,11 @@ def load():
     for n in PROFILES:
         for rr in RRS:
             t = st.setdefault(f"{n}@{rr}", {"n": n, "rr": rr, "best": None, "best_r": None, "done": 0, "seen": [], "final": None})
+            tag = {"period": G.is_tr(KEY), "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
+            if t.get("v2") != tag:   # úloha spred V2 (IS 2021–2025, fill v1, OOS) sa začne znova na L
+                old = {k: t.get(k) for k in ("best", "best_r", "done", "final")}
+                t.clear(); t.update({"n": n, "rr": rr, "best": None, "best_r": None, "done": 0, "seen": [], "final": None,
+                                     "v2": tag, "pre_v2": old})
             if t["best"] is None:
                 p = base(n); p["rrRatio"] = rr; t["start"] = p
     return st
@@ -91,6 +98,10 @@ LOCAL_POOL = None   # Mac mini počíta vlastnými procesmi (nie cez webapp — 
 
 def evaluate_local(q):
     _, _, r, err = LOCAL_POOL.submit(G.work, (KEY, q)).result()
+    try:
+        G.register_point(KEY, q, r, "grid")
+    except Exception as e:  # noqa: BLE001 — RegisterError: rozpočet / L
+        return None, f"register: {str(e)[:200]}"
     return r, (err or "lokálne Mac mini")
 
 
@@ -113,9 +124,9 @@ def worker(st, local=False):
                 with open(G.ROOT / "gl_ibsentry_rr.jsonl", "a") as fh:
                     fh.write(json.dumps({"task": f"{t['n']}@{t['rr']}", "p": q, "r": r, "run": info,
                                          "t": time.strftime("%Y-%m-%d %H:%M")}, ensure_ascii=False) + "\n")
-                if G.score(r) > G.score(t["best_r"]):
+                if G.score(r, KEY) > G.score(t["best_r"], KEY):
                     t["best"], t["best_r"] = q, r
-                    log(f"IBS EZ {t['n']} RR {t['rr']}: PF {r['profit_factor']:.2f} obch/rok {r['trades'] / G.YEARS:.0f} WR {r['winrate']:.0f} %",
+                    log(f"IBS EZ {t['n']} RR {t['rr']}: PF {r['profit_factor']:.2f} obch/rok {r['trades'] / G.years(KEY):.0f} WR {r['winrate']:.0f} %",
                         {k: v["pf"] for k, v in r["years"].items()}, f"bod {t['done']}")
             save(st)
         if err:
@@ -123,52 +134,51 @@ def worker(st, local=False):
 
 
 def finalize(st):
-    """Najlepší bod každej úlohy: ladenie → plató → odložený rok raz (lokálne)."""
-    import io, contextlib
+    """Najlepší bod každej úlohy: ladenie → plató na L. Odložený rok sa NEPÚŠŤA (SMERNICA V2 U6.5) a automat nič
+    neschváli — `passed` = len kandidát pre trezor (človek, `tester.vault`)."""
     with ProcessPoolExecutor(3) as pool:
         for key, t in st.items():
             if t["final"] is not None or not t["best_r"]:
                 continue
             r, p = t["best_r"], t["best"]
-            fin = {"passes_is": G.passes_is(r), "plateau_min": None, "plateau": [], "oos": None}
+            fin = {"passes_is": G.passes_is(r, KEY), "plateau_min": None, "plateau": [], "oos": None, "v2": True}
             if fin["passes_is"]:
                 changed = {n for n in p if p.get(n) != t["start"].get(n) and n != "rrRatio"} or \
                           {n for n in ("slLookback", "minSlDistance", "slBufferTicks") if n in p}
-                fin["plateau_min"], fin["plateau"] = H.plateau(pool, KEY, p, r, changed)
-                if fin["plateau_min"] is None or fin["plateau_min"] >= 0.8:
-                    with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
-                        fin["oos"] = G.evaluate(KEY, p, G.OOS)
-            o = fin["oos"]
-            combos = sum(x["done"] for x in st.values())
-            need = 1.3 if combos > 1000 else 1.2
-            fin["passed"] = bool(o and fin["passes_is"] and (fin["plateau_min"] is None or fin["plateau_min"] >= 0.8)
-                                 and o["profit_factor"] >= need and o["profit_factor"] >= 0.7 * r["profit_factor"])
+                try:
+                    fin["plateau_min"], fin["plateau"] = H.plateau(pool, KEY, p, r, changed)
+                except H.BudgetStop as e:
+                    log("plató — register:", e)
+            fin["passed"] = False   # V2: rozhoduje trezor (tester.vault), nie automat
+            fin["candidate"] = bool(fin["passes_is"] and (fin["plateau_min"] is None or fin["plateau_min"] >= 0.8))
             t["final"] = fin; save(st)
-            log(f"HOTOVO IBS EZ {t['n']} RR {t['rr']}: ladenie PF {r['profit_factor']:.2f}, plató {fin['plateau_min']},",
-                f"OOS PF {o['profit_factor'] if o else '-'} → {'PREŠIEL' if fin['passed'] else 'neprešiel'}")
+            log(f"HOTOVO IBS EZ {t['n']} RR {t['rr']}: ladenie (L) PF {r['profit_factor']:.2f}, plató {fin['plateau_min']},",
+                "kandidát pre trezor" if fin["candidate"] else "nie je kandidát")
 
 
 def report(st):
     orig = {n: json.load(open(f"/Users/martin/IBS/tester/profiles/PRESIEL_SMERNICAMI_IBS_Entry_Zone_{n}.json"))["_title"] for n in PROFILES}
     out = ["# IBS Entry Zone s vyšším RR (hub, 14. 10. 2026)", "",
-           "Ladenie 10/2021–9/2025, MNQ, poplatok 1,755e-05, emulátor MultiCharts; posledný rok = odložený rok 9/2025–9/2026.", "",
-           "| profil | RR | obch/rok | WR | PF ladenie | PF po rokoch | plató | posl. rok obch | WR | PF | zisk | DD | smernica |",
-           "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+           f"SMERNICA V2: ladenie len na L {G.market(KEY)} ({G.is_tr(KEY)}), fill v2, skip-roll auto, emulátor MultiCharts. "
+           "Odložený rok / trezor / rok A automat nepúšťa — kandidát ide na trezor len cez `tester.vault`.", "",
+           "| profil | RR | obch/rok | WR | PF ladenie (L) | PF po rokoch L | plató | kandidát pre trezor |",
+           "|---|---|---|---|---|---|---|---|"]
     for t in sorted(st.values(), key=lambda t: (t["n"], t["rr"])):
         r, f = t["best_r"], t.get("final") or {}
         if not r:
             continue
-        o = f.get("oos") or {}
         yrs = " / ".join(f"{v['pf']:.2f}" for v in r["years"].values())
-        out.append(f"| {t['n']} | {t['rr']} | {r['trades'] / G.YEARS:.0f} | {r['winrate']:.0f} % | {r['profit_factor']:.2f} | {yrs} | "
-                   f"{f.get('plateau_min') if f.get('plateau_min') is not None else '-'} | {o.get('trades', '-')} | "
-                   f"{(str(round(o['winrate'])) + ' %') if o else '-'} | {o.get('profit_factor', '-')} | {o.get('pnl_abs', '-')} | "
-                   f"{o.get('max_drawdown_abs', '-')} | {'PREŠIEL' if f.get('passed') else 'nie'} |")
+        out.append(f"| {t['n']} | {t['rr']} | {r['trades'] / G.years(KEY):.0f} | {r['winrate']:.0f} % | {r['profit_factor']:.2f} | {yrs} | "
+                   f"{f.get('plateau_min') if f.get('plateau_min') is not None else '—'} | "
+                   f"{'áno' if f.get('candidate') else ('—' if not f else 'nie')} |")
     out += ["", "Pôvodné profily (RR 0,5):"] + [f"- {n}: {orig[n]}" for n in PROFILES]
     REPORT.write_text("\n".join(out) + "\n")
 
 
 def main():
+    why = G.register_ready(KEY)
+    if why:
+        raise SystemExit(f"glrr neštartuje (SMERNICA V2): {why}")
     st = load(); save(st)
     from tester.hub import config as hub_config
     from tester.hub.client import HubClient

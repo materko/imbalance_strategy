@@ -133,6 +133,44 @@ class RunnerClosed(ValueError):
     """Webapp sa vypína alebo reštartuje — nové behy sa neprijímajú (API z `ValueError` spraví 422 s textom)."""
 
 
+class PeriodRefused(ValueError):
+    """Obdobie behu siaha na trezor B, rok A alebo C bez overiteľného zápisu v registri (SMERNICA V2 §1)."""
+
+
+#: značky behu, ktoré sú **hľadanie** (mriežka, matica, plató, hyperopt a jeho overenie, analytika / checkup) —
+#: smú len na L trhu; trezor ani rok A s nimi nikdy (ani s `--peek`)
+SEARCH_TAGS = ("sweep", "matrix", "plateau", "hyperopt", "hyperopt_run", "checkup")
+
+
+def period_guard(settings: dict[str, Any], *, params: dict[str, Any] | None = None, run_id: str | None = None,
+                 trusted_hub: bool = False) -> None:
+    """Jediné miesto zábrany obdobia pre **každý** beh webapp (`BacktestRunner.submit`, 41_C3 C3-17): hľadanie cez
+    `hyperopt.search_problem` (obdobie aj okná hyperoptu len v L), ostatné behy cez `register.check_run_request`
+    (trezor / rok A len s jednorazovým tokenom otvorenia viazaným na konfiguráciu, 8c / hypotéza / pozretie
+    `peek_id` overené proti registru; token aj pozretie sa tu spotrebujú a beh trezoru / roka A sa zapíše ako
+    `vault_run` / `year_a_run` pod `run_id`). `trusted_hub` = parameter volania z agenta hubu (C3-18), nie značka
+    v `settings`. Endpointy môžu odmietnuť skôr (422), ale zabudnúť to nemôžu. `PeriodRefused` je `ValueError`."""
+    from .. import hyperopt as ho, register as rg
+
+    tr, pair = settings.get("timerange"), settings.get("pair")
+    if not pair:
+        return
+    if any(settings.get(k) for k in SEARCH_TAGS):
+        okna = list((settings.get("hyperopt") or {}).get("windows") or [])
+        if (problem := ho.search_problem(tr, okna or None, pair)):
+            raise PeriodRefused(problem)
+        if okna and tr and (problem := ho.search_problem(tr, None, pair)):
+            raise PeriodRefused(problem)
+        return
+    if trusted_hub:
+        return
+    try:
+        rg.check_run_request(tr, pair, settings.get("register_info"), consume=True, run_id=run_id,
+                             config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"), params))
+    except rg.RegisterError as exc:
+        raise PeriodRefused(str(exc)) from exc
+
+
 class BacktestRunner(HyperoptJobMixin):
     """Fronta jedného pracovného vlákna. `submit()` vráti Job, výsledok skončí v store."""
 
@@ -180,7 +218,11 @@ class BacktestRunner(HyperoptJobMixin):
         return {"running": len(bezia), "exclusive": any(j.exclusive for j in bezia),
                 "queued": caka, "workers": self.workers}
 
-    def submit(self, params: dict[str, Any], settings: dict[str, Any], note: str = "", user: str = "") -> Job:
+    def submit(self, params: dict[str, Any], settings: dict[str, Any], note: str = "", user: str = "", *,
+               trusted_hub: bool = False) -> Job:
+        """Zaradí beh. `trusted_hub=True` volá **len agent hubu** pre výpočet, ktorého obdobie overil hub pri zadaní
+        (`hub/server._period_check`) — obyčajný beh sa vtedy neoveruje znova (klon agenta otvorenie mať nemusí),
+        hľadanie áno. Žiadna značka v `settings` zábranu nevypne (41_C3 C3-18)."""
         # config sa validuje HNEĎ, aby tester dostal chybu do formulára a nie do logu behu,
         # a beh si zapíše celý efektívny config — nie len to, čo poslal formulár
         if self._refuse:
@@ -198,6 +240,8 @@ class BacktestRunner(HyperoptJobMixin):
                 n += 1
             if self._refuse:   # `close` prišiel počas validácie — beh by po reštarte zanikol bez stopy
                 raise RunnerClosed(f"{self._refuse} — beh zadaj o chvíľu znova")
+            # zábrana obdobia až s id behu: beh trezoru / roka A sa pri prijatí zapíše do registra pod týmto id
+            period_guard(settings, params=params, run_id=run_id, trusted_hub=trusted_hub)
             job = Job(id=run_id, params=params, settings=settings, note=note, user=user)
             self.jobs[job.id] = job
             self.order.append(job.id)

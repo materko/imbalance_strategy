@@ -1,4 +1,4 @@
-"""Príprava základnej analytiky: plán behov na päť okien (`/api/analytics/prepare`)."""
+"""Príprava základnej analytiky: plán behov na okná L trhu (`/api/analytics/prepare`, SMERNICA V2 §1)."""
 
 from __future__ import annotations
 
@@ -76,7 +76,11 @@ def build(ctx: AppContext) -> APIRouter:
         if req.timeframe not in chart_data.available_timeframes(req.pair):
             raise HTTPException(422, f"pre {req.pair} nie sú {req.timeframe} dáta")
         engine = req.engine or engines.default_engine(inst, req.timeframe)
-        okna = list(req.windows or ho.REFERENCE_WINDOWS)
+        # SMERNICA V2 §1: analytika len na L trhu (trh mimo §1: referenčné okná bez roka A); trezor a rok A
+        # sa tu nezaraďujú (41_C3 C3-2) — trezor `cli run --vault`, rok A `--year-a`
+        okna = list(req.windows or ho.windows_for(req.pair))
+        if (problem := ho.search_problem(None, okna, req.pair)):
+            raise HTTPException(422, problem)
         for w in okna:
             if not TIMERANGE_RE.match(w):
                 raise HTTPException(422, f"okno {w!r} musí byť YYYYMMDD-YYYYMMDD")

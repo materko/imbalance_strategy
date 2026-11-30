@@ -28,8 +28,10 @@ trap './glpause.sh mcont; [ -z "$STOP_ALL" ] && pkill -CONT -f glrr.py' EXIT
   ./glcopy.sh                      # stránka, plocha, iCloud hneď — až potom pomalšie behy do histórie
   if [ -n "$TESTS" ]; then
   $PY gldash_runs.py
-  $PY glsmernice.py --apply        # SMERNICE: pri stratégii s prejdeným nastavením len prejdené profily a behy
-  $PY glwebvyber.py --apply        # webapp: navrchu prešli smernicou + Sortino, max 3 profily (používateľ 8. 11.)
+  # SMERNICA V2 (U10.6, B4 29. 11. 2026): --apply VYPNUTÉ, kým ho používateľ výslovne nepovolí (súbor dash/V2_apply_povolene
+  # vytvára len človek; bez neho skripty bežia nasucho aj s --apply). Blokácia dash/V2_cakam vyššie ostáva.
+  $PY glsmernice.py                # suchý beh — len vypíše, čo by presunul / archivoval
+  $PY glwebvyber.py                # suchý beh — navrchu by išli len ✅ V2
   sh glwebcheckup.sh               # Výkon (analytika) pre profily webapp, ktorým chýba
   $PY glcheckup_missing.py         # krok 7: analytika pre nové / zmenené prejdené nastavenie č. 1
   $PY glnas100_missing.py          # krok 8: iný trh (NAS100 / XAU) pre nové / zmenené nastavenie č. 1

@@ -156,3 +156,56 @@ def test_vyrez_m1_je_rovnaky_ako_maska():
     cache = BarCache(m1)
     assert cache.bars(5, a, b) == bars_from_frame(m1, 5, a, b)
     assert cache.bars(5, a, b) is cache.bars(5, a, b)
+
+
+def test_wf_stabilita_bool_a_volby():
+    """37_B3 bod 3: bool sa medzi susednými foldmi nesmie zmeniť, voľba len o ≤ ½ poradia, číslo o ≤ ½ rozsahu."""
+    from types import SimpleNamespace as K
+
+    from tester.walkforward import wf_gates
+
+    knobs = [K(name="rr", low=1.0, high=3.0, choices=None), K(name="side", low=None, high=None, choices=["a", "b", "c"]),
+             K(name="flag", low=None, high=None, choices=[True, False])]
+
+    def folds(*params):
+        return [{"fold": i, "params": p, "trades": [], "test": "20200101-20200701"} for i, p in enumerate(params)]
+
+    ok = wf_gates(folds({"rr": 1.0, "side": "a", "flag": True}, {"rr": 2.0, "side": "b", "flag": True}), knobs)
+    assert ok["param_jumps"] == []
+    zle = wf_gates(folds({"rr": 1.0, "side": "a", "flag": True}, {"rr": 2.5, "side": "c", "flag": False}), knobs)
+    assert len(zle["param_jumps"]) == 3 and not zle["stable_ok"]
+
+
+def test_stary_walk_forward_sa_neberie(tmp_path):
+    import json
+
+    import pytest
+
+    from tester.robust import from_hyperopt
+
+    p = tmp_path / "w.json"
+    p.write_text(json.dumps({"mode": "walkforward", "verdict": "WALK-FORWARD DRZI"}), encoding="utf-8")
+    with pytest.raises(ValueError, match="tester.walkforward"):
+        from_hyperopt([p])
+
+
+def test_t2_dotyky_tp_a_sl_o_tick():
+    import pandas as pd
+
+    from tester.robust import _t2
+    from tradebot.core.types import INSTRUMENTS
+
+    inst = INSTRUMENTS["mnq_databento"]
+    m1 = pd.DataFrame({"date": pd.to_datetime(["2024-01-02 15:00", "2024-01-02 15:01"], utc=True),
+                       "high": [110.0, 112.0], "low": [99.0, 100.0]})
+    rows = [
+        {"exit_reason": "take_profit", "close_date": "2024-01-02T15:00:00+00:00", "initial_take_profit_abs": 110.0,
+         "is_short": False, "profit_abs": 20.0, "amount": 1, "point_value": 2.0, "close_rate": 110.0},     # dotyk
+        {"exit_reason": "take_profit", "close_date": "2024-01-02T15:01:00+00:00", "initial_take_profit_abs": 110.0,
+         "is_short": False, "profit_abs": 20.0, "amount": 1, "point_value": 2.0, "close_rate": 110.0},     # prešlo
+        {"exit_reason": "stop_loss", "close_date": "2024-01-02T15:01:00+00:00", "profit_abs": -10.0, "amount": 1,
+         "point_value": 2.0, "close_rate": 95.0},
+    ]
+    t = _t2(rows, m1, inst)
+    assert t["tp"] == 2 and t["tp_touch"] == 1 and t["tp_touch_share"] == 0.5
+    assert t["pf_after"] == 20.0 / (10.0 + 0.25 * 2.0)

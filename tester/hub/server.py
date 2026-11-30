@@ -207,6 +207,49 @@ class GzipRequests:
         await self.app({**scope, "headers": hlavicky}, receive_rozbalene, send)
 
 
+def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> None:
+    """Hub obdobie výpočtu overí **sám** (41_C3 C3-6) — nespolieha sa na klienta (`cli run --remote`, webapp):
+    backtest na trezor B, rok A alebo C len s `register_info` (otvorenie trezoru / hlavička hypotézy v registri
+    tohto klonu = commit a pull) alebo so zapísaným pozretím `peek_id`, ktoré si hub zaznamená do `peeks.jsonl`;
+    hyperopt (hľadanie) len na L trhu.
+
+    `peek_id` hub **neoveruje** (pozretie je vo `vaults.json` klonu zadávateľa, na hub príde až cez `cli push` a pull)
+    a `peeks.jsonl` sa **do k trezoru nezapočítava** — je to len záznam, kto a kedy cez hub pozeral. Spálenie (k + 1)
+    ráta `vaults.json` zadávateľa, ktorý nesie Push (docs/HUB.md, 41_C3 kolo 3)."""
+    from tester import hyperopt as ho, register as rg
+
+    s = (payload or {}).get("settings") or {}
+    tr, pair = s.get("timerange"), s.get("pair")
+    if not pair:
+        return
+    if kind == P.KIND_HYPEROPT:
+        okna = list((s.get("hyperopt") or {}).get("windows") or []) or ([tr] if tr else [])
+        if (problem := ho.search_problem(None, okna, pair)):
+            raise HTTPException(422, problem)
+        return
+    if not tr:
+        return
+    info = s.get("register_info") or {}
+    if info.get("vault") or info.get("year_a"):
+        # trezor a rok A len lokálne: jednorazový token otvorenia je v registri klonu zadávateľa a spotrebuje ho
+        # prijatie behu tam (`BacktestRunner.submit`); hub by token nevedel spotrebovať (41_C3 C3-19)
+        raise HTTPException(422, "trezor a rok A sa cez hub nepúšťajú — len lokálne `cli run --hypothesis … --vault/--year-a`")
+    try:
+        peek = rg.check_run_request(tr, pair, info, local_peeks=False)
+    except rg.RegisterError as exc:
+        raise HTTPException(422, str(exc))
+    if peek:
+        from datetime import datetime, timezone
+        from pathlib import Path
+
+        p = Path(root) / "peeks.jsonl"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        with p.open("a", encoding="utf-8") as f:
+            f.write(json.dumps({**peek, "submitter": submitter, "strategy": s.get("strategy"),
+                                "time": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+                               ensure_ascii=False) + "\n")
+
+
 def create_hub_app(state: HubState | None = None, live_store: LiveStore | None = None,
                    deploy_store: DeployStore | None = None) -> FastAPI:
     """`live_store` a `deploy_store` sa dajú podstrčiť (testy); inak je `live.sqlite` vedľa
@@ -352,6 +395,7 @@ def create_hub_app(state: HubState | None = None, live_store: LiveStore | None =
     @app.post("/api/jobs")
     def submit(req: SubmitRequest, who: str = Depends(auth)):
         own(who, req.submitter)
+        _period_check(req.kind, req.payload, req.submitter, state.root)
         try:
             return state.submit(kind=req.kind, payload=req.payload, submitter=req.submitter,
                                 cores=req.cores, queue=req.queue, max_wait_seconds=req.max_wait_seconds,

@@ -3,7 +3,10 @@
 // Ked equity uctu (vratane otvorenych obchodov) klesne o `Pct` % pod equity zo zaciatku obchodneho dna, ucet
 // je do konca dna "zastaveny": adapter zavrie vsetky svoje pozicie, zrusi cakajuce vstupy a nove neposle.
 // Den zacina v `ResetTime` casu `Zone` (predvolene 00:00 Europe/Prague = FTMO, SMERNICA V2 U1; CME/Apex/Topstep
-// 18:00 America/New_York). Zakladom je max(balance, equity) z prveho pozorovania dna (V2: v okamihu resetu).
+// 18:00 America/New_York). Zakladom je max(balance, equity) v okamihu resetu (V2 U1.1): pozorovanie do `LateMs` od
+// zaciatku dna, alebo balance k zaciatku dna, ktoru adapter odvodi z historie dealov (`dayStartBalance`, MT5:
+// balance - dnesny zisk, komisie, swap a poplatky). Ked prve pozorovanie pride neskoro a adapter balance k resetu
+// nevie, zakladom je to prve pozorovanie a `BaseSource` = "late" (adapter to zapise ako varovanie `account_guard`).
 //
 // Je to vec NASADENIA, nie strategie: zapina a nastavuje sa v adapteri (MT5 EA inputy `InpDailyStop*`,
 // NinjaTrader vlastnosti strategie a nasadenie AddOnu), profil strategie ho nepozna a backtest ho nepocita.
@@ -74,6 +77,26 @@ namespace TradeBot.Core
             return start.ToString("yyyyMMdd", CultureInfo.InvariantCulture);
         }
 
+        /// <summary>Zaciatok obchodneho dna, do ktoreho patri `nowMs`, v ms UTC (aj cez prechod letneho casu: neexistujuci
+        /// miestny cas sa posunie o hodinu dopredu, dvojznacny berie prvy vyskyt).</summary>
+        public long DayStartMs(long nowMs)
+        {
+            DateTime local = TimeZoneInfo.ConvertTimeFromUtc(DailyStop.Epoch.AddMilliseconds(nowMs), Tz);
+            DateTime start = local.Date.AddMinutes(ResetMin);
+            if (local < start) start = start.AddDays(-1);
+            start = DateTime.SpecifyKind(start, DateTimeKind.Unspecified);
+            if (Tz.IsInvalidTime(start)) start = start.AddHours(1);
+            DateTime utc;
+            if (Tz.IsAmbiguousTime(start))
+            {
+                TimeSpan[] offs = Tz.GetAmbiguousTimeOffsets(start);
+                TimeSpan big = offs[0] > offs[offs.Length - 1] ? offs[0] : offs[offs.Length - 1];   // prvy vyskyt = letny (vacsi) posun
+                utc = DateTime.SpecifyKind(start - big, DateTimeKind.Utc);
+            }
+            else utc = TimeZoneInfo.ConvertTimeToUtc(start, Tz);
+            return (long)(utc - DailyStop.Epoch).TotalMilliseconds;
+        }
+
         public string Describe()
         {
             return "-" + Pct.ToString("0.##", CultureInfo.InvariantCulture) + " % od " + ResetText() + " " + Zone;
@@ -102,6 +125,7 @@ namespace TradeBot.Core
         private double _stoppedEquity = double.NaN;
         private double _stoppedPct = double.NaN;
         private double _lastEquity = double.NaN;
+        private string _baseSource = "";
         private long _readMs = long.MinValue;
         private long _sweepMs = long.MinValue;
 
@@ -110,6 +134,9 @@ namespace TradeBot.Core
         /// <summary>...a az tolko ms po zastaveni: vlastne pozicie zatvaraju instancie samy (do 2 s), zametanie
         /// berie len to, co ostalo (rucne, cudzie) - inak by v nettingu dve zatvorenia tej istej pozicie ju otocili.</summary>
         public static int SweepDelayMs = 10000;
+        /// <summary>Pozorovanie najviac tolko ms po zaciatku dna sa berie ako stav pri resete (V2 U1.1); neskorsie
+        /// (EA / terminal o polnoci nebezal) nie - zakladom je potom balance k resetu z historie dealov.</summary>
+        public static long LateMs = 5 * 60000;
 
         private DailyStop(string path, string account, DailyStopRule rule)
         {
@@ -176,6 +203,18 @@ namespace TradeBot.Core
         /// dna je teda zakladom balance, nie nizsia equity. `balance` NaN / &lt;= 0 = len equity.</summary>
         public bool Check(DailyStopRule rule, long nowMs, double equity, double balance)
         {
+            return Check(rule, nowMs, equity, balance, double.NaN);
+        }
+
+        /// <summary>
+        /// Ako `Check` s balance uctu k zaciatku dna `dayStartBalance` (adapter ju odvodi z historie dealov; NaN /
+        /// &lt;= 0 = nevie). Zaklad dna (nastavi sa raz za den, potom plati zo suboru stavu):
+        /// - pozorovanie do `LateMs` od resetu: max(balance, equity, dayStartBalance) - "reset",
+        /// - neskorsie pozorovanie a znama `dayStartBalance`: ta - "history" (strata pred startom EA sa zarata),
+        /// - neskorsie pozorovanie bez nej: max(balance, equity) teraz - "late" (adapter zapise varovanie).
+        /// </summary>
+        public bool Check(DailyStopRule rule, long nowMs, double equity, double balance, double dayStartBalance)
+        {
             lock (Gate)
             {
                 string day = rule.DayKey(nowMs);
@@ -184,6 +223,7 @@ namespace TradeBot.Core
                 {
                     _day = day;
                     _base = double.NaN;
+                    _baseSource = "";
                     _stopped = false;
                     _stoppedMs = 0;
                     _stoppedEquity = double.NaN;
@@ -195,14 +235,29 @@ namespace TradeBot.Core
                     _readMs = nowMs;
                     Merge();
                 }
-                bool valid = !double.IsNaN(equity) && !double.IsInfinity(equity) && equity > 0;
+                bool valid = Pos(equity);
                 if (valid)
                 {
                     _lastEquity = equity;
                     if (double.IsNaN(_base))
                     {
-                        bool bal = !double.IsNaN(balance) && !double.IsInfinity(balance) && balance > 0;
-                        _base = bal ? Math.Max(balance, equity) : equity;
+                        double obs = Pos(balance) ? Math.Max(balance, equity) : equity;
+                        bool late = nowMs - rule.DayStartMs(nowMs) > LateMs;
+                        if (!late)
+                        {
+                            _base = Pos(dayStartBalance) ? Math.Max(obs, dayStartBalance) : obs;
+                            _baseSource = "reset";
+                        }
+                        else if (Pos(dayStartBalance))
+                        {
+                            _base = dayStartBalance;
+                            _baseSource = "history";
+                        }
+                        else
+                        {
+                            _base = obs;
+                            _baseSource = "late";
+                        }
                         changed = true;
                     }
                     if (!_stopped && equity <= Limit(rule))
@@ -218,6 +273,12 @@ namespace TradeBot.Core
                 return _stopped;
             }
         }
+
+        private static bool Pos(double v) { return !double.IsNaN(v) && !double.IsInfinity(v) && v > 0; }
+
+        /// <summary>Odkial je dnesny zaklad: "reset" (pozorovanie pri resete), "history" (balance k resetu z historie
+        /// dealov), "late" (prve pozorovanie neskoro, bez historie - zaklad moze byt po strate nizsi), "" = este nie.</summary>
+        public string BaseSource { get { lock (Gate) return _baseSource; } }
 
         /// <summary>Equity, pri ktorej sa ucet zastavi (NaN, kym nie je zaklad dna).</summary>
         public double Limit(DailyStopRule rule)
@@ -253,7 +314,10 @@ namespace TradeBot.Core
                 StringBuilder sb = new StringBuilder();
                 sb.Append("denny stop ").Append(rule.Describe()).Append(", ucet ").Append(Account).Append(", den ").Append(_day);
                 if (double.IsNaN(_base)) { sb.Append(": este bez equity"); return sb.ToString(); }
-                sb.Append(": zaklad ").Append(_base.ToString("0.00", ci)).Append(", hranica ").Append(Limit(rule).ToString("0.00", ci));
+                sb.Append(": zaklad ").Append(_base.ToString("0.00", ci));
+                if (_baseSource == "history") sb.Append(" (balance k zaciatku dna z historie dealov)");
+                else if (_baseSource == "late") sb.Append(" (POZOR: prve pozorovanie az po zaciatku dna, bez historie - zaklad moze byt po strate nizsi)");
+                sb.Append(", hranica ").Append(Limit(rule).ToString("0.00", ci));
                 if (!double.IsNaN(_lastEquity)) sb.Append(", equity ").Append(_lastEquity.ToString("0.00", ci));
                 if (_stopped)
                 {
@@ -284,7 +348,11 @@ namespace TradeBot.Core
             catch (Exception) { return; }   // rozpisany / poskodeny subor - plati stav v pamati, dalsi zapis ho opravi
             if (Json.GetString(d, "day", "") != _day) return;
             double fileBase = Json.GetDouble(d, "base", double.NaN);
-            if (!double.IsNaN(fileBase) && fileBase > 0) _base = fileBase;
+            if (!double.IsNaN(fileBase) && fileBase > 0)
+            {
+                _base = fileBase;
+                _baseSource = Json.GetString(d, "base_source", _baseSource == "" ? "reset" : _baseSource);
+            }
             if (Json.GetBool(d, "stopped", false) && !_stopped)
             {
                 _stopped = true;
@@ -304,6 +372,7 @@ namespace TradeBot.Core
             w.Key("reset_min").Value(_resetMin);
             w.Key("day").Value(_day);
             w.Key("base").Value(double.IsNaN(_base) ? (double?)null : _base);
+            w.Key("base_source").Value(_baseSource);
             w.Key("stopped").Value(_stopped);
             w.Key("stopped_ms").Value(_stoppedMs);
             w.Key("stopped_equity").Value(double.IsNaN(_stoppedEquity) ? (double?)null : _stoppedEquity);

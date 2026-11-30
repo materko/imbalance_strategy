@@ -206,11 +206,12 @@ InpTelemetry=true
 InpTelemetryInTester=false
 InpRestoreState=true
 InpDeviationPts=50
-InpDailyStop=false
+InpDailyStop=true
 InpDailyStopPct=4.0
 InpDailyStopZone=Europe/Prague
 InpDailyStopTime=00:00
 InpMaxOpenRiskPct=1.5
+InpPostFillTolPct=10.0
 InpAccountGroups=
 </inputs>
 </expert>
@@ -397,7 +398,13 @@ def test_denny_stop_mt5_uctu_dostane_aj_exekutor(drv):
                               "tf": 1, "profile": "executor", "config": {}, "config_hash": "", "mode": "enabled",
                               "active": True, "kind": "executor"})
     x.instance = "mt5exec_1514750898-FTMO-Demo"
-    assert d._charts(ACC, [x])[0]["inputs"] == {}
+    # účet bez záznamu v hube = predvolený stop −4 % / 00:00 Praha, výslovne aj v exekútore (námietka 32 A1)
+    assert d._charts(ACC, [x])[0]["inputs"] == {"InpDailyStop": "true", "InpDailyStopPct": "4.0",
+                                                "InpDailyStopZone": "Europe/Prague", "InpDailyStopTime": "00:00"}
+    off = Account.from_dict({**ACC.raw, "daily_stop": {"on": False}})
+    assert d._charts(off, [x])[0]["inputs"] == {"InpDailyStop": "false"}
+    grp = Account.from_dict({**ACC.raw, "account_groups": "1514750898,222"})
+    assert d._charts(grp, [x])[0]["inputs"]["InpAccountGroups"] == "1514750898,222"
     d.ensure_instance(ACC, [x])
     assert len(procs.started) == 1
     acc = Account.from_dict({**ACC.raw, "daily_stop": {"pct": 4.5, "zone": "Europe/Prague", "time": "00:00"}})
@@ -706,7 +713,8 @@ def test_ninjatrader_driver_writes_deploy_json_control_and_profile(tmp_path: Pat
     deploy = json.loads((nt / "TradeBot" / "deploy.json").read_text(encoding="utf-8"))
     assert deploy["instances"] == [{"deployment": "n1", "instance": a.instance, "connection": "Simulated Data Feed",
                                     "account": "Sim101", "instrument": "MNQ 12-26", "tf": 3, "strategy": "ibsnet",
-                                    "profile": "multicharts_mnq_3m"}]
+                                    "profile": "multicharts_mnq_3m",
+                                    "daily_stop": {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}}]
     assert deploy["by"] == "hub" and launched == [tmp_path / "NinjaTrader.exe"]   # NT nebežal → spustený
     assert not list((nt / "TradeBot").glob(".deploy*"))                             # atomicky, bez tmp zvyšku
 
@@ -729,7 +737,13 @@ def test_ninjatrader_driver_writes_deploy_json_control_and_profile(tmp_path: Pat
     deploy = json.loads((nt / "TradeBot" / "deploy.json").read_text(encoding="utf-8"))
     n1 = next(e for e in deploy["instances"] if e["deployment"] == "n1")
     assert n1["daily_stop"] == {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}   # SMERNICA V2 U1
-    assert "daily_stop" not in next(e for e in deploy["instances"] if e["deployment"] == "n2")
+    # účet bez záznamu = predvolený (32 A1); vypnutý ide výslovne, aby ho AddOn nezapol sám
+    assert next(e for e in deploy["instances"] if e["deployment"] == "n2")["daily_stop"]["pct"] == 4.0
+    vyp = Account.from_dict({**other.raw, "daily_stop": {"on": False}, "account_groups": "Live1,Live2"})
+    d.ensure_instance(vyp, [b])
+    deploy = json.loads((nt / "TradeBot" / "deploy.json").read_text(encoding="utf-8"))
+    n2 = next(e for e in deploy["instances"] if e["deployment"] == "n2")
+    assert n2["daily_stop"] == {"on": False} and n2["account_groups"] == "Live1,Live2"
     d.ensure_instance(NT_ACC, [])
     deploy = json.loads((nt / "TradeBot" / "deploy.json").read_text(encoding="utf-8"))
     assert [e["deployment"] for e in deploy["instances"]] == ["n2"]
@@ -798,7 +812,8 @@ def test_denny_stop_uctu_ide_do_inputov_a_jeho_zmena_restartuje(drv):
     d1 = dep("d1")
     d.ensure_instance(ACC, [d1])
     assert len(procs.started) == 1
-    assert d._charts(ACC, [d1])[0]["inputs"]["InpDailyStop"] == "false"
+    # účet bez záznamu v hube = predvolený −4 % od 00:00 Praha (námietka 32 A1)
+    assert d._charts(ACC, [d1])[0]["inputs"]["InpDailyStop"] == "true"
     # denný stop na účte v hube (docs/DAILY_STOP.md): EA ho číta len pri štarte - nové grafy, reštart terminálu
     acc = Account.from_dict({**ACC.raw, "daily_stop": {"pct": 3.5, "zone": "Europe/Prague", "time": "00:00"}})
     inputs = d._charts(acc, [d1])[0]["inputs"]

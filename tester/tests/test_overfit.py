@@ -69,22 +69,37 @@ def test_pbo_z_mesacneho_pnl_registra_16_blokov():
     assert overfit.pbo_of_register(rows[:1]) is None
 
 
-def _hl_reference(sr: float, days: int, m: int) -> float:
-    """Nezávislý prepočet Harvey–Liu BHY (najlepšia z m skúšok)."""
+def _bhy_reference(pvals):
+    """Nezávislý BHY podľa definície (Benjamini & Yekutieli 2001): p_adj(i) = min_{j ≥ i} min(1, M·c(M)·p_(j) / j)."""
+    m = len(pvals)
+    c = sum(1 / i for i in range(1, m + 1))
+    srt = sorted(pvals)
+    adj_sorted = [min(1.0, min(m * c * srt[j] / (j + 1) for j in range(i, m))) for i in range(m)]
+    out = []
+    for p in pvals:
+        out.append(adj_sorted[srt.index(p)])
+    return out
+
+
+def test_bhy_proti_definicii_a_haircut_harvey_liu():
+    rng = random.Random(7)
+    for _ in range(20):
+        ps = [rng.random() ** 3 for _ in range(rng.randint(2, 40))]
+        assert overfit.bhy_adjust(ps) == pytest.approx(_bhy_reference(ps), rel=1e-12)
     nd = NormalDist()
-    yrs = days / 252
-    t = sr * math.sqrt(yrs)
+    sr, days, m = 1.5, 1000, 10
+    t = sr * math.sqrt(days / 252)
     p = 2 * nd.cdf(-t)
     c = sum(1 / i for i in range(1, m + 1))
-    padj = min(1.0, p * m * c)
-    return 0.0 if padj >= 1 else nd.inv_cdf(1 - padj / 2) / math.sqrt(yrs)
-
-
-def test_haircut_harvey_liu_a_pf_po_haircute():
-    for sr, days, m in ((1.5, 1000, 10), (2.0, 2500, 160), (0.9, 750, 40)):
-        h = overfit.haircut_hl(sr, days, m)
-        assert h["sr_haircut"] == pytest.approx(_hl_reference(sr, days, m), rel=0.01)
-        assert 0 <= h["ratio"] <= 1
+    # bez p ostatných skúšok: poradie 1 = p · M · c(M) (horná hranica haircutu)
+    h0 = overfit.haircut_hl(sr, days, m)
+    assert h0["p_bhy"] == pytest.approx(min(1, p * m * c), rel=1e-9) and "poradie 1" in h0["method"]
+    # ostatné skúšky nevýznamné (p = 1): stratégia je stále prvá -> to isté
+    assert overfit.haircut_hl(sr, days, m, others=[1.0] * (m - 1))["p_bhy"] == pytest.approx(h0["p_bhy"])
+    # ostatné skúšky významnejšie: stratégia má poradie M -> p · c(M), haircut miernejší (HL: BHY miernejší ako Bonferroni)
+    hm = overfit.haircut_hl(sr, days, m, others=[p / 10] * (m - 1))
+    assert hm["p_bhy"] == pytest.approx(p * c, rel=1e-9) and hm["ratio"] > h0["ratio"]
+    assert overfit.haircut_hl(sr, days, m, others=[p / 10] * 3)["p_bhy"] == pytest.approx(p * c, rel=1e-9)  # zhustenie na M − 1
     h1 = overfit.haircut_hl(1.5, 1000, 1)       # jediná skúška: BHY = obyčajná p-hodnota
     assert h1["sr_haircut"] == pytest.approx(1.5, rel=1e-6) and h1["haircut"] == pytest.approx(0, abs=1e-9)
     weak = overfit.haircut_hl(0.5, 500, 160)    # slabý Sharpe pri mnohých skúškach: edge zmizne
@@ -93,38 +108,118 @@ def test_haircut_harvey_liu_a_pf_po_haircute():
     assert overfit.pf_mc(1.6, 200) == pytest.approx(1.3) and overfit.pf_mc(1.6, 300) == 1.6
 
 
+def test_dsr_proti_prikladu_bailey_lopez_de_prado_2014():
+    """Numerický príklad článku: ročný SR 2,5, T = 1250 dní, N = 100, V[SR_n] = 0,5 ročne, γ3 = −3, γ4 = 10 → DSR ≈ 0,9004."""
+    sr = 2.5 / math.sqrt(250)
+    d = overfit.dsr(sr, 1250, -3.0, 10.0, 100, var_trials=0.5 / 250)
+    assert d["dsr"] == pytest.approx(0.9004, rel=0.01)
+    assert d["sr0"] == pytest.approx(0.1132, rel=0.01)
+    assert overfit.dsr(sr, 1250, -3.0, 10.0, 1)["sr0"] == 0.0
+
+
+def test_rozptyl_sharpe_skusok_a_p_hodnoty_z_registra():
+    rng = random.Random(1)
+    months = [f"2020-{m:02d}" for m in range(1, 13)] + [f"2021-{m:02d}" for m in range(1, 13)]
+    rows = [{"source": "grid", "key": "x", "params": {"a": i},
+             "monthly": [{"month": mo, "pnl": rng.gauss(i, 5)} for mo in months]} for i in range(5)]
+    v = overfit.trials_sr_variance(rows)
+    assert v is not None and v > 0
+    ps = overfit.register_pvalues(rows)
+    assert len(ps) == 5 and ps[4] < ps[0]
+    assert overfit.trials_sr_variance(rows[:1]) is None
+
+
 def test_sortino():
     assert overfit.sortino([0.01, -0.01, 0.0, 0.02]) == pytest.approx(0.005 / math.sqrt(0.0001 / 4) * math.sqrt(252))
     assert overfit.sortino([0.0]) is None and overfit.sortino([0.01, 0.02]) == math.inf
 
 
+_OK = dict(dsr_neff=0.95, dsr_n=0.50, pbo=0.20, walk_forward={"passed": True, "mode": "walkforward_v2"}, pf=1.4,
+           haircut_ratio=0.25 + 1e-9, sortino_oos=1.0, step3_pf=1.4, step3_trades=400, candidate=True,
+           breakeven=0.02, cost=0.01, nulltest=0.951, robust={"fee2": True, "delay": True, "atr": True}, plateau=True)
+_PODPIS = {"by": "Martin", "date": "2026-11-29"}
+
+
+def _st(**over):
+    return overfit.status(overfit.gates(**{**_OK, **over}))
+
+
 def test_brany_a_stavovy_automat_na_hraniciach():
     e = 1e-9
-    ok = overfit.gates(dsr_neff=0.95, dsr_n=0.50, pbo=0.20, walk_forward={"passed": True}, pf=1.4,
-                       haircut_ratio=0.25 + e, sortino_oos=1.0)
+    ok = overfit.gates(**_OK)
     assert ok["passed"] and ok["pf_live"] == pytest.approx(1.1, abs=1e-6)
     assert overfit.status(ok) == ("🟡", "brány prešli; trezor neotvorený")
-    assert overfit.status(ok, vault="✅")[0] == "🟡" and overfit.status(ok, vault="✅", signed=True)[0] == "✅"
-    # každá hranica o epsilon zle
-    assert overfit.status(overfit.gates(dsr_neff=0.95 - e, dsr_n=0.5, pbo=0.2, walk_forward={"passed": True}, pf=1.4,
-                                        haircut_ratio=0.3, sortino_oos=1.0))[0] == "❌"
-    assert overfit.status(overfit.gates(dsr_neff=0.96, dsr_n=0.5 - e, pbo=0.2, walk_forward={"passed": True}, pf=1.4,
-                                        haircut_ratio=0.3, sortino_oos=1.0))[0] == "❌"
-    assert overfit.status(overfit.gates(dsr_neff=0.96, dsr_n=0.6, pbo=0.2 + e, walk_forward={"passed": True}, pf=1.4,
-                                        haircut_ratio=0.3, sortino_oos=1.0))[0] == "❌"
-    assert overfit.status(overfit.gates(dsr_neff=0.96, dsr_n=0.6, pbo=0.1, walk_forward={"passed": True}, pf=1.4,
-                                        haircut_ratio=0.3, sortino_oos=1.0 - e))[0] == "❌"
-    low = overfit.gates(dsr_neff=0.96, dsr_n=0.6, pbo=0.1, walk_forward={"passed": True}, pf=1.4, haircut_ratio=0.25 - e,
-                        sortino_oos=1.2)
-    assert overfit.status(low) == ("⏳", "PF po haircute < 1,10")
+    # ✅ len s trezorom ✅, rokom A a podpisom z registra (dict s dátumom); `True` z prepínača sa neráta (32_A A8)
+    assert overfit.status(ok, vault="✅", year_a_pf=1.2, signed=True)[0] == "🟡"
+    assert overfit.status(ok, vault="✅", signed=_PODPIS)[0] == "🟡"                    # bez roka A najviac 🟡
+    assert overfit.status(ok, vault="✅", year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
+    assert overfit.status(ok, vault={"status": "✅"}, year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
+    assert overfit.status(ok, year_a_pf=1.0 - e)[0] == "❌" and overfit.status(ok, vault="❌")[0] == "❌"
+    # tvrdé brány o epsilon zle -> ❌
+    for over in ({"dsr_neff": 0.95 - e}, {"dsr_n": 0.5 - e}, {"pbo": 0.2 + e}, {"sortino_oos": 1.0 - e},
+                 {"walk_forward": {"passed": False}}, {"haircut_ratio": 0.0}, {"breakeven": 0.02 - e},
+                 {"robust": {"fee2": True, "delay": False, "atr": True}}, {"plateau": False},
+                 {"step3_pf": 0.95 - e, "step3_trades": 200}):
+        assert _st(**over)[0] == "❌", over
+    # mäkké o epsilon zle -> ⏳ (slabý výsledok, ďalej nejde)
+    assert _st(haircut_ratio=0.25 - e) == ("⏳", "PF po haircute < 1,10")
+    assert _st(step3_pf=1.15 - e)[0] == "⏳"
+    assert _st(step3_pf=0.95 - e, step3_trades=199)[0] == "⏳"                             # pod 200 obch nie ❌
+    assert _st(candidate=False)[0] == "⏳" and _st(nulltest=0.95)[0] == "⏳"
+    assert _st(step3_pf=1.15)[0] == "🟡" and _st(breakeven=0.02)[0] == "🟡"
+    # nezmerané -> ⏳ so zoznamom
     miss = overfit.gates(dsr_neff=0.97, dsr_n=0.6, pf=1.5, haircut_ratio=0.5)
-    assert overfit.status(miss)[0] == "⏳" and set(miss["missing"]) == {"pbo", "walk_forward", "sortino"}
-    assert overfit.status(ok, year_a_pf=0.99)[0] == "❌" and overfit.status(ok, vault="❌")[0] == "❌"
-    # legacy: DSR, PBO, haircut len informácia; najviac 🟡, so zápornou správou ⚠
-    leg = overfit.gates(dsr_neff=0.1, dsr_n=0.1, pbo=0.9, walk_forward={"passed": True}, pf=1.4, haircut_ratio=0.0,
-                        sortino_oos=1.5, legacy=True)
-    assert leg["passed"] and leg["info"] == ["dsr", "pbo", "haircut"]
+    assert overfit.status(miss)[0] == "⏳" and {"pbo", "walk_forward", "sortino", "robust", "plateau"} <= set(miss["missing"])
+    # starý walk-forward (reťazec natívneho / webapp hyperoptu) sa ako brána neberie (32_A A15)
+    assert overfit.gates(**{**_OK, "walk_forward": "WALK-FORWARD DRZI: x"})["walk_forward"] is None
+    # legacy: DSR, PBO, haircut len informácia, povinná T2; najviac 🟡, so zápornou správou ⚠
+    leg_kw = {**_OK, "dsr_neff": 0.1, "dsr_n": 0.1, "pbo": 0.9, "haircut_ratio": 0.0, "legacy": True}
+    leg = overfit.gates(**leg_kw, t2={"tp_touch_share": 0.30, "pf_after": 1.10})
+    assert leg["passed"] and set(leg["info"]) == {"dsr", "pbo", "haircut", "haircut_zero"}
     assert overfit.status(leg)[0] == "🟡" and overfit.status(leg, negative=True)[0] == "⚠"
+    assert overfit.status(overfit.gates(**leg_kw))[0] == "⏳"                              # T2 nezmeraná
+    assert overfit.status(overfit.gates(**leg_kw, t2={"tp_touch_share": 0.30 + e, "pf_after": 1.2}))[0] == "❌"
+    assert overfit.status(overfit.gates(**leg_kw, t2={"tp_touch_share": 0.2, "pf_after": 1.10 - e}))[0] == "❌"
+    # 8c: príbuzný < 0,95 ❌, bodové prahy ⏳, iný typ < 1,05 najviac 🟡
+    assert overfit.status(ok, other_markets=[{"related": True, "pf": 0.95 - e, "market": "ES"}])[0] == "❌"
+    assert overfit.status(ok, other_markets=[{"related": True, "pf": 1.2, "points": ["slPoints"]}])[0] == "⏳"
+    assert overfit.status(ok, vault="✅", year_a_pf=1.1, signed=_PODPIS,
+                          other_markets=[{"related": False, "pf": 1.05 - e, "market": "MGC"}])[0] == "🟡"
+
+
+def test_kandidat_krok_4():
+    y = {"2020": {"pf": 1.3, "trades": 80, "months": 12}, "2021": {"pf": 0.95, "trades": 25, "months": 4}}
+    assert overfit.candidate_ok(1.25, y) is True
+    assert overfit.candidate_ok(1.25 - 1e-9, y) is False
+    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 0.95 - 1e-9, "trades": 25, "months": 4}}) is False
+    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.0, "trades": 24, "months": 4}}) is False   # 75·4/12 = 25
+    assert overfit.candidate_ok(None, y) is None
+
+
+def test_stav_len_z_registra(tmp_path):
+    from tester import register as rg
+
+    reg = tmp_path
+    rng = random.Random(2)
+    months = [f"{y}-{m:02d}" for y in (2020, 2021) for m in range(1, 13)]
+    with open(reg / "h.jsonl", "w", encoding="utf-8") as f:
+        for i in range(20):
+            f.write(json.dumps({"source": "grid", "key": "x", "market": "MNQ", "tf": "3m", "params": {"a": i},
+                                "monthly": [{"month": mo, "pnl": rng.gauss(0, 10)} for mo in months]}) + "\n")
+    st = overfit.status_of_register("h", reg)
+    assert st["status"] == "⏳" and st["N"] == 20 and "robust" in st["missing"]
+    rep = robust.Report(profile="p", total={"pf": 1.4, "trades": 400, "pf_fee2": 1.2, "pf_delay": 1.3},
+                        dsr={"dsr": 0.6, "trials": 20}, dsr_neff={"dsr": 0.97}, haircut={"ratio": 0.5, "pf_live": 1.2},
+                        verdict={"fee2": True, "delay": True, "atr": True})
+    overfit.record_robust("h", rep, fill="v1", cost=0.01, extra={"breakeven": 0.03}, root=reg)
+    assert "fill v2" in " ".join(overfit.status_of_register("h", reg)["notes"])           # fill v1 sa neberie
+    overfit.record_robust("h", rep, fill="v2", cost=0.01, extra={"breakeven": 0.03, "candidate": True,
+                                                                  "nulltest": 0.99, "plateau": True}, root=reg)
+    st = overfit.status_of_register("h", reg)
+    assert "walk_forward" in st["missing"] and st["status"] == "⏳"
+    assert rg.events("h", "status", reg)                                                    # stav zapísaný do registra
+    view = overfit.profile_view("h", st, reg)
+    assert view["source"] == "register" and view["pf_v2"] == 1.4 and view["trials"] == 20
 
 
 def test_walk_forward_okna_v_l_a_brany():
@@ -197,7 +292,7 @@ def test_webapp_v2_stlpce_pomlcka_cervena_a_poradie_bez_roka_a():
     empty = v2_view(None)
     assert empty["stav"] is None and empty["pf_live"] is None and empty["dsr"] is None and not any(empty["fail"].values())
     assert profile_haircut({"pf": 1.5}, {"profit_factor": 1.4}, None) is None             # žiadny odhad ½
-    r = {"smernica": "V2", "status": "🟡", "pf_live": 1.05, "dsr_neff": 0.97, "dsr": 0.4, "pbo": 0.3, "trials": 120,
+    r = {"smernica": "V2", "source": "register", "hypothesis": "h", "status": "🟡", "pf_live": 1.05, "dsr_neff": 0.97, "dsr": 0.4, "pbo": 0.3, "trials": 120,
          "n_eff": 30, "sortino": 1.2, "trades_per_year": 60, "year_a_pf": 1.3, "legacy": True, "info": ["dsr", "pbo", "haircut"]}
     v = v2_view(r)
     assert v["fail"]["pf_live"] and v["fail"]["dsr"] and v["fail"]["pbo"] and v["fail"]["trades_year"] and not v["fail"]["sortino"]
@@ -210,3 +305,77 @@ def test_webapp_v2_stlpce_pomlcka_cervena_a_poradie_bez_roka_a():
     c2 = v2_view({**r, "status": "🟡", "pf_live": 1.2, "year_a_pf": 9.0})
     assert sorted([c2, a2], key=profile_order) == [a2, c2]
     assert v2_view({"status": "✅"})["stav"] is None                                       # starý `_robust` (pred V2) sa neukazuje
+    assert v2_view({**r, "status": "✅", "source": None})["stav"] is None                  # ✅ mimo registra sa neukazuje
+    assert v2_view({**r, "status": "✅", "hypothesis": None})["stav"] is None
+
+
+def _rep(pf=1.4, fill="v2", skip_roll="auto"):
+    return robust.Report(profile="p", total={"pf": pf, "trades": 400, "pf_fee2": 1.2, "pf_delay": 1.3},
+                         dsr={"dsr": 0.6, "trials": 1}, dsr_neff={"dsr": 0.97}, haircut={"ratio": 0.5, "pf_live": 1.2},
+                         verdict={"fee2": True, "delay": True, "atr": True}, fill=fill, skip_roll=skip_roll)
+
+
+def test_stav_viazany_na_konfiguraciu_a_podmienky_odolnosti(tmp_path):
+    """41_C3 C3-5 a C3-7: udalosti robust sa nezlievajú naprieč profilmi, trezor patrí konfigurácii behu,
+    podpis zanikne po novom výsledku; miernejší náklad, podmnožina L a skip-roll off nie sú brána."""
+    from tester import register as rg
+
+    reg = tmp_path
+    (reg / "h.jsonl").write_text("", encoding="utf-8")
+    A = {"key": "orb", "pair": "MNQ/USD", "tf": "3m", "params": {"rrRatio": 1.0}}
+    B = {**A, "params": {"rrRatio": 2.0}}
+    L = rg.l_windows("MNQ")
+    extra = {"breakeven": 0.03, "candidate": True, "nulltest": 0.99, "plateau": True}
+    ea = overfit.record_robust("h", _rep(), cost=0.01, extra=extra, config=A, fee_mult=2.0, windows=L, market="MNQ",
+                               root=reg)
+    overfit.record_robust("h", _rep(pf=0.5), cost=0.01, extra={**extra, "plateau": False}, config=B, fee_mult=2.0,
+                          windows=L, market="MNQ", root=reg)
+    ca, cb = ea["config_id"], rg.config_of("orb", "MNQ/USD", "3m", {"rrRatio": 2.0})
+    assert ca != cb
+    sa = overfit.status_of_register("h", reg, config=ca)
+    sb = overfit.status_of_register("h", reg, config=cb)
+    assert sa["gates"]["plateau"] is True and sb["gates"]["plateau"] is False         # nezliate
+    assert sb["status"] == "❌" and sa["config_id"] == ca
+    # trezor (raz na hypotézu) patrí konfigurácii svojho behu: do stavu inej konfigurácie sa nezaráta
+    rg.append_event("h", "vault_result", {"market": "MNQ", "vault": "B", "run": "q", "status": "✅", "config_id": ca}, reg)
+    assert overfit.status_of_register("h", reg, config=cb, record=False)["vault_green"] is False
+    assert overfit.status_of_register("h", reg, config=ca, record=False)["vault_green"] is True
+    # podpis: neplatí po novom výsledku
+    rg.append_event("h", "year_a", {"run": "y", "pf": 1.2, "config_id": ca}, reg)
+    st = overfit.status_of_register("h", reg, config=ca)
+    rg.sign("h", by="Martin", status_row=st, root=reg)
+    assert rg.context("h", reg, config=ca)["signed"] is not None
+    overfit.record_robust("h", _rep(), cost=0.01, extra=extra, config=A, fee_mult=2.0, windows=L, market="MNQ", root=reg)
+    assert rg.context("h", reg, config=ca)["signed"] is None
+    # podmienky odolnosti (C3-7)
+    for kw, why in (({"fee_mult": 1.5}, "miernejší"), ({"windows": L[:1]}, "celé L"), ({}, "skip-roll")):
+        base = {"fee_mult": 2.0, "windows": L, "market": "MNQ"}
+        rep = _rep(skip_roll="off") if why == "skip-roll" else _rep()
+        ev = overfit.record_robust("h", rep, cost=0.01, extra=extra, config={**A, "params": {"rrRatio": 9.0}},
+                                   root=reg, **{**base, **kw})
+        st = overfit.status_of_register("h", reg, config=ev["config_id"], record=False)
+        assert any(why in n for n in st["notes"]) and "robust" in st["missing"], why
+
+
+def test_studia_z_hlavicky_ktora_videla_trezor_najviac_zlta(tmp_path):
+    """41_C3 C3-8: hypotéza, ktorej hlavička menuje štúdiu, ktorá videla trezor trhu, má najviac 🟡."""
+    from tester import register as rg
+
+    text = ("# H\n\n## Dôvod edge\nx\n\n## Zdroj\nx\n\n## Štúdie a výskumy\nNASDAQ-STUDIUM (2019–2026)\n\n## Mriežka\nx\n\n"
+            "## Trhy\nMNQ\n\n## Obdobie L\nx\n\n## Hranice brán\nx\n\n## Typ vstupu a filter IBS + pin bar\nx\n")
+    (tmp_path / "h.md").write_text(text, encoding="utf-8")
+    f = rg.header_flags("h", tmp_path)
+    assert f["studies"] == ["NASDAQ-STUDIUM"] and f["studies_vault"] == {"MNQ": ["NASDAQ-STUDIUM"]}
+    assert rg.context("h", tmp_path)["from_study"]
+    g = overfit.gates(**_OK)
+    assert overfit.status(g, vault="✅", year_a_pf=1.2, signed=_PODPIS, from_study=True)[0] == "🟡"
+
+
+def test_chybajuci_nasobok_nakladu_alebo_okna_nie_je_prešlo():
+    """41_C3 kolo 3: robust bez zapísaného `fee_mult` / `window_names` sa za bránu neberie (fail-closed)."""
+    from tester import register as rg
+
+    p = overfit.robust_problems({"fill": "v2", "market": "MNQ"})
+    assert any("násobok" in x for x in p) and any("okná nie sú zapísané" in x for x in p)
+    assert overfit.robust_problems({"fill": "v2", "market": "MNQ", "fee_mult": 2.0,
+                                    "window_names": rg.l_windows("MNQ")}) == []

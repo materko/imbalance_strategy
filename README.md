@@ -165,7 +165,28 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-11-29)
+## Kde sme (2026-11-30)
+
+- **Register a stav SMERNICE V2 (B3/B4, 29.–30. 11.; [docs/REGISTER.md](docs/REGISTER.md)):**
+  - **Trh a trezor:** CFD a iné nástroje toho istého podkladu = trh §1 (NAS100 → MNQ, US500 → ES, DJ30 → MYM, XAU →
+    MGC, EURUSD → 6E, BTC CFD/Coinbase → BTC; ETH = L BTC); trh mimo §1 má referenčné okná bez roka A.
+  - **Zábrana obdobia:** `cli run`, webapp (`/api/runs`, natívne `/api/native/backtests`, analytika, mriežka) aj hub
+    (`/api/jobs`, overuje sám) beh na trezor B, rok A alebo C odmietnu; len `--hypothesis … --vault B` (raz),
+    `--hypothesis … --year-a`, `--other-market` (8c len na L) alebo výslovné `--peek` = spálenie vo `vaults.json`
+    (+1 do k trezoru; webapp sa opýta, Push ho nesie, hub si ho zapíše do `peeks.jsonl`).
+  - **Stav len z registra:** `python -m tester.overfit status <h>` (udalosti robust / wf_result / vault_result /
+    year_a / other_market / signed, viazané na jednu konfiguráciu), ✅ podpis `register sign` (interaktívne, po
+    novom výsledku neplatí); BHY s p-hodnotami registra, DSR s V[SR] skúšok; PBO a N_eff z celého radu konfigurácie;
+    štúdia z hlavičky, ktorá videla trezor, = najviac 🟡; `tester.robust` berie bonus za ekonomický dôvod z hlavičky
+    a miernejší náklad, podmnožinu L ani skip-roll off za bránu neberie.
+  - **Trezor:** podmienky z otvorenia (hlavička), zámok aj proti HEAD, mesačné t zo všetkých mesiacov, iný režim
+    (`register regime <TRH>`), neúplné roky pomerne, jedno vyhodnotenie; `register legacy-all` (legacy N).
+  - **Portfólio (krok 11):** všetky pracovné dni, p99 dennej straty, MAE z 1m; **informačná simulácia denného stopu
+    −4 %** (mimo brán, stavu aj poradia).
+  - **Zrkadlo:** pohľady `fills` a `m1` (bid/ask, spread, `time_msc`, typ príkazu). **Automat:** len L, bez OOS, nič
+    neschvaľuje, rok A na stránke len z registra, `--apply` len s `dash/V2_apply_povolene`.
+  - **Čo ostáva:** k0 trezorov prepočítať s CFD behmi (`register k0 --write`, len môže stúpnuť), `legacy-all --write`
+    a zmrazenie GROUPS/profilov, ESLint a C# build pred pushom, U5.2 (indikátory na back-adjustovanom rade).
 
 - **Základné profily ZAKLAD a trh stratégie (U12, 29. 11.):** stratégia pre jeden trh má pole `market` v `StrategySpec`
   a len profil `ZAKLAD_<trh>` (87 stratégií), ostatné majú ZAKLAD pre všetkých šesť trhov smernice — 489 profilov,
@@ -178,7 +199,9 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   - **Duplicita:** tá istá stratégia s tým istým profilom na účtoch, ktoré sa sčítavajú, sa nespustí.
   - **Telemetria:** udalosť `account_guard` a alarm hubu pri inštancii mlčiacej > 30 min počas seansy.
   - **Platformy:** MT5 EA aj exekútor a NinjaTrader (chart stratégia aj AddOn), C# jadro `AccountGuard`, fasáda
-    verzia 7 ([docs/DAILY_STOP.md](docs/DAILY_STOP.md)).
+    verzia 8 ([docs/DAILY_STOP.md](docs/DAILY_STOP.md)); stop je predvolene zapnutý všade (aj účty hubu bez
+    nastavenia), základ dňa pri neskorom štarte zo zostatku z histórie dealov, riziko ráta aj čakajúce vstupy a po
+    fille sa kontroluje znova, zámok duplicity je atomický a hub ho kontroluje naprieč strojmi.
   - **Plnenie:** fill nesie typ príkazu, požadovanú cenu a bid/ask pri odoslaní aj pri plnení (čas v ms). Odmietnutý
     príkaz ide ako `reject` a export obchodov `data/live/trades` má nové stĺpce ([docs/LIVE.md](docs/LIVE.md)).
 - **Spread CFD z histórie brokera (V2 U3)** (28. 11.): skript MT5 `TradeBotSpreadExport` (CopyTicks, spread M1) a
@@ -187,7 +210,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 - **Trezor, plató, portfólio a rolovanie (V2 U5, U9)** (29. 11.):
   - **Trezor:** `tester.vault` vyhodnotí trezor 8b — t z obchodov aj mesačného PnL (HAC), t_req z k, 🟡/✅ podľa
     počtu obchodov, PF a rokov — spolu s rokom A, 8c a Monte Carlom veľkosti.
-  - **Plató:** `tester.plateau.v2_*` — ±1 krok a 20 náhodných susedov, medián ≥ 0,85 × PF.
+  - **Plató:** `cli plateau <hyperopt_id> --v2 [--hypothesis]` — ±1 krok a 20 náhodných susedov, medián ≥ 0,85 × PF, minimum ≥ 0,70.
   - **Portfólio:** `tester.account_risk` počíta krok 11 — P(denný pokles 4 %), P(DD 8 %), súčasné riziko, index a
     korelácie.
   - **Rolovanie:** `--skip-roll auto` nechá stratégie, ktoré čítajú predošlú seansu, bez vstupov v deň rolovania
@@ -195,21 +218,23 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
   - **Detektor návratov:** opravený (`tester.rolls_check`: len MGC 1/2011).
   - **Indikátory naprieč dňami na back-adjustovanom rade (U5.2):** ešte nie sú.
-- **Fill v2 v emulátore MultiCharts (V2 U4)** (28. 11.): `--fill v2` (Python `tradebot.core.fill` aj C# `FillV2`,
-  parita bar po bare pre všetky C# stratégie).
+- **Fill v2 v emulátore MultiCharts (V2 U4)** (28.–30. 11.): Python `tradebot.core.fill` aj C# `FillV2`, parita bar
+  po bare pre všetky C# stratégie. **Fill v2 je predvolený** pre všetky behy emulátora (rozhodnutie používateľa
+  29. 11.); `--fill v1` len výslovne pre golden testy proti TradingView a porovnanie.
   - **Futures:** tick, náklad a sklz z tabuľky `tradebot/core/fill_v2.json`; limit a TP sa plnia až pri prechode o
-    tick, SL a stop vstup so sklzom.
-  - **CFD:** bid + spread podľa okna NY (seansa, otvorenie, správy); limitka za trhom sa neplní, swap za noc.
-  - **Predvolené** ostáva v1 (golden testy), kým v2 neschváliš. Report v1 proti v2:
-    [docs/merania/2026-11-28-fill-v2.md](docs/merania/2026-11-28-fill-v2.md).
+    tick, SL a stop vstup so sklzom; limitka za trhom pri prvom odoslaní = marketable limit ako NT8 (`min(P, O + sklz)` pri nákupe, `max(P, O − sklz)` pri predaji).
+  - **CFD:** bid + spread podľa okna NY (seansa, otvorenie, správy); limitka za trhom pri prvom odoslaní sa vyplní ako
+    market so sklzom (ako živý EA), swap za noc.
+  - Report v1 proti v2: [docs/merania/2026-11-30-fill-v2.md](docs/merania/2026-11-30-fill-v2.md).
 - **Brány a stav SMERNICE V2 (U8–U10)** (28. 11.):
   - **Walk-forward:** `tester.walkforward` — 18/24 mes. učenie, 6 mes. test v L, zámok, PF OOS ≥ 1,15, WFE ≥ 0,5,
     ≥ 75 % kúskov v pluse, stabilita parametrov.
   - **Brány:** `tester.overfit` — PBO zo 16 blokov mesačného PnL registra ≤ 0,20, haircut Harvey–Liu, Sortino a
     stav ✅ 🟡 ⏳ ⚠ ❌.
   - **Robustnosť:** `tester.robust` počíta na L — DSR pri N_eff aj N, 2× náklad, vstup o sviečku neskôr, tercily ATR.
-  - **Webapp:** ukazuje stav a stĺpce V2; „—“ znamená nespočítané, červená nesplnenú bránu, rok A je sivou a poradie
-    ide podľa stavu.
+  - **Webapp:** ukazuje stav a stĺpce V2 len z kópie stavu registra (`source: register`); „—“ znamená nespočítané,
+    červená nesplnenú bránu, rok A je sivou (katalóg aj stránka výsledkov „rok A (kontrola)“) a poradie ide podľa
+    stavu.
 - **Register pokusov, trezory a zámky** (28. 11., V2 U6 a U7): `tester.register` drží hlavičky hypotéz, pokusy
   (`tester/register/<hypotéza>.jsonl`), rozpočet 300 konfigurácií a 5 voľných parametrov a `vaults.json` s počiatočným
   k trezorov (ES 11, ostatné trhy 154–164). Hľadanie (hyperopt, mriežka, matica, checkup) smie len na L trhu a

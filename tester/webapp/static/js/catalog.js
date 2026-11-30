@@ -103,23 +103,15 @@ function catFamilies(rows) {
   });
 }
 
-/** Poradie profilov v karte aj v paneli: smernica, potom s behom (od najlepšieho), potom zvyšok. */
+/** Poradie profilov v karte aj v paneli = poradie servera (`rank`, `api/catalog.profile_order`): stav SMERNICE V2,
+ *  potom PF po haircute z L a WF. Nikdy PF z titulu (stará smernica radila podľa roka A) ani rok A / trezor. */
 function catProfileSort(a, b) {
-  const g = CAT_GROUP_ORDER[a.group] - CAT_GROUP_ORDER[b.group];
-  if (g) return g;
-  const pa = a.claimed?.pf ?? a.best_run?.profit_factor ?? -1, pb = b.claimed?.pf ?? b.best_run?.profit_factor ?? -1;
-  return pb - pa || a.name.localeCompare(b.name);
+  return (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name);
 }
 
-/** PF / WR profilu: smernica má čísla z posudku (`_title`), ostatné z najlepšieho behu. */
+/** PF / WR profilu z najlepšieho behu v histórii (len informácia; PF z titulu starej smernice sa neukazuje — bol
+ *  z roka A). Stav a PF po haircute nesie `p.v2`. */
 function catProfileStats(p) {
-  const c = p.claimed || {};
-  if (p.group === "smernica" && c.pf != null) {
-    const extra = [c.trades_year != null && `${catNum(c.trades_year, 0)} obch/rok`,
-      c.max_dd_usd != null && `max DD ${catNum(c.max_dd_usd, 0)} $`,
-      c.pf_last_year != null && `posl. rok PF ${catNum(c.pf_last_year, 2)}`].filter(Boolean).join(" · ");
-    return { pf: c.pf, wr: c.winrate, extra, src: "posudok smernice" };
-  }
   const r = p.best_run;
   if (r) return { pf: r.profit_factor, wr: r.winrate, extra: `${catSigned(r.pnl_pct)} %`, src: `beh ${r.id}` };
   return null;
@@ -175,8 +167,7 @@ function catProfileName(p) {
 /** Jeden profil rodiny — „naj": nasadený naživo, potom zo smernice, potom s najlepším behom (zisk / DD).
  *  Ten istý ukazuje karta aj okno hodnotenia, keď sa otvorí bez výberu. */
 function catTopProfile(f) {
-  const rank = p => [p.running > 0, p.deployed > 0, p.group === "smernica", !!p.best_run,
-    p.group === "smernica" ? (p.claimed?.pf ?? 0) : catScore(p.best_run)];
+  const rank = p => [p.running > 0, p.deployed > 0, -(p.rank ?? 1e9)];
   const better = (x, y) => { const a = rank(x), b = rank(y); for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return b[i] > a[i] ? 1 : -1; return 0; };
   return [...f.profiles].sort(better)[0] || null;
 }
@@ -205,7 +196,8 @@ function catCard(f) {
     <div class="cat-kpis">
       ${kpi("Zisk", `${catSigned(b.pnl_pct)} %`, (b.pnl_pct || 0) >= 0 ? "pos" : "neg")}
       ${kpi("PF", catNum(b.profit_factor, 2))}
-      ${(() => { const a = auditOf(f.key); return kpi("Sortino", a && a.sortino != null ? catNum(a.sortino, 2) : "—", a && a.sortino != null ? (a.sortino_ok ? "pos" : "neg") : ""); })()}
+      ${(() => { const v = (top[0] && top[0].v2) || {}; return kpi("Sortino", v.sortino != null ? catNum(v.sortino, 2) : "—",
+        v.sortino != null ? (v.sortino >= 1 ? "pos" : "neg") : "", "Sortino SMERNICE V2 (len WF OOS a trezory) naj profilu; nespočítané = —"); })()}
       ${kpi("MC", f.mc && f.mc.p_edge != null ? `${catNum(f.mc.p_edge, 0)} %${f.mc.dd95 != null ? `<small class="cat-kpi-sub">DD ${catNum(f.mc.dd95, 0)} %</small>` : ""}` : "—",
         f.mc && f.mc.p_edge != null ? (f.mc.p_edge >= 95 ? "pos" : "neg") : "",
         "Monte Carlo (bootstrap 10 000×, analytika nastavenia č. 1): hore pravdepodobnosť, že edge prekoná poplatok" + (f.mc && f.mc.dd95 != null ? `; dole max drawdown v 95 % prípadov (95. percentil): ${catNum(f.mc.dd95, 1)} %` : ""))}
@@ -254,12 +246,6 @@ function catKindRank(f) {
   const i = TYPY.indexOf(f.kind);
   return i < 0 ? 3 : i;
 }
-function catAuditRank(f) {
-  if (f.other) return 6;
-  const a = auditOf(f.key);
-  if (!a) return 5;
-  return a.cls === "A" ? (a.sortino_ok ? 0 : 1) : a.cls === "B" ? (a.sortino_ok ? 2 : 3) : 4;
-}
 
 function catFiltered() {
   const q = cat.query.trim().toLowerCase();
@@ -271,12 +257,10 @@ function catFiltered() {
     && (!q || [f.key, f.title, ...f.ports.map(p => p.key), ...f.profiles.map(p => p.name + " " + p.title)]
       .some(s => String(s).toLowerCase().includes(q))));
   const val = (f, k) => f.best && f.best[k] != null ? f.best[k] : -Infinity;
-  const by = {
+  const sorts = {
     stav: (a, b) => (CAT_STAV_RANK[catStage(a)] ?? 2.5) - (CAT_STAV_RANK[catStage(b)] ?? 2.5) || catPfLive(b) - catPfLive(a),
-    kind: (a, b) => catKindRank(a) - catKindRank(b) || catAuditRank(a) - catAuditRank(b)
-      || ((auditOf(b.key) || {}).sortino ?? -99) - ((auditOf(a.key) || {}).sortino ?? -99),
-    audit: (a, b) => catAuditRank(a) - catAuditRank(b) || ((auditOf(b.key) || {}).sortino ?? -99) - ((auditOf(a.key) || {}).sortino ?? -99)
-      || catScore(b.best) - catScore(a.best),
+    kind: (a, b) => catKindRank(a) - catKindRank(b) || (CAT_STAV_RANK[catStage(a)] ?? 2.5) - (CAT_STAV_RANK[catStage(b)] ?? 2.5)
+      || catPfLive(b) - catPfLive(a),
     score: (a, b) => catScore(b.best) - catScore(a.best),
     pnl: (a, b) => val(b, "pnl_pct") - val(a, "pnl_pct"),
     pf: (a, b) => val(b, "profit_factor") - val(a, "profit_factor") || catScore(b.best) - catScore(a.best),
@@ -286,7 +270,9 @@ function catFiltered() {
     smernica: (a, b) => b.counts.smernica - a.counts.smernica || catScore(b.best) - catScore(a.best),
     recent: (a, b) => b.lastRun.localeCompare(a.lastRun),
     title: (a, b) => a.title.localeCompare(b.title, "sk"),
-  }[cat.sort];
+  };
+  // zoradenie podľa starého auditu (trieda A/B/C, Sortino z ladenia, pravidlo roka A) je zrušené — U10.5
+  const by = sorts[cat.sort] || sorts.stav;
   // typ LIVE = nasadené na účtoch: najprv bežiace, potom zastavené, v rámci nich zvolené poradie
   if (cat.type === "LIVE") return list.sort((a, b) => (b.running.length > 0) - (a.running.length > 0) || by(a, b));
   return list.sort((a, b) => a.other - b.other || by(a, b));   // ostatné stratégie celkom dole
@@ -319,8 +305,8 @@ function renderCatalog() {
   // pri poradí podľa hodnotenia nadpis pred každou skupinou (AS, A, BS, B, C, bez hodnotenia)
   let lastGroup = -1;
   $("#cat-grid").innerHTML = shown.map(f => {
-    if (cat.sort !== "audit" && cat.sort !== "kind" && !f.other) return catCard(f);
-    const rk = cat.sort === "kind" ? catKindRank : cat.sort === "audit" ? catAuditRank : (x => x.other ? 6 : -1);
+    if (cat.sort !== "kind" && !f.other) return catCard(f);
+    const rk = cat.sort === "kind" ? catKindRank : (x => x.other ? 6 : -1);
     const names = cat.sort === "kind" ? CAT_KIND_GROUPS : CAT_AUDIT_GROUPS;
     const g = rk(f), head = g !== lastGroup
       ? `<h3 class="cat-group-head">${esc(names[g])} <span class="muted small">(${shown.filter(x => rk(x) === g).length})</span></h3>` : "";

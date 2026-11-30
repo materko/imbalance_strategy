@@ -239,17 +239,30 @@ function runBody() {
   };
 }
 
+/** POST behu; keď obdobie siaha na trezor alebo rok A (SMERNICA V2 §1), opýta sa, či ide o výslovné pozretie —
+ *  to sa zapíše do registra ako spálenie (k trezoru + 1). Bez súhlasu sa beh nespustí. */
+async function postRun(path, body) {
+  try {
+    return await api(path, { method: "POST", body: JSON.stringify(body) });
+  } catch (e) {
+    if (e.code !== "peek_required") throw e;
+    const ok = window.confirm(`${e.message}\n\nPozrieť sa aj tak? Pozretie sa zapíše do registra ako spálenie obdobia (zvýši k trezoru).`);
+    if (!ok) throw new Error("beh nespustený: obdobie je trezor alebo rok A (SMERNICA V2 §1)");
+    return api(path, { method: "POST", body: JSON.stringify({ ...body, peek: true }) });
+  }
+}
+
 async function submitRun() {
   const btn = $("#run"); btn.disabled = true; $("#run-error").hidden = true;
   try {
     if (hubChecked()) {
       // Beh ide na hub: spočíta ho voľný agent, výsledok si agent tejto webapp vyzdvihne
       // sám a beh sa objaví v histórii ako každý iný.
-      const job = await api("/api/hub/runs", { method: "POST", body: JSON.stringify({ ...runBody(), ...hubOptions() }) });
+      const job = await postRun("/api/hub/runs", { ...runBody(), ...hubOptions() });
       $("#hub-run-info").textContent = `zadané na hub: ${job.id} · ${job.status}${job.agent ? " · " + job.agent : ""}`;
       return;
     }
-    const job = await api("/api/runs", { method: "POST", body: JSON.stringify(runBody()) });
+    const job = await postRun("/api/runs", runBody());
     // Vyzva sa pocita az z hotovych obchodov, takze si beh zapamatame a pockame naň.
     // Len ked si ju tester sam otvoril - zatvorena vyzva sa nepocita ani neotvara.
     state.propAfterRun = ($("#nprop-box")?.open && $("#nprop-after")?.checked && job?.id) ? job.id : null;

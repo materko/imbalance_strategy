@@ -53,6 +53,9 @@ namespace TradeBot.Core
         public string NtCurrency = "USD";
         public double NtTick;
         public int Tf;
+        /// <summary>kluc strategie a profil mastera - exekutor podla nich drzi zamok duplicity (V2 U1.4, 32 A19)</summary>
+        public string Strategy = "";
+        public string Profile = "";
 
         public string ToJson()
         {
@@ -66,6 +69,8 @@ namespace TradeBot.Core
             w.Key("magic").Value(Magic).Key("nt_symbol").Value(NtSymbol).Key("nt_point_value").Value(NtPointValue);
             w.Key("nt_currency").Value(NtCurrency ?? "");
             w.Key("nt_tick").Value(NtTick).Key("tf").Value(Tf);
+            if (!string.IsNullOrEmpty(Strategy)) w.Key("strategy").Value(Strategy);
+            if (!string.IsNullOrEmpty(Profile)) w.Key("profile").Value(Profile);
             w.EndObject();
             return w.ToString();
         }
@@ -91,6 +96,8 @@ namespace TradeBot.Core
             r.NtCurrency = Json.GetString(d, "nt_currency", "USD");   // route.json spred meny: CME = USD
             r.NtTick = Json.GetDouble(d, "nt_tick", 0.0);
             r.Tf = (int)Json.GetDouble(d, "tf", 0.0);
+            r.Strategy = Json.GetString(d, "strategy", "");
+            r.Profile = Json.GetString(d, "profile", "");
             return r;
         }
     }

@@ -10,7 +10,9 @@ keď nič nebude 0,75 a potom 0,5“; „používaj plný výkon hubu“ (Mac mi
 * hľadanie = susedia ako glhub (skupiny glsearch.GROUPS bez parametrov cieľa), každý bod na hube,
 * skóre: kým bod neprejde ladením smernice (≥ 75 obch./rok, PF ≥ 1,3, najslabší rok PF ≥ 0,9), glsearch.score;
   potom 1000 + winrate + 10 × PF („min 75 obchodov ročne a držať vysoký PF“),
-* kandidát = plató ≥ 80 % a odložený rok ako gldash (PF ≥ 1,3 a ≥ 70 % PF ladenia) — na hube,
+* kandidát = plató ≥ 80 % na L. SMERNICA V2 (B4, 29. 11. 2026): odložený rok / trezor / rok A sa NEPÚŠŤA —
+  ladí sa len na L trhu (glsearch.is_tr = tester.register), fill v2 + skip-roll auto, každý bod do registra hypotézy;
+  kľúč bez hypotézy (gl_hypotheses.json) sa neladí; „prešiel“ rozhoduje až trezor (`tester.vault`, človek),
 * stupeň RR sa zníži, keď na ňom po TRIALS bodoch nie je žiadny prejdený kandidát.
 
 Stav wr_state.json, body gl_<kľúč>_wr.jsonl, log glwr.log. Zastaví ho súbor wr_paused. Na stránku nič nezapisuje.
@@ -105,9 +107,8 @@ def wr_score(r, key) -> float:
 
 
 def oos_ok(c) -> bool:
-    o = c.get("oos")
-    return bool(o) and c["is"]["trades"] / G.YEARS >= G.MIN_TRADES_YEAR and o["profit_factor"] >= 1.3 \
-        and o["profit_factor"] >= 0.7 * c["is"]["profit_factor"]
+    """SMERNICA V2: automat kandidáta nikdy neschváli (rok A je len kontrola, trezor len `tester.vault`)."""
+    return False
 
 
 def neighbor(key, best) -> dict:
@@ -123,6 +124,15 @@ def neighbor(key, best) -> dict:
 
 def load():
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
+    for k, S in list(st.items()):   # stav pred V2 (staré IS, fill v1) sa nemieša s L
+        try:
+            tag = {"period": G.is_tr(k), "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
+        except G.SearchPeriodError:
+            continue
+        if S.get("v2") != tag:
+            st[k] = {"stage": 0, "trials": 0, "stage_trials": 0, "page": None, "best": None, "best_r": None,
+                     "candidates": [], "seen": [], "v2": tag, "pre_v2": (S.get("pre_v2") or []) + [
+                         {x: S.get(x) for x in ("stage", "trials", "best", "best_r", "candidates")}]}
     for k in keys():
         if k in RR and k not in st:
             st[k] = {"stage": 0, "trials": 0, "stage_trials": 0, "page": None, "best": None, "best_r": None,
@@ -186,7 +196,7 @@ def worker(st, pool):
         if (G.ROOT / "wr_paused").exists():
             time.sleep(60); continue
         with LOCK:
-            ks = [k for k in st if not done(st[k])]
+            ks = [k for k in st if not done(st[k]) and G.register_ready(k) is None]   # V2: len s hypotézou
             # stratégia bez východiska ju dostane jedno vlákno
             free = [k for k in ks if st[k]["best"] is None and not BUSY.get(k)]
             key = free[0] if free else random.choice([k for k in ks if st[k]["best"] is not None] or [None])
@@ -240,13 +250,12 @@ def worker(st, pool):
                 changed = {n for n in q if q.get(n) != prev.get(n)}
                 pmin, ratios = H.plateau(pool, key, q, r, changed)
                 c = {"rr": rr, "p": q, "is": r, "plateau_min": pmin, "plateau": ratios, "t": time.strftime("%Y-%m-%d %H:%M")}
-                if pmin is None or pmin >= 0.8:
-                    c["oos"], _ = remote(key, q, G.OOS)
+                c.update({"oos": None, "v2": True, "period": G.is_tr(key), "fill": G.FILL})   # bez OOS (U6.5)
                 c["ok"] = oos_ok(c)
                 with LOCK:
                     S["candidates"].append(c)
                 log("   KANDIDÁT", key, f"RR {rr} WR {r['winrate']}", "plató", pmin,
-                    "OOS", (c.get("oos") or {}).get("profit_factor"), "PREŠIEL" if c["ok"] else "neprešiel")
+                    "(trezor len cez tester.vault)")
         with LOCK:
             next_stage(st, key)
 
@@ -255,7 +264,7 @@ def main():
     st = load()
     # verzia na hube: HB.pick_versions (cez HB.slots) nastaví commit agentov pre G.active() — tu sú to naše stratégie
     # (agenti majú git pull vypnutý; commit len so šablónou stránky výpočet nemení)
-    G.active = lambda: list(st)
+    G.active = lambda check_register=True: [k for k in st if not check_register or G.register_ready(k) is None]
     pool = HB.HubPool()
     import tester.webapp.cli.parser, tester.webapp.cli.run, tester.hub.gitcode, tester.hub.client, tester.hub.config  # noqa: F401
     log("glwr štart —", len(st), "stratégií:", " ".join(st))

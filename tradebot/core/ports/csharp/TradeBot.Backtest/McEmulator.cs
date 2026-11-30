@@ -45,8 +45,14 @@ namespace TradeBot.Backtest
         public long FirstMs, LastMs;
         public double FirstClose = double.NaN, LastClose = double.NaN;
         public int Ambiguous;
-        /// <summary>fill v2 CFD: limitky za trhom pri odoslani, ktore broker odmietol (10015).</summary>
+        /// <summary>Vstupy zamietnute brokerom (unikatne order_id): vstup v okne rolovania (34_A A1).</summary>
         public int Rejected;
+        /// <summary>fill v2 CFD: limitky za trhom pri prvom odoslani vyplnene ako market (unikatne order_id).</summary>
+        public int LimitAsMarket;
+        /// <summary>Pocet okien rolovania bez vstupov v behu.</summary>
+        public int RollWindows;
+        /// <summary>Okna rolovania, v ktorych broker zamietol aspon jeden vstup (Python `rejected_windows`).</summary>
+        public int RejectedWindows;
         public string Log = "";
         /// <summary>Close posledneho baru kazdeho dna UTC (zaciatok dna v ms) - krivka trhu v suhrne behu.</summary>
         public SortedDictionary<long, double> Daily = new SortedDictionary<long, double>();
@@ -117,6 +123,8 @@ namespace TradeBot.Backtest
         private readonly long _stepMs;
         private readonly int? _maxDailyWins;
         private readonly LiveBook _live = new LiveBook();
+        /// <summary>Ordery zamietnute brokerom - dalsi ENTRY s tym istym id sa ignoruje, kym ho engine nezrusi.</summary>
+        public readonly HashSet<string> Dead = new HashSet<string>();
         private TradePlan _openPlan;
         private string _openId;
         private double? _openExtreme;
@@ -139,6 +147,9 @@ namespace TradeBot.Backtest
 
         /// <summary>Po predhistorii: cakajuce ordery z nej broker nedostal (Python `forget_orders`).</summary>
         public void ForgetOrders() { _live.Clear(); }
+
+        /// <summary>Python `MCRunner.reject`: order vypadne zo zivych a znova sa neposiela, kym ho engine nezrusi.</summary>
+        public void Reject(string orderId) { _live.Remove(orderId); Dead.Add(orderId); }
 
         /// <summary>`filledOrderId` = order, ktory poziciu otvoril (emulator to vie) - Python `filled_order_id`,
         /// bez neho posledny zalozeny (audit N-CORE-2).</summary>
@@ -182,6 +193,7 @@ namespace TradeBot.Backtest
             {
                 if (intent.Action == OrderAction.Cancel)
                 {
+                    Dead.Remove(intent.OrderId);
                     _live.Remove(intent.OrderId);
                     if (intent.OrderId == _openId && positionSize == 0.0)
                     {
@@ -190,7 +202,7 @@ namespace TradeBot.Backtest
                         _openExtreme = null;
                     }
                 }
-                else if (intent.Plan != null)
+                else if (intent.Plan != null && !Dead.Contains(intent.OrderId))
                 {
                     LiveOrder live = new LiveOrder();
                     live.OrderId = intent.OrderId;
@@ -383,9 +395,9 @@ namespace TradeBot.Backtest
             double nOpen = t.Entry * t.Qty * pv;
             double nClose = t.Exit * t.Qty * pv;
             double gross = (t.Exit - t.Entry) * smer * t.Qty * pv;
+            // Python `_fees`: bez fill v2 `fee` behu, vystup bez vlastneho = vstupu (33_A A14)
             double fo = double.IsNaN(t.FeeOpen) ? fee : t.FeeOpen;
-            double fc = double.IsNaN(t.FeeClose) ? (double.IsNaN(t.FeeOpen) ? fee : fee) : t.FeeClose;
-            if (double.IsNaN(t.FeeOpen) && double.IsNaN(t.FeeClose)) return gross - (nOpen * fee + nClose * fee);
+            double fc = double.IsNaN(t.FeeClose) ? fo : t.FeeClose;
             return gross - (nOpen * fo + nClose * fc) - t.ExtraCost;
         }
 
@@ -555,6 +567,10 @@ namespace TradeBot.Backtest
             EmuTrade open = null;
             double activeStop = 0, activeTp = 0;
             List<LiveOrder> pending = new List<LiveOrder>();
+            HashSet<string> rejectedIds = new HashSet<string>(), asMarketIds = new HashSet<string>(), sent = new HashSet<string>();
+            HashSet<int> rejectedWin = new HashSet<int>();
+            blocked = MergeRanges(blocked);
+            if (blocked.Length > 0) log.Add("rolovanie: " + blocked.Length + " okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)");
             int reported = 0;
             Bar[] single = new Bar[1];
             if (fill != null && fill.Cfd && fill.Swap == 0)
@@ -569,49 +585,59 @@ namespace TradeBot.Backtest
                 if (byBar.TryGetValue(bar.Time, out range)) { subs = detail; subStart = range[0]; subCount = range[1]; }
                 else { single[0] = bar; subs = single; subStart = 0; subCount = 1; }
 
+                List<string> poslane = new List<string>();
+                foreach (LiveOrder x in pending) poslane.Add(x.OrderId);
+
                 // -- broker: vyplnenie orderov zadanych na predoslom bare
                 for (int k = 0; k < subCount; k++)
                 {
                     Bar sub = subs[subStart + k];
                     bool filledNow = false;
-                    bool zavrete = false;
-                    if (blocked != null && blocked.Length > 0 && open == null && pending.Count > 0)
+                    if (blocked.Length > 0 && open == null && pending.Count > 0)
                     {
                         int lo = 0, hi = blocked.Length;   // bisect_right podla zaciatku
                         while (lo < hi) { int mid = (lo + hi) >> 1; if (blocked[mid][0] <= sub.Time) lo = mid + 1; else hi = mid; }
-                        zavrete = lo - 1 >= 0 && sub.Time < blocked[lo - 1][1];
+                        if (lo - 1 >= 0 && sub.Time < blocked[lo - 1][1])
+                        {
+                            // rolovanie: vstup v okne broker zamietne a runner ho zrusi - po okne sa nevyplni (34_A A1)
+                            rejectedWin.Add(lo - 1);
+                            foreach (LiveOrder x in pending) { rejectedIds.Add(x.OrderId); runner.Reject(x.OrderId); }
+                            pending = new List<LiveOrder>();
+                        }
                     }
-                    if (zavrete) { }
-                    else if (open == null && pending.Count > 0 && fill != null)
+                    if (open == null && pending.Count > 0 && fill != null)
                     {
-                        List<LiveOrder> rejectedNow = new List<LiveOrder>();
                         foreach (LiveOrder live in pending)
                         {
                             string kind = live.Market ? "market" : (live.Stop ? "stop" : "limit");
-                            double epx; bool atOpen, rej;
+                            bool firstSend = k == 0 && !sent.Contains(live.OrderId);
+                            bool crossed = kind == "limit" && firstSend
+                                           && fill.LimitCrossed(sub.Time, sub.Open, live.Direction == Direction.Long, live.Plan.Entry);
+                            double epx; bool atOpen;
                             if (!fill.Entry(sub.Time, sub.Open, sub.High, sub.Low, live.Direction == Direction.Long, kind,
-                                            live.Plan.Entry, k == 0, out epx, out atOpen, out rej))
-                            {
-                                if (rej) rejectedNow.Add(live);
+                                            live.Plan.Entry, k == 0, firstSend, out epx, out atOpen))
                                 continue;
-                            }
+                            if (crossed) asMarketIds.Add(live.OrderId);
                             open = new EmuTrade();
                             open.OrderId = live.OrderId; open.Direction = live.Direction; open.Qty = live.Plan.Qty;
                             open.Entry = epx; open.OpenMs = sub.Time; open.StopInitial = live.Plan.StopLoss;
                             open.TakeProfit = live.Plan.TakeProfit; open.Market = live.Market;
                             open.StopLast = live.Plan.StopLoss; open.MaxPrice = epx; open.MinPrice = epx;
-                            open.FeeOpen = fill.SideFee(epx, kind == "limit");
+                            open.FeeOpen = fill.SideFee(epx, kind == "limit" && !crossed);
                             activeStop = live.Plan.StopLoss;
                             activeTp = live.Plan.TakeProfit;
                             filledNow = atOpen;
                             filledId = live.OrderId;
                             pending = new List<LiveOrder>();
-                            if (!filledNow && kind == "limit")
+                            if (!filledNow && (kind == "limit" || kind == "stop"))
                             {
+                                // limitka: SL po vyplneni (N-CORE-2); stop vstup: poradie v minute nepozname, SL na opacnej
+                                // strane konzervativne ako zasah a minuta je nerozhodnutelna (33_A A11)
                                 double xpx; bool isSl0, amb0;
                                 if (fill.Exit(sub.Time, sub.Open, sub.High, sub.Low, open.IsLong, activeStop,
                                               open.IsLong ? double.PositiveInfinity : double.NegativeInfinity, out xpx, out isSl0, out amb0) && isSl0)
                                 {
+                                    if (kind == "stop") res.Ambiguous++;
                                     open.MaxPrice = Math.Max(open.MaxPrice, sub.High);
                                     open.MinPrice = Math.Min(open.MinPrice, sub.Low);
                                     open.Exit = xpx; open.CloseMs = sub.Time; open.Reason = "stop_loss";
@@ -621,13 +647,6 @@ namespace TradeBot.Backtest
                                 }
                             }
                             break;
-                        }
-                        if (rejectedNow.Count > 0)
-                        {
-                            res.Rejected += rejectedNow.Count;
-                            List<LiveOrder> keep = new List<LiveOrder>();
-                            foreach (LiveOrder x in pending) if (!rejectedNow.Contains(x)) keep.Add(x);
-                            pending = keep;
                         }
                     }
                     else if (open == null && pending.Count > 0)
@@ -686,6 +705,7 @@ namespace TradeBot.Backtest
                     trades.Add(open);
                     open = null;
                 }
+                foreach (string id in poslane) sent.Add(id);
 
                 // -- strategia na close baru; HTF bary uzavrete najneskor s tymto barom idu pred `OnBar`
                 if (htfBars.Length > 0)
@@ -705,7 +725,8 @@ namespace TradeBot.Backtest
                     open.Exit = bar.Close; open.CloseMs = bar.Time; open.Reason = "session_end"; open.StopLast = activeStop;
                     if (fill != null)
                     {
-                        open.Exit = fill.Market(bar.Time + step, bar.Close, !open.IsLong);
+                        // close baru; okno CFD podla poslednej minuty baru (33_A A10)
+                        open.Exit = fill.Market(bar.Time + step - CandleOps.MinuteMs, bar.Close, !open.IsLong);
                         open.FeeClose = fill.SideFee(open.Exit, false);
                         ApplySwap(open, fill);
                     }
@@ -718,6 +739,7 @@ namespace TradeBot.Backtest
                     activeTp = o.ExitPlan.TakeProfit;
                 }
                 pending = open == null ? new List<LiveOrder>(o.Entries) : new List<LiveOrder>();
+                if (runner.Dead.Count > 0 && pending.Count > 0) pending.RemoveAll(x => runner.Dead.Contains(x.OrderId));
 
                 if (double.IsNaN(res.FirstClose)) res.FirstClose = bar.Close;
                 res.LastClose = bar.Close;
@@ -730,7 +752,7 @@ namespace TradeBot.Backtest
                 open.StopLast = activeStop;
                 if (fill != null)
                 {
-                    open.Exit = fill.Market(chart[chart.Length - 1].Time + step, res.LastClose, !open.IsLong);
+                    open.Exit = fill.Market(chart[chart.Length - 1].Time + step - CandleOps.MinuteMs, res.LastClose, !open.IsLong);
                     open.FeeClose = fill.SideFee(open.Exit, false);
                     ApplySwap(open, fill);
                 }
@@ -738,11 +760,33 @@ namespace TradeBot.Backtest
             }
             res.Bars = chart.Length;
             if (chart.Length > 0) { res.FirstMs = chart[0].Time; res.LastMs = chart[chart.Length - 1].Time; }
+            res.Rejected = rejectedIds.Count;
+            res.LimitAsMarket = asMarketIds.Count;
+            res.RollWindows = blocked.Length;
+            res.RejectedWindows = rejectedWin.Count;
             log.Add("hotovo: " + trades.Count + " obchodov, nerozhodnutelnych minut " + res.Ambiguous
-                    + (res.Rejected > 0 ? ", odmietnutych limitiek za trhom " + res.Rejected : "")
+                    + (res.Rejected > 0 ? ", zamietnutych vstupov pri rolovani " + res.Rejected + " orderov v " + res.RejectedWindows + " oknach" : "")
+                    + (res.LimitAsMarket > 0 ? ", limitiek za trhom vyplnenych ako market " + res.LimitAsMarket : "")
                     + (fill != null ? " (fill v2 " + fill.Instrument + ")" : ""));
             res.Log = string.Join("\n", log.ToArray());
             return res;
+        }
+
+        /// <summary>Python `rolls.merge`: zoradi a zluci prekryvajuce sa (aj dotykajuce sa) okna [od, do).</summary>
+        private static long[][] MergeRanges(long[][] ranges)
+        {
+            if (ranges == null || ranges.Length == 0) return new long[0][];
+            List<long[]> src = new List<long[]>();
+            foreach (long[] r in ranges) src.Add(new long[] { r[0], r[1] });
+            src.Sort((x, y) => x[0] != y[0] ? x[0].CompareTo(y[0]) : x[1].CompareTo(y[1]));
+            List<long[]> outl = new List<long[]>();
+            foreach (long[] r in src)
+            {
+                if (outl.Count > 0 && r[0] <= outl[outl.Count - 1][1])
+                    outl[outl.Count - 1][1] = Math.Max(outl[outl.Count - 1][1], r[1]);
+                else outl.Add(r);
+            }
+            return outl.ToArray();
         }
 
         /// <summary>Python `bisect_right`: prvy index s hodnotou &gt; x.</summary>

@@ -203,7 +203,10 @@ def test_mt5_driver_da_exekutorovi_graf_bez_profilu(drv):  # noqa: F811
     assert not (common / "TradeBot" / "control").exists() or not list((common / "TradeBot" / "control").glob("*.json"))
     charts = d._charts(acc, [ex])
     assert charts[0]["expert"] == "TradeBotExecutor" and charts[0]["path"] == "Experts\\TradeBot\\TradeBotExecutor.ex5"
-    assert charts[0]["inputs"] == {} and charts[0]["symbol"] == "US100.cash" and charts[0]["tf"] == 1
+    # inputy exekútora: len denný stop účtu, vždy výslovne (bez záznamu v hube = predvolený, námietka 32 A1)
+    assert charts[0]["inputs"] == {"InpDailyStop": "true", "InpDailyStopPct": "4.0", "InpDailyStopZone": "Europe/Prague",
+                                   "InpDailyStopTime": "00:00"}
+    assert charts[0]["symbol"] == "US100.cash" and charts[0]["tf"] == 1
 
 
 # --------------------------------------------------------------------------- #

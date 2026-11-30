@@ -217,9 +217,12 @@ class NinjaTraderDriver(Driver):
             entry = {"deployment": dep.id, "instance": self.instance_of(account, dep),
                      "connection": account.server, "account": account.login, "instrument": dep.symbol,
                      "tf": dep.tf, "strategy": dep.strategy, "profile": dep.profile}
+            # docs/DAILY_STOP.md: vždy výslovne — nastavenie, alebo {"on": false} (AddOn pri chýbajúcom zázname
+            # zapne predvolený −4 % / 00:00 Praha, námietka 32 A1); pri route ho drží exekútor MT5 účtu
             stop = account.daily_stop
-            if stop is not None:
-                entry["daily_stop"] = stop   # docs/DAILY_STOP.md; pri route ho AddOn nepoužije (účet je v MT5)
+            entry["daily_stop"] = stop if stop is not None else {"on": False}
+            if account.raw.get("account_groups"):
+                entry["account_groups"] = str(account.raw["account_groups"])   # V2 U1.4, zámok duplicity
             route = dep.route
             if route:
                 # ordery do MT5 exekútora (docs/ROUTING.md) — AddOn ich pošle cez bridge, NT dá len dáta

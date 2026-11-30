@@ -72,6 +72,21 @@ CREATE INDEX IF NOT EXISTS events_instance_session_kind ON events (instance, ses
 -- čas udalostí inštancie: „od kedy beží“ (MIN(t)) prechádzal bez neho všetky jej udalosti — pri 7 M udalostiach
 -- zrkadla 3 s na každé otvorenie karty Live dňa; na existujúcom súbore sa postaví raz pri otvorení (4 GB ~6 s)
 CREATE INDEX IF NOT EXISTS events_instance_t ON events (instance, t);
+-- SMERNICA V2 U2.5: stĺpce fillov a spread M1 ako pohľady nad udalosťami — migrácia nič neprepisuje ani nemaže,
+-- starý súbor ich dostane pri otvorení a staré fily majú v nových stĺpcoch NULL
+CREATE VIEW IF NOT EXISTS fills AS SELECT
+    id, agent, instance, session, seq, t, json_extract(body, '$.ft') AS time_msc, json_extract(body, '$.id') AS order_id,
+    json_extract(body, '$.side') AS side, json_extract(body, '$.exit') AS exit_name, json_extract(body, '$.price') AS price,
+    json_extract(body, '$.qty') AS qty, json_extract(body, '$.ok') AS order_kind, json_extract(body, '$.req') AS req_price,
+    json_extract(body, '$.bid') AS bid, json_extract(body, '$.ask') AS ask, json_extract(body, '$.spr') AS spread,
+    json_extract(body, '$.qt') AS quote_ms, json_extract(body, '$.sb') AS send_bid, json_extract(body, '$.sa') AS send_ask,
+    json_extract(body, '$.sspr') AS send_spread, json_extract(body, '$.st') AS send_ms
+    FROM events WHERE kind = 'fill';
+CREATE VIEW IF NOT EXISTS m1 AS SELECT
+    id, agent, instance, session, seq, t, bt, json_extract(body, '$.o') AS o, json_extract(body, '$.h') AS h,
+    json_extract(body, '$.l') AS l, json_extract(body, '$.c') AS c, json_extract(body, '$.v') AS v,
+    json_extract(body, '$.sp') AS spread, json_extract(body, '$.spa') AS spread_avg, json_extract(body, '$.spx') AS spread_max
+    FROM events WHERE kind = 'm1';
 """
 
 #: Koľko barov dá snapshot bez / s vybranou session, keď volajúci počet neurčí.

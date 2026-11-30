@@ -163,23 +163,19 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
     m1 = pd.read_feather(data_path)
     registry = DrawRegistry()
     fee = float(settings.get("fee") or 0.0)
-    from tradebot.core.fill import model_for
+    from tradebot.core.fill import resolve as fill_resolve
 
-    fill = model_for(instrument_for_pair(settings["pair"]), settings.get("fill") or "v1")
-    from tradebot.core.config import DEFAULT_STRATEGY
-    from tradebot.core.rolls import resolve as rolls_resolve
-
-    blocked = rolls_resolve(settings.get("skip_roll") or "auto", settings.get("strategy") or DEFAULT_STRATEGY, inst)
-    if blocked:
-        log(f"rolovanie: {len(blocked)} okien bez vstupov (deň rolovania + 1 seansa, SMERNICA V2 U5)")
+    # fill v2 je predvolený (rozhodnutie používateľa 29. 11. 2026); v1 len výslovne (`settings.fill = "v1"`)
+    fill, fill_mode = fill_resolve(settings.get("fill"), instrument_for_pair(settings["pair"]), log=log)
     if fill is not None:
         log(f"plnenie fill v2 ({fill.kind}, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije")
+    else:
+        log("plnenie fill v1 (dnešné, golden testy)")
     result, mc_runner = emulate(
         cfg, inst, m1, tf_minutes(tf), from_ms=from_ms, to_ms=to_ms,
         log=log, should_stop=should_stop,
         registry=registry, fee=fee,  # zisk obchodu pre maxDailyWins
-        **({"fill": fill} if fill is not None else {}),
-        **({"blocked": blocked} if blocked else {}),
+        fill=fill, skip_roll=settings.get("skip_roll") or "auto",
     )
     if should_stop():
         return None
@@ -187,6 +183,8 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
     leverage = float(params.get("leverage") or 1.0)
     rows = rows_from_trades(result.trades, inst, fee, leverage)
     summary, series = summarize(rows, wallet, result, currency=inst.quote_currency)
+    summary["fill"] = fill_mode
+    summary["skip_roll"] = settings.get("skip_roll") or "auto"
     header = None
     if chart_out is not None:
         header = write_chart(mc_runner, registry, result, settings["pair"], tf, chart_out)

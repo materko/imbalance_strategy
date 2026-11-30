@@ -145,7 +145,7 @@ kritériá, podľa ktorých ju skontrolujeme.*
 
 **Pravidlá:**
 - `v1` = dnešné správanie, ostáva kvôli golden testom proti TradingView a na porovnanie.
-- `v2` = predvolené pre emulátor MultiCharts a C# jadro **až po akceptácii**.
+- `v2` = predvolené pre emulátor MultiCharts a C# jadro (rozhodnutie používateľa 29. 11. 2026, pred akceptáciou).
 - Golden testy bežia na `v1`.
 - Freqtrade sa nemení, CFD ide len cez emulátor.
 
@@ -209,8 +209,11 @@ Vzorce (O/H/L sú **bid**, S podľa okna v čase udalosti):
 | market nákup | nákup | open nasledujúcej minúty | `O + S + slip_mkt` |
 | market predaj | predaj | open nasledujúcej minúty | `O − slip_mkt` |
 
-- **Limit, ktorý je pri odoslaní už za trhom, sa neplní.** Ide o long limit `P ≥ O + S` alebo short limit `P ≤ O` v minúte odoslania.
-  Do výsledku sa zapíše ako odmietnutý (MT5 ho odmietne chybou 10015).
+- **Limit, ktorý je pri prvom odoslaní už za trhom, sa vyplní ako market so sklzom** (long `P ≥ O + S`, short `P ≤ O`
+  v prvej minúte baru, v ktorom ho broker dostal prvýkrát): nákup `O + S + slip_mkt`, predaj `O − slip_mkt`. Tak to robí
+  živý EA (`TradeBotExecutor.mqh`: pending by MT5 odmietol 10015, EA ho pošle trhom). Rozhodnutie používateľa 29. 11. 2026
+  (`33_A` A2); pôvodný text „neplní sa, zapíše sa ako odmietnutý“ neplatí. Počet takých vstupov ide do výsledku
+  (`limit_as_market`).
 - SL aj TP v tej istej minúte → SL. Lepšia cena sa nepočíta.
 - Swap za každú noc podľa konfigurácie symbolu. Predvolene 0, vypíše sa varovanie, že chýba.
 

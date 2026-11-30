@@ -34,7 +34,7 @@ def runner():
         pytest.skip(f"pythonnet/CLR nie je k dispozícii: {exc}")
     if not engines.one_minute_file(INST).exists():
         pytest.skip("chýbajú 1m dáta NAS100")
-    return NativeRunner("orbnet", INST, 3, FEE, threads=4)
+    return NativeRunner("orbnet", INST, 3, FEE, threads=4, fill=None)   # parita v1 s Python emulátorom
 
 
 def _plan():
@@ -120,9 +120,11 @@ def test_webapp_queue_runs_native_hyperopt_into_history(runner, tmp_path, monkey
     assert set(z["overrides"]) == {"rrRatio", "tradeDirection"}
     assert len(store.extra(job.id, "epochs.json")) == 12
     assert "natívny hyperopt orbnet" in store.log(job.id)
-    # víťaz ide na referenčné okná ako obyčajné behy emulátora (ladené okno prvé)
+    # víťaz ide na okná overenia ako obyčajné behy emulátora (ladené okno prvé); NAS100 je podklad MNQ -> okná L MNQ
+    from tester.register import l_windows
+
     okna = [s["timerange"] for _p, s, _kw in zaradene]
-    assert okna[0] == WINDOW and len(okna) == 6
+    assert okna[0] == WINDOW and okna[1:] == l_windows("MNQ")
     assert all(s["engine"] == "multicharts" and "hyperopt" not in s and s["hyperopt_run"]["id"] == job.id
                for _p, s, _kw in zaradene)
 
@@ -149,7 +151,7 @@ def test_worker_processes_match_in_process_threads(runner):
     configs = [config_json(cfg.to_dict(), type(cfg), plan, {"hp_rrRatio": rr, "hp_tradeDirection": "Both"})
                for rr in (0.75, 1.5, 3.0)]
     assert runner.mode == "processes"
-    with NativeRunner("orbnet", INST, 3, FEE, threads=2, mode="threads") as inproc:
+    with NativeRunner("orbnet", INST, 3, FEE, threads=2, mode="threads", fill=None) as inproc:
         assert runner.run(configs, WINDOW) == inproc.run(configs, WINDOW)
     # pokazený config zhodí len svoj beh, nie pracovný proces
     out = runner.run(['{"rrRatio": "nie"}', configs[0]], WINDOW)

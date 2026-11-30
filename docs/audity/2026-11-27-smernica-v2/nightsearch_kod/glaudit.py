@@ -1,4 +1,4 @@
-"""Audit stratégií na stránke výsledkov (bod 5 týždňa 31. 10.–8. 11. 2026) — triedy A / B / C a najlepší trh.
+"""Audit stratégií na stránke výsledkov — triedy A / B / C podľa stavu SMERNICE V2 (A = ✅, B = 🟡) a najlepší trh.
 
 gldash.compute → data["audit"] (karta Audit na stránke); `python glaudit.py` zapíše aj Markdown z dash/dashboard_data.json."""
 import json
@@ -21,23 +21,10 @@ def fam(key: str) -> str | None:
     return None
 
 
-SORTINO_MIN = 2.0          # ročný Sortino z denných výsledkov (pracovné dni 10/2021–9/2026), hranica „dobrý systém“
-
-
-def sortino(trades: list) -> float | None:
-    """Ročný Sortino najlepšieho nastavenia: denný zisk na každý pracovný deň obdobia (bez obchodu = 0),
-    priemer / odchýlka strát (len záporné dni, voči nule) × √252."""
-    import numpy as np
-    import pandas as pd
-    if not trades:
-        return None
-    days = pd.bdate_range("2021-10-01", "2026-09-04").strftime("%Y-%m-%d")
-    dd = {}
-    for t in trades:
-        dd[t["close"][:10]] = dd.get(t["close"][:10], 0.0) + t["pnl"]
-    p = np.array([dd.get(x, 0.0) for x in days])
-    down = np.sqrt((np.minimum(p, 0) ** 2).mean())
-    return round(float(p.mean() / down * np.sqrt(252)), 2) if down > 0 else None
+SORTINO_MIN = 2.0          # brána V2 pre Sortino (WF OOS / trezor) — berie sa z `_robust` (v2 pohľad), nepočíta sa tu
+#: SMERNICA V2 (B4, 29. 11. 2026, U10.5): trieda A = stav ✅ V2, B = 🟡, C = ostatné. Pravidlá „odložený rok PF ≥ 1,4“,
+#: „najhorší rok ladenia ≥ 1,2“ a Sortino z obchodov 10/2021–9/2026 (in-sample) sú zrušené.
+CLASS_OF = {"✅": "A", "🟡": "B"}
 
 
 def csharp_keys() -> set:
@@ -57,69 +44,55 @@ def compute(d: dict, DATE: str) -> dict:
     for s in d["strategies"]:
         if s.get("no_audit"):         # nová stratégia mimo smernice (napr. MTK RANGE) — audit ju nehodnotí
             continue
-        b = s["settings"][0]
-        passed = [x for x in s["settings"] if x["status"].startswith("prešiel")]
+        b = s["settings"][0]           # gldash už zoradil podľa stavu V2 → PF po haircute → PF na L
+        v2 = b.get("v2") or {}
+        stav = v2.get("stav")
         n = s.get("nas100") or {}
-        r = s.get("robust") or {}
-        if s.get("exception"):          # SPRÁVY: krok 8 a 9 na stránke sú zo starého profilu 3.0 (MNQ), pre PROFIL 1–4 nebežali
-            n, r = {"passed": True, "market": "nebežal"}, {}
-        v = r.get("verdict") or {}
         ys = (b.get("is") or {}).get("years") or {}
-        oos = (b.get("oos") or {}).get("pf")
-        worst = min(ys.values()) if ys else None
-        why = []
-        if passed:
-            if not n.get("passed"):
-                why.append(f"iný trh ({n.get('market', '?')}) neprešiel")
-            if v and not v.get("fee2"):
-                why.append("2× poplatok nedrží")
-            if v and not v.get("delay"):
-                why.append("vstup o sviečku neskôr nedrží")
-            if (oos or 0) < 1.4:
-                why.append(f"odložený rok PF {oos:.2f} < 1,4")
-            if worst is not None and worst < 1.2:
-                why.append(f"najhorší rok ladenia PF {worst:.2f}")
-            cls = "A" if not why else "B"
-        else:
-            cls = "C"
-            why.append(b["status"])
+        worst = min((x for x in ys.values() if x is not None), default=None)
+        cls = CLASS_OF.get(stav or "", "C")
+        why = [] if cls == "A" else [f"stav V2 {stav or '—'}" + (f" ({v2.get('stav_reason')})" if v2.get("stav_reason") else "")]
         if s.get("exception"):
-            why.append("výnimka 150 obch/rok (schválil používateľ)")
-        rows.append(dict(key=s["key"], name=s["name"], market=s["market"], cls=cls, why=why, passed=len(passed),
-                         settings=len(s["settings"]), is_pf=(b.get("is") or {}).get("pf"), worst=worst, oos=oos,
-                         oos_trades=(b.get("oos") or {}).get("trades"), tpy=(b.get("is") or {}).get("trades_per_year"),
+            why.append("výnimka z počtu obchodov (schválil používateľ)")
+        rows.append(dict(key=s["key"], name=s["name"], market=s["market"], cls=cls, why=why, stav=stav,
+                         pf_live=v2.get("pf_live"), passed=sum(1 for x in s["settings"] if (x.get("v2") or {}).get("stav") == "✅"),
+                         settings=len(s["settings"]), is_pf=(b.get("is") or {}).get("pf"), worst=worst,
+                         year_a=(b.get("oos") or {}).get("pf"),      # rok A — LEN kontrola, do triedy ani poradia nejde
+                         tpy=(b.get("is") or {}).get("trades_per_year"),
                          wr=(b.get("is") or {}).get("winrate"), dd=(b.get("is") or {}).get("maxdd"),
                          other=f"{n.get('market', '–')} PF {n.get('pf', '–')} ({n.get('years_pos', '–')}/5)" if n else "–",
                          live=s["key"] in LIVE or (s["key"] + "net") in LIVE, family=fam(s["key"]),
-                         sortino=sortino(b.get("trades") or []), csharp=s["key"] in CS))
-        rows[-1]["sortino_ok"] = bool(passed) and (rows[-1]["sortino"] or 0) >= SORTINO_MIN
+                         sortino=v2.get("sortino"), csharp=s["key"] in CS))
+        rows[-1]["sortino_ok"] = cls == "A"
 
     order = {"A": 0, "B": 1, "C": 2}
-    rows.sort(key=lambda x: (order[x["cls"]], -(x["oos"] or 0)))
+    rank = lambda x: (order[x["cls"]], -(x["pf_live"] or 0), -(x["is_pf"] or 0))   # noqa: E731 — nikdy rok A
+    rows.sort(key=rank)
 
-    # najlepší trh rodiny (rovnaká logika na viacerých trhoch): podľa triedy, potom PF odloženého roka
+    # najlepší trh rodiny: trieda, PF po haircute, PF na L (rok A nie)
     best_market = {}
     by_fam = defaultdict(list)
     for x in rows:
         if x["family"]:
             by_fam[x["family"]].append(x)
     for f, xs in by_fam.items():
-        xs = sorted(xs, key=lambda x: (order[x["cls"]], -(x["oos"] or 0)))
-        best_market[f] = dict(name=FAMILY[f], best=xs[0]["market"], ranking=[(x["market"], x["cls"], x["oos"]) for x in xs])
+        xs = sorted(xs, key=rank)
+        best_market[f] = dict(name=FAMILY[f], best=xs[0]["market"], ranking=[(x["market"], x["cls"], x["pf_live"]) for x in xs])
 
     audit = dict(date=DATE, rows=rows, families=best_market, sortino_min=SORTINO_MIN,
-                 rules={"A": "Funguje — prešla smernicou, iný trh, 2× poplatok aj oneskorený vstup držia, odložený rok PF ≥ 1,4, žiadny rok ladenia pod 1,2. Na forward test / live.",
-                        "B": "Funguje s výhradou — prešla smernicou, ale jedna z podmienok A chýba (je vypísaná). Forward test, menšia veľkosť.",
-                        "C": "Nefunguje (zatiaľ) — neprešla smernicou (odložený rok, plató alebo počet obchodov). Nie na live."})
+                 rules={"A": "Stav ✅ podľa SMERNICE V2 (všetky brány, trezor, podpis používateľa). Na forward test / live.",
+                        "B": "Stav 🟡 podľa SMERNICE V2 — brány L a WF prešli, trezor alebo podpis chýba. Nie na live.",
+                        "C": "Ostatné stavy (⏳ ⚠ ❌ alebo nezmerané „—“). Nie na live."})
     return audit
 
 
 def write_webapp(audit: dict) -> None:
-    """tester/audit.json pre webapp (paths.STRATEGY_AUDIT): pri kľúči stratégie trieda, Sortino a či má C# jadro."""
+    """tester/audit.json pre webapp (paths.STRATEGY_AUDIT): trieda (= stav V2), stav, Sortino z `_robust` (WF/trezor, nie
+    in-sample) a či má C# jadro."""
     sys.path.insert(0, "/Users/martin/IBS")
     from tradebot.core.paths import STRATEGY_AUDIT
     out = {"date": audit["date"], "sortino_min": audit["sortino_min"], "rules": audit["rules"],
-           "strategies": {r["key"]: {k: r[k] for k in ("cls", "sortino", "sortino_ok", "csharp", "why", "name", "market")}
+           "strategies": {r["key"]: {k: r[k] for k in ("cls", "stav", "pf_live", "sortino", "sortino_ok", "csharp", "why", "name", "market")}
                           for r in audit["rows"]}}
     STRATEGY_AUDIT.write_text(json.dumps(out, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
@@ -132,14 +105,14 @@ def write_md(audit: dict, repo: bool = False) -> str:
     L = [f"# Audit stratégií na stránke výsledkov — {DATE}", "",
          "Bod 5 týždenného zadania (31. 10.–8. 11. 2026): stratégie zo stránky TradeBot výsledky roztriedené podľa toho, "
          "či fungujú (kroky smernice 4–9) a na aký trh sa najlepšie hodia. Čísla sú najlepšie nastavenie stratégie, "
-         "1 kontrakt, s poplatkom; ladenie 10/2021–9/2025, odložený rok 9/2025–9/2026.", ""]
+         "1 kontrakt; SMERNICA V2: ladenie na L trhu, fill v2, trieda = stav V2; rok A je len kontrola (do triedy ani poradia nejde).", ""]
     for c, title in (("A", "A — funguje (forward test / live)"), ("B", "B — funguje s výhradou"), ("C", "C — nefunguje (zatiaľ)")):
         L += [f"## {title}", "", audit["rules"][c], "",
-              "| stratégia | trh | PF ladenie | najhorší rok | PF odložený rok | obch/rok | WR | max DD $ | iný trh (krok 8) | live | prečo nie A |",
-              "|---|---|---|---|---|---|---|---|---|---|---|"]
+              "| stratégia | trh | stav V2 | PF po haircute | PF na L | najhorší rok L | rok A (kontrola) | obch/rok | WR | max DD $ | iný trh (krok 8) | live | prečo nie A |",
+              "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for x in [r for r in rows if r["cls"] == c]:
-            L.append(f"| {x['name']} (`{x['key']}`) | {MK.get(x['market'], x['market'])} | {f2(x['is_pf'])} | {f2(x['worst'])} | "
-                     f"{f2(x['oos'])} | {x['tpy'] or '–'} | {round(x['wr'] or 0)} % | {round(x['dd'] or 0):,} | {x['other']} | "
+            L.append(f"| {x['name']} (`{x['key']}`) | {MK.get(x['market'], x['market'])} | {x['stav'] or '—'} | {f2(x['pf_live'])} | "
+                     f"{f2(x['is_pf'])} | {f2(x['worst'])} | {f2(x['year_a'])} | {x['tpy'] or '–'} | {round(x['wr'] or 0)} % | {round(x['dd'] or 0):,} | {x['other']} | "
                      f"{'● beží' if x['live'] else ''} | {'; '.join(x['why']) if c != 'A' else '–'} |".replace(",", " ", 0))
         L.append("")
     L += ["## Podľa trhu", ""]
@@ -149,15 +122,12 @@ def write_md(audit: dict, repo: bool = False) -> str:
             continue
         L.append(f"- **{MK[m]}:** " + ", ".join(f"{x['name']} ({x['cls']})" for x in xs))
     L += ["", "## Rovnaká logika na viacerých trhoch — kde sa hodí najlepšie", "",
-          "| stratégia | najlepší trh | poradie (trh · trieda · PF odloženého roka) |", "|---|---|---|"]
+          "| stratégia | najlepší trh | poradie (trh · trieda · PF po haircute) |", "|---|---|---|"]
     for f, v in sorted(best_market.items(), key=lambda kv: kv[1]["name"]):
         L.append(f"| {v['name']} | {MK.get(v['best'], v['best'])} | " +
                  " · ".join(f"{MK.get(m, m)} {c} {f2(p)}" for m, c, p in v["ranking"]) + " |")
     L += ["", "## Poznámky", "",
-          "- Deflated Sharpe (krok 9) neprejde žiadna stratégia — pri desiatkach tisíc skúšaných kombinácií je to očakávané; "
-          "je to len informácia (smernica, 29. 10.), nie kritérium triedy.",
-          "- Trieda C neznamená, že logika je zlá: T-Mean Reversion má z princípu ~25–40 obchodov za rok (hranica 150), "
-          "ostatné C neprešli odloženým rokom alebo plató.",
+          "- Trieda = stav SMERNICE V2 (DSR, PBO, haircut, WF, trezor). Nezmerané nastavenie má stav „—“ a je v triede C.",
           "- Pred live: forward test 4–8 týždňov (krok 10) aj pre triedu A.", ""]
     md = "\n".join(L)
     (Path("/Users/martin/Library/Mobile Documents/com~apple~CloudDocs/TYZDEN-2026-11") / f"AUDIT_{DATE}.md").write_text(md, encoding="utf-8")

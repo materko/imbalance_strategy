@@ -1212,8 +1212,9 @@ class HubAgent:
                             "version_requested": job.get("version"), "version": self.version,
                             "agent": self.cfg.name}}
         try:
-            local = self.runner.submit(payload["params"], settings,
-                                       note=payload.get("note") or "", user=payload.get("user") or "")
+            # obdobie overil hub pri zadaní (`_period_check`); hľadanie overí runner aj tak (41_C3 C3-18)
+            local = self.runner.submit(payload["params"], settings, note=payload.get("note") or "",
+                                       user=payload.get("user") or "", trusted_hub=True)
         except Exception as exc:  # noqa: BLE001 - zlý config nech zlyhá ako výpočet, nie ako agent
             self._fail(job_id, str(exc))
             return

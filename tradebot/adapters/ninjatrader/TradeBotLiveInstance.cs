@@ -60,14 +60,17 @@ namespace NinjaTrader.NinjaScript.AddOns
         /// <summary>`Route` ako text - na porovnanie dvoch citani deploy.json.</summary>
         public string RouteText = "";
         /// <summary>Denny stop uctu (docs/DAILY_STOP.md): `"daily_stop": {"pct": 4, "zone": "America/New_York", "time": "18:00"}`;
-        /// chybajuci zaznam alebo `"on": false` = vypnuty.</summary>
-        public bool DailyStop;
+        /// chybajuci zaznam = predvoleny -4 % od 00:00 Europe/Prague (SMERNICA V2 U1, namietka 32 A1); vypina ho len
+        /// vyslovne `"on": false`.</summary>
+        public bool DailyStop = true;
         public double DailyStopPct = TB.DailyStopRule.DefaultPct;
         public string DailyStopZone = TB.DailyStopRule.DefaultZone;
         public string DailyStopTime = TB.DailyStopRule.DefaultTime;
 
         /// <summary>Sucasne riziko uctu (SMERNICA V2 U1.2): `"max_open_risk_pct"` (predvolene 1,5; 0 = vypnute).</summary>
         public double MaxOpenRiskPct = TB.AccountGuard.DefaultMaxOpenRiskPct;
+        /// <summary>Tolerancia kontroly rizika po fille v % limitu (39 C3): `"post_fill_tolerance_pct"`, predvolene 10.</summary>
+        public double PostFillTolPct = TB.AccountGuard.DefaultPostFillTolerancePct;
         /// <summary>Ucty, ktore sa scitavaju (kontrola duplicity, V2 U1.4): `"account_groups"` "111,222;333,444".</summary>
         public string AccountGroups = "";
 
@@ -133,14 +136,15 @@ namespace NinjaTrader.NinjaScript.AddOns
             dep.Strategy = TB.Json.GetString(d, "strategy", "");
             dep.Profile = TB.Json.GetString(d, "profile", "");
             Dictionary<string, object> stop = TB.Json.Get(d, "daily_stop") as Dictionary<string, object>;
-            if (stop != null && TB.Json.GetBool(stop, "on", true))
+            dep.DailyStop = stop == null || TB.Json.GetBool(stop, "on", true);
+            if (stop != null && dep.DailyStop)
             {
-                dep.DailyStop = true;
                 dep.DailyStopPct = TB.Json.GetDouble(stop, "pct", TB.DailyStopRule.DefaultPct);
                 dep.DailyStopZone = TB.Json.GetString(stop, "zone", TB.DailyStopRule.DefaultZone);
                 dep.DailyStopTime = TB.Json.GetString(stop, "time", TB.DailyStopRule.DefaultTime);
             }
             dep.MaxOpenRiskPct = TB.Json.GetDouble(d, "max_open_risk_pct", TB.AccountGuard.DefaultMaxOpenRiskPct);
+            dep.PostFillTolPct = TB.Json.GetDouble(d, "post_fill_tolerance_pct", TB.AccountGuard.DefaultPostFillTolerancePct);
             dep.AccountGroups = TB.Json.GetString(d, "account_groups", "");
             Dictionary<string, object> route = TB.Json.Get(d, "route") as Dictionary<string, object>;
             if (route != null && TB.Json.GetString(route, "via", "") == "mt5")
@@ -709,6 +713,8 @@ namespace NinjaTrader.NinjaScript.AddOns
             catch (Exception e) { Note("error", "ciastocny TP - " + e.Message); }
             try { if (_live) DailyStopCheck(); }
             catch (Exception e) { NoteThrottled("dailystop", "error", "denny stop - " + e.Message); }
+            try { RiskSync(); }
+            catch (Exception e) { NoteThrottled("risksync", "error", "rezervacie rizika - " + e.Message); }
             DupRefresh();
             try { if (_live) { EodByClock(); FeedWatch(); } }
             catch (Exception e) { Note("error", "strazca feedu / EOD - " + e.Message); }
@@ -1501,6 +1507,13 @@ namespace NinjaTrader.NinjaScript.AddOns
                 t.Entry = order;
                 t.SentMs = (long)Math.Round((LiveClock.UtcNow - Epoch).TotalMilliseconds);
                 _account.Submit(new Order[] { order });
+                if (_live && Deployment.MaxOpenRiskPct > 0)
+                {
+                    double px = intent.OrderType == TB.OrderType.Market ? LastTick() : Tick(plan.Entry);
+                    TB.AccountGuard.Reserve(TradeBotLiveAddOn.StateDir, RiskAccount(), RiskKey(id),
+                                            TB.AccountGuard.PositionRisk(px, Tick(plan.StopLoss), qty, _inst.MasterInstrument.PointValue), NowMs());
+                    _riskKeys.Add(RiskKey(id));
+                }
                 Log("ENTRY " + id + " " + intent.OrderType + " @" + plan.Entry + " SL " + plan.StopLoss + " TP " + plan.TakeProfit + " qty " + qty);
             }
             catch (Exception e)
@@ -1550,7 +1563,72 @@ namespace NinjaTrader.NinjaScript.AddOns
             TB.TradePlan plan = intent.Plan;
             double entry = intent.OrderType == TB.OrderType.Market ? LastTick() : Tick(plan.Entry);
             double add = TB.AccountGuard.PositionRisk(entry, Tick(plan.StopLoss), qty, _inst.MasterInstrument.PointValue);
-            return TB.AccountGuard.RiskVerdict(OpenRisk(), add, _account.Get(AccountItem.NetLiquidation, _account.Denomination), Deployment.MaxOpenRiskPct);
+            // otvorene pozicie + cakajuce vstupy vsetkych instancii na ucte (rezervacie, namietka 32 A2)
+            double pend = TB.AccountGuard.PendingRisk(TradeBotLiveAddOn.StateDir, RiskAccount(), RiskKey(intent.OrderId), NowMs());
+            return TB.AccountGuard.RiskVerdict(OpenRisk() + pend, add, _account.Get(AccountItem.NetLiquidation, _account.Denomination), Deployment.MaxOpenRiskPct);
+        }
+
+        private string RiskAccount() { return "nt-" + _account.Name; }
+        private string RiskKey(string id) { return _instance + "|" + id; }
+        private readonly HashSet<string> _riskKeys = new HashSet<string>();
+
+        /// <summary>Kazdu sekundu: rezervacie rizika = nevyplnene vstupy u brokera; ostatne prec (32 A2).</summary>
+        private void RiskSync()
+        {
+            if (!_live || Routed || Deployment.MaxOpenRiskPct <= 0) return;
+            HashSet<string> keep = new HashSet<string>();
+            foreach (KeyValuePair<string, Tracked> kv in _orders)
+            {
+                Tracked t = kv.Value;
+                if (t.Filled || t.Parked || !Alive(t.Entry) || t.Intent == null || t.Intent.Plan == null) continue;
+                string key = RiskKey(kv.Key);
+                double entry = t.Intent.OrderType == TB.OrderType.Market ? LastTick() : Tick(t.Intent.Plan.Entry);
+                TB.AccountGuard.Reserve(TradeBotLiveAddOn.StateDir, RiskAccount(), key,
+                                        TB.AccountGuard.PositionRisk(entry, Tick(t.Intent.Plan.StopLoss), t.Entry.Quantity, _inst.MasterInstrument.PointValue), NowMs());
+                keep.Add(key);
+            }
+            foreach (string key in _riskKeys)
+                if (!keep.Contains(key)) TB.AccountGuard.Release(TradeBotLiveAddOn.StateDir, RiskAccount(), key);
+            _riskKeys.Clear();
+            foreach (string key in keep) _riskKeys.Add(key);
+        }
+
+        /// <summary>Po fille vstupu (32 A2): rezervacia prec, znova riziko uctu = ostatne pozicie so SL (bez tohto
+        /// instrumentu) + tato pozicia; nad limit = zavriet (NinjaTrader poziciu so SL/TP OCO nezmensuje),
+        /// `account_guard risk`.</summary>
+        private void PostFillRisk(string key, Tracked t, double price)
+        {
+            TB.AccountGuard.Release(TradeBotLiveAddOn.StateDir, RiskAccount(), RiskKey(key));
+            _riskKeys.Remove(RiskKey(key));
+            if (!_live || Routed || Deployment.MaxOpenRiskPct <= 0 || t.OpenQty <= 0 || t.Closing != null) return;
+            double pv = _inst.MasterInstrument.PointValue;
+            double mine = TB.AccountGuard.PositionRisk(price, Tick(t.LastStop), t.OpenQty, pv);
+            if (double.IsNaN(mine) || mine <= 0) return;
+            double others = 0;
+            List<Position> positions = new List<Position>();
+            lock (_account.Positions) positions.AddRange(_account.Positions);
+            foreach (Position p in positions)
+            {
+                if (p.Instrument == null || p.MarketPosition == MarketPosition.Flat || p.Quantity == 0) continue;
+                // pozicia uctu na vlastnom instrumente je spolocna s inymi instanciami - tie = objem nad vlastnym (39 C8)
+                int q = p.Instrument.FullName == _inst.FullName ? Math.Max(0, p.Quantity - t.OpenQty) : p.Quantity;
+                if (q <= 0) continue;
+                bool isLong = p.MarketPosition == MarketPosition.Long;
+                double r = TB.AccountGuard.PositionRisk(p.AveragePrice, PositionStop(p.Instrument, isLong, p.AveragePrice), q,
+                                                        p.Instrument.MasterInstrument.PointValue);
+                if (!double.IsNaN(r)) others += r;
+            }
+            double equity = _account.Get(AccountItem.NetLiquidation, _account.Denomination);
+            double keepQty = TB.AccountGuard.AllowedVolume(others, mine / t.OpenQty, t.OpenQty, equity, Deployment.MaxOpenRiskPct, Deployment.PostFillTolPct, 1, 1);
+            if (keepQty >= t.OpenQty) return;
+            double limit = equity * Deployment.MaxOpenRiskPct / 100.0;
+            string text = "po fille " + key + ": riziko uctu " + (others + mine).ToString("0.00", CultureInfo.InvariantCulture) + " (ostatne "
+                          + others.ToString("0.00", CultureInfo.InvariantCulture) + " + tento " + mine.ToString("0.00", CultureInfo.InvariantCulture)
+                          + ") > " + Deployment.MaxOpenRiskPct.ToString("0.##", CultureInfo.InvariantCulture) + " % equity = "
+                          + limit.ToString("0.00", CultureInfo.InvariantCulture) + " - zatvaram (SMERNICA V2 U1.2)";
+            Note("error", text);
+            Guard("risk", text, others + mine, limit);
+            RequestClose(key, t, "tb_close");
         }
 
         /// <summary>Limit / stop vstup, pri ktorom je posledny tick uz na alebo za SL planu (long: cena &lt;= SL,
@@ -1942,6 +2020,9 @@ namespace NinjaTrader.NinjaScript.AddOns
             _dailyStop = null;
             _dailyStopped = false;
             _dailyStopOffNoted = false;
+            if (TB.AccountGuard.ClampTolerance(d.PostFillTolPct) != d.PostFillTolPct)
+                Log("WARN: post_fill_tolerance_pct " + d.PostFillTolPct.ToString(CultureInfo.InvariantCulture) + " je mimo 0-25 % - jadro pouzije "
+                    + TB.AccountGuard.ClampTolerance(d.PostFillTolPct).ToString(CultureInfo.InvariantCulture) + " (39 C11)");
             if (!d.DailyStop) return true;
             if (d.Route != null)
             {
@@ -1964,6 +2045,25 @@ namespace NinjaTrader.NinjaScript.AddOns
         /// je ucet dnes zastaveny (aj inou instanciou), zavri a zrus vsetko svoje a nove vstupy neposielaj.
         /// </summary>
         private bool _dailyStopOffNoted;
+        private string _dailyStopBaseDay = "";
+
+        /// <summary>Zostatok k zaciatku dna pre neskory start (32 A4, 39 C6): NinjaTrader dava denny realizovany P&amp;L
+        /// uctu (`AccountItem.RealizedProfitLoss`), ktory broker / NinjaTrader nuluje na konci obchodneho dna CME
+        /// (17:00 Chicago = 18:00 New York). Len pre pravidlo s tou istou hranicou dna je CashValue - RealizedProfitLoss
+        /// zostatok k zaciatku dna; pre 00:00 Praha (FTMO) by mal iny den - vtedy NaN a varovanie `base_late`.
+        /// Kym zaklad dna nie je, inak NaN. Nevierohodna hodnota (&lt;= 0, alebo realizovany P&amp;L nad polovicu
+        /// zostatku) = NaN.</summary>
+        private double NtDayStartBalance(double balance)
+        {
+            if (_dailyStop.BaseSource.Length > 0 || _account == null || !(balance > 0)) return double.NaN;
+            bool cmeDay = (_dailyStopRule.Zone == "America/New_York" && _dailyStopRule.ResetMin == 18 * 60)
+                          || (_dailyStopRule.Zone == "America/Chicago" && _dailyStopRule.ResetMin == 17 * 60);
+            if (!cmeDay) return double.NaN;
+            double realized = _account.Get(AccountItem.RealizedProfitLoss, _account.Denomination);
+            if (double.IsNaN(realized) || Math.Abs(realized) > balance / 2) return double.NaN;
+            double start = balance - realized;
+            return start > 0 ? start : double.NaN;
+        }
 
         private void DailyStopCheck()
         {
@@ -1982,7 +2082,19 @@ namespace NinjaTrader.NinjaScript.AddOns
             double equity = _account.Get(AccountItem.NetLiquidation, _account.Denomination);
             double balance = _account.Get(AccountItem.CashValue, _account.Denomination);
             bool was = _dailyStopped;
-            _dailyStopped = _dailyStop.Check(_dailyStopRule, nowMs, equity, balance);
+            _dailyStopped = _dailyStop.Check(_dailyStopRule, nowMs, equity, balance, NtDayStartBalance(balance));
+            if (_dailyStop.Day != _dailyStopBaseDay && _dailyStop.BaseSource.Length > 0)
+            {
+                // NinjaTrader historiu dealov k zaciatku dna nedava: neskory prvy pohlad (instancia o polnoci nebezala)
+                // je zaklad z prveho pozorovania - varovanie (namietka 32 A4, docs/DAILY_STOP.md)
+                _dailyStopBaseDay = _dailyStop.Day;
+                if (_dailyStop.BaseSource == "late")
+                {
+                    string late = _dailyStop.Text(_dailyStopRule);
+                    Note("warn", late);
+                    Guard("base_late", late, equity, double.NaN);
+                }
+            }
             if (!_dailyStopped)
             {
                 if (was) Note("info", "denny stop: novy obchodny den - vstupy znova povolene");
@@ -2340,6 +2452,7 @@ namespace NinjaTrader.NinjaScript.AddOns
                 // pocas zatvarania SL/TP uz nechceme: objem navyse pojde von trhovym vystupom (CloseTimeouts)
                 if (t.Closing == null || t.Protect) EnsureExits(key, t);
                 if (first && _live && t.Closing == null) ReportEntry(key, t, price, qty);
+                PostFillRisk(key, t, price);
                 return;
             }
             if (_orders.ContainsKey(name)) return;   // order s tym istym menom, ktory nie je nas (ina instancia)
@@ -2928,6 +3041,8 @@ namespace NinjaTrader.NinjaScript.AddOns
             spec.NtCurrency = TB.Bridge.IsoCurrency(_inst.MasterInstrument.Currency.ToString());
             spec.NtTick = _inst.MasterInstrument.TickSize;
             spec.Tf = Deployment.Tf;
+            spec.Strategy = Deployment.Strategy;   // zamok duplicity v exekutore (V2 U1.4, 32 A19)
+            spec.Profile = Deployment.Profile;
             if (spec.Magic == 0) spec.Magic = StableMagic(_instance);
             try { _route = new TB.BridgeMaster(TB.Bridge.DefaultRoot(), spec); }
             catch (Exception e) { Log("route do MT5 sa neotvorila - " + e.Message); return false; }
@@ -3202,6 +3317,15 @@ namespace NinjaTrader.NinjaScript.AddOns
                 t.RemoteLive = false;
                 if (t.Parked) ReleaseParked();   // odlozeny: posle sa znova, ked skonci pozicia
                 else _orders.Remove(id);
+                return;
+            }
+            if (k == "guard")
+            {
+                // ochrana MT5 uctu v exekutore (32 A19): do telemetrie ako `account_guard` tejto instancie
+                double v = TB.Json.GetDouble(ev, "price", 0), lim = TB.Json.GetDouble(ev, "price_nt", 0);
+                string what = TB.Json.GetString(ev, "side", "note");
+                Note(what == "base_history" ? "info" : "warn", "MT5 account_guard " + what + ": " + text);
+                Guard(what, "MT5: " + text, v > 0 ? v : double.NaN, lim > 0 ? lim : double.NaN);
                 return;
             }
             if (k == "note")

@@ -34,6 +34,7 @@ string`, ich poľami a `ref` — trieda v namespace (`TradeBot.Core.X`) nie je v
 |---|---|
 | `Version()`, `Strategies()` | verzia kontraktu (EA ju overí), kľúče C# stratégií v DLL |
 | `DailyStopCheckBal`, `DailyStopSweepDue`, `PositionRisk`, `OpenRiskVerdict`, `StopOverdue`, `SpoolGuard`, `SpoolReject`, `SpoolFillEx` | ochrana účtu a zápis plnenia (SMERNICA V2 U1/U2, [DAILY_STOP.md](DAILY_STOP.md)) |
+| `DailyStopCheckDay`, `DailyStopDayStartMs`, `DailyStopBaseSource`, `RiskReserve`, `RiskRelease`, `RiskPending`, `RiskAllowedVolume`, `DupClaim`, `DupRefresh`, `DupRelease`, `AccountGroupOf` (verzia 8) | základ dňa aj zo zostatku k začiatku dňa z histórie dealov, riziko čakajúcich vstupov účtu a kontrola po fille, atomický zámok duplicity v jadre — EA aj exekútor ([DAILY_STOP.md](DAILY_STOP.md)); EA aj exekútor chcú fasádu 8 |
 | skript `TradeBotSpreadExport` | spread z histórie tikov brokera (`CopyTicks`) do `Common\Files\TradeBot\spread` — `python -m tester.spread history` (V2 U3) |
 | `Create(key, configJson, instrumentJson, chartTfMinutes)` | engine → handle > 0; `-1` = chyba v `LastError()` |
 | `HtfTfMinutes(h)`, `RequiredHistory(h)`, `Info(h)`, `Stats(h)` | čo adaptér potrebuje vedieť o engine |
@@ -563,6 +564,25 @@ ako `install_code(version, účty)`:
 Agent to spustí, len keď sú všetky nasadenia stroja v pauze/flatten a bez pozície (fills v spoole), alebo
 s `force`. Neoverené naživo (terminál MT5 bol pri práci na fáze 2c zavretý) — driver je pokrytý testom
 s falošnými procesmi (`test_live_drivers_mt5.py`).
+
+#### Aktualizácia na ochranu účtu SMERNICE V2 (fasáda 8, 30. 11. 2026)
+
+EA aj exekútor chcú `StaticHost.Version() == 8` (starší EA so starou DLL je `INIT_FAILED`, nové EA so starou DLL
+tiež) a hub po aktualizácii dá **každému** MT5 účtu nové inputy grafov (denný stop vždy výslovne, `InpAccountGroups`,
+exekútor už nie `{}`) — agent preto reštartuje terminály všetkých MT5 účtov a NinjaTrader AddOn znova načíta
+inštancie (`daily_stop` v `deploy.json`). Postup:
+
+1. **Mimo seansy** (víkend; Ne pred 23:00 UTC) a s nasadeniami v pauze alebo bez pozície.
+2. Najprv hub (`git pull`, reštart): migrácia zapíše účtom bez denného stopu predvolený −4 % / 00:00 Praha, účtom
+   výslovne vypnutým pred V2 (podľa auditu) `{"on": false}`; čo sa ktorému účtu zapísalo, je v logu hubu
+   (`deploy: migrácia denného stopu účtu …`) a v audite (`by` = migrácia). Skontroluj, či to sedí.
+3. Na každom stroji „Aktualizovať kód“ (vyššie) alebo ručne `python -m tradebot.adapters.mt5 install`: nová
+   `TradeBot.dll` (fasáda 8) a **preklad všetkých `.mq5`** MetaEditorom (EA stratégií aj `TradeBotExecutor.mq5`).
+   V NinjaTraderi preložiť NinjaScript (F5 v NinjaScript Editore) — `TradeBotStrategy.cs` a AddOn.
+4. Až potom agentov (reconciler zloží nové grafy a terminály spustí). V Experts logu over riadok denného stopu
+   (`denny stop … zaklad …`) a že EA neodmietla štart (`ina verzia fasady`, `duplicita`); watchdog hlási inštanciu,
+   ktorá sa po nasadení neohlási do 30 min.
+5. Na deme kroky 7b a 7c z [DAILY_STOP.md](DAILY_STOP.md) pred ostrým účtom.
 
 ## Záloha bez .NET importu
 

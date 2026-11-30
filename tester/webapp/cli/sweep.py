@@ -200,7 +200,7 @@ def cmd_portfolio(args: argparse.Namespace) -> int:
 def cmd_plateau(args: argparse.Namespace) -> int:
     """Okolie víťaza hyperoptu: susedné hodnoty ako test robustnosti."""
     from ... import montecarlo as mc, plateau as pl
-    from ..batches import strip_tag
+    from ..batches import fresh_settings
     from ..store import RunStore
 
     store = RunStore()
@@ -231,12 +231,14 @@ def cmd_plateau(args: argparse.Namespace) -> int:
         print(f"POZOR: vitaz ma len {pocet} obchodov, interval spolahlivosti sa "
               f"nepocita (treba aspon {mc.MIN_TRADES}).", file=sys.stderr)
 
+    if getattr(args, "v2", False):
+        return _plateau_v2(args, store, zadanie, vitaz, vitaz_params)
     susedia = pl.neighbours(zadanie["knobs"], vitaz_params)
     if not susedia:
         raise SystemExit("vitaz nema ziadnych susedov v rozsahu planu")
 
     zaklad = {k: v for k, v in (vitaz.get("params") or {}).items()}
-    settings_zaklad = strip_tag(vitaz["settings"])
+    settings_zaklad = fresh_settings(vitaz["settings"])
     print(f"okolie vitaza {args.hyperopt_id}: {len(susedia)} susedov, okno "
           f"{settings_zaklad.get('timerange')}")
     print(f"  vitaz: {', '.join(f'{k}={v}' for k, v in vitaz_params.items())}\n", flush=True)
@@ -268,3 +270,58 @@ def cmd_plateau(args: argparse.Namespace) -> int:
     print(f"\n=== okolie vitaza {args.hyperopt_id} ===")
     print(pl.table(hodnotenie))
     return 0
+
+
+def _plateau_v2(args: argparse.Namespace, store, zadanie: dict, vitaz: dict, vitaz_params: dict) -> int:
+    """Plató SMERNICE V2 (krok 5): každý parameter ±1 krok + 20 náhodných susedov s 2 parametrami; brána medián PF
+    susedov ≥ 0,85 × PF stredu a minimum ≥ 0,70. S `--hypothesis` idú susedia do registra (zdroj plateau) a výsledok
+    do udalosti `robust` ako `plateau` (cesta kandidáta, 34_A A13)."""
+    from ... import hyperopt as ho, plateau as pl, register as rg
+    from ..batches import fresh_settings
+
+    hyp = getattr(args, "hypothesis", None)
+    susedia = pl.v2_neighbours(zadanie["knobs"], vitaz_params)
+    if not susedia:
+        raise SystemExit("stred nema ziadnych susedov v rozsahu planu")
+    zaklad = dict(vitaz.get("params") or {})
+    settings_zaklad = fresh_settings(vitaz["settings"])
+    if (problem := ho.search_problem(settings_zaklad.get("timerange"), None, settings_zaklad.get("pair"))):
+        raise SystemExit(problem)
+    if hyp:
+        try:
+            rg.require_header(hyp)
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+    center_pf = (vitaz.get("result") or {}).get("profit_factor")
+    print(f"plato V2 {args.hyperopt_id}: {len(susedia)} susedov, okno {settings_zaklad.get('timerange')}, PF stredu {center_pf}")
+    pfs: list[float | None] = []
+    for i, n in enumerate(susedia, 1):
+        params = {**zaklad, **n["params"]}
+        settings = {**settings_zaklad, "plateau": {"id": args.hyperopt_id, "v2": True, "label": n["label"]}}
+        try:
+            rec = _execute(args, params, settings, note=f"plato V2 {args.hyperopt_id}: {n['label']}", quiet=True)
+        except SystemExit as exc:          # config suseda odmietol (mimo CONSTRAINTS) -> sused vypadne
+            print(f"[{i}/{len(susedia)}] {n['label']}: neplatny ({exc}) - vypada", flush=True)
+            pfs.append(None)
+            continue
+        r = rec.get("result") or {}
+        pf = r.get("profit_factor") if rec.get("status") == "done" and r.get("trades") else 0.0
+        pfs.append(float(pf) if pf is not None else 0.0)
+        print(f"[{i}/{len(susedia)}] {n['label']}: PF {pfs[-1]:.2f} ({r.get('trades', 0)} obch)", flush=True)
+        if hyp and rec.get("status") == "done":
+            try:
+                rg.append(hyp, rg.attempt_of_run(rec, store.trades(rec["id"]), "plateau"))
+            except rg.RegisterError as e:
+                raise SystemExit(f"register: {e}")
+    g = pl.v2_gate(center_pf, pfs)
+    print(f"\nplato V2: {'PRESLO' if g['passed'] else 'NEPRESLO' if g['passed'] is False else 'nezmerane'} — "
+          f"{g['neighbours']} susedov, median {g.get('median_ratio') or 0:.2f} × PF (>= {pl.V2_MEDIAN}), "
+          f"minimum {g.get('min_ratio') or 0:.2f} × PF (>= {pl.V2_MIN})")
+    if hyp:
+        vs = vitaz.get("settings") or {}
+        rg.append_event(hyp, "robust", {"plateau": g["passed"], "plateau_detail": g, "partial": True,
+                                        "center_run": vitaz.get("id"), "key": vs.get("strategy"),
+                                        "config_id": rg.config_of(vs.get("strategy"), vs.get("pair"),
+                                                                  vs.get("timeframe"), zaklad)})
+        print(f"zapisane do registra {hyp} (plateau)")
+    return 0 if g["passed"] else 1

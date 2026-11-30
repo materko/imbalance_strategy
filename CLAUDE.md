@@ -55,18 +55,26 @@ Bez obmedzení. Platia len konvencie repozitára:
 - Backtest vždy s `--timeframe-detail 1m` a `--cache none` (skripty to robia samy);
   stratégiu nespúšťať priamo na 1m grafe (limity `*MaxBars` sú v baroch).
 - **SMERNICA V2** ([docs/SMERNICA_TESTOVANIA.md](docs/SMERNICA_TESTOVANIA.md), od 27. 11. 2026):
-  - `checkup`, analytika a hyperopt počítajú **len na L trhu** (`tester.register`, okná L po rokoch);
-  - hľadanie (hyperopt, mriežka, matica, checkup) nikdy nesiaha na trezor B, rok A ani C — kód to odmietne;
-    trezor sa otvára raz cez `cli run --hypothesis … --vault B` ([docs/REGISTER.md](docs/REGISTER.md));
-  - pokusy hypotézy idú do registra (`--hypothesis`), N pre DSR a PBO sa berú z neho;
-  - plnenie: `--fill v2` (náklad a sklz z `tradebot/core/fill_v2.json`) je cieľový predvolený; kým ho používateľ
-    neschváli (report `docs/merania/2026-11-28-fill-v2.md`), predvolené ostáva v1 kvôli golden testom;
+  - `checkup`, analytika a hyperopt počítajú **len na L trhu** (`tester.register`, okná L po rokoch); CFD a iné
+    nástroje toho istého podkladu (NAS100 → MNQ, US500 → ES, DJ30 → MYM, XAU → MGC, EURUSD → 6E, BTC CFD/Coinbase
+    → BTC) majú to isté L a ten istý trezor, ETH len L BTC (8c); trh mimo §1 berie referenčné okná **bez roka A**;
+  - hľadanie (hyperopt, mriežka, matica, checkup, plató) nikdy nesiaha na trezor B, rok A ani C — kód to odmietne;
+    aj obyčajný `cli run` / webapp / hub beh na trezor alebo rok A sa odmietne, okrem `--hypothesis … --vault B`
+    (raz), `--hypothesis … --year-a` (kontrola roka A do registra) a výslovného `--peek` (webapp sa opýta), ktorý
+    sa zapíše do `vaults.json` ako spálenie a zvýši k trezoru ([docs/REGISTER.md](docs/REGISTER.md));
+  - pokusy hypotézy idú do registra (`--hypothesis`), N, N_eff, PBO, trezor, rok A, 8c, odolnosť aj podpis ✅ sa
+    berú z neho; stav ✅ 🟡 ⏳ ⚠ ❌ počíta len `python -m tester.overfit status <hypotéza>` z registra (prepínače
+    nič neschvaľujú, ✅ podpisuje používateľ `python -m tester.register sign`);
+  - plnenie: **fill v2 je predvolený** pre všetky behy emulátora (náklad a sklz z `tradebot/core/fill_v2.json`,
+    rozhodnutie používateľa 29. 11. 2026); `--fill v1` len výslovne pre golden testy proti TradingView a porovnanie;
+    trezor a odolnosť sa s v1 nevyhodnotia;
   - futures: `--skip-roll auto` (bez vstupov v deň rolovania + 1 seansu pri stratégiách, ktoré čítajú predošlú seansu);
   - naživo: denný stop účtu −4 % (00:00 Europe/Prague), súčasné riziko ≤ 1,5 %, SL u brokera ([docs/DAILY_STOP.md](docs/DAILY_STOP.md)).
 - Merania sa zapisujú ako datované dokumenty v `docs/merania/` (`python -m tester.webapp.cli paper`
   ich napíše z behov v histórii; záver dopisuje človek) s číslami **po rokoch** — pre trhy SMERNICE V2 (MNQ, MYM, ES,
-  MGC, 6E, BTC) na rokoch L trhu, pre ostatné na piatich referenčných oknách (`20211001-20221001` … `20250904-20260904`);
-  rok A (posledný) je len kontrola; kľúčová metrika je break-even poplatok.
+  MGC, 6E, BTC a ich CFD) na rokoch L trhu, pre ostatné na referenčných oknách bez roka A (`20211001-20221001` …
+  `20240904-20250904`); rok A (`20250904-20260904`) je len negatívna kontrola cez `--year-a`; kľúčová metrika je
+  break-even poplatok.
 - Sťahujú a commitujú sa len oficiálne timeframy búrz (po rokoch v `data/archive/tester/`);
   zvyšok podľa [`tester/timeframes.json`](tester/timeframes.json) dopočíta `tester.timeframes`
   z 1m pri štarte webapp a čo aj tak chýba, si poskladá stratégia sama
@@ -174,7 +182,8 @@ výsledky cez GitHub. Podrobnosti: [docs/WEBAPP.md](docs/WEBAPP.md).
    Vlastné profily neprepisuj skriptom zo skôr načítanej kópie (napr. hromadne titulky): klon sa
    medzitým aktualizuje a zápis by vrátil novšie hodnoty. Push ich síce doplní z gitu
    ([docs/WEBAPP.md](docs/WEBAPP.md)), ale profil čítaj až tesne pred zápisom.
-5. Jeden backtest naraz. Rok s 1m detailom trvá ~20–40 s; päť rokov ~3 minúty.
+5. Jeden backtest naraz. Rok s 1m detailom trvá ~20–40 s; celé L trhu (3 roky BTC) ~2 minúty. Trezor a rok A
+   sa nepúšťajú (CLI aj webapp odmietnu; výslovné `--peek` = spálenie, Push ho nesie).
 6. Nesťahuj dáta z burzy. Páry a obdobia sú len tie, čo sú v `data/archive/tester/`:
    futures perpetuály `BTC/USDT:USDT`, `ETH/USDT:USDT` (v ponuke `BTCUSDT.P`,
    `ETHUSDT.P`) a spot `BTC/USDT`, `ETH/USDT` (`BTCUSDT`, `ETHUSDT`), 2019–2026,

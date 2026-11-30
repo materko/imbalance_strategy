@@ -36,6 +36,11 @@
 // (riadok `account_guard`), `SpoolReject` (odmietnuty prikaz s kurzom) a `SpoolFillEx` (typ prikazu, poziadana
 // cena, kurz pri odoslani), `DailyStopSweepDue` (zatvaranie celeho uctu raz za 5 s v terminali).
 //
+// Verzia 8 (namietky 32 A2, A4, A19, A20): `DailyStopCheckDay` - zaklad dna aj z balance k zaciatku dna z historie
+// dealov, `DailyStopDayStartMs` (od kedy hladat v historii), `DailyStopBaseSource` (reset / history / late);
+// `RiskReserve`/`RiskRelease`/`RiskPending` - riziko cakajucich vstupov uctu, `RiskAllowedVolume` - kolko pozicie
+// smie po fille ostat; `DupClaim`/`DupRefresh`/`DupRelease` - zamok duplicity v jadre (atomicky, aj pre exekutor).
+//
 // `Bridge*` (bez zmeny verzie, ako `SpoolHeartbeat`): MT5 exekutor pre ordery strategie, ktora bezi v inej platforme
 // (docs/ROUTING.md); vstupy v `OnBar` mozu niest `life` (`OrderLife`), EA strategii ho ignoruje.
 using System;
@@ -74,7 +79,7 @@ public static class StaticHost
     }
 
     /// <summary>Verzia fasady - hostitel si ju overi, kym zacne (zmena kontraktu = ina verzia).</summary>
-    public static int Version() { return 7; }
+    public static int Version() { return 8; }
 
     /// <summary>Kontrola pred zivym startom (`IPreflight`): upozornenia enginu k `nowMs` (UTC), jedno na riadok;
     /// "" = ziadne (alebo engine bez kontroly). Chyba ide tiez ako upozornenie, nie ako vynimka.</summary>
@@ -119,6 +124,110 @@ public static class StaticHost
             return DailyStop.For(stateDir, account, rule).Check(rule, nowMs, equity, balance) ? 1 : 0;
         }
         catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Ako `DailyStopCheckBal` s balance uctu k zaciatku dna z historie dealov (`dayStartBalance` &lt;= 0 =
+    /// nevie): pri neskorom prvom pozorovani je zakladom ona, nie znizena equity po strate (namietka 32 A4).</summary>
+    public static int DailyStopCheckDay(string stateDir, string account, double pct, string zone, string resetTime, long nowMs,
+                                        double equity, double balance, double dayStartBalance)
+    {
+        try
+        {
+            DailyStopRule rule = new DailyStopRule(pct, zone, resetTime);
+            return DailyStop.For(stateDir, account, rule).Check(rule, nowMs, equity, balance,
+                                                                dayStartBalance > 0 ? dayStartBalance : double.NaN) ? 1 : 0;
+        }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Zaciatok obchodneho dna, do ktoreho patri `nowMs`, v ms UTC (-1 pri chybe).</summary>
+    public static long DailyStopDayStartMs(double pct, string zone, string resetTime, long nowMs)
+    {
+        try { return new DailyStopRule(pct, zone, resetTime).DayStartMs(nowMs); }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Odkial je dnesny zaklad (`DailyStop.BaseSource`): reset / history / late; "" = este nie alebo chyba.</summary>
+    public static string DailyStopBaseSource(string stateDir, string account, double pct, string zone, string resetTime)
+    {
+        try
+        {
+            DailyStopRule rule = new DailyStopRule(pct, zone, resetTime);
+            return DailyStop.For(stateDir, account, rule).BaseSource;
+        }
+        catch (Exception e) { Fail(e); return ""; }
+    }
+
+    /// <summary>Rezervovat / obnovit riziko cakajuceho vstupu uctu (`AccountGuard.Reserve`); `risk` &lt; 0 = bez SL.
+    /// 1 ok, -1 chyba.</summary>
+    public static int RiskReserve(string stateDir, string account, string key, double risk, long nowMs)
+    {
+        try { AccountGuard.Reserve(stateDir, account, key, risk < 0 ? double.NaN : risk, nowMs); return 1; }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    public static int RiskRelease(string stateDir, string account, string key)
+    {
+        try { AccountGuard.Release(stateDir, account, key); return 1; }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Sucet rizik cakajucich vstupov uctu okrem `exceptKey`; -1 = niektory nema SL (alebo chyba).</summary>
+    public static double RiskPending(string stateDir, string account, string exceptKey, long nowMs)
+    {
+        try
+        {
+            double r = AccountGuard.PendingRisk(stateDir, account, exceptKey, nowMs);
+            return double.IsNaN(r) ? -1 : r;
+        }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Po fille: kolko z `volume` smie ostat otvorene (`AccountGuard.AllowedVolume`, tolerancia v % limitu,
+    /// &lt; 0 = predvolena 10 %, nad 25 % sa oreze); `openRisk` &lt; 0 = 0.</summary>
+    public static double RiskAllowedVolume(double openRisk, double riskPerUnit, double volume, double equity, double maxPct,
+                                           double tolerancePct, double step, double minVolume)
+    {
+        return AccountGuard.AllowedVolume(openRisk < 0 ? 0 : openRisk, riskPerUnit, volume, equity, maxPct,
+                                          tolerancePct < 0 ? AccountGuard.DefaultPostFillTolerancePct : tolerancePct, step, minVolume);
+    }
+
+    /// <summary>Tolerancia po fille, ako ju jadro pouzije (orezana na 0..25 %; &lt; 0 = predvolena 10 %) - adapter
+    /// pri starte porovna so svojim nastavenim a pri orezani varuje (39 C11).</summary>
+    public static double RiskTolerance(double tolerancePct)
+    {
+        return AccountGuard.ClampTolerance(tolerancePct < 0 ? AccountGuard.DefaultPostFillTolerancePct : tolerancePct);
+    }
+
+    /// <summary>Zamok duplicity (`DupLock`) skupiny `group` pre kluc a profil v `stateDir`: "" = nas, inak kto ho drzi
+    /// ("!" + text pri chybe).</summary>
+    public static string DupClaim(string stateDir, string group, string key, string profile, string owner, long nowMs)
+    {
+        try
+        {
+            string other;
+            return DupLock.Claim(DupLock.PathOf(stateDir, group, key, profile), owner, nowMs, out other) ? "" : (other == "" ? "?" : other);
+        }
+        catch (Exception e) { Fail(e); return "!" + e.Message; }
+    }
+
+    /// <summary>Obnovit nas zamok; 1 ok, 0 zamok medzitym prevzal iny, -1 chyba.</summary>
+    public static int DupRefresh(string stateDir, string group, string key, string profile, string owner, long nowMs)
+    {
+        try { return DupLock.Refresh(DupLock.PathOf(stateDir, group, key, profile), owner, nowMs) ? 1 : 0; }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    public static int DupRelease(string stateDir, string group, string key, string profile, string owner)
+    {
+        try { DupLock.Release(DupLock.PathOf(stateDir, group, key, profile), owner); return 1; }
+        catch (Exception e) { Fail(e); return -1; }
+    }
+
+    /// <summary>Skupina uctu pre zamok duplicity (`AccountGuard.GroupOf`).</summary>
+    public static string AccountGroupOf(string login, string account, string groups)
+    {
+        return AccountGuard.GroupOf(login, account, groups);
     }
 
     /// <summary>1 = ucet je zastaveny a tato instancia ma teraz zatvorit vsetky pozicie a prikazy uctu (najviac raz
@@ -647,6 +756,7 @@ public static class StaticHost
                 w.Key("magic").Value(r.Magic).Key("instance").Value(r.Instance).Key("deployment").Value(r.Deployment);
                 w.Key("nt_symbol").Value(r.NtSymbol).Key("nt_point_value").Value(r.NtPointValue).Key("nt_tick").Value(r.NtTick);
                 w.Key("nt_currency").Value(r.NtCurrency ?? "");
+                w.Key("strategy").Value(r.Strategy ?? "").Key("profile").Value(r.Profile ?? "");
                 w.Key("tf").Value(r.Tf).EndObject();
             }
             w.EndArray();

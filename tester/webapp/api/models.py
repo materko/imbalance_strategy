@@ -19,7 +19,7 @@ class RunRequest(BaseModel):
                                                 "bez neho podľa trhu (krypto 0.0005, CFD polovica spreadu)")
     wallet: float = 10000
     timeframe_detail: str | None = "1m"
-    fill: str | None = Field(None, description="plnenie emulátora MultiCharts: v1 (dnešné, predvolené) | v2 (SMERNICA V2 §3)")
+    fill: str | None = Field(None, description="plnenie emulátora MultiCharts: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne, golden testy)")
     skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
     engine: str | None = Field(None, description="freqtrade | multicharts (emulátor); None = podľa dát")
     exchange: str | None = Field(None, description="burza pre Freqtrade beh; None = fiktívna Tester")
@@ -36,6 +36,9 @@ class RunRequest(BaseModel):
     user: str | None = Field(None, max_length=80, description="meno testera z hlavičky stránky")
     ai: dict[str, Any] | None = Field(None, description="AI vrstva (FreqAI): prah, okná, "
                                                         "model a čo smie meniť; None = vypnutá")
+    peek: bool = Field(False, description="výslovné pozretie na trezor / rok A — zapíše sa ako spálenie (SMERNICA V2 §1)")
+    register_info: dict[str, Any] | None = Field(None, description="beh z `cli run --hypothesis` (trezor, rok A, 8c): "
+                                                              "obdobie už overil register")
 
 
 class SweepRequest(RunRequest):
@@ -178,6 +181,8 @@ class NativeBacktestRequest(BaseModel):
                                          description="zmeny parametrov, každá je jeden bod; [{}] = len základ")
     fee: float | None = Field(None, description="poplatok na stranu ako podiel; bez neho náklad trhu")
     wallet: float = 10000
+    fill: str | None = Field(None, description="plnenie: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne)")
+    skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
     trades: bool = Field(False, description="vrátiť aj obchody každého behu")
 
 

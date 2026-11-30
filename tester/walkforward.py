@@ -14,7 +14,11 @@ Brány (`wf_gates`):
 * spojená OOS krivka PF ≥ 1,15;
 * WFE (ročný OOS výnos / ročný výnos v ladení) ≥ 0,5;
 * ≥ 75 % kúskov v pluse (pri < 4 kúskoch všetky);
-* žiaden parameter sa medzi susednými oknami nezmení o viac ako ½ rozsahu mriežky.
+* žiaden parameter sa medzi susednými oknami nezmení o viac ako ½ rozsahu mriežky — číselný o hodnotu, voľba
+  (`choices`) o poradie v zozname (½ × (počet − 1)), áno/nie (bool) každou zmenou (37_B3 „Pre B2“ bod 3).
+
+Výsledok ide do registra ako udalosť `wf_result` (`gates` s `mode: walkforward_v2`), z ktorej stav počíta
+`tester.overfit.status_of_register` (Sortino OOS, WFE).
 
 Výstup (`--out`) nesie aj denný OOS PnL (každý pracovný deň, bez obchodu 0) pre Sortino (U9).
 
@@ -111,20 +115,39 @@ def wf_gates(folds: Sequence[dict[str, Any]], knobs: Sequence[Any] = (), *, wall
     oos_ann = (sum(pnl_folds) / wallet * 100) / (oos_days / 365.25) if oos_days else None
     is_ann = (sum(float(f.get("is_pnl_pct") or 0) for f in folds)) / (is_days / 365.25) if is_days else None
     wfe = oos_ann / is_ann if oos_ann is not None and is_ann not in (None, 0) and is_ann > 0 else None
-    # stabilita: zmena parametra medzi susednými oknami ≤ ½ rozsahu mriežky
+    # stabilita: zmena parametra medzi susednými oknami ≤ ½ rozsahu mriežky (číslo), ½ poradia (voľba), bool žiadna
     spans = {getattr(k, "name", ""): _span(k) for k in knobs}
+    choices = {getattr(k, "name", ""): list(getattr(k, "choices")) for k in knobs
+               if getattr(k, "choices", None) is not None}
     skoky: list[str] = []
     for a, b in zip(folds, folds[1:]):
         pa, pb = a.get("params") or {}, b.get("params") or {}
-        for name, span in spans.items():
-            if not span or name not in pa or name not in pb:
+        for name in set(spans) | set(choices):
+            if name not in pa or name not in pb or pa[name] == pb[name]:
+                continue
+            va, vb = pa[name], pb[name]
+            if isinstance(va, bool) or isinstance(vb, bool):
+                skoky.append(f"{name} fold {a.get('fold')}→{b.get('fold')}: {va}→{vb} (áno/nie sa zmenilo)")
+                continue
+            if name in choices:
+                ch = choices[name]
+                try:
+                    d, span = abs(ch.index(vb) - ch.index(va)), len(ch) - 1
+                except ValueError:
+                    skoky.append(f"{name} fold {a.get('fold')}→{b.get('fold')}: {va}→{vb} (mimo mriežky)")
+                    continue
+                if span and d > span / 2 + 1e-12:
+                    skoky.append(f"{name} fold {a.get('fold')}→{b.get('fold')}: {va}→{vb} (voľba o {d} z {span})")
+                continue
+            span = spans.get(name)
+            if not span:
                 continue
             try:
-                d = abs(float(pb[name]) - float(pa[name]))
+                d = abs(float(vb) - float(va))
             except (TypeError, ValueError):
                 continue
             if d > span / 2 + 1e-12:
-                skoky.append(f"{name} fold {a.get('fold')}→{b.get('fold')}: {pa[name]}→{pb[name]} (> ½ rozsahu {span:g})")
+                skoky.append(f"{name} fold {a.get('fold')}→{b.get('fold')}: {va}→{vb} (> ½ rozsahu {span:g})")
     windows = [str(f.get("test")) for f in folds if f.get("test")]
     daily = daily_pnl(trades, windows)
     so = sortino([v / wallet for v in daily.values()]) if daily else None
@@ -173,6 +196,10 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sampler", default="tpe")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--fee", type=float, default=0.0)
+    ap.add_argument("--fill", choices=("v1", "v2"), default=None,
+                    help="plnenie emulátora: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne, porovnanie)")
+    ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
+                    help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5)")
     ap.add_argument("--wallet", type=float, default=10000)
     ap.add_argument("--jobs", type=int, default=0)
     ap.add_argument("--out", help="JSON s foldmi, bránami a denným OOS PnL")
@@ -208,16 +235,25 @@ def main(argv: list[str] | None = None) -> int:
     plan = build_plan(space, strategy=a.strategy, goal=a.goal, min_trades=a.min_trades)
     spec = get_spec(a.strategy)
     tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
-    runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs)
+    runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
+                          skip_roll=a.skip_roll)
+    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania)")
     wf = walk_forward(runner, plan, a.profile, okna, epochs=epochs, sampler=a.sampler, seed=a.seed, wallet=a.wallet,
                       train_windows=k, keep_trades=True)
     g = wf_gates(wf.folds, plan.knobs, wallet=a.wallet)
     print("\n" + verdict(g))
+    try:   # stav sa počíta len z registra: brány WF V2 bez denného radu (ten je v --out)
+        rg.append_event(a.hypothesis, "wf_result", {
+            "gates": {**{k: v for k, v in g.items() if k != "daily"}, "mode": "walkforward_v2"},
+            "verdict": verdict(g), "strategy": a.strategy, "market": market, "tf": f"{tf}m", "windows": okna,
+            "fill": runner.fill_mode, "skip_roll": a.skip_roll, "out": a.out})
+    except rg.RegisterError as exc:
+        print(f"POZOR: register (wf_result): {exc}")
     for e in wf.epochs:   # behy WF do registra (zdroj wf, do N sa nerátajú)
         try:
             rg.append(a.hypothesis, {"source": "wf", "key": a.strategy, "market": market, "tf": f"{tf}m",
                                      "params": e.params, "timerange": None, "pf": e.profit_factor, "trades": e.trades,
-                                     "fold": e.fold})
+                                     "fold": e.fold, "fill": runner.fill_mode, "skip_roll": a.skip_roll})
         except rg.RegisterError as exc:
             print(f"POZOR: register: {exc}")
             break
@@ -225,7 +261,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.out).write_text(json.dumps({
             "mode": "walkforward_v2", "hypothesis": a.hypothesis, "strategy": a.strategy, "market": market,
             "windows": okna, "train_chunks": k, "epochs_per_fold": epochs, "folds": wf.folds, "gates": g,
-            "verdict": verdict(g), "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "verdict": verdict(g), "fill": runner.fill_mode, "skip_roll": a.skip_roll, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
         print(f"uložené: {a.out}")
     return 0 if g["passed"] else 1

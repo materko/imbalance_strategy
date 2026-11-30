@@ -1,5 +1,10 @@
 """Dáta pre dashboard (tester/dashboard/index.html) z hľadania podľa smernice + publikovateľná stránka s dátami v sebe.
-python gldash.py → .nightsearch/dash/dashboard_data.json a .nightsearch/dash/tradebot_vysledky.html"""
+python gldash.py → .nightsearch/dash/dashboard_data.json a .nightsearch/dash/tradebot_vysledky.html
+
+SMERNICA V2 (B4, 29. 11. 2026, U10): čísla len z L trhu (glsearch.is_tr = tester.register), fill v2 + skip-roll auto;
+rok A sa počíta zvlášť len ako kontrola (riadok „rok A (kontrola)“, `oos` = rok A, `control: true`) a nikdy nejde do
+súčtov, titulu ani poradia. Trezor sa tu nepočíta nikdy. Poradie = stav V2 → PF po haircute (`_robust` profilu,
+`tester.webapp.api.catalog.v2_view/profile_order`) → PF na L; kandidáti spred V2 (staré IS / OOS) sa neukazujú."""
 import json, re, sys, time
 from pathlib import Path
 from concurrent.futures import ProcessPoolExecutor
@@ -116,7 +121,7 @@ def trades_for(args):
     import allcore as A, io, contextlib, os
     from tradebot.core import load_profile
     from tradebot.core.types import INSTRUMENTS
-    from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades
+    from tradebot.adapters.multicharts.emulator import rows_from_trades
     from tester.webapp.results import timerange_ms
     K = G.instr(key)[0]; inst = INSTRUMENTS[K]
     q = {k: v for k, v in p.items() if k != "_tf"}; q.update({"_strategy": key, "_instrument": K})
@@ -124,10 +129,16 @@ def trades_for(args):
     fn = A.TMP / f"d{os.getpid()}.json"; fn.write_text(json.dumps(q))
     with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
         cfg, _ = load_profile(fn, engine="multicharts")
-        _a, _cut = span(key)[:2]
-        f, t = timerange_ms(_a + "-" + ("20260904" if with_oos else _cut.replace("-", "")))
-        res, _ = emulate(cfg, inst, A.m1(K), int(p["_tf"]), from_ms=f, to_ms=t, fee=G.fee(key))
+        G.check_period(key, G.is_tr(key))               # len L — trezor nikdy
+        f, t = timerange_ms(G.is_tr(key))
+        res, _ = G.emulate_v2(key, cfg, K, A.m1(K), int(p["_tf"]), f, t, G.fee(key))
         rows = rows_from_trades(res.trades, inst, G.fee(key), 1.0)
+        rows_a = []
+        if with_oos:                                     # rok A: LEN kontrola (sivou), mimo súčtov a poradia
+            G.check_period(key, G.year_a_tr(), control=True)
+            fa, ta = timerange_ms(G.year_a_tr())
+            ra, _ = G.emulate_v2(key, cfg, K, A.m1(K), int(p["_tf"]), fa, ta, G.fee(key))
+            rows_a = rows_from_trades(ra.trades, inst, G.fee(key), 1.0)
     out = []
     for r in rows:
         out.append({"open": str(r["open_date"])[:19] + "Z", "close": str(r["close_date"])[:19] + "Z",
@@ -137,22 +148,16 @@ def trades_for(args):
                     "r": (round(r["profit_abs"] / risk, 4) if (risk := abs(r["open_rate"] - (r.get("initial_stop_loss_abs") or r["open_rate"]))
                                                                  * r["point_value"] * r["amount"]) > 0 else None),
                     "pts": round(r["profit_abs"] / (r["point_value"] * r["amount"]), 3) if r["amount"] else None})
-    return {"trades": out, "analysis": analyze(key, p, rows, with_oos)}
+    return {"trades": out, "analysis": analyze(key, p, rows, rows_a if with_oos else None)}
+
+
+YEAR_A_LABEL = "rok A (kontrola)"
 
 
 def span(key):
-    """(začiatok behu stránky, hranica odloženého obdobia, roky) — MTK ORB ladí na všetkých dátach MGC, 2 roky odložené."""
-    if key in G.PERIODS:
-        a, b = G.PERIODS[key][0].split("-")[0], G.PERIODS[key][1].split("-")[0]
-        cut = f"{b[:4]}-{b[4:6]}-{b[6:]}"
-        oos = G.PERIODS[key][4] if len(G.PERIODS[key]) > 4 else [("24/25", "2024-09-04", "2025-09-04"), ("25/26", "2025-09-04", "2026-09-04")]
-        ys = [(n, x, y) for n, x, y in G.windows(key)] + [(f"{n} (odložený)", x, y) for n, x, y in oos]   # EUR: päť okien
-        return a, cut, ys
-    return "20211001", "2025-09-04", YEARS
-
-
-YEARS = [("21/22", "2021-10-01", "2022-10-01"), ("22/23", "2022-10-01", "2023-10-01"), ("23/24", "2023-10-01", "2024-09-04"),
-         ("24/25", "2024-09-04", "2025-09-04"), ("25/26 (odložený)", "2025-09-04", "2026-09-04")]
+    """(začiatok L, koniec L bez, roky L) — z tester.register cez glsearch (dátumy sa tu nepíšu)."""
+    a, b = G.is_tr(key).split("-")
+    return a, G._iso(b), list(G.windows(key))
 
 
 def basic(pn):
@@ -171,7 +176,8 @@ def basic(pn):
             "avg_loss": round(sum(l) / len(l), 0) if l else None}
 
 
-def analyze(key, p, rows, with_oos):
+def analyze(key, p, rows, rows_a=None):
+    """Analytika na L (`rows`); `rows_a` = rok A, len riadok kontroly (nejde do `total`, MC ani testu náhody)."""
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
     from tester import nulltest as nt, montecarlo as mc
@@ -186,10 +192,13 @@ def analyze(key, p, rows, with_oos):
     years = []
     _start, _cut, _years = span(key)
     for name, a, b in _years:
-        if not with_oos and a >= _cut:
-            years.append({"year": name, "pending": True}); continue
         pn = [x["profit_abs"] for x in rows if a <= str(x["close_date"])[:10] < b]
         years.append({"year": name, **basic(pn)})
+    if rows_a is None:
+        years.append({"year": YEAR_A_LABEL, "pending": True, "control": True})
+    else:
+        pa = [x["profit_abs"] for x in sorted(rows_a, key=lambda r: str(r["close_date"]))]
+        years.append({"year": YEAR_A_LABEL, "control": True, **basic(pa)})
     allpn = [x["profit_abs"] for x in rows]
     tot = basic(allpn)
     days, hours = {}, {}
@@ -200,7 +209,7 @@ def analyze(key, p, rows, with_oos):
     perday = {}
     for x in rows:
         d = str(x["open_date"])[:10]; perday[d] = perday.get(d, 0) + 1
-    tr = _start + "-" + ("20260904" if with_oos else _cut.replace("-", ""))
+    tr = G.is_tr(key)   # test proti náhode len na L
     null = {}
     for kind in ("session", "anytime"):
         try:
@@ -224,13 +233,8 @@ def advice(key, p, status, a, oos_ok):
     """Odporúčania v bodoch — z čísel, nie z dojmu."""
     t, m, nl = a["total"], a["mc"], a["null"].get("session", {})
     out = []
-    if oos_ok:
-        out.append("Prešlo krokmi 1–6 smernice (naživo = história, ladenie, plató, odložený rok). Na trh ešte nie — "
-                   "zostáva krok 7 analytika, 8 NAS100, 9 robustnosť a 10 forward test aspoň 4–8 týždňov.")
-    elif "neprešiel" in status:
-        out.append("NEZAPÍNAŤ: na roku, ktorý ladenie nevidelo, neprešlo — výsledok z ladenia je pravdepodobne preladený.")
-    else:
-        out.append("Zatiaľ len výsledok z ladenia — odložený rok ešte nebežal. Nezapínať, kým neprejde smernicou.")
+    out.append("SMERNICA V2: čísla sú z ladenia na L (fill v2). Rozhoduje stav V2 (WF, DSR, PBO, haircut) a trezor, "
+               "ktorý otvára len človek (`tester.vault`); rok A je len kontrola. Nezapínať, kým stav nie je ✅.")
     sg = nl.get("sigma")
     if sg is not None:
         out.append(("Test proti náhode: edge je odlíšiteľný od náhody" if sg >= 2 else
@@ -316,9 +320,9 @@ def extra_strategies(data):
         eq, cum = [], 0.0
         for dday in sorted(daily):
             cum += daily[dday]; eq.append([dday, round(cum, 2)])
-        tot, yrs = an["total"], {y["year"][:5]: y for y in an["years"]}
-        ins = [y for y in an["years"] if "odložený" not in y["year"] and y.get("trades")]
-        oos = next((y for y in an["years"] if "odložený" in y["year"]), {})
+        tot = an["total"]
+        ins = [y for y in an["years"] if not y.get("control") and y.get("trades")]
+        oos = next((y for y in an["years"] if y.get("control")), {})   # rok A — len kontrola
         status = x.get("status") or "prešiel — " + x.get("exception", "")
         show = {k: p[k] for k in x.get("show", []) if k in p}
         st = {"id": f"{key}-1", "label": x.get("label") or ", ".join(f"{k}={v}" for k, v in show.items()), "status": status,
@@ -327,9 +331,9 @@ def extra_strategies(data):
                                  max(1e-9, -sum(min(0, t["pnl"]) for t in tr if t["close"] < span(key)[1])), 3),
                      "trades": sum(y["trades"] for y in ins), "trades_per_year": round(sum(y["trades"] for y in ins) / G.years(key)),
                      "winrate": tot.get("winrate"), "pnl": sum(t["pnl"] for t in tr if t["close"] < span(key)[1]),
-                     "maxdd": tot.get("maxdd") or tot.get("max_dd"), "years": {k: v.get("pf") for k, v in yrs.items() if "25/26" not in k}},
+                     "maxdd": tot.get("maxdd") or tot.get("max_dd"), "years": {y["year"]: y.get("pf") for y in ins}},
               "oos": {"pf": oos.get("pf"), "trades": oos.get("trades"), "winrate": oos.get("winrate"), "pnl": oos.get("pnl"),
-                      "maxdd": oos.get("maxdd") or oos.get("max_dd")},
+                      "maxdd": oos.get("maxdd") or oos.get("max_dd"), "control": True},
               "plateau_min": None, "analysis": an,
               "advice": [x.get("advice") or x.get("exception", "") + ". Obchoduje len po červených správach USA (~55 obchodov za rok), viac ich z princípu nebude."],
               "short": x.get("short"), "order": 1 if x.get("short") else None,
@@ -347,15 +351,15 @@ def extra_strategies(data):
             e2, c2 = [], 0.0
             for dday in sorted(d2):
                 c2 += d2[dday]; e2.append([dday, round(c2, 2)])
-            y2 = [y for y in r2["analysis"]["years"] if "odložený" not in y["year"] and y.get("trades")]
-            o2 = next((y for y in r2["analysis"]["years"] if "odložený" in y["year"]), {})
+            y2 = [y for y in r2["analysis"]["years"] if not y.get("control") and y.get("trades")]
+            o2 = next((y for y in r2["analysis"]["years"] if y.get("control")), {})
             t2 = r2["trades"]
             st2 = dict(st, id=f"{key}-{i}", status=m["status"], label=m["label"],
                        params=dict(list(ch.items())[:12]), full_params=G.one_contract(key, dict(q)), analysis=r2["analysis"], trades=t2, equity=e2,
                        daily=sorted([[k, v] for k, v in d2.items()]), advice=[m.get("advice") or m["status"]],
                        order=i if x.get("short") else None,
                        oos={"pf": o2.get("pf"), "trades": o2.get("trades"), "winrate": o2.get("winrate"), "pnl": o2.get("pnl"),
-                            "maxdd": o2.get("maxdd") or o2.get("max_dd")})
+                            "maxdd": o2.get("maxdd") or o2.get("max_dd"), "control": True})
             st2["is"] = {"pf": round(sum(max(0, t["pnl"]) for t in t2 if t["close"] < span(key)[1]) /
                                      max(1e-9, -sum(min(0, t["pnl"]) for t in t2 if t["close"] < span(key)[1])), 3),
                          "trades": sum(y["trades"] for y in y2), "trades_per_year": round(sum(y["trades"] for y in y2) / G.years(key)),
@@ -371,7 +375,7 @@ def extra_strategies(data):
             nas = dict(nas); nas["years_pos"] = sum(1 for y in nas["years"].values() if y["pf"] and y["pf"] > 1)
             nas["passed"] = bool(nas["pf"] and nas["pf"] >= 1.1 and nas["years_pos"] >= 4)
         steps = [["1", "naživo = história", True], ["2–3", "logika a východisko", True], ["4", "hľadanie nastavení", True],
-                 ["5", "plató", False], ["6", "odložený rok", False], ["7", "analytika", bool(an_doc)],
+                 ["5", "plató", False], ["6", "trezor (tester.vault)", False], ["7", "analytika", bool(an_doc)],
                  ["8", "XAU/USD / iný trh", bool(nas and nas.get("passed"))], ["9", "robustnosť (info)", bool(rob)],
                  ["10", "forward test", False], ["11", "ostrá prevádzka", False]]
         data["strategies"].append({"key": key, "name": x["name"], "market": x["market"],
@@ -406,7 +410,7 @@ def wr_strategies(data):
             if sig in seen:
                 continue
             seen.add(sig)
-            p, r, o = c["p"], c["is"], c["oos"]
+            p, r = c["p"], c["is"]
             res = trades_for((key, p, True))
             tr, an = res["trades"], res["analysis"]
             daily = {}
@@ -418,12 +422,12 @@ def wr_strategies(data):
             show = SHOW.get(key) or list(G.GROUPS.get(key, [{}])[0])
             pg = ((S.get("page") or {}).get("r") or {})
             sets.append({"id": f"wr_{key}-{len(sets) + 1}", "label": f"RR {c['rr']} · " + ", ".join(f"{k}={p[k]}" for k in show if k in p),
-                         "status": "prešiel odloženým rokom", "params": {k: p[k] for k in show if k in p},
+                         "status": CAND, "params": {k: p[k] for k in show if k in p},
                          "full_params": G.one_contract(key, dict(p)),
                          "is": {"pf": r["profit_factor"], "trades": r["trades"], "trades_per_year": round(r["trades"] / G.years(key)),
                                 "winrate": r["winrate"], "pnl": r["pnl_abs"], "maxdd": r["max_drawdown_abs"],
                                 "years": {k: v["pf"] for k, v in r.get("years", {}).items()}},
-                         "oos": {"pf": o["profit_factor"], "trades": o["trades"], "winrate": o["winrate"], "pnl": o["pnl_abs"], "maxdd": o["max_drawdown_abs"]},
+                         "oos": None,   # V2: rok A len kontrola, trezor len tester.vault
                          "plateau_min": c.get("plateau_min"), "analysis": an,
                          "advice": [f"Pevné RR {c['rr']}, hľadaný vyšší winrate pri min. 75 obch./rok a dobrom PF. Nastavenie č. 1 zo stránky: "
                                     f"WR {pg.get('winrate', 0):.1f} %, PF {pg.get('profit_factor', 0):.2f}, {pg.get('trades', 0) / G.years(key):.0f} obch./rok (ladenie)."],
@@ -441,13 +445,51 @@ def wr_strategies(data):
             nas["passed"] = bool(nas["pf"] and nas["pf"] >= 1.1 and nas["years_pos"] >= 4)
         rob = WS.get("robust")
         steps = [["1", "naživo = história", True], ["2–3", "logika a východisko", True], ["4", "hľadanie nastavení", True],
-                 ["5", "plató", True], ["6", "odložený rok", True], ["7", "analytika", bool(an_doc)],
+                 ["5", "plató", True], ["6", "trezor (tester.vault)", False], ["7", "analytika", bool(an_doc)],
                  ["8", G.OTHER_MARKET.get(G.instr(key)[0], (0, 0, "iný trh"))[2] + " / iný trh", bool(nas and nas["passed"])],
                  ["9", "robustnosť (info)", bool(rob)], ["10", "forward test", False], ["11", "ostrá prevádzka", False]]
         data["strategies"].append({"key": f"wr_{key}", "name": f"{NAMES.get(key) or G.title(key)} · TOP AS 75", "market": WR_FOLDER,
-                                   "guideline_step": f"krok 6 — prešiel odloženým rokom pri RR {sets[0]['label'].split(' ·')[0][3:]}",
+                                   "guideline_step": f"krok 6 — čaká na trezor pri RR {sets[0]['label'].split(' ·')[0][3:]}",
                                    "no_audit": True, "page_only": True, "steps": steps, "analytics": an_doc, "nas100": nas,
                                    "robust": rob, "testing": False, "combos": S.get("trials", 0), "step1": "prešiel", "settings": sets})
+
+
+CAND = "kandidát V2 — čaká na trezor (tester.vault)"
+_V2_INDEX = None
+
+
+def _canon(key, p) -> str:
+    return key + json.dumps({k: v for k, v in (p or {}).items() if not k.startswith("_")}, sort_keys=True)
+
+
+def v2_for(key, p) -> dict:
+    """Stĺpce V2 nastavenia (`tester.webapp.api.catalog.v2_view`) z `_robust` profilu s tými istými parametrami
+    (tester/profiles, `_robust.smernica == "V2"`); nezmerané = prázdny pohľad (stav „—“, nikdy 0)."""
+    global _V2_INDEX
+    from tester.webapp.api.catalog import v2_view
+    if _V2_INDEX is None:
+        _V2_INDEX = {}
+        from tradebot.core.paths import PROFILES_DIR
+        for fp in Path(PROFILES_DIR).rglob("*.json"):
+            try:
+                d = json.loads(fp.read_text())
+            except Exception:  # noqa: BLE001
+                continue
+            r = d.get("_robust") if isinstance(d, dict) else None
+            if r and r.get("smernica") == "V2" and d.get("_strategy"):
+                _V2_INDEX[_canon(d["_strategy"], d)] = r
+    return v2_view(_V2_INDEX.get(_canon(key, G.one_contract(key, dict(p or {})))) or
+                   _V2_INDEX.get(_canon(key, p)))
+
+
+def rank(x):
+    """U10.3: stav V2 → PF po haircute (L + WF) → PF na L. Rok A (`oos`, control) ani trezor sem nevstupujú."""
+    if x.get("order"):                                  # pevné poradie PROFIL 1…n (používateľ 30. 10.)
+        return (-1, x["order"], 0, 0)
+    from tester.webapp.api.catalog import profile_order
+    v = x.get("v2") or {}
+    a, b = profile_order(v)
+    return (0, a, b, -((x.get("analysis") or {}).get("total", {}).get("pf") or 0))
 
 
 def main():
@@ -462,12 +504,16 @@ def main():
             if sig in seen or not r:
                 return
             seen.add(sig); items.append((p, r, status, cand))
-        strict = 1.3 if S["combos"] > 1000 else 1.2
-        passed, failed = [], []
-        for c in reversed(S.get("candidates", [])):
-            o = c.get("oos")
-            ok = o and c["is"]["trades"] / G.years(key) >= G.MIN_TRADES_YEAR and o["profit_factor"] >= strict and o["profit_factor"] >= 0.7 * c["is"]["profit_factor"]
-            (passed if ok else failed).append(c)
+        # SMERNICA V2: len kandidáti počítaní na L s fill v2 (`v2`); staré (IS 2021–2025, výber podľa OOS) sa neukazujú.
+        # „Prešiel“ automat neurčuje — kandidát s plató ≥ 80 % čaká na trezor (`tester.vault`, človek).
+        try:
+            per = G.is_tr(key)
+        except G.SearchPeriodError:
+            continue
+        v2c = [c for c in reversed(S.get("candidates", [])) if c.get("v2") and c.get("period") == per and c.get("fill") == G.FILL]
+        passed = [c for c in v2c if c.get("plateau_min") is None or c["plateau_min"] >= 0.8]
+        failed = [c for c in v2c if c not in passed]
+        tag_ok = S.get("v2") == {"period": per, "fill": G.FILL, "skip_roll": G.SKIP_ROLL}
         res_seen = set()
         def add_u(p, r, status, cand=None):
             rs = (r["trades"], round(r["profit_factor"], 3)) if r else None
@@ -477,19 +523,19 @@ def main():
             if len(items) > n0:
                 res_seen.add(rs)
         # Na stránke len to, čo prešlo smernicou (používateľ 11. 10. 2026) — stratégia bez prejdeného nastavenia sa neukáže.
-        for c in sorted(passed, key=lambda c: -c["oos"]["profit_factor"]):
-            add_u(c["p"], c["is"], "prešiel odloženým rokom", c)
+        for c in sorted(passed, key=lambda c: -(c["is"].get("profit_factor") or 0)):   # PF na L, nikdy rok A / trezor
+            add_u(c["p"], c["is"], CAND, c)
         # Stratégie práve v teste (gl_active.txt) bez prejdeného nastavenia: 3 najlepší kandidáti do sekcie „V teste“.
-        if not passed and key in G.active():
+        if not passed and key in G.active(False):
             same = [c for c in failed if json.dumps(c["p"], sort_keys=True) == json.dumps(S["best"], sort_keys=True)]
-            if not same:
-                add_u(S["best"], S.get("best_r"), "najlepší na ladení — odložený rok ešte nebežal")
-            for c in sorted(failed, key=lambda c: -(c.get("oos") or {}).get("profit_factor", 0)):
-                add_u(c["p"], c["is"], "kandidát — neprešiel odloženým rokom" if c.get("oos") else "kandidát — plató pod 80 %", c)
+            if not same and tag_ok:
+                add_u(S["best"], S.get("best_r"), "najlepší na L — ešte nie kandidát")
+            for c in sorted(failed, key=lambda c: -(c["is"].get("profit_factor") or 0)):
+                add_u(c["p"], c["is"], "kandidát — plató pod 80 %", c)
             items = items[:3]
         items = items[:3]   # 8. 11. 2026 používateľ: najviac 3 nastavenia na stratégiu (najlepšie), nie 10
         for i, (p, r, status, cand) in enumerate(items):
-            jobs.append((key, p, bool(cand and cand.get("oos"))))
+            jobs.append((key, p, True))   # rok A vždy len ako kontrolný riadok (sivou), mimo poradia
             meta.append((key, i, p, r, status, cand))
     # Plánované stratégie (gl_planned.txt, 13. 11. 2026: BTC) — na stránke už pred štartom testov, s východiskom ladenia
     _pf = G.ROOT / "gl_planned.txt"
@@ -503,8 +549,9 @@ def main():
     with ProcessPoolExecutor(6) as ex:
         trades = list(ex.map(trades_for, jobs))
     data = {"updated": time.strftime("%Y-%m-%d %H:%M"),
-            "note": "Len najlepšie nastavenia. Testovanie podľa smernice: ladenie 2021-10 – 2025-09 s poplatkom 1,755e-05 (MNQ, emulátor MultiCharts), bez trailingu a konca "
-                    "seansy. Odložený rok 2025-09 – 2026-09 sa púšťa len raz na kandidáta. Čísla sú na 1 kontrakt MNQ, z backtestu — nie obchodné odporúčanie.",
+            "note": "SMERNICA V2: ladenie len na L trhu (tester.register), plnenie fill v2, bez vstupov v deň rolovania, emulátor "
+                    "MultiCharts, bez trailingu a konca seansy. Poradie: stav V2, potom PF po haircute, potom PF na L — nikdy rok A ani trezor. "
+                    "Rok A je len kontrola (sivou). Trezor otvára len človek (tester.vault). Čísla na 1 kontrakt, z backtestu — nie obchodné odporúčanie.",
             "strategies": []}
     by = {}
     for (key, i, p, r, status, cand), res in zip(meta, trades):
@@ -515,23 +562,26 @@ def main():
         eq, cum = [], 0.0
         for dday in sorted(daily):
             cum += daily[dday]; eq.append([dday, round(cum, 2)])
-        o = cand.get("oos") if cand else None
+        ya = next((y for y in an["years"] if y.get("control")), {})   # rok A — kontrola
         s = {"id": f"{key}-{i + 1}", "label": ", ".join(f"{k}={p[k]}" for k in (SHOW.get(key) or list(G.GROUPS.get(key, [{}])[0])) if k in p), "status": status,
              "params": {k: p[k] for k in (SHOW.get(key) or list(G.GROUPS.get(key, [{}])[0])) if k in p}, "full_params": G.one_contract(key, dict(p)),
              "is": {"pf": r["profit_factor"], "trades": r["trades"], "trades_per_year": round(r["trades"] / G.years(key)),
                     "winrate": r["winrate"], "pnl": r["pnl_abs"], "maxdd": r["max_drawdown_abs"],
                     "years": {k: v["pf"] for k, v in r.get("years", {}).items()}},
-             "oos": ({"pf": o["profit_factor"], "trades": o["trades"], "winrate": o["winrate"], "pnl": o["pnl_abs"], "maxdd": o["max_drawdown_abs"]} if o else None),
+             "oos": ({"pf": ya.get("pf"), "trades": ya.get("trades"), "winrate": ya.get("winrate"), "pnl": ya.get("pnl"),
+                      "maxdd": ya.get("maxdd"), "control": True} if ya and not ya.get("pending") else None),
+             "v2": v2_for(key, p),
              "plateau_min": cand.get("plateau_min") if cand else None,
-             "analysis": an, "advice": advice(key, p, status, an, status == "prešiel odloženým rokom"),
+             "analysis": an, "advice": advice(key, p, status, an, False),
              "equity": eq, "daily": sorted([[k, v] for k, v in daily.items()]), "trades": tr}
         by.setdefault(key, []).append(s)
     for key, S in st.items():
         if key in G.REMOVED:
             continue
         c = S.get("candidates", [])
-        passed = [s for s in by.get(key, []) if s["status"] == "prešiel odloženým rokom"]
-        step = "krok 7 — analytika (checkup)" if passed else ("krok 5–6 — plató a odložený rok" if c else "krok 4 — hľadanie nastavení")
+        passed = [s for s in by.get(key, []) if s["status"] == CAND]
+        step = ("krok 6 — čaká na trezor (tester.vault, človek)" if passed else
+                ("krok 5 — plató" if c else "krok 4 — hľadanie nastavení na L"))
         an_doc = analytics_doc(key) if passed else None
         nas = NAS.get(key) if passed else None
         rob = ROBUST.get(key) if passed else None   # krok 9 (len informácia, glrobust_missing.py)
@@ -539,7 +589,7 @@ def main():
             nas = dict(nas); nas["years_pos"] = sum(1 for y in nas["years"].values() if y["pf"] and y["pf"] > 1)
             nas["passed"] = bool(nas["pf"] and nas["pf"] >= 1.1 and nas["years_pos"] >= 4)
         steps = [["1", "naživo = história", True], ["2–3", "logika a východisko", True], ["4", "hľadanie nastavení", True],
-                 ["5", "plató", bool(passed)], ["6", "odložený rok", bool(passed)], ["7", "analytika", bool(an_doc)],
+                 ["5", "plató", bool(passed)], ["6", "trezor (tester.vault)", False], ["7", "analytika", bool(an_doc)],
                  ["8", G.OTHER_MARKET.get(G.instr(key)[0], (0, 0, "iný trh"))[2] + " / iný trh", bool(nas and nas["passed"])], ["9", "robustnosť (info)", bool(rob)], ["10", "forward test", False], ["11", "ostrá prevádzka", False]]
         if an_doc:
             step = "krok 8 — NAS100 / iný trh"
@@ -552,28 +602,24 @@ def main():
         data["strategies"].append({"key": key, "name": NAMES.get(key) or G.title(key), "market": MARKET.get(key) or G.FOLDER.get(G.instr(key)[0], "NASDAQ"),
                                    "guideline_step": "krok 4 — čaká na štart testov (ne 15. 11. po MYM)",
                                    "steps": [["1", "naživo = história", True], ["2–3", "logika a východisko", True], ["4", "hľadanie nastavení", False],
-                                             ["5", "plató", False], ["6", "odložený rok", False], ["7", "analytika", False], ["8", "iný trh", False],
+                                             ["5", "plató", False], ["6", "trezor (tester.vault)", False], ["7", "analytika", False], ["8", "iný trh", False],
                                              ["9", "robustnosť (info)", False], ["10", "forward test", False], ["11", "ostrá prevádzka", False]],
                                    "analytics": None, "nas100": None, "robust": None, "testing": True, "combos": 0, "step1": "prešiel",
                                    "settings": by.get(key, [])})
     extra_strategies(data)
     wr_strategies(data)
-    # Od najlepších po najhoršie: najprv to, čo prešlo smernicou ďalej, potom podľa PF.
-    def rank(x):
-        if x.get("order"):                                  # pevné poradie PROFIL 1…n (používateľ 30. 10.)
-            return (-1, x["order"])
-        st_ = x["status"]
-        lvl = 0 if st_.startswith("prešiel") else 1 if "ešte nebežal" in st_ else 2 if "plató" in st_ else 3
-        pf_ = (x["oos"] or {}).get("pf") if lvl == 0 else x["analysis"]["total"]["pf"]
-        return (lvl, -(pf_ or 0))
+    data["strategies"] = [S_ for S_ in data["strategies"] if S_.get("settings")]
     for S_ in data["strategies"]:
-        S_["settings"].sort(key=rank)
+        for x in S_["settings"]:
+            x.setdefault("v2", v2_for(S_["key"], x.get("full_params") or {}))
+    data["strategies"].sort(key=lambda S_: rank(min(S_["settings"], key=rank)))
+    for S_ in data["strategies"]:
+        S_["settings"].sort(key=rank)   # rank: stav V2 → PF po haircute → PF na L (U10.3), nikdy rok A / trezor
         for i, st in enumerate(S_["settings"], 1):          # číslo = poradie od najlepšieho, rovnaké ako profil vo webapp
             st["params_label"] = st["label"]
             st["id"] = f"{S_['key']}-{i}"
             st["label"] = short_label(S_["key"], i, st)
-    data["strategies"].sort(key=lambda S_: rank(S_["settings"][0]) if S_["settings"] else (9, 0))
-    data["strategies"] = [S_ for S_ in data["strategies"] if S_["settings"]]
+    data["strategies"].sort(key=lambda S_: rank(S_["settings"][0]))
     # krok 12 — kontrola CI90 · SHA-256 dát · druhý model (AS stratégie, len stránka; používateľ 10. 11. 2026)
     try:
         import glcheck12

@@ -49,10 +49,20 @@ def _cfg(strategy: str, profile: str | None, sets: dict[str, Any]):
     return spec, cfg
 
 
+def _blocked(blocked: Any, spec, cfg, inst: InstrumentSpec) -> list:
+    """Okná rolovania pre obe strany rovnako: None = `skip_roll` auto (ako webapp a `NativeRunner`), `[]` = vypnuté."""
+    if blocked is not None:
+        return list(blocked)
+    from tradebot.core.rolls import resolve
+
+    return resolve("auto", spec.key, inst, cfg)
+
+
 def run_python(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int, from_ms: int | None,
                to_ms: int | None, fee: float, sets: dict[str, Any] | None = None, fill: Any = None,
-               blocked: Any = None) -> list[dict[str, Any]]:
-    """Python emulátor (cesta webapp `run_multicharts`) — obchody v tvare C# JSON."""
+               blocked: Any = None, meta: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Python emulátor (cesta webapp `run_multicharts`) — obchody v tvare C# JSON. `meta` (dict) dostane počty
+    `rejected`, `limit_as_market`, `roll_windows`, `ambiguous` ako v JSON C#."""
     import pandas as pd
 
     from tradebot.adapters.multicharts.emulator import emulate
@@ -60,7 +70,11 @@ def run_python(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
     spec, cfg = _cfg(strategy, profile, sets or {})
     m1 = pd.read_feather(engines.one_minute_file(inst))
     result, _runner = emulate(cfg, inst, m1, tf, from_ms=from_ms, to_ms=to_ms, fee=fee, spec=spec, fill=fill,
-                              blocked=blocked)
+                              blocked=_blocked(blocked, spec, cfg, inst))
+    if meta is not None:
+        meta.update(rejected=result.rejected, limit_as_market=result.limit_as_market,
+                    roll_windows=result.roll_windows, ambiguous=result.ambiguous,
+                    rejected_windows=result.rejected_windows)
     return [{
         "order_id": t.order_id, "dir": 1 if t.direction is Direction.LONG else -1, "qty": t.qty,
         "entry": t.entry, "open_ms": t.open_ms, "stop_initial": t.stop_initial, "take_profit": t.take_profit,
@@ -68,6 +82,7 @@ def run_python(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
         "reason": t.reason, "max_price": t.max_price, "min_price": t.min_price,
         **({"fee_open": t.fee_open} if t.fee_open is not None else {}),
         **({"fee_close": t.fee_close} if t.fee_close is not None else {}),
+        **({"extra_cost": t.extra_cost} if t.extra_cost else {}),
     } for t in result.trades]
 
 
@@ -84,7 +99,7 @@ def run_csharp(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
     key = getattr(spec.engine_factory, "csharp_key", None)
     if key is None:
         raise SystemExit(f"{strategy}: stratégia nemá C# jadro")
-    raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()), instrument_json(inst, fill, blocked),
+    raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()), instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)),
                                      str(engines.one_minute_file(inst)), int(tf),
                                      -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),
                                      float(fee))

@@ -22,7 +22,7 @@ from tester.hub.transfer import pack_runs, unpack_runs
 from tester.webapp.store import RunStore
 
 BT = {"strategy": "ibs", "pair": "BTC/USDT:USDT", "timeframe": "3m",
-      "timerange": "20250904-20260904", "timeframe_detail": "1m", "engine": "freqtrade"}
+      "timerange": "20210101-20220101", "timeframe_detail": "1m", "engine": "freqtrade"}
 HO = {**BT, "hyperopt": {"knobs": {"rrRatio": "2:8:0.5"}, "epochs": 100, "verify": True}}
 
 
@@ -772,7 +772,7 @@ class FakeRunner:
         self.jobs: dict[str, FakeJob] = {}
         self.n = 0
 
-    def submit(self, params, settings, note="", user=""):
+    def submit(self, params, settings, note="", user="", trusted_hub=False):
         self.n += 1
         if params.get("rrRatio") == "zle":
             raise ValueError("neplatny config")
@@ -1912,7 +1912,7 @@ def test_webapp_hub_form_endpoints(monkeypatch, tmp_path: Path):
     app.state.hub_agent = agent
     c = TestClient(app)
 
-    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20260801-20260901",
+    base = {"params": IBSConfig().to_dict(), "pair": "BTC/USDT:USDT", "timerange": "20210801-20210901",
             "note": "z formulara", "user": "Jana"}
     r = c.post("/api/hub/runs", json={**base, "queue": False, "max_wait_minutes": 15, "max_runtime_minutes": 30})
     assert r.status_code == 200, r.text

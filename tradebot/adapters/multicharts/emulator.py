@@ -43,7 +43,7 @@ from ...core.money import summary_money, trade_money
 from ...core.types import Direction
 from ...core.candles import resample_ohlcv, timeframe_minutes
 from ...core.warmup import seed_engine
-from ...core.fill import REJECT, FillModel
+from ...core.fill import FillModel, coverage_warning
 from .runner import LiveOrder, MCRunner
 
 __all__ = ["EmuTrade", "EmulationResult", "emulate", "bars_from_frame", "BarCache", "rows_from_trades", "summarize",
@@ -97,8 +97,16 @@ class EmulationResult:
     ambiguous: int
     chart_header: dict[str, Any] | None = None
     daily_closes: list[tuple[int, float]] = field(default_factory=list)
-    #: fill v2 CFD: limitky za trhom pri odoslaní, ktoré broker odmietol (10015)
+    #: vstupné ordery zamietnuté brokerom (unikátne `order_id`): dnes len vstup v okne rolovania (skip-roll, U5) —
+    #: runner ich zruší a znova sa nepošlú
     rejected: int = 0
+    #: fill v2 CFD: limitky za trhom pri prvom odoslaní vyplnené ako market so sklzom (unikátne `order_id`)
+    limit_as_market: int = 0
+    #: počet okien rolovania bez vstupov, ktoré beh použil (0 = skip-roll vypnutý alebo bez rolovania)
+    roll_windows: int = 0
+    #: v koľkých oknách rolovania broker zamietol aspoň jeden vstup — počet „signálov“ nezávislý od toho, či stratégia
+    #: posiela nové `order_id` každý bar (sigma: stovky id na jeden signál; 40_C2 C2-10)
+    rejected_windows: int = 0
 
 
 # --------------------------------------------------------------------------- #
@@ -227,13 +235,21 @@ def _entry_fill(sub: Bar, live: LiveOrder, first_minute: bool) -> float | None:
     return price if sub.high >= price else None
 
 
+def _fees(trade: EmuTrade, fee: float) -> tuple[float, float]:
+    """(poplatok vstupu, výstupu) ako podiel nominálu: bez fill v2 `fee` behu, výstup bez vlastného = vstupu.
+    Jedna definícia pre `_net_pnl`, `rows_from_trades` aj C# `McEmulator.NetPnl` (33_A A14)."""
+    fo = fee if trade.fee_open is None else trade.fee_open
+    fc = fo if trade.fee_close is None else trade.fee_close
+    return fo, fc
+
+
 def _net_pnl(trade: EmuTrade, inst: InstrumentSpec, fee: float) -> float:
     """Zisk uzavretého obchodu po poplatku — to isté číslo ako `profit_abs` v `rows_from_trades`."""
     if trade.exit is None:
         return 0.0
+    fo, fc = _fees(trade, fee)
     return trade_money(trade.entry, trade.exit, trade.qty, is_short=not trade.is_long, point_value=inst.point_value,
-                       fee_open=fee if trade.fee_open is None else trade.fee_open,
-                       fee_close=None if trade.fee_close is None else trade.fee_close).net - trade.extra_cost
+                       fee_open=fo, fee_close=fc).net - trade.extra_cost
 
 
 def _exit_fill(sub: Bar, trade: EmuTrade, stop: float, tp: float) -> tuple[float, str, bool] | None:
@@ -257,7 +273,7 @@ def _exit_fill(sub: Bar, trade: EmuTrade, stop: float, tp: float) -> tuple[float
 
 
 def _swap(trade: EmuTrade, fill: FillModel) -> None:
-    """Swap CFD za každú noc (rollover 21:00 UTC) — peniaze navyše k nákladu obchodu."""
+    """Swap CFD za každú noc (rollover 17:00 New York, v stredu trojnásobný) — peniaze navyše k nákladu obchodu."""
     if fill.cfd and fill.swap and trade.close_ms is not None:
         trade.extra_cost += fill.swap * trade.qty * fill.nights(trade.open_ms, trade.close_ms)
 
@@ -280,6 +296,7 @@ def emulate(
     bars: BarCache | None = None,
     fill: FillModel | None = None,
     blocked: list[tuple[int, int]] | None = None,
+    skip_roll: str | None = "auto",
 ) -> tuple[EmulationResult, MCRunner]:
     """Prehrá stratégiu cez `MCRunner` s emulovaným brokerom MultiCharts.
 
@@ -292,7 +309,11 @@ def emulate(
     beh nemení (test utnutia dát `tester.lookahead`).
     `bars` je `BarCache` nad tým istým `m1` zdieľaná medzi behmi (len rýchlosť, výsledok je ten istý).
     `fill` = plnenie fill v2 (`tradebot.core.fill.model_for`, SMERNICA V2 §3); None = v1 (dnešné, golden testy).
-    `blocked` = okná `[od, do)` v ms, v ktorých sa vstup neplní (deň rolovania a 1 seansa po ňom, `tradebot.core.rolls`).
+    `blocked` = okná `[od, do)` v ms, v ktorých sa vstup neplní (deň rolovania a 1 seansa po ňom, `tradebot.core.rolls`);
+    None = podľa `skip_roll` (`auto` predvolené: zapnuté pre stratégiu, ktorá číta predošlú seansu — `rolls.resolve`
+    zo `spec` a `inst`, aby každá cesta k emulátoru dala tie isté obchody ako C#; `[]` alebo `skip_roll="off"` vypne).
+    Vstup, ktorý by sa v okne vyplnil, broker **zamietne**: runner order zruší (`MCRunner.reject`), znova sa nepošle
+    a po okne sa nevyplní (34_A A1).
     """
     out_log = log or (lambda _s: None)
     src = bars if bars is not None and bars.m1 is m1 else BarCache(m1)
@@ -304,6 +325,10 @@ def emulate(
         by_bar.setdefault(b.time // step * step, []).append(b)
 
     runner = MCRunner(cfg, inst, chart_tf, spec=spec)
+    if blocked is None:
+        from ...core.rolls import resolve as _rolls
+
+        blocked = _rolls(skip_roll, runner.spec.key, inst, cfg)
     pre: list[Bar] = []
     if chart and from_ms is not None:
         pre = warmup_bars(m1, chart_tf, chart[0].time,
@@ -342,12 +367,23 @@ def emulate(
     #: order poslednej otvorenej pozície - runner podľa neho prevezme SL/TP (N-CORE-2)
     filled_id: str | None = None
     ambiguous = 0
-    rejected = 0
-    blocked = sorted(blocked or [])
+    rejected: set[str] = set()
+    rejected_win: set[int] = set()
+    as_market: set[str] = set()
+    #: ordery, ktoré broker už dostal (prvá minúta baru) — limitka za trhom sa posudzuje len pri prvom odoslaní
+    sent: set[str] = set()
+    from ...core.rolls import merge as _merge
+
+    blocked = _merge(blocked or [])
     block_starts = [a for a, _b in blocked]
+    if blocked:
+        out_log(f"rolovanie: {len(blocked)} okien bez vstupov (deň rolovania + 1 seansa, SMERNICA V2 U5)")
     first_close = last_close = None
     if fill is not None and fill.cfd and not fill.swap:
         out_log(f"fill v2 {fill.instrument}: swap za noc nie je v konfigurácii (0) - obchody cez noc sú bez neho")
+    varovanie = coverage_warning(fill, chart[0].time if chart else from_ms, (chart[-1].time + step) if chart else to_ms)
+    if varovanie:
+        out_log(varovanie)
     daily: dict[int, float] = {}
     out_log(f"emulacia MultiCharts: {len(chart)} barov {chart_tf}m, {len(detail)} 1m, {len(htf_bars)} HTF")
 
@@ -356,43 +392,51 @@ def emulate(
             out_log("zrusene")
             break
         subs = by_bar.get(bar.time) or [bar]
+        poslane = [o.order_id for o in pending_entries]
 
         # -- broker: vyplnenie orderov zadaných na predchádzajúcom bare -------------
         for k, sub in enumerate(subs):
             filled_now = False
-            zavrete = False
             if blocked and open_trade is None and pending_entries:
                 bi = bisect_right(block_starts, sub.time) - 1
-                zavrete = bi >= 0 and sub.time < blocked[bi][1]     # rolovanie: vstup sa v okne neplní
-            if zavrete:
-                pass
-            elif open_trade is None and pending_entries and fill is not None:
-                odmietnute = []
+                if bi >= 0 and sub.time < blocked[bi][1]:
+                    # rolovanie: vstup v okne broker zamietne a runner ho zruší - po okne sa nevyplní (34_A A1)
+                    rejected_win.add(bi)
+                    for live in pending_entries:
+                        rejected.add(live.order_id)
+                        runner.reject(live.order_id)
+                    pending_entries = []
+            if open_trade is None and pending_entries and fill is not None:
                 for live in pending_entries:
                     kind = "market" if live.market else "stop" if live.stop else "limit"
+                    first_send = k == 0 and live.order_id not in sent
+                    crossed = kind == "limit" and first_send and fill.limit_crossed(
+                        sub.time, sub.open, is_long=live.is_long, price=float(live.plan.entry))
                     got = fill.entry(sub.time, sub.open, sub.high, sub.low, is_long=live.is_long, kind=kind,
-                                     price=float(live.plan.entry), first_minute=(k == 0))
+                                     price=float(live.plan.entry), first_minute=(k == 0), first_send=first_send)
                     if got is None:
                         continue
-                    if got == REJECT:
-                        odmietnute.append(live)
-                        continue
                     px, filled_now = got
+                    if crossed:
+                        as_market.add(live.order_id)
                     open_trade = EmuTrade(
                         order_id=live.order_id, direction=live.direction, qty=float(live.plan.qty),
                         entry=px, open_ms=sub.time, stop_initial=float(live.plan.stop_loss),
                         take_profit=float(live.plan.take_profit), market=live.market,
                         stop_last=float(live.plan.stop_loss), max_price=px, min_price=px,
-                        fee_open=fill.side_fee(px, maker=kind == "limit"),
+                        fee_open=fill.side_fee(px, maker=kind == "limit" and not crossed),
                     )
                     active_stop, active_tp = float(live.plan.stop_loss), float(live.plan.take_profit)
                     filled_id = live.order_id
                     pending_entries = []
-                    if not filled_now and kind == "limit":
-                        # limitka vyplnená cestou ceny proti nej: SL za low/high minúty je zásah PO vyplnení (N-CORE-2)
+                    if not filled_now and kind in ("limit", "stop"):
+                        # Vstup uprostred minúty. Limitka: cena išla proti nej, SL za low/high minúty je zásah PO
+                        # vyplnení (N-CORE-2). Stop vstup: poradie low/high v minúte nepoznáme - SL na opačnej strane
+                        # sa berie konzervatívne ako zásah a minúta je nerozhodnuteľná (33_A A11).
                         hit = fill.exit(sub.time, sub.open, sub.high, sub.low, is_long=open_trade.is_long,
                                         stop=active_stop, tp=float("inf") if open_trade.is_long else float("-inf"))
                         if hit is not None and hit[1]:
+                            ambiguous += int(kind == "stop")
                             open_trade.max_price = max(open_trade.max_price, sub.high)
                             open_trade.min_price = min(open_trade.min_price, sub.low)
                             open_trade.exit, open_trade.close_ms, open_trade.reason = hit[0], sub.time, "stop_loss"
@@ -400,9 +444,6 @@ def emulate(
                             trades.append(open_trade)
                             open_trade = None
                     break
-                if odmietnute:
-                    rejected += len(odmietnute)
-                    pending_entries = [x for x in pending_entries if x not in odmietnute]
             elif open_trade is None and pending_entries:
                 for live in pending_entries:
                     px = _entry_fill(sub, live, first_minute=(k == 0))
@@ -460,6 +501,7 @@ def emulate(
             open_trade.stop_last = active_stop
             trades.append(open_trade)
             open_trade = None
+        sent.update(poslane)
 
         # -- stratégia na close baru ---------------------------------------------
         # HTF bary uzavreté najneskôr v čase uzavretia tohto baru idú do feedera PRED
@@ -484,8 +526,10 @@ def emulate(
         if out.close_session and open_trade is not None:
             open_trade.exit, open_trade.close_ms, open_trade.reason = bar.close, bar.time, "session_end"
             open_trade.stop_last = active_stop
-            if fill is not None:   # výstup v čase: open nasledujúcej minúty (= close baru) so sklzom marketu
-                open_trade.exit = fill.market(bar.time + step, bar.close, buy=not open_trade.is_long)
+            if fill is not None:
+                # výstup v čase na close baru (MarketThisBar) so sklzom marketu; okno CFD podľa poslednej minúty baru
+                # (bar 15:55-16:00 je ešte hlavná seansa), nie podľa nasledujúcej (33_A A10)
+                open_trade.exit = fill.market(bar.time + step - MIN_MS, bar.close, buy=not open_trade.is_long)
                 open_trade.fee_close = fill.side_fee(open_trade.exit, maker=False)
                 _swap(open_trade, fill)
             trades.append(open_trade)
@@ -494,12 +538,15 @@ def emulate(
             active_stop = float(out.exit_stop if out.exit_stop is not None else out.exit_plan.stop_loss)
             active_tp = float(out.exit_plan.take_profit)
         pending_entries = list(out.entries) if open_trade is None else []
+        if runner.dead and pending_entries:
+            pending_entries = [o for o in pending_entries if o.order_id not in runner.dead]
         if entry_delay > 0:
             # broker vidí stav orderov spred `entry_delay` barov; už vyplnený order sa znova neotvorí
             delayed.append(pending_entries)
             pending_entries = delayed.pop(0) if len(delayed) > entry_delay else []
             done = {t.order_id for t in trades} | ({open_trade.order_id} if open_trade is not None else set())
-            pending_entries = [] if open_trade is not None else [o for o in pending_entries if o.order_id not in done]
+            pending_entries = [] if open_trade is not None else [o for o in pending_entries
+                                                                 if o.order_id not in done and o.order_id not in runner.dead]
 
         if first_close is None:
             first_close = bar.close
@@ -512,18 +559,21 @@ def emulate(
         open_trade.exit, open_trade.close_ms, open_trade.reason = last_close, chart[-1].time, "force_exit"
         open_trade.stop_last = active_stop
         if fill is not None:
-            open_trade.exit = fill.market(chart[-1].time + step, last_close, buy=not open_trade.is_long)
+            open_trade.exit = fill.market(chart[-1].time + step - MIN_MS, last_close, buy=not open_trade.is_long)
             open_trade.fee_close = fill.side_fee(open_trade.exit, maker=False)
             _swap(open_trade, fill)
         trades.append(open_trade)
 
     out_log(f"hotovo: {len(trades)} obchodov, nerozhodnutelnych minut {ambiguous}"
-            + (f", odmietnutych limitiek za trhom {rejected}" if rejected else "")
+            + (f", zamietnutych vstupov pri rolovani {len(rejected)} orderov v {len(rejected_win)} oknach" if rejected else "")
+            + (f", limitiek za trhom vyplnenych ako market {len(as_market)}" if as_market else "")
             + (f" (fill v2 {fill.instrument})" if fill is not None else ""))
     result = EmulationResult(
         trades=trades, bars=len(chart), first_ms=chart[0].time if chart else None,
         last_ms=chart[-1].time if chart else None, first_close=first_close, last_close=last_close,
-        ambiguous=ambiguous, daily_closes=[(d * 86_400_000, c) for d, c in sorted(daily.items())], rejected=rejected,
+        ambiguous=ambiguous, daily_closes=[(d * 86_400_000, c) for d, c in sorted(daily.items())],
+        rejected=len(rejected), limit_as_market=len(as_market), roll_windows=len(blocked),
+        rejected_windows=len(rejected_win),
     )
     return result, runner
 
@@ -545,8 +595,7 @@ def rows_from_trades(trades: list[EmuTrade], inst: InstrumentSpec, fee: float, l
         if t.exit is None or t.close_ms is None:
             continue
         # peniaze obchodu: jedna definícia pre oba enginy (tradebot.core.money)
-        f_open = fee if t.fee_open is None else t.fee_open
-        f_close = f_open if t.fee_close is None and t.fee_open is None else (fee if t.fee_close is None else t.fee_close)
+        f_open, f_close = _fees(t, fee)
         m = trade_money(t.entry, t.exit, t.qty, is_short=not t.is_long,
                         point_value=inst.point_value, fee_open=f_open, fee_close=f_close)
         profit = m.net - t.extra_cost
@@ -596,6 +645,10 @@ def summarize(rows: list[dict[str, Any]], wallet: float, result: EmulationResult
         "backtest_start": _iso(result.first_ms), "backtest_end": _iso(result.last_ms),
         "holding_avg": f"{int(avg_min // 60)}:{int(avg_min % 60):02d}:00" if rows else "",
         "bars": result.bars, "ambiguous_minutes": result.ambiguous,
+        # zamietnuté ordery (unikátne id) nie sú počet signálov - stratégia môže posielať nové id každý bar;
+        # počet signálov približuje `rejected_roll_windows` (okná rolovania so zamietnutím)
+        "rejected_orders": result.rejected, "rejected_roll_windows": result.rejected_windows,
+        "limit_as_market": result.limit_as_market, "roll_windows": result.roll_windows,
         "engine": "multicharts-emulator",
     }
     series = {
