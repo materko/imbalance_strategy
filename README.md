@@ -167,6 +167,10 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ## Kde sme (2026-11-30)
 
+- **Ďalší krok: spustenie testovania podľa SMERNICE V2** — postup po bodoch v
+  [docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md](docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md)
+  (register, hlavičky hypotéz, zapnutie automatu, ostrá prevádzka). Testovanie zatiaľ stojí.
+
 - **Register a stav SMERNICE V2 (B3/B4, 29.–30. 11.; [docs/REGISTER.md](docs/REGISTER.md)):**
   - **Trh a trezor:** CFD a iné nástroje toho istého podkladu = trh §1 (NAS100 → MNQ, US500 → ES, DJ30 → MYM, XAU →
     MGC, EURUSD → 6E, BTC CFD/Coinbase → BTC; ETH = L BTC); trh mimo §1 má referenčné okná bez roka A.

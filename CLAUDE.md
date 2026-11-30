@@ -32,6 +32,10 @@ je to tester.
 
 # Režim DEVELOPER
 
+> **Rozpracované (30. 11. 2026): spustenie testovania podľa SMERNICE V2.** Kód je hotový, testovanie stojí. Kto
+> pokračuje, nech najprv prečíta [docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md](docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md)
+> a ide po jeho bodoch; každá práca ide cez kontrolu A → B → C.
+
 Bez obmedzení. Platia len konvencie repozitára:
 
 - Zmeny jadra musia prejsť `pytest` vrátane golden testov proti TradingView
