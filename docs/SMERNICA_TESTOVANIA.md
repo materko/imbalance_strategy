@@ -597,7 +597,7 @@ Smernica sa týmito poznámkami **nemení**; píšu, ako ju kód číta tam, kde
 od zadania (`ZADANIE_IT.md`) odchyľuje. Podrobne `.nightsearch/kritika/37_B3_register_brany.md`.
 
 - **Miesto registra:** `tester/register/` (cesta `tradebot.core.paths.REGISTER_DIR`), nie `.nightsearch/register/` (§2,
-  U6). `.nightsearch` je mimo gitu, a hlavičky, zámky trezorov a WF aj spálenia musia byť commitnuté. Na schválenie.
+  U6). `.nightsearch` je mimo gitu, a hlavičky, zámky trezorov a WF aj spálenia musia byť commitnuté. Schválil používateľ 30. 11. 2026.
 - **Náhradné nástroje = ten istý trezor:** CFD a iné zdroje toho istého podkladu (NAS100 → MNQ, US500 → ES, DJ30 → MYM,
   XAU → MGC, EURUSD → 6E, BTC CFD/Coinbase → BTC) majú L, trezor aj rok A svojho trhu; ETH perp/spot len L BTC (8c).
   Trezor sa na náhradnom nástroji neotvára.

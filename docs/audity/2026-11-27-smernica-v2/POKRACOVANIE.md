@@ -24,9 +24,11 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
   (nyvaesnet US500 PF 0,49, ibsentrynet US100 0,77).
 
 ## 2. Rozhodnutia, ktoré čakajú na používateľa (spýtaj sa, nerozhoduj sám)
-1. Miesto registra: návrh je nechať `tester/register/` (je v gite). Zadanie hovorí `.nightsearch/register/`.
+1. ✅ *30. 11. 2026:* miesto registra je `tester/register/` (v gite), nie `.nightsearch/register/` zo zadania. Schválil používateľ.
 2. SMERNICA §1: zoznam stratégií, ktoré v deň rolovania obchodujú normálne (liquidity, sdzone, mtkzone, orb, ibs).
    Schváliť, alebo im doplniť príznak `prior_session`.
+   *30. 11. 2026 zmerané* ([docs/merania/2026-11-30-skip-roll-hranicne.md](../../merania/2026-11-30-skip-roll-hranicne.md)):
+   liquidity a sdzone bez vplyvu, mtkzone v okne horšia (spolu t −2,33). Návrh: príznak len mtkzone a jej kópiám. Čaká na súhlas.
 3. Ktoré stratégie a trhy sa testujú ako prvé. Je to výber hypotéz do bodu 4.
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
