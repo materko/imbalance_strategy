@@ -1,5 +1,7 @@
 """Rozbor skip-roll on/off: obchody v okne rolovania proti ostatným (beh off), rozdiel PF (on vs off)."""
-import json, math, sys
+import json
+import math
+import sys
 from datetime import datetime
 from pathlib import Path
 
