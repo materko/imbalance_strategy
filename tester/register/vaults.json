@@ -16,7 +16,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 154,
           "keys": [
             "asiasweep",
@@ -175,11 +175,11 @@
           ],
           "note": "prísny horný odhad (§1, §9): kľúče s behom v trezore (história aj archív), pri prekryve s referenčnými oknami 10/2021–9/2026 všetky kľúče registra, triedenie a štúdie §1; gl_state/hyper_state z Mac mini nie sú v repe",
           "parts": {
-            "behy": 14,
+            "behy": 15,
             "referenčné okná (všetky kľúče registra)": 153,
             "štúdie": 1
           },
-          "runs": 317,
+          "runs": 323,
           "studies": [
             "EUR-PRIESKUM"
           ]
@@ -202,7 +202,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 157,
           "keys": [
             "asiasweep",
@@ -367,7 +367,7 @@
             "referenčné okná (všetky kľúče registra)": 153,
             "štúdie": 2
           },
-          "runs": 731,
+          "runs": 737,
           "studies": [
             "BTC-PRIESKUM",
             "KLZAKY-STUDIA"
@@ -391,7 +391,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 11,
           "keys": [
             "ibsentryesnet",
@@ -425,7 +425,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 159,
           "keys": [
             "asiasweep",
@@ -588,11 +588,11 @@
           ],
           "note": "prísny horný odhad (§1, §9): kľúče s behom v trezore (história aj archív), pri prekryve s referenčnými oknami 10/2021–9/2026 všetky kľúče registra, triedenie a štúdie §1; gl_state/hyper_state z Mac mini nie sú v repe",
           "parts": {
-            "behy": 35,
+            "behy": 38,
             "referenčné okná (všetky kľúče registra)": 153,
             "štúdie": 2
           },
-          "runs": 1346,
+          "runs": 1712,
           "studies": [
             "KLZAKY-STUDIA",
             "ZLATO-PRIESKUM"
@@ -616,7 +616,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 164,
           "keys": [
             "asiasweep",
@@ -783,11 +783,11 @@
           ],
           "note": "prísny horný odhad (§1, §9): kľúče s behom v trezore (história aj archív), pri prekryve s referenčnými oknami 10/2021–9/2026 všetky kľúče registra, triedenie a štúdie §1; gl_state/hyper_state z Mac mini nie sú v repe",
           "parts": {
-            "behy": 77,
+            "behy": 79,
             "referenčné okná (všetky kľúče registra)": 153,
             "štúdie": 3
           },
-          "runs": 4784,
+          "runs": 6021,
           "studies": [
             "KLZAKY-STUDIA",
             "NASDAQ-STUDIUM",
@@ -812,7 +812,7 @@
       "c_from": null,
       "k0": {
         "B": {
-          "computed": "2026-11-28",
+          "computed": "2026-11-30",
           "k": 156,
           "keys": [
             "asiasweep",
@@ -973,11 +973,11 @@
           ],
           "note": "prísny horný odhad (§1, §9): kľúče s behom v trezore (história aj archív), pri prekryve s referenčnými oknami 10/2021–9/2026 všetky kľúče registra, triedenie a štúdie §1; gl_state/hyper_state z Mac mini nie sú v repe",
           "parts": {
-            "behy": 21,
+            "behy": 22,
             "referenčné okná (všetky kľúče registra)": 153,
             "štúdie": 1
           },
-          "runs": 450,
+          "runs": 454,
           "studies": [
             "KLZAKY-STUDIA"
           ]

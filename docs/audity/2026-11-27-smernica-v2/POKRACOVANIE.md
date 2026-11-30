@@ -30,8 +30,8 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 3. Ktoré stratégie a trhy sa testujú ako prvé. Je to výber hypotéz do bodu 4.
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
-1. `python -m tester.register k0 --write` prepočíta počiatočné k trezorov. Behy na CFD sa teraz rátajú k trhu §1,
-   takže k môže len stúpnuť. Výsledok commitni.
+1. ✅ *30. 11. 2026:* `python -m tester.register k0 --write` je prepočítané a commitnuté. k sa nezmenilo na žiadnom trhu
+   (ES 11, 6E 154, MNQ 164, MYM 156, BTC 157, MGC 159), pribudli len počty behov v trezore. Po ďalších behoch to zopakuj.
 2. `python -m tester.register legacy-all --write` zapíše N starých stratégií z histórie a stavov gl/hyper/wr/rr
    (`gl_state.json` má ~1 GB, beží dlhšie). Potom zmraz GROUPS a profily commitom.
 3. Obe zmeny commitni a pushni **pred** prvou hlavičkou. Hub overuje trezor proti svojmu klonu, takže hub potom pull.
@@ -66,7 +66,10 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 4. Hub: MacBooky nikdy neprijímajú výpočty. Veľkú dávku zadávaj s `--plan-total`.
 
 ## 7. Pred ostrou prevádzkou (oddelené od testovania)
-1. Preložiť `.mq5` v MetaEditore a NinjaScript (`TradeBotStrategy.cs`, AddOn) v NinjaScript Editore. Na Macu to nejde.
+1. ✅ *30. 11. 2026, kontrola prekladu na Windows notebooku (nič sa neinštalovalo):* všetkých 44 EA a skriptov z repa
+   sa preložilo v MetaEditore bez chýb a varovaní (dočasný strom s `/inc`). `python -m tradebot.adapters.ninjatrader check`
+   preložil jadro, adaptér, AddOn a 41 šablón proti DLL NinjaTradera. Na cieľovom stroji ostáva `install` a F5
+   v NinjaScript Editore (bod 3).
 2. Na deme prejsť kroky 7b–7d z `docs/DAILY_STOP.md` a chart stratégiu NT vyskúšať na Sim101.
 3. Aktualizovať mimo seansy: hub (v logu over migráciu denného stopu), DLL v8, preklad EA, agenti (`docs/MT5.md`).
 
@@ -76,8 +79,9 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 - Kalendár správ 2010–2020 chýba, takže ES trezor 2010–2014 a staršie US500 sú bez okna správ (len varovanie).
 - CFD hypotézy dostanú najviac 🟡, kým nebude zmerané bid/ask u brokera. BTCUSD CFD nie je vo fill v2.
 - Analytika `catalog_report` a IB štatistika trhu nie sú backtest na trezore, preto nemajú zábranu.
-- Známe zlyhania testov, ktoré nie sú chybou zmien: `test_entry_confirm` ×4, `test_kalendar_pokryva_buducnost`,
-  `test_live_journal` (Pillow), `test_ninjatrader_tools` (pywinauto), `test_host_pull` (stav stromu).
+- Testy: `test_entry_confirm` ×4 (kópie trhov dedia vstupný model predlohy) a `test_kalendar_pokryva_buducnost`
+  (RETAIL 2027 z harmonogramu OMB) sú 30. 11. opravené. `test_live_journal`, `test_ninjatrader_tools` a `test_host_pull`
+  na Windows prechádzajú. Na Macu padajú pre chýbajúci Pillow / pywinauto a stav stromu.
 
 ## 9. Pravidlá práce (od používateľa)
 - Každá práca ide cez A (námietky) → B (opravy) → C (finálna kontrola). Zvyšky sa dorábajú v ďalšom kole, kým C nepovie áno.
