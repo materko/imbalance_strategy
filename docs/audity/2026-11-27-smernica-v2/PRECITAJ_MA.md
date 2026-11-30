@@ -19,3 +19,5 @@ Otvorené po kontrole A (`23_A_zaklad.md`): domovský trh predvolených hodnôt 
 Po kontrole C `29_C` (27. 11.): kópie stratégie pre jeden trh majú len ZAKLAD svojho trhu (489 profilov), neplatných je 8 (U12).
 Pred pushom: `pytest` (14 testov padá už pred zmenami V2 — kalendár SPRÁV, NT nástroje, live žurnál, šablóny MT5,
 vstupný model 4 stratégií, host pull), `ruff check .`, ESLint webapp, `python -m tradebot.adapters.csharp.build --force`.
+
+**Ako pokračovať k spusteniu testov:** [POKRACOVANIE.md](POKRACOVANIE.md) (30. 11. 2026).

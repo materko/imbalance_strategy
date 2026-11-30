@@ -1,0 +1,86 @@
+# Pokračovanie: od hotového kódu SMERNICE V2 po spustenie testov
+
+*Stav 30. 11. 2026, commit `1e31d8472` a novší. Píše sa pre kolegu aj pre Claude na inom zariadení: kto to číta,
+nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B → C.*
+
+## 0. Najprv si over stav (Claude to urobí sám)
+1. `git pull` v `~/IBS` (rola `developer` v `.ibs-role`), potom reštart webapp a overenie 154 stratégií
+   v `/api/meta` proti registru stratégií.
+2. Prečítaj: `docs/SMERNICA_TESTOVANIA.md` (SMERNICA V2, podpísaná 27. 11. 2026), `docs/REGISTER.md`,
+   `README.md` „Kde sme“, tento súbor a `docs/audity/2026-11-27-smernica-v2/ZADANIE_IT.md` (U1–U12 a stav).
+3. Over, že testovanie stojí: na Mac mini existujú `.nightsearch/gl_paused` a `.nightsearch/dash/V2_cakam`, na hube
+   nebeží nič. Kým nie je bod 6 hotový, nič z toho nezapínaj.
+4. Ostrý stroj **nas-win11 sa nedotýka**. Žiadne nasadenie naživo bez výslovného súhlasu používateľa.
+
+## 1. Čo je hotové
+- Kód SMERNICE V2 (U1–U12) prešiel kontrolou A/B/C (`32`–`41_*.md` v tomto adresári):
+  - fill v2 je predvolený všade a vstupy v deň rolovania sa zahodia;
+  - register so stavom ✅🟡⏳⚠❌, trezor a rok A raz na konfiguráciu, brány DSR, PBO, haircut a Sortino;
+  - walk-forward, plató V2, portfólio krok 11 a webapp so stĺpcami V2;
+  - denný stop −4 % v EA, exekútore a NT.
+- Webapp má pri každej stratégii len základné profily `ZAKLAD_<trh>`. Stratégia pre jeden trh (`StrategySpec.market`)
+  má len svoj. Výsledková stránka je prázdna, staré výsledky sú v archíve.
+- Výsledky fill v2 (`docs/merania/2026-11-30-fill-v2.md`): CFD stratégie s malým cieľom sú po nákladoch stratové
+  (nyvaesnet US500 PF 0,49, ibsentrynet US100 0,77).
+
+## 2. Rozhodnutia, ktoré čakajú na používateľa (spýtaj sa, nerozhoduj sám)
+1. Miesto registra: návrh je nechať `tester/register/` (je v gite). Zadanie hovorí `.nightsearch/register/`.
+2. SMERNICA §1: zoznam stratégií, ktoré v deň rolovania obchodujú normálne (liquidity, sdzone, mtkzone, orb, ibs).
+   Schváliť, alebo im doplniť príznak `prior_session`.
+3. Ktoré stratégie a trhy sa testujú ako prvé. Je to výber hypotéz do bodu 4.
+
+## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
+1. `python -m tester.register k0 --write` prepočíta počiatočné k trezorov. Behy na CFD sa teraz rátajú k trhu §1,
+   takže k môže len stúpnuť. Výsledok commitni.
+2. `python -m tester.register legacy-all --write` zapíše N starých stratégií z histórie a stavov gl/hyper/wr/rr
+   (`gl_state.json` má ~1 GB, beží dlhšie). Potom zmraz GROUPS a profily commitom.
+3. Obe zmeny commitni a pushni **pred** prvou hlavičkou. Hub overuje trezor proti svojmu klonu, takže hub potom pull.
+
+## 4. Hypotézy: hlavička pred prvým behom (pre každú vybranú stratégiu a trh)
+1. `python -m tester.register new <hypotéza>` vytvorí šablónu `tester/register/<hypotéza>.md`. Vyplň:
+   - dôvod edge, zdroj, štúdie, trh a L;
+   - mriežku: najviac 5 voľných parametrov vrátane TF, rozsahy v jednotke poľa;
+   - pevné parametre, typ vstupu (market/limit + IBS + pin bar vopred), hranice brán, výnimku a iný režim.
+2. Východisko je `tradebot/strategies/<kľúč>/configs/ZAKLAD_<trh>.json` (krok 3a). Nič zo starých profilov, archívu
+   ani histórie nesmie byť východiskom (porušenie = krok 10).
+3. `python -m tester.register check <hypotéza>`, potom `regime <TRH>` (iný režim do hlavičky), potom commit a push.
+   Zmena hlavičky po prvom behu = nová hypotéza.
+4. Hlavičku dá Claude cez A → B → C a schváli ju používateľ.
+5. Do `.nightsearch/gl_hypotheses.json` (mimo gitu) zapíš `{"<kľúč>": "<hypotéza>"}`. Bez riadku automat kľúč neladí.
+
+## 5. Priebeh jednej hypotézy (smernica, skrátene)
+1. Ladenie len na L trhu (`cli hyperopt` / `cli sweep` / automat). Fill v2 a skip-roll sú predvolené, nemeniť.
+2. Kandidát: krok 3 a 4 smernice, plató V2 (`cli plateau <id> --v2 --hypothesis …`),
+   `python -m tester.walkforward --hypothesis …` a `python -m tester.robust --hypothesis …`.
+3. Trezor raz: `cli run --hypothesis … --vault B` (jednorazový token, len z vlastného stroja, nie cez hub),
+   potom `python -m tester.vault <beh> --hypothesis …`.
+4. Rok A len ako kontrola: `cli run --hypothesis … --year-a`. Nikdy sa podľa neho nezoraďuje.
+5. Stav: `python -m tester.overfit status <hypotéza> --profile …`. ✅ len s trezorom ✅, rokom A a podpisom
+   `python -m tester.register sign <hypotéza> --by <meno>` (interaktívne, robí človek).
+
+## 6. Zapnutie automatu (len so súhlasom používateľa, po bodoch 3 a 4)
+1. Over, že `gl_hypotheses.json` obsahuje len schválené hypotézy s commitnutou hlavičkou.
+2. Zmaž `.nightsearch/gl_paused`. Automat ladí len na L, nič na trezore ani v roku A, nič neschvaľuje.
+3. Ranné nahrávanie: `.nightsearch/dash/V2_cakam` nechaj, kým používateľ nepovie. Zápis do webapp (`--apply`) pôjde
+   len so súborom `.nightsearch/dash/V2_apply_povolene`, ktorý vytvorí používateľ.
+4. Hub: MacBooky nikdy neprijímajú výpočty. Veľkú dávku zadávaj s `--plan-total`.
+
+## 7. Pred ostrou prevádzkou (oddelené od testovania)
+1. Preložiť `.mq5` v MetaEditore a NinjaScript (`TradeBotStrategy.cs`, AddOn) v NinjaScript Editore. Na Macu to nejde.
+2. Na deme prejsť kroky 7b–7d z `docs/DAILY_STOP.md` a chart stratégiu NT vyskúšať na Sim101.
+3. Aktualizovať mimo seansy: hub (v logu over migráciu denného stopu), DLL v8, preklad EA, agenti (`docs/MT5.md`).
+
+## 8. Známe medzery (nesťahovať bez súhlasu)
+- Skoky pri rolovaní MYM, MGC, 6E a posledný roll MNQ (2026-09-15) chýbajú. Treba surový export Databento
+  a `./bento-import.sh <export> --rolls-only`.
+- Kalendár správ 2010–2020 chýba, takže ES trezor 2010–2014 a staršie US500 sú bez okna správ (len varovanie).
+- CFD hypotézy dostanú najviac 🟡, kým nebude zmerané bid/ask u brokera. BTCUSD CFD nie je vo fill v2.
+- Analytika `catalog_report` a IB štatistika trhu nie sú backtest na trezore, preto nemajú zábranu.
+- Známe zlyhania testov, ktoré nie sú chybou zmien: `test_entry_confirm` ×4, `test_kalendar_pokryva_buducnost`,
+  `test_live_journal` (Pillow), `test_ninjatrader_tools` (pywinauto), `test_host_pull` (stav stromu).
+
+## 9. Pravidlá práce (od používateľa)
+- Každá práca ide cez A (námietky) → B (opravy) → C (finálna kontrola). Zvyšky sa dorábajú v ďalšom kole, kým C nepovie áno.
+- Používateľovi písať krátko a vecne, kritické veci a blokéry povedať na začiatku.
+- Pine nikdy do repa. Tokeny ani telefón nikdy do gitu, iCloudu ani pamäti. Behy sa nemažú hromadne bez archívu.
+  RR nikdy pod 0,5.
