@@ -46,7 +46,7 @@ Spolu za stratégiu (Stouffer, súčet t / √5):
 | sdzone | +0,84 | 4× lepšie, 1× horšie |
 | mtkzone | **−2,33** | 4× horšie, 1× lepšie |
 
-## Záver (návrh, rozhoduje používateľ)
+## Záver (schválil používateľ 30. 11. 2026: príznak dostala `mtkzone` a kópie)
 
 - **Okno rolovania stojí 2–4,5 % obchodov.** Rozdiel PF on/off je do 0,02 na všetkých 15 dvojiciach.
 - **`liquidity` a `sdzone`:** v okne nie sú horšie, smer je náhodný až mierne lepší. Argument B (swingy a zóny sú ceny

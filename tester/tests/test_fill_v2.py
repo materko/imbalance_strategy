@@ -277,6 +277,9 @@ def test_rolovanie_okna_bez_vstupov_a_parita():
     r3 = blocked_ranges([{"date": "2011-01-01"}, {"date": "2011-01-10"}, {"date": "2011-01-11"}])
     assert r3 == [(ny(2011, 1, 9, 18, 0), ny(2011, 1, 12, 17, 0))]
     assert reads_prior_session("noanet") and reads_prior_session("tksbtcnet") and not reads_prior_session("ibsentrynet")
+    # hraničné prípady podľa merania 30. 11. (docs/merania/2026-11-30-skip-roll-hranicne.md): mtkzone a kópie áno
+    assert all(reads_prior_session(k) for k in ("mtkzone", "mtkzoneeur", "mtkzonenet"))
+    assert not any(reads_prior_session(k) for k in ("liquidity", "sdzone", "orb", "ibs"))
     inst = INSTRUMENTS["mnq_databento"]
     assert load_rolls(inst) and resolve("auto", "noanet", inst) and resolve("auto", "ibsentrynet", inst) == []
     assert resolve("off", "noanet", inst) == [] and resolve("on", "ibsentrynet", inst)

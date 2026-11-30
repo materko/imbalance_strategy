@@ -159,14 +159,18 @@ Každý trh má vlastné rozdelenie. Rok A je všade spálený (len negatívna k
      value area predošlej seansy, priemer / sigma / medián za N dní, SMA denných zavretí, filter špičky (`spikeFilter`),
      filter trendu na dennom TF (`trendTF` ≥ 1440) a HTF ≥ 1 deň (`…TF` / `…Minutes` ≥ 1440, informatívne TF).
      Dnes: gap, noa, nyva, onbiasorb, tks, voltbreak, vwapadx, asiasweep, ivb, mag7, nocpon, orb15, sigma,
-     silverbullet, svp, tmr, varev a ich kópie a `…net`.
+     silverbullet, svp, tmr, varev, mtkzone a ich kópie a `…net`.
      **Hraničné prípady bez príznaku** (rozhodnutie B2 30. 11., `40_C2` C2-8; zmenu schvaľuje používateľ):
      - `liquidity` — úrovne zo swingov HTF (4h) trvajú cez viac dní, ale sú to ceny swingov, nie denné štatistiky;
        skok pri rolle ich posunie rovnako ako každý pohyb ceny, nie je to „predošlá seansa“;
-     - `sdzone`, `mtkzone` — zóny ponuky a dopytu z histórie barov (viac dní) — to isté: ceny z grafu, nie denný súhrn;
+     - `sdzone` — zóny ponuky a dopytu z histórie barov (viac dní) — to isté: ceny z grafu, nie denný súhrn;
      - `orb` (a odnože bez dennej logiky) — EMA / ATR na TF grafu cez viac dní; kĺzavý priemer sa skoku prispôsobí
        za pár barov, nečíta uzavretý deň;
      - `ibs` — `srLookbackDays` sú len kresby úrovní, do vstupu nevstupujú.
+     Meranie 30. 11. 2026 (`docs/merania/2026-11-30-skip-roll-hranicne.md`, skip-roll on/off na L piatich futures trhov):
+     `liquidity` a `sdzone` v okne nie sú horšie, ostávajú bez príznaku. `mtkzone` je v okne horšia na 4 z 5 trhov
+     (spolu t −2,33), preto má príznak aj s kópiami (`mtkzoneeur`, `mtkzonenet`) — výnimka z pravidla nižšie, schválil
+     používateľ 30. 11. 2026.
      Pravidlo: **indikátor na TF grafu alebo intradennom HTF cez viac dní (EMA, ATR, zóny, swingy) príznak nemá;
      hodnota z uzavretého dňa alebo za N dní áno.** Po U5.2 (back-adjust) sa skip-roll zruší pre všetky.
   4. Kontrola prepínania: indexy a 6E 4× za rok, GC podľa aktívnych mesiacov. Návrat na predošlý kontrakt = chyba

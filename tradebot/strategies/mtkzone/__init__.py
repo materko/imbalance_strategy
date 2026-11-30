@@ -42,6 +42,9 @@ SPEC = StrategySpec(
     hyperopt_cls=MtkZoneHyperopt,
     informative_tfs=None,
     htf_feeder=None,
+    # zóny z histórie barov cez viac dní: obchody v okne rolovania sú horšie (docs/merania/2026-11-30-skip-roll-hranicne.md,
+    # spolu t −2,33 na 5 trhoch) -> skipRoll ako pri stratégiách, ktoré čítajú predošlú seansu; schválil používateľ 30. 11.
+    prior_session=True,
 )
 
 __all__ = ["SPEC", "MtkZoneConfig", "MtkZoneEngine", "TradeDirection", "VwapMode", "VwapAnchor", "CONFIG_DIR"]

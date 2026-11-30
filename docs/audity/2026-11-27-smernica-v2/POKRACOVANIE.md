@@ -28,7 +28,7 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 2. SMERNICA §1: zoznam stratégií, ktoré v deň rolovania obchodujú normálne (liquidity, sdzone, mtkzone, orb, ibs).
    Schváliť, alebo im doplniť príznak `prior_session`.
    *30. 11. 2026 zmerané* ([docs/merania/2026-11-30-skip-roll-hranicne.md](../../merania/2026-11-30-skip-roll-hranicne.md)):
-   liquidity a sdzone bez vplyvu, mtkzone v okne horšia (spolu t −2,33). Návrh: príznak len mtkzone a jej kópiám. Čaká na súhlas.
+   liquidity a sdzone bez vplyvu, mtkzone v okne horšia (spolu t −2,33). ✅ Príznak `prior_session` dostala `mtkzone` a jej kópie, schválil používateľ 30. 11.
 3. Ktoré stratégie a trhy sa testujú ako prvé. Je to výber hypotéz do bodu 4.
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
