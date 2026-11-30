@@ -132,7 +132,8 @@ _OWN = {"ibs", "ibsentry", "ibsentrynet", "ibsentryneteod", "ibsentrymgc", "ibse
 @pytest.mark.parametrize("key", sorted(STRATEGIES))
 def test_kazda_strategia_ma_vstupny_model_ibs_a_pin_bar(key):
     cfg = STRATEGIES[key].config_cls()
-    if key in _OWN:
+    # kópia pre iný trh (`<predloha><trh>`) dedí config predlohy, a tým aj jej vlastný vstupný model
+    if key in _OWN or isinstance(cfg, tuple(STRATEGIES[k].config_cls for k in _OWN)):
         text = " ".join(str(v) for v in type(cfg).ENUM_FIELDS.values()) + " ".join(vars(cfg))
         assert "EntryModel" in text or "enablePinBarEntry" in text
         return
