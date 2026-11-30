@@ -180,8 +180,8 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
         run_id = job.id
         print(f"webapp nebezi, spustam priamo: {run_id}", flush=True)
         naposledy = ""
-        while job.status in ("queued", "running"):
-            time.sleep(3)
+        # `settled`, nie `status`: `done` prichádza pred zápisom do histórie (pozri `Job.settled`)
+        while not job.settled.wait(3):
             # Priebeh a odhad namiesto posledneho riadku logu - Freqtrade do rury pise len
             # nove najlepsie epochy, takze log roztrhane skace a nic o case nepovie.
             text = _progress_text(getattr(job, "progress", None), job.status)
@@ -189,7 +189,7 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
                 print(f"  … {text}", flush=True)
                 naposledy = text
         # Overovacie behy si runner zaradil sám - počká sa, kým fronta nedobehne.
-        while any(j.get("status") in ("queued", "running") for j in runner.snapshot()):
+        while any(not j.settled.is_set() for j in list(runner.jobs.values())):
             time.sleep(3)
         rec = store.get(run_id) or {}
         det = ho.detail(rec, store.extra(run_id, "epochs.json") or [],

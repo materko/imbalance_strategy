@@ -27,21 +27,24 @@ __all__ = ["atomic_path", "file_lock", "read_json", "write_bytes_atomic", "write
 
 log = logging.getLogger(__name__)
 
-#: Windows: cieľ má na okamih otvorený čitateľ (EA, antivírus, iné vlákno) a `os.replace` vráti
-#: PermissionError — pár krátkych pokusov to prekryje. Iná chyba (plný disk) ide von hneď.
-_REPLACE_TRIES = 5
-_REPLACE_WAIT = 0.05
+#: Windows: cieľ alebo dočasný súbor má na chvíľu otvorený čitateľ (EA, iné vlákno, antivírus, ktorý práve
+#: skenuje čerstvo zapísaný megabajtový `trades.json`) a `os.replace` vráti PermissionError. Pokusy s rastúcou
+#: prestávkou to prekryjú — na Windows spolu ~5,5 s, lebo antivírus drží súbor aj sekundu (meranie skip-roll
+#: 30. 11. 2026: 0,75 s nestačilo). Inde je PermissionError skutočné právo, tam stačí krátko. Iná chyba
+#: (plný disk) ide von hneď.
+_REPLACE_WAITS: tuple[float, ...] = ((0.05, 0.1, 0.2, 0.4, 0.8, 1.0, 1.0, 1.0, 1.0) if os.name == "nt"
+                                     else (0.05, 0.1))
 
 
 def _replace(tmp: Path, path: Path) -> None:
-    for attempt in range(_REPLACE_TRIES):
+    for wait in (*_REPLACE_WAITS, None):
         try:
             os.replace(tmp, path)
             return
         except PermissionError:
-            if attempt == _REPLACE_TRIES - 1:
+            if wait is None:
                 raise
-            time.sleep(_REPLACE_WAIT * (attempt + 1))
+            time.sleep(wait)
 
 
 @contextmanager

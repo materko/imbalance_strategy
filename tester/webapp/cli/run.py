@@ -219,21 +219,22 @@ def _execute(args: argparse.Namespace, params: dict, settings: dict, note: str,
     if not quiet:
         print(f"webapp nebeží, spúšťam priamo: {job.id}")
     try:
-        while job.status in ("queued", "running"):
-            time.sleep(2)
+        # Čaká sa na `settled`, nie na `status`: runner prepne na `done` ešte pred zápisom do histórie a CLI,
+        # ktoré by vtedy skončilo, zabije démonové vlákno uprostred zápisu `trades.json` — beh by ostal bez
+        # obchodov a logu, hoci súhrn vyšiel (meranie skip-roll 30. 11. 2026). Zlyhaný zápis je `failed`.
+        while not job.settled.wait(2):
             if not quiet and job.log_lines:
                 print(f"  … {job.log_lines[-1][:100]}", flush=True)
     except KeyboardInterrupt:
         # Ctrl+C ukončí CLI, ale Freqtrade by bežal ďalej ako sirota a beh by ostal bez `run.json` (audit M-WEB-2)
         runner.shutdown("CLI prerušené (Ctrl+C)")
         raise
-    # Runner prepne stav na done/failed pred zápisom `run.json` — bez čakania by checkup
-    # dostal záznam bez výsledku a okno by vypadlo z analytiky.
-    # Bod mriežky/matice nie je v histórii, ale v `sweeps/` — `find` nájde oboje.
-    koniec = time.monotonic() + 120
-    while (rec := store.find(job.id)) is None and time.monotonic() < koniec:
-        time.sleep(0.2)
-    return rec or {"id": job.id, "status": job.status, "error": job.error, "settings": settings}
+    # Bod mriežky/matice nie je v histórii, ale v `sweeps/` — `find` nájde oboje. Keď sa nezapísal ani
+    # záznam o chybe (disk), ostáva stav z pamäte.
+    rec = store.find(job.id)
+    if rec is None or job.status == "failed":
+        return {**(rec or {}), "id": job.id, "status": job.status, "error": job.error, "settings": settings}
+    return rec
 
 
 def cmd_run(args: argparse.Namespace) -> int:

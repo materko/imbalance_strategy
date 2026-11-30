@@ -167,7 +167,8 @@ def test_beh_aj_bod_celku_nesu_verziu_kodu(tmp_path: Path, monkeypatch):
 
 def test_priamy_beh_z_cli_pocka_na_zapis_zaznamu(tmp_path: Path, monkeypatch):
     """Runner prepne stav na done skôr, než zapíše `run.json`; checkup bez webapp vtedy
-    dostal záznam bez výsledku a okno vypadlo z analytiky (tksnet 26. 10. 2026)."""
+    dostal záznam bez výsledku a okno vypadlo z analytiky (tksnet 26. 10. 2026). CLI preto
+    čaká na `Job.settled` — koniec zápisu (meranie skip-roll 30. 11. 2026)."""
     import argparse
     import importlib
     import threading
@@ -185,7 +186,7 @@ def test_priamy_beh_z_cli_pocka_na_zapis_zaznamu(tmp_path: Path, monkeypatch):
         def submit(self, params, settings, note="", user=""):
             job = runner_mod.Job(id=rec["id"], params=params, status="done", note=note, user=user,
                                  settings=settings)
-            threading.Timer(0.5, lambda: store.save(rec)).start()
+            threading.Timer(0.5, lambda: (store.save(rec), job.settled.set())).start()
             return job
 
     monkeypatch.setattr(runner_mod, "BacktestRunner", Pomaly)

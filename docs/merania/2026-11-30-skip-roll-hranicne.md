@@ -64,3 +64,9 @@ Trom behom (`20261130-184701-b005c6`, `-184844-469a56`, `-185238-7926b4`) chýba
 vypísalo úspešný súhrn. V jednom adresári ostal `.trades.json.<pid>.<tid>.tmp`: `os.replace` na Windows zlyhal
 (`tradebot/core/atomic.py`, 5 pokusov ≈ 0,75 s, pravdepodobne antivírus na súbore ~1 MB) a chyba sa niekde po ceste
 stratila. Behy ES on boli zopakované (`-190056-469a56`, `-190117-7926b4`), pre MNQ on je zhodný beh `-184628-b005c6`.
+
+Príčina (opravené 30. 11. 2026): runner prepol beh na `done` ešte pred zápisom a `RunStore.save` písal `run.json` ako
+prvý, takže priame CLI videlo hotový beh, skončilo a zabilo démonové vlákno uprostred zápisu `trades.json` — preto
+ostal `.tmp` (pri výnimke by ho `atomic_path` zmazal). Teraz sa `run.json` píše posledný, CLI aj agent hubu čakajú na
+`Job.settled` (koniec zápisu), zlyhaný zápis je beh `failed` s chybou a `os.replace` na Windows skúša ~5,5 s
+(`tester/tests/test_run_write_failure.py`). Neúplné adresáre troch behov ostávajú v histórii nezmenené.
