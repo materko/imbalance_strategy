@@ -59,7 +59,7 @@ __all__ = [
     "LIVE_JOURNAL_CURSOR", "HUB_TELEGRAM_CONFIG", "HUB_TELEGRAM_STATE",
     "HUB_PLUGINS_DIR",
     "DOCS_DIR", "MERANIA_DIR",
-    "ARCHIVE_ROOTS", "REGISTER_DIR", "VAULTS_FILE", "FILL_V2_FILE",
+    "ARCHIVE_ROOTS", "REGISTER_DIR", "VAULTS_FILE", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
 ]
 
 #: Koreň repozitára — `tradebot/core/paths.py` → `tradebot/core` → `tradebot` → repo.
@@ -173,6 +173,32 @@ REGISTER_DIR = Path(getenv("TRADEBOT_REGISTER") or TESTER_DIR / "register")
 NIGHTSEARCH_DIR = REPO / ".nightsearch"
 LEGACY_STATE_DIR = NIGHTSEARCH_DIR / "archiv_pred_V2"
 VAULTS_FILE = REGISTER_DIR / "vaults.json"
+
+
+def _git_common_dir(repo: Path) -> Path | None:
+    """Spoločný `.git` klonu (aj z worktree: `.git` je súbor s `gitdir:` a ten má `commondir`), bez volania gitu."""
+    g = repo / ".git"
+    try:
+        if g.is_dir():
+            return g
+        if g.is_file():
+            d = Path(g.read_text(encoding="utf-8").split("gitdir:", 1)[1].strip())
+            d = d if d.is_absolute() else (repo / d)
+            c = d / "commondir"
+            if c.is_file():
+                cd = Path(c.read_text(encoding="utf-8").strip())
+                return (cd if cd.is_absolute() else d / cd).resolve()
+            return d
+    except (OSError, IndexError):
+        return None
+    return None
+
+
+#: lokálny denník registra (otvorenia zámkov, spotrebované tokeny a behy trezoru / roka A / publikovaného testu)
+#: v spoločnom `.git` klonu: `git checkout` ani `git clean` registra ho nevrátia a všetky worktree ho zdieľajú
+#: (47_B D2, 49_A F3); s vlastným `TRADEBOT_REGISTER` (testy, iný register) alebo bez gitu vedľa registra
+REGISTER_LEDGER_FILE = (REGISTER_DIR / ".ledger.jsonl" if getenv("TRADEBOT_REGISTER") or _git_common_dir(REPO) is None
+                        else _git_common_dir(REPO) / "tradebot_register_ledger.jsonl")
 #: Kresby enginu pre graf páru (`<run_id>.json.gz`) a výsledok kontroly prehrania.
 #: Megabajty na beh a z uloženého configu sa dajú kedykoľvek prepočítať, takže do gitu
 #: nejdú — každý klon si ich počíta sám, až keď graf niekto otvorí.

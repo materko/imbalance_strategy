@@ -89,6 +89,22 @@ jednorazový token viazaný na konfiguráciu (`config_id`). Beh ho nesie v `regi
 (`BacktestRunner.submit`, jediné miesto zábrany) overí token aj konfiguráciu, spotrebuje ho a zapíše `vault_run` /
 `year_a_run` pod id behu. Druhý beh (aj s inými parametrami) → 422. `tester.vault` vyhodnotí len beh z `vault_run`
 (id aj konfigurácia), `register.record_year_a` len beh z `year_a_run`. Cez hub sa trezor ani rok A nepúšťajú.
+**Lokálny denník registra (47_B D2, 49_A):** otvorenie zámku (trezor, rok A, T6) aj spotrebovaný token s behom sa
+zapíšu aj do `.git/tradebot_register_ledger.jsonl` (`REGISTER_LEDGER_FILE`). Je to spoločný `.git` klonu, ktorý zdieľajú
+všetky worktree; `git checkout` ani `git clean` ho nezmažú. Pri vlastnom `TRADEBOT_REGISTER` je denník vedľa registra
+(`.ledger.jsonl`).
+
+Keď sa `vaults.json` a `.jsonl` vrátia na verziu pred behom alebo pred otvorením:
+- druhé otvorenie aj druhý beh sa odmietnu;
+- beh z denníka sa vráti do udalostí (`from_ledger`). Výsledok sa dá zapísať po vrátení na stav po otvorení a pri
+  roku A. Po vrátení trezoru B alebo T6 na stav pred otvorením chýba zámok, takže treba obnoviť `vaults.json` z gitu
+  (51_C G3);
+- kým výsledok nie je zapísaný, stav je ⏳ „beh … prebehol, výsledok nie je zapísaný“ (nie „nebežal“ ani 🟡; ⚠ ostáva).
+  Rovnaký dôvod sa ukáže aj pri behu z inej, ešte nezlúčenej vetvy alebo worktree, lebo denník je spoločný.
+
+Iný klon denník nemá. Token mu zastaví len zámok s `run_token_used` v tom stave vzdialenej vetvy, ktorý klon pozná
+(`@{upstream}`; bez fetch alebo bez upstreamu sa táto kontrola nedá). Preto po behu hneď commit a push. Zmazanie
+denníka je zámerné obídenie, nie omyl.
 
 `run --vault` najprv zapíše otvorenie (zámok, k + počet kľúčov, obdobie a podmienky z hlavičky) a až potom spustí
 beh na celom trezore s fill v2 a predvoleným rolovaním. Spadnutý beh trezor nevracia, lebo otvorený je už výberom
@@ -117,6 +133,15 @@ rozhoduje **jeden beh na okne po publikácii**. Hlavička má navyše časť:
   pustí beh (len so zámkom v HEAD) a zapíše `published_result`. Len lokálne, s fill v2 a skip-roll nie off. Okno
   nesmie siahať na C, nesmie mať skoršie `--peek` so spoločným kľúčom a nesmie ho mať iná publikovaná hypotéza
   s tým istým kľúčom alebo konfiguráciou (kópia hypotézy nie je nový test).
+- **Po kroku 3** sa pred behom odmietne (`check_run_request` lokálne aj na hube, 47_B D8, 49_A F5–F7), nie až
+  pri zápise pokusu:
+  - ručný beh inej konfigurácie (parametre, TF, trh);
+  - zdroj hľadania (`--source grid` …);
+  - 8c na domácom trhu (ETH pre BTC je 8c, nie domáci trh);
+  - 8c s inými parametrami než domáca konfigurácia.
+
+  Hub počíta odtlačok konfigurácie svojím kódom, takže musí byť pullnutý. Starší klon bez stratégie môže beh
+  publikovanej hypotézy odmietnuť falošne (51_C G5).
 - **Výsledok** sa zapíše len z dobehnutého behu s fill v2 a skip-roll nie off; T6 beží raz na hypotézu, preto jeho
   neúspech je ❌ bez ohľadu na to, pre ktorú konfiguráciu sa stav počíta.
 - **Stav** (`tester.overfit`): neprešiel → ❌, nebežal → ⏳, prešiel → najviac 🟡; ✅ len trezor C ✅ a podpis.

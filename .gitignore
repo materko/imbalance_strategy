@@ -90,3 +90,5 @@ docker/Dockerfile.*.local
 
 # ESLint pre webapp (tester/webapp/eslint.config.mjs) - inštaluje sa bez package.json
 tester/webapp/node_modules/
+# lokálny denník registra pri vlastnom TRADEBOT_REGISTER (inak je v .git, 49_A F3)
+.ledger.jsonl

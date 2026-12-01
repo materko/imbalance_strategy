@@ -368,7 +368,8 @@ def cmd_run(args: argparse.Namespace) -> int:
     # trezor / rok A: jednorazový token otvorenia — prijatie behu (`BacktestRunner.submit`) ho spotrebuje a zapíše
     # `vault_run` / `year_a_run` pod id behu (41_C3 C3-19)
     info = {"hypothesis": hyp, "vault": vault, "year_a": bool(year_a) or None, "other_market": other, "peek_id": peek_id,
-            "run_token": run_token, "published": bool(published) or None}
+            "run_token": run_token, "published": bool(published) or None,
+            "source": args.source if hyp and getattr(args, "source", "manual") != "manual" else None}
     settings["register_info"] = {k: v for k, v in info.items() if v}
     rec = _execute(args, params, settings, note)
     if rec.get("status") == "queued":

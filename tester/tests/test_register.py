@@ -567,3 +567,145 @@ def test_publikovana_zdroje_peek_kopia_a_spadnuty_beh(pub):
     from tester import overfit
     rg.append_event("pub-test", "robust", {"config_id": rg.config_of("noanet", "MNQ/USD", "3m", {}), "pf": 1.3}, pub)
     assert overfit.status_of_register("pub-test", pub, record=False)["status"] == "❌"
+
+
+def _vrat(root, snap):
+    """„git checkout“ registra: vaults.json a .jsonl na uložený stav (denník v .git ostáva)."""
+    for name in ("vaults.json", "orb-test.jsonl", "pub-test.jsonl"):
+        f = root / name
+        if name in snap:
+            f.write_text(snap[name], encoding="utf-8")
+        elif f.exists():
+            f.unlink()
+
+
+def _snap(root):
+    return {f.name: f.read_text(encoding="utf-8") for f in root.iterdir()
+            if f.name in ("vaults.json", "orb-test.jsonl", "pub-test.jsonl")}
+
+
+def test_vrateny_register_trezor_ani_rok_a_neotvori_znova(reg):
+    """47_B D2, 49_A F1: po behu trezoru B / roka A vrátený register (aj na stav **pred otvorením**) nepustí druhé
+    otvorenie ani druhý beh — denník v spoločnom .git ich pozná; beh z denníka sa vráti do udalostí (F2)."""
+    _k0(reg)
+    kw = {"committed": _ok, "k0_committed": _ok, "head_vaults": lambda *_: None}
+    ca = rg.config_of("orb", "MNQ/USD", "3m", {"rrRatio": 1.0})
+    pred_otvorenim = _snap(reg)
+    o = rg.open_vault("orb-test", "MNQ", "B", ["orb"], reg, config_id=ca, **kw)
+    info = {"hypothesis": "orb-test", "vault": "B", "run_token": o["run_token"]}
+    po_otvoreni = _snap(reg)
+    rg.check_run_request(o["timerange"], "MNQ/USD", info, root=reg, config=ca, consume=True, run_id="r1")
+    _vrat(reg, po_otvoreni)                                   # zámok bez run_token_used, .jsonl bez vault_run
+    with pytest.raises(rg.RegisterError, match="lokálny denník"):
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=reg, config=ca, consume=True, run_id="r2")
+    runs = rg.events("orb-test", "vault_run", reg)            # beh r1 je späť z denníka
+    assert [r["run"] for r in runs] == ["r1"] and runs[0]["from_ledger"]
+    assert [p["run"] for p in rg.context("orb-test", reg, config=ca)["pending_runs"]] == ["r1"]
+    _vrat(reg, pred_otvorenim)                                # zámok úplne preč -> nový token by prešiel
+    with pytest.raises(rg.RegisterError, match="otvorený"):
+        rg.open_vault("orb-test", "MNQ", "B", ["orb"], reg, config_id=ca, **kw)
+    # rok A: to isté
+    monkey = rg.require_header
+    try:
+        rg.require_header = lambda h, root=None, committed=None: None                  # type: ignore[assignment]
+        pred = _snap(reg)
+        y = rg.open_year_a("orb-test", ca, reg, committed=_ok)
+        yi = {"hypothesis": "orb-test", "year_a": True, "run_token": y["run_token"]}
+        rg.check_run_request(rg.year_a_timerange(), "MNQ/USD", yi, root=reg, config=ca, consume=True, run_id="ra")
+        _vrat(reg, pred)
+        with pytest.raises(rg.RegisterError, match="rok A už bol na tomto klone otvorený"):
+            rg.open_year_a("orb-test", ca, reg, committed=_ok)
+        assert [r["run"] for r in rg.events("orb-test", "year_a_run", reg)] == ["ra"]
+    finally:
+        rg.require_header = monkey
+
+
+def test_token_zo_vzdialenej_vetvy(reg):
+    """47_B D2: iný klon bez denníka zastaví zámok s run_token_used vo vzdialenej vetve; bez upstreamu nič."""
+    hore = {"markets": {"MNQ": {"opened": [{"run_token": "abc", "run_token_used": "2026-12-01T10:00:00+00:00",
+                                            "run": "r1"}]}},
+            "year_a": {"h": {"run_token": "ya", "run_token_used": None}}}
+    assert rg.token_spent("abc", reg, upstream=lambda *_: hore)["where"] == "vzdialená vetva"
+    assert rg.token_spent("ya", reg, upstream=lambda *_: hore) is None                 # nepoužitý
+    assert rg.token_spent("abc", reg, upstream=lambda *_: None) is None
+    assert rg.token_spent(None, reg) is None
+    assert rg._upstream_vaults(reg) is None                   # register mimo repa -> bez vzdialenej vetvy
+    from tradebot.core import paths
+    assert rg._ledger_path(paths.REGISTER_DIR) == rg._ledger_path(None)    # 51_C G4: `--root` skutočného registra
+    assert rg._ledger_path(reg) == reg.resolve() / ".ledger.jsonl"
+
+
+def test_publikovany_vrateny_pred_commitom_neotvori_znova(pub):
+    """49_A F1: `git reset` zámku T6 pred commitom (zámok preč) nepustí druhé otvorenie ani druhé spálenie;
+    po behu a vrátení .jsonl ide výsledok zapísať z behu v denníku (F2) a stav kým nie je zapísaný je ⏳."""
+    data = rg.load_vaults(pub)
+    data.setdefault("markets", {})["MNQ"] = {"k0": {"B": {"k": 164}}}
+    rg.save_vaults(data, pub)
+    _krok3(pub)
+    cid = rg.config_of("noanet", "MNQ/USD", "5m", {})
+    pred = _snap(pub)
+    o = rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, committed=_ok, head_vaults=lambda *_: None)
+    po = _snap(pub)
+    _vrat(pub, pred)
+    with pytest.raises(rg.RegisterError, match="publikovaný test už bol na tomto klone otvorený"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, committed=_ok, head_vaults=lambda *_: None)
+    _vrat(pub, po)
+    info = {"hypothesis": "pub-test", "published": True, "run_token": o["run_token"]}
+    with pytest.raises(rg.RegisterError, match="ručný beh"):                         # F7: zdroj pred behom
+        rg.check_run_request(o["timerange"], "MNQ/USD", {**info, "source": "grid"}, root=pub, config=cid,
+                             lock_committed=_ok)
+    rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, consume=True, run_id="t6",
+                         lock_committed=_ok)
+    _vrat(pub, po)                                            # .jsonl bez published_run, zámok nepoužitý
+    with pytest.raises(rg.RegisterError, match="už bežal"):
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, consume=True, run_id="t6b",
+                             lock_committed=_ok)
+    pend = rg.context("pub-test", pub)["pending_runs"]
+    assert [p["run"] for p in pend] == ["t6"] and pend[0]["from_ledger"]
+    rec = {"id": "t6", "settings": {"timerange": o["timerange"], "pair": "MNQ/USD", "strategy": "noanet",
+                                    "timeframe": "5m", "fill": "v2"}, "params": {}}
+    r = rg.record_published("pub-test", rec, _obchody(60, 10, -20), pub)          # PF 1,0 -> neprešiel, zapíše sa
+    assert r["passed"] is False
+    assert rg.context("pub-test", pub)["pending_runs"] == []
+
+
+def test_publikovana_ina_konfiguracia_odmietnuta_pred_behom(pub, monkeypatch):
+    """47_B D8, 49_A F6, F7: ručný beh inej konfigurácie publikovanej hypotézy na L sa odmietne pred behom,
+    nie až pri zápise pokusu; zdroj hľadania tiež; 8c len na inom trhu a s parametrami domáceho trhu."""
+    monkeypatch.setattr(rg, "require_header", lambda *a, **k: None)
+    cid = rg.config_of("noanet", "MNQ/USD", "5m", {})
+    ina = rg.config_of("noanet", "MNQ/USD", "5m", {"volMult": 0.8})
+    info = {"hypothesis": "pub-test"}
+    rg.check_run_request("20190505-20221001", "MNQ/USD", info, root=pub, config=ina)   # pred krokom 3 hocičo
+    _krok3(pub)
+    rg.check_run_request("20190505-20221001", "MNQ/USD", info, root=pub, config=cid)
+    with pytest.raises(rg.RegisterError, match="jednu konfiguráciu"):
+        rg.check_run_request("20190505-20221001", "MNQ/USD", info, root=pub, config=ina)
+    with pytest.raises(rg.RegisterError, match="nepripúšťa"):
+        rg.check_run_request("20190505-20221001", "MNQ/USD", {**info, "source": "grid"}, root=pub, config=cid)
+    o8 = {**info, "other_market": "MNQ"}
+    with pytest.raises(rg.RegisterError, match="inom trhu"):                         # 8c na domácom trhu
+        rg.check_run_request("20190505-20221001", "MNQ/USD", o8, root=pub, config=ina, home_config=ina)
+    rg.check_run_request("20200101-20220101", "ETH/USDT:USDT", {"hypothesis": "pub-test", "other_market": "BTC"},
+                         root=pub)                                               # 51_C G1: ETH = 8c pre BTC
+    es = rg.config_of("noanet", "ES/USD", "5m", {})
+    rg.check_run_request("20150101-20210901", "ES/USD", o8, root=pub, config=es, home_config=cid)
+    with pytest.raises(rg.RegisterError, match="domáceho trhu"):
+        rg.check_run_request("20150101-20210901", "ES/USD", o8, root=pub, config=es,
+                             home_config=rg.config_of("noanet", "MNQ", "5m", {"volMult": 0.8}))
+
+
+def test_hub_posiela_konfiguraciu(monkeypatch, tmp_path):
+    """49_A F5: hub overí beh s konfiguráciou z `params` (aj domácou pre 8c), nie bez nej."""
+    from tester.hub.server import _period_check
+
+    videl = {}
+    monkeypatch.setattr(rg, "check_run_request", lambda *a, **k: videl.update(k))
+    pay = {"params": {"volMult": 0.8}, "settings": {"timerange": "20190505-20221001", "pair": "MNQ/USD",
+                                                    "strategy": "noanet", "timeframe": "5m",
+                                                    "register_info": {"hypothesis": "pub-test"}}}
+    _period_check("backtest", pay, "t", tmp_path)
+    assert videl["config"] == rg.config_of("noanet", "MNQ/USD", "5m", {"volMult": 0.8}) and videl["home_config"] is None
+    pay["settings"]["register_info"]["other_market"] = "ES"
+    _period_check("backtest", pay, "t", tmp_path)
+    assert videl["home_config"] == rg.config_of("noanet", "ES", "5m", {"volMult": 0.8})

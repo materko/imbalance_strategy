@@ -170,8 +170,12 @@ def period_guard(settings: dict[str, Any], *, params: dict[str, Any] | None = No
     if trusted_hub:
         return
     try:
-        rg.check_run_request(tr, pair, settings.get("register_info"), consume=True, run_id=run_id,
-                             config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"), params))
+        info = settings.get("register_info") or {}
+        home = info.get("other_market")
+        rg.check_run_request(tr, pair, info, consume=True, run_id=run_id,
+                             config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"), params),
+                             home_config=rg.config_of(settings.get("strategy"), str(home).upper(),
+                                                      settings.get("timeframe"), params) if home else None)
     except rg.RegisterError as exc:
         raise PeriodRefused(str(exc)) from exc
 

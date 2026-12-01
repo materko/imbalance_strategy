@@ -51,7 +51,8 @@ from pathlib import Path
 from statistics import NormalDist
 from typing import Any, Iterable, Sequence
 
-from tradebot.core.paths import ARCHIVE_DIR, LEGACY_STATE_DIR, REGISTER_DIR, REPO, RUNS_DIR, STRATEGIES_DIR
+from tradebot.core.paths import (ARCHIVE_DIR, LEGACY_STATE_DIR, REGISTER_DIR, REGISTER_LEDGER_FILE, REPO, RUNS_DIR,
+                                 STRATEGIES_DIR)
 
 __all__ = [
     "RegisterError", "Market", "MARKETS", "YEAR_A", "STUDIES", "SOURCES", "BUDGET", "MAX_FREE_PARAMS",
@@ -59,7 +60,7 @@ __all__ = [
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
-    "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed",
+    "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed", "token_spent",
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
@@ -254,7 +255,7 @@ def check_search(timerange: str, pair: str | None, what: str = "hľadanie") -> N
 def check_run_request(timerange: str | None, pair: str | None, info: dict[str, Any] | None = None, *,
                       peek: bool = False, keys: Sequence[str] = (), note: str = "", root: Path | None = None,
                       local_peeks: bool = True, consume: bool = False, config: str | None = None,
-                      lock_committed: Any = None,
+                      lock_committed: Any = None, home_config: str | None = None,
                       run_id: str | None = None) -> dict[str, Any] | None:
     """Overí beh, ktorý prišiel zvonka (webapp API, hub), **sám** — `register_info` z klienta sa neberie na slovo
     (41_C3 C3-6). `info` = {hypothesis, vault, year_a, other_market, peek_id} z `cli run`:
@@ -298,6 +299,12 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
         if o.get("run_token_used"):
             raise RegisterError(f"hypotéza {hyp}: {what} už bežal ({o['run_token_used']}, beh {o.get('run')}) — "
                                 "druhý beh = nová hypotéza")
+        spent = token_spent(o.get("run_token"), root)
+        if spent:   # 47_B D2: vaults.json vrátený na verziu pred behom (git checkout) druhý beh nepustí
+            raise RegisterError(f"hypotéza {hyp}: {what} už bežal ({spent.get('time')}, beh {spent.get('run')}, "
+                                f"{spent.get('where')}) — vrátený vaults.json token neobnoví; druhý beh = nová hypotéza")
+        if info.get("published") and info.get("source") not in (None, "manual"):
+            raise RegisterError(f"hypotéza {hyp}: publikovaný test je ručný beh (zdroj {info['source']} nie)")
         if o.get("config_id") and config is not None and config != o["config_id"]:
             raise RegisterError(f"hypotéza {hyp}: {what} — konfigurácia behu nie je tá, s ktorou sa otvoril")
         if info.get("published") and not (lock_committed or published_lock_committed)(hyp, root):
@@ -307,21 +314,35 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
         if consume:
             o["run_token_used"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             o["run"] = run_id
-            save_vaults(data, root)
+            save_vaults(data, root)                   # najprv zámok: zlyhaný zápis token nespáli (49_A F8)
             if info.get("vault"):
-                append_event(hyp, "vault_run", {"market": market_of(pair), "vault": info["vault"], "run": run_id,
-                                                "timerange": timerange, "config_id": config or o.get("config_id"),
-                                                "keys": o.get("keys")}, root)
+                row = append_event(hyp, "vault_run", {"market": market_of(pair), "vault": info["vault"], "run": run_id,
+                                                      "timerange": timerange, "config_id": config or o.get("config_id"),
+                                                      "keys": o.get("keys")}, root)
             elif info.get("published"):
-                append_event(hyp, "published_run", {"market": market_of(pair), "run": run_id, "timerange": timerange,
-                                                    "config_id": config or o.get("config_id"), "keys": o.get("keys")}, root)
+                row = append_event(hyp, "published_run", {"market": market_of(pair), "run": run_id,
+                                                          "timerange": timerange, "config_id": config or o.get("config_id"),
+                                                          "keys": o.get("keys")}, root)
             else:
-                append_event(hyp, "year_a_run", {"run": run_id, "timerange": timerange,
-                                                 "config_id": config or o.get("config_id")}, root)
+                row = append_event(hyp, "year_a_run", {"run": run_id, "timerange": timerange,
+                                                       "config_id": config or o.get("config_id")}, root)
+            _ledger_add({"kind": "run", "hypothesis": hyp, "lock": _lock_key(info, pair), "run_token": o["run_token"],
+                         "run": run_id, "time": o["run_token_used"], "event_row": row}, root)
         return None
     if hyp and timerange:
         require_header(hyp, root)
         check_search(timerange, pair, "8c" if info.get("other_market") else "pokus")   # ETH = L BTC (market_of)
+        home = info.get("other_market")
+        if home and market_of(pair) == str(home).upper() and not str(pair or "").upper().startswith("ETH"):
+            raise RegisterError(f"8c ide na inom trhu než {home} (49_A F6) — beh na domácom trhu je pokus bez --other-market")
+        if _is_published(hyp, root):                  # 47_B D8: odmietnuť pred behom, nie až pri zápise pokusu
+            if not home and info.get("source") not in (None, "manual"):
+                raise RegisterError(f"hypotéza {hyp} je publikovaná (bez hľadania) — zdroj {info['source']} sa nepripúšťa")
+            jedna = _sole_config(attempts(hyp, root))
+            mine = home_config if home else config
+            if jedna is not None and mine is not None and mine != jedna:
+                raise RegisterError(f"hypotéza {hyp} je publikovaná: má jednu konfiguráciu (krok 3); iné parametre "
+                                    "alebo TF = nová hypotéza" + (" (8c len s parametrami domáceho trhu)" if home else ""))
         return None
     pid = info.get("peek_id")
     if pid:
@@ -754,10 +775,18 @@ def _jsonl(hypothesis: str, root: Path | None) -> Path:
 
 
 def _lines(hypothesis: str, root: Path | None) -> list[dict[str, Any]]:
+    """Riadky `<hypotéza>.jsonl` a za nimi behy trezoru / roka A / publikovaného testu z lokálneho denníka, ktoré
+    v `.jsonl` chýbajú (vrátený register, 49_A F2) — s `from_ledger: True`."""
     p = _jsonl(hypothesis, root)
-    if not p.exists():
-        return []
-    return [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+    out = [json.loads(x) for x in p.read_text(encoding="utf-8").splitlines() if x.strip()] if p.exists() else []
+    mam = {(r.get("event"), r.get("run")) for r in out if r.get("event") in _RUN_EVENTS}
+    for x in _ledger(root):
+        if x.get("kind") == "run" and x.get("hypothesis") == hypothesis:
+            e = dict(x.get("event_row") or {})
+            if e.get("event") in _RUN_EVENTS and (e.get("event"), e.get("run")) not in mam:
+                mam.add((e.get("event"), e.get("run")))
+                out.append({**e, "from_ledger": True})
+    return out
 
 
 def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
@@ -768,6 +797,10 @@ def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
 #: Udalosti registra (32_A A8, A16; 34_A A5, A11): výsledky, z ktorých sa počíta stav — nie z prepínačov.
 EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result",
           "published_run", "published_result")
+
+
+#: udalosti behu s jednorazovým tokenom (zapisuje ich len prijatie behu) — kópia ide aj do lokálneho denníka
+_RUN_EVENTS = ("vault_run", "year_a_run", "published_run")
 
 
 def events(hypothesis: str, kind: str | None = None, root: Path | None = None) -> list[dict[str, Any]]:
@@ -1227,6 +1260,7 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
             raise RegisterError(f"trezor {market} B je krátky: {why}")
     if _opened_in(data, hypothesis, market, vault) or _opened_in(head_vaults(root), hypothesis, market, vault):
         raise RegisterError(f"hypotéza {hypothesis} už trezor {market} {vault} otvorila — druhé otvorenie = nová hypotéza")
+    _refuse_reopen(hypothesis, f"vault:{market}:{vault}", f"trezor {market} {vault}", root)        # 49_A F1
     if vault == "B" and _is_published(hypothesis, root, data):
         raise RegisterError(f"hypotéza {hypothesis} je publikovaná (§7 T6): jej dôkaz je okno po publikácii, trezor B "
                             "sa neotvára (✅ len cez trezor C)")
@@ -1243,6 +1277,9 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
         # (`check_run_request(consume=True)`), ktoré zapíše `vault_run` — druhý beh na trezore sa odmietne
         "run_token": uuid.uuid4().hex, "config_id": config_id, "run_token_used": None})
     save_vaults(data, root)
+    _ledger_add({"kind": "open", "hypothesis": hypothesis, "lock": f"vault:{market}:{vault}",
+                 "run_token": m["opened"][-1]["run_token"], "time": datetime.now(timezone.utc).isoformat(timespec="seconds")},
+                root)
     k = k_of(market, vault, data)
     assert k is not None
     per = periods(market, data)[vault]
@@ -1260,12 +1297,15 @@ def open_year_a(hypothesis: str, config_id: str, root: Path | None = None, *, co
     ya = data.setdefault("year_a", {})
     if hypothesis in ya:
         raise RegisterError(f"hypotéza {hypothesis}: rok A už bol otvorený {ya[hypothesis].get('date')} — rok A je raz")
+    _refuse_reopen(hypothesis, "year_a", "rok A", root)                                              # 49_A F1
     if _is_published(hypothesis, root, data):
         raise RegisterError(f"hypotéza {hypothesis} je publikovaná (§7 T6): rok A leží v okne po publikácii, "
                             "druhý pohľad naň sa nepúšťa")
     ya[hypothesis] = {"date": (today or date.today()).isoformat(), "timerange": year_a_timerange(),
                       "config_id": config_id, "run_token": uuid.uuid4().hex, "run_token_used": None}
     save_vaults(data, root)
+    _ledger_add({"kind": "open", "hypothesis": hypothesis, "lock": "year_a", "run_token": ya[hypothesis]["run_token"],
+                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}, root)
     return dict(ya[hypothesis])
 
 
@@ -1328,6 +1368,7 @@ def open_published(hypothesis: str, market: str, keys: Sequence[str], config_id:
     pubs = data.setdefault("published", {})
     if hypothesis in pubs or hypothesis in ((head_vaults(root) or {}).get("published") or {}):
         raise RegisterError(f"hypotéza {hypothesis}: publikovaný test už bol otvorený — beží raz, druhý = nová hypotéza")
+    _refuse_reopen(hypothesis, "published", "publikovaný test", root)                                # 49_A F1
     if hypothesis in (data.get("year_a") or {}):
         raise RegisterError(f"hypotéza {hypothesis}: rok A už bol otvorený — publikovaný test ho nahrádza, nie dopĺňa")
     if any(o.get("hypothesis") == hypothesis and o.get("vault") == "B"
@@ -1371,7 +1412,103 @@ def open_published(hypothesis: str, market: str, keys: Sequence[str], config_id:
             "keys": rec["keys"], "hypothesis": hypothesis, "note": f"publikovaná hypotéza {hypothesis} (§7 T6)",
             "used": rec["date"]})
     save_vaults(data, root)
+    _ledger_add({"kind": "open", "hypothesis": hypothesis, "lock": "published", "run_token": rec.get("run_token"),
+                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds")}, root)
     return {**rec, "k": k_of(market, "B", data)}
+
+
+def _ledger_path(root: Path | None) -> Path:
+    """Lokálny denník registra: v spoločnom `.git` klonu (`REGISTER_LEDGER_FILE`); s `root` alebo s iným
+    `REGISTER_DIR` (testy) vedľa toho registra — denník skutočného registra testy nikdy nezapíšu."""
+    from tradebot.core import paths as _paths
+
+    reg = Path(root if root is not None else REGISTER_DIR).resolve()
+    if reg != Path(_paths.REGISTER_DIR).resolve():          # testy, iný register (51_C G4: `--root` skutočného nie)
+        return reg / ".ledger.jsonl"
+    return REGISTER_LEDGER_FILE
+
+
+def _ledger(root: Path | None = None) -> list[dict[str, Any]]:
+    p = _ledger_path(root)
+    if not p.exists():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        try:
+            out.append(json.loads(line))
+        except ValueError:
+            continue
+    return out
+
+
+def _ledger_add(rec: dict[str, Any], root: Path | None = None) -> None:
+    """Zapíše otvorenie zámku alebo spotrebovaný token s behom do denníka (len pridávanie, 47_B D2, 49_A F1)."""
+    p = _ledger_path(root)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    with p.open("a", encoding="utf-8", newline="\n") as f:
+        f.write(json.dumps(rec, ensure_ascii=False, sort_keys=True, default=str) + "\n")
+
+
+def _lock_key(info: dict[str, Any], pair: str | None) -> str:
+    if info.get("vault"):
+        return f"vault:{market_of(pair) or ''}:{info['vault']}"
+    return "published" if info.get("published") else "year_a"
+
+
+def _ledger_opened(hypothesis: str, lock: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Otvorenie zámku `lock` hypotézy podľa denníka (aj keď ho vrátený `vaults.json` už nemá)."""
+    for x in _ledger(root):
+        if x.get("kind") in ("open", "run") and x.get("hypothesis") == hypothesis and x.get("lock") == lock:
+            return x
+    return None
+
+
+def _refuse_reopen(hypothesis: str, lock: str, what: str, root: Path | None) -> None:
+    x = _ledger_opened(hypothesis, lock, root)
+    if x is not None:
+        raise RegisterError(f"hypotéza {hypothesis}: {what} už bol na tomto klone otvorený ({x.get('time')}) a vo "
+                            "vaults.json chýba (vrátený register?) — otvorenie je raz; druhé = nová hypotéza")
+
+
+def _upstream_vaults(root: Path | None = None) -> dict[str, Any] | None:
+    """`vaults.json` vo vzdialenej vetve (`@{upstream}`, bez fetch) alebo None."""
+    p = _vaults_path(root)
+    try:
+        rel = str(p.resolve().relative_to(REPO.resolve())).replace("\\", "/")
+        out = subprocess.run(["git", "show", f"@{{upstream}}:{rel}"], cwd=REPO, capture_output=True, text=True,
+                             encoding="utf-8")
+    except (ValueError, OSError):
+        return None
+    if out.returncode != 0:
+        return None
+    try:
+        return json.loads(out.stdout)
+    except ValueError:
+        return None
+
+
+def _locks(data: dict[str, Any] | None) -> Iterable[dict[str, Any]]:
+    """Všetky zámky s tokenom behu: otvorenia trezorov, rok A, publikované testy."""
+    data = data or {}
+    for m in (data.get("markets") or {}).values():
+        yield from (m or {}).get("opened") or []
+    yield from (data.get("year_a") or {}).values()
+    yield from (data.get("published") or {}).values()
+
+
+def token_spent(token: str | None, root: Path | None = None, *, upstream: Any = None) -> dict[str, Any] | None:
+    """Token už raz pustil beh: lokálny denník (prežije `git checkout` aj `git clean` registra) alebo zámok
+    s `run_token_used` v známom stave vzdialenej vetvy (`@{upstream}` bez fetch: po pushi a fetchi aj z iného
+    klonu). Vráti {time, run, where} alebo None."""
+    if not token:
+        return None
+    for x in _ledger(root):
+        if x.get("kind") == "run" and x.get("run_token") == token:
+            return {"time": x.get("time"), "run": x.get("run"), "where": "lokálny denník"}
+    for o in _locks((upstream or _upstream_vaults)(root)):
+        if o.get("run_token") == token and o.get("run_token_used"):
+            return {"time": o.get("run_token_used"), "run": o.get("run"), "where": "vzdialená vetva"}
+    return None
 
 
 def published_lock(hypothesis: str, root: Path | None = None) -> dict[str, Any] | None:
@@ -1602,6 +1739,10 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     # T6 beží raz na hypotézu: jeho výsledok je stav hypotézy bez ohľadu na konfiguráciu (44_C C1)
     pubs = [r for r in ev if r.get("event") == "published_result"]
     pub_flag = header.get("published") or (load_vaults(root).get("published") or {}).get(hypothesis)
+    # beh s tokenom bez zapísaného výsledku (aj beh len z lokálneho denníka po vrátení registra, 49_A F2)
+    vysledok = {"vault_run": "vault_result", "year_a_run": "year_a", "published_run": "published_result"}
+    hotove = {(r.get("event"), r.get("run")) for r in ev if r.get("event") in vysledok.values()}
+    pending = [r for r in ev if r.get("event") in vysledok and (vysledok[r["event"]], r.get("run")) not in hotove]
     return {"hypothesis": hypothesis, "config_id": config, "params_id": pid,
             "published": pub_flag, "published_result": pubs[-1] if pubs else None,
             "N": n_trials(rows, pub_n), "N_eff": n_eff(rows, published_n=pub_n), "pbo": None if pb is None else pb["pbo"],
@@ -1610,7 +1751,7 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
             "vault": vaults, "year_a": year_a[-1] if year_a else None,
             "other_market": others, "robust": robust or None,
             "wf": wfs[-1] if wfs else None, "signed": sig, "status": statuses[-1] if statuses else None,
-            "header": header}
+            "header": header, "pending_runs": pending}
 
 
 # -- počiatočné k ------------------------------------------------------------ #

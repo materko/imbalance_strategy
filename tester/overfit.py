@@ -541,6 +541,15 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
                      year_a_measured=ya is not None, signed=ctx["signed"], from_study=ctx["from_study"],
                      other_markets=ctx["other_market"], published=bool(ctx.get("published")),
                      published_result=ctx.get("published_result"))
+    pending = ctx.get("pending_runs") or []
+    if pending and st not in ("❌", "⚠"):
+        # beh trezoru / roka A / T6 prebehol a výsledok nie je zapísaný (aj po vrátení registra): stav čaká naň,
+        # nesmie vyzerať ako „ešte nebežal“ ani prejsť na 🟡 / ✅ (49_A F2)
+        p = pending[0]
+        st, why = "⏳", (f"beh {p.get('run')} ({p.get('event')}) prebehol, výsledok nie je zapísaný"
+                        + (" — v .jsonl tohto stromu chýba, je len v lokálnom denníku (vrátený register alebo beh "
+                           "z inej vetvy / worktree; obnov register z gitu alebo zlúč vetvu)" if p.get("from_ledger")
+                           else ""))
     out = {"status": st, "reason": why, "notes": notes, "N": ctx["N"], "N_eff": ctx["N_eff"], "pbo": ctx["pbo"],
            "config_id": ctx["config_id"],
            "gates": {k: g[k] for k in g["required"]}, "missing": g["missing"], "failed": g["failed"],

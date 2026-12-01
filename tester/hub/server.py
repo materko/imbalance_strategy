@@ -235,7 +235,13 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
         # prijatie behu tam (`BacktestRunner.submit`); hub by token nevedel spotrebovať (41_C3 C3-19)
         raise HTTPException(422, "trezor a rok A sa cez hub nepúšťajú — len lokálne `cli run --hypothesis … --vault/--year-a`")
     try:
-        peek = rg.check_run_request(tr, pair, info, local_peeks=False)
+        params = (payload or {}).get("params")
+        home = info.get("other_market")
+        # 49_A F5: aj beh cez hub nesie konfiguráciu, aby publikovaná hypotéza odmietla inú konfiguráciu pred behom
+        peek = rg.check_run_request(tr, pair, info, local_peeks=False,
+                                    config=rg.config_of(s.get("strategy"), pair, s.get("timeframe"), params),
+                                    home_config=rg.config_of(s.get("strategy"), str(home).upper(), s.get("timeframe"),
+                                                             params) if home else None)
     except rg.RegisterError as exc:
         raise HTTPException(422, str(exc))
     if peek:
