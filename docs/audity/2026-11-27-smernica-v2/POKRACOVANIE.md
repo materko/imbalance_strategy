@@ -36,7 +36,7 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    rozhodol: úspech T6 = najviac 🟡, kandidát / plató / PBO sa neaplikujú, sviatky NYSE sa len zapíšu.
    *1. 12. 2026:* hlavička commitnutá (`1a9a48484`), krok 1 (parita `test_csharp_parity_noa.py`, 19 prešlo) a test E1
    hotové. **Krok 3 čaká** na porovnanie `base_noa.json` (Mac mini, `.nightsearch`) so `ZAKLAD_MNQ` do `docs/merania/`;
-   pri rozdiele sa `noa-clanok` zruší. Ďalšia v poradí
+   pri rozdiele sa `noa-clanok` zruší. Čo treba z Mac mini naraz: [MAC_MINI_POTREBUJEM.md](MAC_MINI_POTREBUJEM.md). Ďalšia v poradí
    je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
