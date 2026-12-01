@@ -110,3 +110,62 @@ def test_pevny_walk_forward_spadnute_okno_nie_je_nula():
 
     with pytest.raises(RuntimeError, match="spadol"):
         wfm.fixed_folds(Runner(), "ZAKLAD_MNQ", ["20190505-20191105", "20191105-20200505"], 1)
+
+
+def _patch_pevny(monkeypatch, sole="cfgA", wf="cfgA"):
+    from tester import register as rg
+
+    zamky = []
+    monkeypatch.setattr(rg, "require_header", lambda h: None)
+    monkeypatch.setattr(rg, "header_path", lambda h: SimpleNamespace(read_text=lambda **k: "## Mriežka\nŽiadna\n"))
+    monkeypatch.setattr(rg, "published_n_of", lambda h: 3)
+    monkeypatch.setattr(rg, "attempts", lambda h: [])
+    monkeypatch.setattr(rg, "_sole_config", lambda rows: sole)
+    monkeypatch.setattr(rg, "config_of", lambda *a, **k: wf)
+    monkeypatch.setattr(rg, "lock_wf", lambda h: zamky.append(h))
+    return zamky
+
+
+_ARGV = ["--hypothesis", "h", "--strategy", "noanet", "--instrument", "mnq_databento",
+         "--profile", "ZAKLAD_MNQ", "--timeframe", "5m"]
+
+
+def test_pevny_walk_forward_len_jedina_konfiguracia(monkeypatch, capsys):
+    """48_C E1 (46_C D4): iný profil / TF než jediná konfigurácia z registra sa odmietne pred zámkom WF."""
+    from tester import register as rg
+    from tester import walkforward as wfm
+
+    zamky = _patch_pevny(monkeypatch, sole="cfgA", wf="cfgB")
+    assert wfm.main(_ARGV) == 2
+    assert "jediná konfigurácia" in capsys.readouterr().out
+    assert zamky == []
+
+    zamky = _patch_pevny(monkeypatch, sole="cfgA", wf="cfgA")
+    assert wfm.main(_ARGV + ["--dry-run"]) == 0
+
+    def zamok(h):                      # zhodná konfigurácia prejde kontrolami až k zámku; ďalej nič nespúšťať
+        zamky.append(h)
+        raise rg.RegisterError("stop po zámku")
+
+    monkeypatch.setattr(rg, "lock_wf", zamok)
+    assert wfm.main(_ARGV) == 2
+    assert zamky == ["h"]
+
+
+@pytest.mark.parametrize("extra", [["--fill", "v1"], ["--skip-roll", "off"]])
+def test_pevny_walk_forward_fill_a_skip_roll(monkeypatch, capsys, extra):
+    from tester import walkforward as wfm
+
+    zamky = _patch_pevny(monkeypatch)
+    assert wfm.main(_ARGV + extra) == 2
+    assert "fill v2" in capsys.readouterr().out and zamky == []
+
+
+def test_pevny_walk_forward_len_data_trhu(monkeypatch, capsys):
+    """48_C E2: walk-forward publikovanej hypotézy na MNQ ide na Databento MNQ, nie na CFD NAS100."""
+    from tester import walkforward as wfm
+
+    zamky = _patch_pevny(monkeypatch)
+    argv = ["nas100_dukascopy" if x == "mnq_databento" else x for x in _ARGV]
+    assert wfm.main(argv) == 2
+    assert "mnq_databento" in capsys.readouterr().out and zamky == []
