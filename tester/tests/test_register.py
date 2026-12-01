@@ -295,15 +295,60 @@ def test_rok_a_z_behu_raz_a_nemenny(reg):
 
 
 def test_8c_len_na_l_ineho_trhu_a_bodove_prahy(reg):
-    ok = {"id": "e1", "settings": {"pair": "ES/USD", "timerange": "20160101-20170101"},
+    ok = {"id": "e1", "settings": {"pair": "MYM/USD", "timerange": "20200101-20210101"},
           "params": {"slPoints": 10, "rr": 2}}
     r = rg.record_other_market("orb-test", ok, [{"profit_abs": 2}, {"profit_abs": -1}], home="MNQ", root=reg)
     assert r["related"] and r["points"] == ["slPoints"]
     with pytest.raises(rg.RegisterError, match="mimo L"):
-        rg.record_other_market("orb-test", {**ok, "settings": {"pair": "ES/USD", "timerange": "20120101-20130101"}},
+        rg.record_other_market("orb-test", {**ok, "settings": {"pair": "MYM/USD", "timerange": "20230101-20240101"}},
                                [], home="MNQ", root=reg)
+    es = {"id": "e3", "settings": {"pair": "ES/USD", "timerange": "20160101-20170101"}, "params": {}}
+    with pytest.raises(rg.RegisterError, match="je v hlavičke"):                 # 54_A I1: ES je trh hypotézy
+        rg.record_other_market("orb-test", es, [], home="MNQ", root=reg)
+    with pytest.raises(rg.RegisterError, match="inom trhu"):                     # 54_A I3: malé písmená
+        rg.record_other_market("orb-test", {**ok, "settings": {"pair": "MNQ/USD", "timerange": "20200101-20210101"}},
+                               [], home="mnq", root=reg)
+    with pytest.raises(rg.RegisterError, match="nemá hlavičku"):                 # 54_A I4
+        rg.record_other_market("ziadna", ok, [], home="MNQ", root=reg)
+    (reg / "cfd-test.md").write_text(HLAVICKA.replace("`orb-test`", "`cfd-test`").replace("## Trhy\nMNQ, ES",
+                                                                                         "## Trhy\nNAS100"), encoding="utf-8")
+    assert rg.header_market_set("cfd-test", reg) == {"MNQ"}                      # 54_A I2: CFD = trh podkladu
+    with pytest.raises(rg.RegisterError, match="inom trhu"):
+        rg.check_other_market("cfd-test", "NAS100/USD", "NAS100", reg)
+    rg.check_other_market("cfd-test", "MYM/USD", "NAS100", reg)
+    (reg / "mix-test.md").write_text(HLAVICKA.replace("`orb-test`", "`mix-test`").replace("## Trhy\nMNQ, ES",
+                                                                                         "## Trhy\nMNQ, US500.cash, BTC"), encoding="utf-8")
+    assert rg.header_market_set("mix-test", reg) == {"MNQ", "ES", "BTC"}        # 56_C J1: §1 aj CFD naraz
+    for trhy, chcem in (("MNQ, DJ30", {"MNQ", "MYM"}), ("MNQ, US500", {"MNQ", "ES"}), ("MNQ, us500.cash", {"MNQ", "ES"}),
+                        ("MNQ, SPX500", {"MNQ", "ES"}), ("MNQ, XAU/USD", {"MNQ", "MGC"}),
+                        ("MNQ, EUR/USD", {"MNQ", "6E"}), ("US30.cash", {"MYM"}), ("BTC, ETH/USDT", {"BTC"}),
+                        ("MNQ a DJ30.", {"MNQ", "MYM"}), ("MNQ, US500.cash.", {"MNQ", "ES"}),      # 60_C L1
+                        ("MNQ, XAU.", {"MNQ", "MGC"}), ("MNQ, MES", {"MNQ", "ES"}),              # L3
+                        ("MNQ (európsky čas, gc nie)", {"MNQ"}), ("dj30", {"MYM"})):                                  # L2
+        (reg / "k1-test.md").write_text(HLAVICKA.replace("`orb-test`", "`k1-test`").replace("## Trhy\nMNQ, ES",
+                                                                                           f"## Trhy\n{trhy}"), encoding="utf-8")
+        assert rg.header_market_set("k1-test", reg) == chcem, trhy               # 58_C K1: všetky náhradné symboly
+    (reg / "k1-test.md").write_text(HLAVICKA.replace("`orb-test`", "`k1-test`").replace("## Trhy\nMNQ, ES",
+                                                                                       "## Trhy\nMNQ, DJ30"), encoding="utf-8")
+    with pytest.raises(rg.RegisterError, match="je v hlavičke"):
+        rg.check_other_market("k1-test", "MYM/USD", "MNQ", reg)
+    with pytest.raises(rg.RegisterError, match="je v hlavičke"):
+        rg.check_other_market("mix-test", "ES/USD", "MNQ", reg)
+    with pytest.raises(rg.RegisterError, match="je v hlavičke"):                # 56_C J5: ETH = L BTC z hlavičky
+        rg.check_other_market("mix-test", "ETH/USDT:USDT", "MNQ", reg)
+    rg.check_other_market("mix-test", "ETH/USDT:USDT", "BTC", reg)
+    rg.check_other_market("orb-test", "ETH/USDT:USDT", "MNQ", reg)               # BTC mimo hlavičky: iný typ trhu
+    st = HLAVICKA.replace("`orb-test`", "`std-test`").replace("## Trhy\nMNQ, ES", "## Trhy\nNAS100")
+    (reg / "std-test.md").write_text(st.replace("## Štúdie a výskumy\nžiadne", "## Štúdie a výskumy\nNASDAQ-STUDIUM"),
+                                     encoding="utf-8")
+    assert rg.header_flags("std-test", reg)["studies_vault"] == {"MNQ": ["NASDAQ-STUDIUM"]}   # 56_C J2
+    assert rg.norm_market("nas100") == "MNQ" and rg.norm_market("US500.cash") == "ES"
     eth = {"id": "e2", "settings": {"pair": "ETH/USDT:USDT", "timerange": "20200101-20210101"}, "params": {}}
-    assert rg.record_other_market("orb-test", eth, [{"profit_abs": 1}], home="BTC", root=reg)["related"]
+    with pytest.raises(rg.RegisterError, match="nie je v hlavičke"):              # 53_C H1: BTC nie je trh hypotézy
+        rg.record_other_market("orb-test", eth, [{"profit_abs": 1}], home="BTC", root=reg)
+    (reg / "orb-btc.md").write_text(HLAVICKA.replace("`orb-test`", "`orb-btc`").replace("## Trhy\nMNQ, ES", "## Trhy\nBTC"),
+                                    encoding="utf-8")
+    assert rg.record_other_market("orb-btc", eth, [{"profit_abs": 1}], home="BTC", root=reg)["related"]
 
 
 def test_mesacny_rad_konfiguracie_zo_vsetkych_riadkov():
@@ -686,8 +731,9 @@ def test_publikovana_ina_konfiguracia_odmietnuta_pred_behom(pub, monkeypatch):
     o8 = {**info, "other_market": "MNQ"}
     with pytest.raises(rg.RegisterError, match="inom trhu"):                         # 8c na domácom trhu
         rg.check_run_request("20190505-20221001", "MNQ/USD", o8, root=pub, config=ina, home_config=ina)
-    rg.check_run_request("20200101-20220101", "ETH/USDT:USDT", {"hypothesis": "pub-test", "other_market": "BTC"},
-                         root=pub)                                               # 51_C G1: ETH = 8c pre BTC
+    with pytest.raises(rg.RegisterError, match="nie je v hlavičke"):             # 53_C H1: vymyslený domovský trh
+        rg.check_run_request("20200101-20220101", "ETH/USDT:USDT", {"hypothesis": "pub-test", "other_market": "BTC"},
+                             root=pub)
     es = rg.config_of("noanet", "ES/USD", "5m", {})
     rg.check_run_request("20150101-20210901", "ES/USD", o8, root=pub, config=es, home_config=cid)
     with pytest.raises(rg.RegisterError, match="domáceho trhu"):
@@ -709,3 +755,23 @@ def test_hub_posiela_konfiguraciu(monkeypatch, tmp_path):
     pay["settings"]["register_info"]["other_market"] = "ES"
     _period_check("backtest", pay, "t", tmp_path)
     assert videl["home_config"] == rg.config_of("noanet", "ES", "5m", {"volMult": 0.8})
+
+
+def test_8c_eth_pre_btc_publikovanej_hypotezy(tmp_path, monkeypatch):
+    """51_C G1, 53_C H2: 8c na ETH pre BTC hypotézu prejde (ETH nie je domáci trh) a pri publikovanej hypotéze ho
+    viaže domáca konfigurácia (`home_config`) na jedinú konfiguráciu z kroku 3."""
+    monkeypatch.setattr(rg, "require_header", lambda *a, **k: None)
+    (tmp_path / "pub-btc.md").write_text(PUBLIKOVANA.replace("`pub-test`", "`pub-btc`")
+                                         .replace("## Trhy\nMNQ", "## Trhy\nBTC"), encoding="utf-8")
+    assert rg.header_markets("pub-btc", tmp_path) == ["BTC"]
+    rg.append("pub-btc", {"key": "noanet", "pair": "BTC/USDT:USDT", "tf": "5m", "params": {}, "source": "manual",
+                          "timerange": "20190908-20221001"}, tmp_path, committed=_ok)
+    cid = rg.config_of("noanet", "BTC", "5m", {})
+    eth = rg.config_of("noanet", "ETH/USDT:USDT", "5m", {})
+    info = {"hypothesis": "pub-btc", "other_market": "BTC"}
+    rg.check_run_request("20200101-20220101", "ETH/USDT:USDT", info, root=tmp_path, config=eth, home_config=cid)
+    with pytest.raises(rg.RegisterError, match="domáceho trhu"):
+        rg.check_run_request("20200101-20220101", "ETH/USDT:USDT", info, root=tmp_path, config=eth,
+                             home_config=rg.config_of("noanet", "BTC", "5m", {"volMult": 0.8}))
+    with pytest.raises(rg.RegisterError, match="inom trhu"):                    # BTC pár na BTC hypotéze nie je 8c
+        rg.check_run_request("20200101-20220101", "BTC/USDT:USDT", info, root=tmp_path, config=cid, home_config=cid)

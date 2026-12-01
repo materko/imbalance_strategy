@@ -84,6 +84,19 @@ python -m tester.register published noa-clanok <beh>   # výsledok publikovanéh
 python -m tester.register legacy-all [--write]       # legacy N všetkých rodín (história + gl/hyper/wr/rr state)
 ```
 
+**8c pre každú hypotézu (53_C H1, 54_A I1–I4, 56_C J1–J5, `check_other_market`):**
+- `--other-market` je trh z „## Trhy“. Každý náhradný symbol z `register._PROXIES` sa ráta ako trh podkladu, aj
+  keď je v hlavičke spolu s trhom §1. Platí to s „/USD“ aj bez neho a bez ohľadu na veľké písmená (krátke EUR, GC, NQ, YM, XAU, MES len veľkými) (`NAS100`, `US100`,
+  `US100.cash` → MNQ; `US500`, `SPX500` → ES; `DJ30`, `US30` → MYM; `XAU` → MGC; `EUR/USD` → 6E).
+- „## Trhy“ sa číta ako zoznam, takže sa ráta každá zmienka aj v zápornej vete („US500.cash nie“ pridá ES). Píš tam
+  len trhy hypotézy (58_C K2).
+- Beh ide na trh, ktorý **nie je** v „## Trhy“, lebo L trhov hlavičky sa ladilo a negatívny test na ňom nie je mimo
+  vzorky. Hypotéza s trhmi MNQ, ES teda robí 8c napríklad na MYM, nie na ES.
+- ETH perp je 8c príbuzný trh BTC hypotézy. Pre inú hypotézu beží na L BTC, takže sa odmietne, keď je BTC v
+  hlavičke; inak je to 8c iného typu.
+- Symbol mimo §1 (akcie) hlavička nepozná, preto ho kontrola nevidí.
+- Kontrola beží pred behom (lokálne aj na hube) aj pri zápise `other_market`.
+
 **Jeden beh trezoru / roka A (41_C3 C3-19):** otvorenie (`open_vault`, `open_year_a` — rok A raz na hypotézu) dá
 jednorazový token viazaný na konfiguráciu (`config_id`). Beh ho nesie v `register_info.run_token`; prijatie behu
 (`BacktestRunner.submit`, jediné miesto zábrany) overí token aj konfiguráciu, spotrebuje ho a zapíše `vault_run` /

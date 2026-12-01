@@ -174,7 +174,7 @@ def period_guard(settings: dict[str, Any], *, params: dict[str, Any] | None = No
         home = info.get("other_market")
         rg.check_run_request(tr, pair, info, consume=True, run_id=run_id,
                              config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"), params),
-                             home_config=rg.config_of(settings.get("strategy"), str(home).upper(),
+                             home_config=rg.config_of(settings.get("strategy"), rg.norm_market(home),
                                                       settings.get("timeframe"), params) if home else None)
     except rg.RegisterError as exc:
         raise PeriodRefused(str(exc)) from exc

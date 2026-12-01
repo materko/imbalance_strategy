@@ -60,7 +60,7 @@ __all__ = [
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
-    "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed", "token_spent",
+    "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "norm_market", "header_market_set", "check_other_market", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed", "token_spent",
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
@@ -153,6 +153,11 @@ def _d(s: str) -> date:
 
 def _ymd(d: date) -> str:
     return d.strftime("%Y%m%d")
+
+
+#: CFD a iné náhradné symboly pre „## Trhy“ (kľúče `_PROXIES` aj ich časť pred „/“), dlhšie skôr; bez ETH
+_CFD_SYMBOLS = tuple(sorted({s for k in (*_PROXIES, *_PAIRS) if not k.startswith("ETH")   # 60_C L3: aj MES
+                             for s in (k, k.split("/")[0]) if s not in MARKETS}, key=lambda s: (-len(s), s)))
 
 
 def market_of(pair: str | None) -> str | None:
@@ -333,8 +338,8 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
         require_header(hyp, root)
         check_search(timerange, pair, "8c" if info.get("other_market") else "pokus")   # ETH = L BTC (market_of)
         home = info.get("other_market")
-        if home and market_of(pair) == str(home).upper() and not str(pair or "").upper().startswith("ETH"):
-            raise RegisterError(f"8c ide na inom trhu než {home} (49_A F6) — beh na domácom trhu je pokus bez --other-market")
+        if home:
+            check_other_market(hyp, pair, home, root)                             # 49_A F6, 53_C H1, 54_A I1
         if _is_published(hyp, root):                  # 47_B D8: odmietnuť pred behom, nie až pri zápise pokusu
             if not home and info.get("source") not in (None, "manual"):
                 raise RegisterError(f"hypotéza {hyp} je publikovaná (bez hľadania) — zdroj {info['source']} sa nepripúšťa")
@@ -488,12 +493,55 @@ def header_problems(text: str) -> list[str]:
 
 def _markets_in(text: str) -> list[str]:
     found = [m for m in MARKETS if re.search(rf"(?<![A-Za-z0-9]){re.escape(m)}(?![A-Za-z0-9])", text)]
-    return found or re.findall(r"\b(US100\.cash|US500\.cash|XAUUSD|US30|EURUSD|BTCUSD|NAS100)\b", text)
+    # 56_C J1: trhy §1 aj CFD naraz; 58_C K1: všetky náhradné symboly z `_PROXIES` (aj bez „/USD“), bez ohľadu na
+    # veľkosť písmen — „MNQ, DJ30“ je aj MYM. ETH sa nepočíta (je 8c príbuzný trh BTC, nie jeho náhrada)
+    # 60_C L1: bodka na konci vety symbol neruší, L2: hranica pozná diakritiku a veľké písmená sa vyžadujú
+    # (okrem „.cash“), aby „európsky“ alebo „gc“ nepridali trh
+    cfd = [s for s in _CFD_SYMBOLS if re.search(_symbol_re(s), text)]
+    return found + [c for c in cfd if c not in found]
+
+
+def _symbol_re(s: str) -> str:
+    """Hranica pozná diakritiku a bodku na konci vety; krátke dvojznačné symboly (EUR, GC, NQ, YM, XAU, MES) len
+    veľkými písmenami, dlhšie bez ohľadu na ne (62_C M1: „us500.cash“ je ES)."""
+    body = re.escape(s) if len(s) <= 3 else f"(?i:{re.escape(s)})"
+    return rf"(?<![\w.]){body}(?![\w]|\.\w)"
 
 
 def header_markets(hypothesis: str, root: Path | None = None) -> list[str]:
     text = header_path(hypothesis, root).read_text(encoding="utf-8")
     return _markets_in(_sections(text).get("Trhy", ""))
+
+
+def norm_market(x: str | None) -> str:
+    """Trh §1 pre symbol, pár alebo CFD (`NAS100`, `US100.cash` -> MNQ), inak symbol veľkými písmenami."""
+    s = str(x or "")
+    return market_of(s) or market_of(f"{s}/USD") or s.upper()
+
+
+def header_market_set(hypothesis: str, root: Path | None = None) -> set[str]:
+    """Trhy z „## Trhy“ normalizované na trh §1 (54_A I2); bez hlavičky RegisterError (I4)."""
+    try:
+        return {norm_market(m) for m in header_markets(hypothesis, root)}
+    except FileNotFoundError:
+        raise RegisterError(f"hypotéza {hypothesis} nemá hlavičku") from None
+
+
+def check_other_market(hypothesis: str, pair: str | None, home: str, root: Path | None = None) -> None:
+    """8c (53_C H1, 54_A I1): domovský trh je trh z hlavičky a beh ide na trh, ktorý **nie je** v hlavičke —
+    trhy hlavičky sa ladili, ich L nie je negatívny test. ETH pár je 8c príbuzný trh BTC (`market_of` dá BTC)."""
+    trhy = header_market_set(hypothesis, root)
+    h = norm_market(home)
+    if h not in trhy:
+        raise RegisterError(f"8c: domovský trh {home} nie je v hlavičke hypotézy {hypothesis} („## Trhy“)")
+    if h == "BTC" and str(pair or "").upper().startswith("ETH"):
+        return                                                             # ETH perp = 8c príbuzný trh BTC
+    m = market_of(pair)
+    if m == h:
+        raise RegisterError(f"8c ide na inom trhu než {home} — beh na domácom trhu je pokus bez --other-market")
+    if m in trhy:
+        raise RegisterError(f"8c: trh {m} je v hlavičke hypotézy {hypothesis} („## Trhy“) — jeho L sa ladil, "
+                            "8c ide na trh mimo hlavičky")
 
 
 def header_fixed(hypothesis: str, root: Path | None = None) -> set[str]:
@@ -609,7 +657,7 @@ def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     # štúdie z hlavičky (§1): hypotéza zo štúdie, ktorá videla trezor svojho trhu, má najviac 🟡 (41_C3 C3-8)
     studie_text = (sec.get("Štúdie a výskumy") or "").lower()
     studies = sorted({name for name, *_ in STUDIES if name.lower() in studie_text})
-    trhy = _markets_in(sec.get("Trhy", ""))
+    trhy = {norm_market(m) for m in _markets_in(sec.get("Trhy", ""))}      # 56_C J2: CFD = trh podkladu
     studies_vault: dict[str, list[str]] = {}
     for name, mk, a, b in STUDIES:
         if name in studies and mk in trhy and mk in MARKETS:
@@ -1244,7 +1292,7 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
     if not keys:
         raise RegisterError("otvorenie trezoru potrebuje kľúče stratégií (kópie rodiny sa rátajú do k)")
     require_header(hypothesis, root, committed=committed)
-    if market not in header_markets(hypothesis, root):
+    if market not in header_market_set(hypothesis, root):
         raise RegisterError(f"hypotéza {hypothesis}: trh {market} nie je v hlavičke („## Trhy“)")
     data = load_vaults(root)
     m = data.setdefault("markets", {}).setdefault(market, {})
@@ -1355,7 +1403,7 @@ def open_published(hypothesis: str, market: str, keys: Sequence[str], config_id:
     pub = header_published(hypothesis, root)
     if pub is None:
         raise RegisterError(f"hypotéza {hypothesis}: hlavička nemá „## {PUBLISHED_SECTION}“ (`published_timerange`, `published_n`)")
-    if market not in header_markets(hypothesis, root):
+    if market not in header_market_set(hypothesis, root):
         raise RegisterError(f"hypotéza {hypothesis}: trh {market} nie je v hlavičke („## Trhy“)")
     if not keys:
         raise RegisterError("beh publikovanej hypotézy potrebuje kľúče stratégií (kópie rodiny sa rátajú do k)")
@@ -1653,11 +1701,11 @@ def record_other_market(hypothesis: str, rec: dict[str, Any], trades: Iterable[d
     from .vault import RELATED
 
     s = rec.get("settings") or {}
+    check_other_market(hypothesis, s.get("pair"), home, root)                    # 53_C H1, 54_A I1, I3
+    home = norm_market(home)
     market = market_of(s.get("pair"))
     if market is None and str(s.get("pair") or "").upper().startswith("ETH"):
         market = "ETH"
-    if market == home and not str(s.get("pair") or "").upper().startswith("ETH"):
-        raise RegisterError(f"8c je iný trh — beh {rec.get('id')} je na {market}")
     tr = s.get("timerange") or ""
     if market in MARKETS and not str(s.get("pair") or "").upper().startswith("ETH"):
         check_search(tr, market, "8c (iný trh)")

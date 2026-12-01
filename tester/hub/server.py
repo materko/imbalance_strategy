@@ -240,7 +240,7 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
         # 49_A F5: aj beh cez hub nesie konfiguráciu, aby publikovaná hypotéza odmietla inú konfiguráciu pred behom
         peek = rg.check_run_request(tr, pair, info, local_peeks=False,
                                     config=rg.config_of(s.get("strategy"), pair, s.get("timeframe"), params),
-                                    home_config=rg.config_of(s.get("strategy"), str(home).upper(), s.get("timeframe"),
+                                    home_config=rg.config_of(s.get("strategy"), rg.norm_market(home), s.get("timeframe"),
                                                              params) if home else None)
     except rg.RegisterError as exc:
         raise HTTPException(422, str(exc))

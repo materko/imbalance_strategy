@@ -38,8 +38,8 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    hotové. **Krok 3 čaká** na porovnanie `base_noa.json` (Mac mini, `.nightsearch`) so `ZAKLAD_MNQ` do `docs/merania/`;
    pri rozdiele sa `noa-clanok` zruší. Čo treba z Mac mini naraz: [MAC_MINI_POTREBUJEM.md](MAC_MINI_POTREBUJEM.md).
    D2 a D8 zo `47_B` sú vyriešené lokálnym denníkom registra v `.git` a kontrolou konfigurácie pred behom
-   (`49_A` → `50_B` → `51_C` → `52_B` → `53_C`). Ostávajú neblokujúce H1 (`--other-market` sa neporovná s trhmi hlavičky)
-   a H2 (test 8c ETH s `home_config`). Ďalšia v poradí
+   (`49_A` → `50_B` → `51_C` → `52_B` → `53_C`). H1 a H2 sú tiež vyriešené (`54_A` až `62_C`): 8c ide z trhu
+   hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC. Ďalšia v poradí
    je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
