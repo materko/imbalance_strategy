@@ -224,12 +224,15 @@ class RunStore:
              log: str | None = None, chart_path: Path | str | None = None) -> Path:
         """`chart_path` je hotový súbor kresieb od stratégie. Do adresára behu (a teda do
         gitu) nejde: vyberie sa z neho `plan.json` a súbor sa presunie do lokálnej cache
-        grafov — tam je, kým ho niekto neotvorí, a nabudúce sa dá prepočítať."""
+        grafov — tam je, kým ho niekto neotvorí, a nabudúce sa dá prepočítať.
+
+        `run.json` sa píše **posledný**: kto ho vidí (CLI, detail behu, agent hubu), vidí aj obchody a log.
+        Keď zápis obchodov alebo logu zlyhá, výnimka ide von a `run.json` so stavom `done` nevznikne — beh
+        bez `trades.json` sa nesmie tváriť ako hotový (meranie skip-roll 30. 11. 2026)."""
         run_id = record["id"]
         if not _ID_RE.match(run_id):
             raise ValueError(f"neplatné run_id: {run_id!r}")
         d = self.root / run_id
-        _write_json(d / "run.json", record)
         if trades is not None:
             _write_json(d / "trades.json", trades)
         if log is not None:
@@ -241,6 +244,7 @@ class RunStore:
                                                        strategy_of(record), nastavenia.get("engine") or ""))
             self.put_chart(run_id, chart_path, {"source": "run", "match": True,
                                                 "created": record.get("finished")})
+        _write_json(d / "run.json", record)
         self.index.put(run_id)
         return d
 

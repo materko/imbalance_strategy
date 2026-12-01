@@ -88,6 +88,11 @@ class Job:
     #: ďalšie podprocesy behu (plateau / walk-forward body hyperoptu) - `cancel` a `shutdown` ich zabijú tiež
     extra_procs: list = field(default_factory=list)
     cancel_requested: bool = False
+    #: Worker s behom skončil celkom — aj so zápisom do histórie (`_persist`). `status` sa prepne na `done`
+    #: ešte pred zápisom, takže kto po ňom ide na disk (priame CLI, agent hubu), čaká na toto: CLI, ktoré
+    #: skončilo hneď po `done`, zabilo démonové vlákno uprostred zápisu `trades.json` (ostal len `.tmp`,
+    #: meranie skip-roll 30. 11. 2026). Zlyhaný zápis worker prepíše na `failed` ešte pred nastavením.
+    settled: threading.Event = field(default_factory=threading.Event, repr=False, compare=False)
 
     @property
     def exclusive(self) -> bool:
@@ -264,7 +269,10 @@ class BacktestRunner(HyperoptJobMixin):
                 job.error = "zrušené používateľom"
                 job.finished = datetime.now(timezone.utc).isoformat(timespec="seconds")
         if caka:
-            self._persist(job, None)
+            try:
+                self._persist(job, None)
+            finally:
+                job.settled.set()
             self._forget_old()
             return True
         if job.status == "running":
@@ -367,7 +375,7 @@ class BacktestRunner(HyperoptJobMixin):
         with self._slot:
             while not self._can_start(job) and not job.cancel_requested:
                 self._slot.wait(timeout=1.0)
-            if job.status != "queued":  # zrušené počas čakania na slot
+            if job.status != "queued":  # zrušené počas čakania na slot (`cancel` nastavil `settled` sám)
                 return
             job.status = "running"
         try:
@@ -381,6 +389,7 @@ class BacktestRunner(HyperoptJobMixin):
             except Exception:  # noqa: BLE001 - plný disk: beh ostane failed v pamäti, worker ide ďalej
                 job.error += "\n(zápis do histórie zlyhal: " + traceback.format_exc(limit=1)[-300:] + ")"
         finally:
+            job.settled.set()
             with self._slot:
                 self._slot.notify_all()
             self._forget_old()

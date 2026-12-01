@@ -189,6 +189,15 @@ def _parse_iso(text: str | None) -> float | None:
         return None
 
 
+def _job_status(job: Any) -> str:
+    """Stav lokálneho behu pre hub: `done`/`failed` až po zápise do histórie (`Job.settled`) — inak by agent
+    zbalil adresár behu skôr, než v ňom je `trades.json`. Náhradné joby testov `settled` nemajú."""
+    settled = getattr(job, "settled", None)
+    if job.status in ("done", "failed") and settled is not None and not settled.is_set():
+        return "running"
+    return job.status
+
+
 class HubAgent:
     def __init__(self, cfg: AgentConfig, runner: Any, store: Any, *, http: HubHttp | None = None,
                  state_path: Path | None = None, config_path: Path | None = None,
@@ -978,7 +987,7 @@ class HubAgent:
             return None
         job = self.runner.job(run_id)
         if job is not None:
-            status = job.status
+            status = _job_status(job)
             settings, log_lines, started = job.settings, job.log_lines, job.started
         else:
             rec = self.store.find(run_id)
@@ -1256,7 +1265,7 @@ class HubAgent:
         """(je hotové, stav) — hotové = lokálny beh v konečnom stave a nič, čo naň nadväzuje, nežije."""
         job = self.runner.job(run_id)
         if job is not None:
-            status = job.status
+            status = _job_status(job)
         else:
             rec = self.store.find(run_id)
             if rec is None:

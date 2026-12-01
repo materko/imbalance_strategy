@@ -49,7 +49,7 @@ def test_zamknuty_ciel_sa_skusi_znova(tmp_path: Path, monkeypatch):
         povodny(src, dst)
 
     monkeypatch.setattr(atomic.os, "replace", raz_zamknute)
-    monkeypatch.setattr(atomic, "_REPLACE_WAIT", 0.0)
+    monkeypatch.setattr(atomic.time, "sleep", lambda s: None)
     atomic.write_text_atomic(cesta, "ok")
     assert cesta.read_text(encoding="utf-8") == "ok" and len(pokusy) == 3
 
