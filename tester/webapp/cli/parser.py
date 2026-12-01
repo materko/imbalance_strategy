@@ -119,6 +119,9 @@ def build_parser(description: str) -> argparse.ArgumentParser:
                    help="kontrola roka A hypotézy (8a, len negatívna kontrola): obdobie sa dosadí samo, PF ide do registra")
     p.add_argument("--other-market", dest="other_market", metavar="DOMOVSKY_TRH",
                    help="8c: beh bez zmeny parametrov na L iného trhu; výsledok do registra (domovský trh hypotézy, napr. MNQ)")
+    p.add_argument("--published", action="store_true",
+                   help="publikovaná hypotéza (SMERNICA V2 §7 T6): jeden beh na okne z hlavičky („## Publikovaná "
+                        "hypotéza“) namiesto trezoru B a roka A; raz, výsledok do registra")
     p.add_argument("--peek", action="store_true",
                    help="výslovné pozretie na trezor / rok A bez hypotézy — zapíše sa do vaults.json ako spálenie "
                         "(trezor B: k + 1 za každý kľúč)")

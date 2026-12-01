@@ -244,10 +244,22 @@ def cmd_run(args: argparse.Namespace) -> int:
     year_a = getattr(args, "year_a", False)
     other = getattr(args, "other_market", None)
     peek = getattr(args, "peek", False)
-    if (vault or year_a or other) and not hyp:
-        raise SystemExit("--vault / --year-a / --other-market potrebujú --hypothesis (zapisujú sa do registra)")
-    if sum(bool(x) for x in (vault, year_a, other)) > 1:
-        raise SystemExit("--vault, --year-a a --other-market sa nekombinujú")
+    published = getattr(args, "published", False)
+    if (vault or year_a or other or published) and not hyp:
+        raise SystemExit("--vault / --year-a / --other-market / --published potrebujú --hypothesis (zapisujú sa do registra)")
+    if sum(bool(x) for x in (vault, year_a, other, published)) > 1:
+        raise SystemExit("--vault, --year-a, --other-market a --published sa nekombinujú")
+    if published:
+        # publikovaná hypotéza (§7 T6): okno z hlavičky, nie z prepínača
+        try:
+            pub = rg.header_published(hyp)
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+        if pub is None:
+            raise SystemExit(f"hypotéza {hyp}: hlavička nemá „## {rg.PUBLISHED_SECTION}“")
+        if args.timerange and args.timerange != pub["timerange"]:
+            raise SystemExit(f"publikovaný test {hyp} je na {pub['timerange']} (z hlavičky), nie {args.timerange}")
+        args.timerange = pub["timerange"]
     if vault:
         # obdobie trezoru dosadí register; pár sa pozná až z profilu, preto najprv provizórne
         args.timerange = "20220101-20220102"
@@ -260,8 +272,9 @@ def cmd_run(args: argparse.Namespace) -> int:
     otvorene: dict = {}
     peek_id = None
     run_token = None
-    if (vault or year_a) and getattr(args, "remote", False):
-        raise SystemExit("trezor a rok A sa púšťajú len lokálne (token otvorenia je v registri tohto klonu), nie --remote")
+    if (vault or year_a or published) and getattr(args, "remote", False):
+        raise SystemExit("trezor, rok A a publikovaný test sa púšťajú len lokálne (token otvorenia je v registri tohto "
+                         "klonu), nie --remote")
     konfig = rg.config_of(args.strategy, pair, settings.get("timeframe"), params)
     if vault:
         if market is None or rg.is_proxy(pair):
@@ -281,6 +294,34 @@ def cmd_run(args: argparse.Namespace) -> int:
                                                    " (iný režim nie je zmeraný alebo je ten istý -> najviac ⏳)")
               + " — commitni tester/register/vaults.json (zámok), potom python -m tester.vault <beh> --hypothesis "
               + hyp, flush=True)
+    elif published:
+        if market is None or rg.is_proxy(pair):
+            raise SystemExit(f"pár {pair} nie je trh §1 (náhradný nástroj nemá publikovaný test)")
+        if settings.get("fill") != "v2":
+            raise SystemExit("publikovaný test ide len s fill v2 (§3) — nespúšťaj ho s --fill v1")
+        if settings.get("skip_roll") == "off":
+            raise SystemExit("publikovaný test ide s predvoleným rolovaním (--skip-roll auto)")
+        # dva kroky (44_C C9): 1. otvorenie zámku a spálenia -> commit a push, 2. beh, len keď je zámok v HEAD —
+        # vrátením necommitnutého `vaults.json` po pohľade na výsledok sa nedá získať druhý pokus
+        try:
+            otvorene = rg.published_lock(hyp)
+            if otvorene is None:
+                otvorene = rg.open_published(hyp, market, keys, konfig)
+                print(f"publikovaný test {hyp} otvorený: {market} {settings['timerange']}, spálenie "
+                      f"{', '.join(otvorene['zones'])} (k trezoru B teraz {otvorene['k']}). Teraz commitni a pushni "
+                      "tester/register/vaults.json a spusti ten istý príkaz znova — beh pôjde až so zámkom v HEAD.")
+                return 0
+            if otvorene.get("run_token_used"):
+                raise rg.RegisterError(f"publikovaný test {hyp} už bežal ({otvorene.get('run')}) — druhý = nová hypotéza")
+            if otvorene.get("config_id") != konfig:
+                raise rg.RegisterError(f"publikovaný test {hyp} je otvorený pre inú konfiguráciu")
+            if not rg.published_lock_committed(hyp):
+                raise rg.RegisterError("zámok publikovaného testu nie je commitnutý (tester/register/vaults.json) — "
+                                       "commit a push pred behom")
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+        otvorene = {**otvorene, "k": rg.k_of(market, "B")}
+        run_token = otvorene["run_token"]
     elif hyp and not year_a:
         try:
             rg.require_header(hyp)
@@ -297,7 +338,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             run_token = rg.open_year_a(hyp, konfig)["run_token"]
         except rg.RegisterError as e:
             raise SystemExit(str(e))
-    if not vault and not (hyp and not year_a):
+    if not vault and not published and not (hyp and not year_a):
         # obyčajný beh, rok A hypotézy, --peek: na trezor ani rok A bez výslovného zápisu nesmie (32_A A3b)
         try:
             burn = rg.guard_run(settings["timerange"], pair, hypothesis=hyp, year_a=year_a, peek=peek, keys=keys,
@@ -313,6 +354,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         note = f"[{hyp}: trezor {market} {vault}, k {otvorene['k']}, t_req {otvorene['t_req']:.2f}] {note}".strip()
     elif year_a:
         note = f"[{hyp}: rok A] {note}".strip()
+    elif published:
+        note = f"[{hyp}: publikovaný test {market}, k B {otvorene['k']}] {note}".strip()
     elif other:
         note = f"[{hyp}: 8c {market or pair}] {note}".strip()
     elif hyp:
@@ -324,13 +367,13 @@ def cmd_run(args: argparse.Namespace) -> int:
     # trezor / rok A: jednorazový token otvorenia — prijatie behu (`BacktestRunner.submit`) ho spotrebuje a zapíše
     # `vault_run` / `year_a_run` pod id behu (41_C3 C3-19)
     info = {"hypothesis": hyp, "vault": vault, "year_a": bool(year_a) or None, "other_market": other, "peek_id": peek_id,
-            "run_token": run_token}
+            "run_token": run_token, "published": bool(published) or None}
     settings["register_info"] = {k: v for k, v in info.items() if v}
     rec = _execute(args, params, settings, note)
     if rec.get("status") == "queued":
         if hyp:
             print("POZOR: beh vo fronte sa do registra nezapíše sám — po dobehnutí ho zapíš ručne "
-                  "(python -m tester.register year-a|other-market, python -m tester.vault)", file=sys.stderr)
+                  "(python -m tester.register year-a|other-market|published, python -m tester.vault)", file=sys.stderr)
         return 0
     print(fmt_summary(rec))
     if hyp and rec.get("status") == "done":
@@ -341,6 +384,10 @@ def cmd_run(args: argparse.Namespace) -> int:
             if vault:      # `vault_run` zapísalo už prijatie behu (token otvorenia)
                 print(f"beh trezoru {rec['id']} je v registri (vault_run) — vyhodnotenie raz: "
                       f"python -m tester.vault {rec['id']} --hypothesis {hyp}")
+            elif published:
+                r = rg.record_published(hyp, rec, trades)
+                print(f"publikovaný test {hyp}: PF {r.get('pf')}, t {r.get('t')} ({r['trades']} obchodov) — "
+                      f"{'prešiel' if r['passed'] else 'NEPREŠIEL (❌)'}; zapísané do registra")
             elif year_a:
                 r = rg.record_year_a(hyp, rec, trades)
                 print(f"rok A {hyp}: PF {r.get('pf')} ({r['trades']} obchodov) zapísaný do registra")

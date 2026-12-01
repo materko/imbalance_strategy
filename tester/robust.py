@@ -451,7 +451,8 @@ def main(argv: list[str] | None = None) -> int:
     args = ap.parse_args(argv)
     from .nulltest import DEFAULT_ITERATIONS
     from .overfit import pbo_of_register, profile_view, record_robust, status_of_register
-    from .register import RegisterError, attempts, check_windows, header_flags, market_of, n_eff, n_trials
+    from .register import (RegisterError, attempts, check_windows, header_flags, market_of, n_eff, n_trials,
+                           published_n_of)
     from .hyperopt import windows_for
 
     try:
@@ -465,7 +466,8 @@ def main(argv: list[str] | None = None) -> int:
     # bonus za ekonomický dôvod (haircut z ½ N_eff) len z hlavičky commitnutej pred prvým behom, nie z prepínača
     economic = bool(header_flags(args.hypothesis)["economic"])
     rows = attempts(args.hypothesis)
-    trials, neff = max(1, n_trials(rows)), max(1, n_eff(rows))
+    pub_n = published_n_of(args.hypothesis)         # publikovaná hypotéza (§7 T6): N z hlavičky
+    trials, neff = max(1, n_trials(rows, pub_n)), max(1, n_eff(rows, published_n=pub_n))
     pb = pbo_of_register(rows)
     if pb is not None and "pbo" not in extra:
         extra["pbo"] = pb["pbo"]

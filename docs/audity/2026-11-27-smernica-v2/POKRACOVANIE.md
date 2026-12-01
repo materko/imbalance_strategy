@@ -30,6 +30,11 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    *30. 11. 2026 zmerané* ([docs/merania/2026-11-30-skip-roll-hranicne.md](../../merania/2026-11-30-skip-roll-hranicne.md)):
    liquidity a sdzone bez vplyvu, mtkzone v okne horšia (spolu t −2,33). ✅ Príznak `prior_session` dostala `mtkzone` a jej kópie, schválil používateľ 30. 11.
 3. Ktoré stratégie a trhy sa testujú ako prvé. Je to výber hypotéz do bodu 4.
+   *30. 11. 2026:* NOA aj SPRÁVY sú legacy (§2, krok 10), bežná hypotéza s ladením na nich nejde. Prvá je
+   **T6 `noa-clanok`** (NOA podľa článku, §7): hlavička `tester/register/noa-clanok.md`, kód `cli run --published`
+   (`docs/REGISTER.md`, „Publikovaná hypotéza“), kontrola A `42_A`, opravy B `43_B`, kontrola C `44_C`, opravy B2 `45_B`, kontrola C2 `46_C`, oprava D1 `47_B`. Používateľ
+   rozhodol: úspech T6 = najviac 🟡, kandidát / plató / PBO sa neaplikujú, sviatky NYSE sa len zapíšu. Ďalšia v poradí
+   je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
 1. ✅ *30. 11. 2026:* `python -m tester.register k0 --write` je prepočítané a commitnuté. k sa nezmenilo na žiadnom trhu

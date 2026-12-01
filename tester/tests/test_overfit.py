@@ -379,3 +379,31 @@ def test_chybajuci_nasobok_nakladu_alebo_okna_nie_je_prešlo():
     assert any("násobok" in x for x in p) and any("okná nie sú zapísané" in x for x in p)
     assert overfit.robust_problems({"fill": "v2", "market": "MNQ", "fee_mult": 2.0,
                                     "window_names": rg.l_windows("MNQ")}) == []
+
+
+def test_publikovana_hypoteza_bez_hladania_najviac_zlta():
+    """§7 T6 (rozhodnutie 30. 11. 2026): kandidát, plató a PBO sa neaplikujú; T6 neprešiel -> ❌, nebežal -> ⏳,
+    prešiel -> najviac 🟡; ✅ len trezor C ✅ a podpis."""
+    bez = {k: v for k, v in _OK.items() if k not in ("candidate", "plateau", "pbo")}
+    g = overfit.gates(**bez, no_search=True)
+    assert g["passed"] and g["na"] == ["candidate", "plateau", "pbo"]
+    assert not overfit.gates(**bez)["passed"]                                       # bez príznaku chýbajú
+    assert overfit.gates(**bez, candidate=False, no_search=True)["passed"]          # krok 4 sa nehodnotí
+    assert overfit.status(g, published=True)[0] == "⏳"
+    ok, zle = {"passed": True, "pf": 1.2, "t": 2.3, "trades": 400}, {"passed": False, "pf": 1.05, "t": 1.1, "trades": 400}
+    assert overfit.status(g, published=True, published_result=zle)[0] == "❌"
+    assert overfit.status(g, published=True, published_result=ok)[0] == "🟡"
+    assert overfit.status(g, published=True, published_result=ok, signed=_PODPIS)[0] == "🟡"      # bez C ✅ nie
+    assert overfit.status(g, published=True, published_result=ok, vault="✅")[0] == "🟡"           # bez podpisu nie
+    assert overfit.status(g, published=True, published_result=ok, vault="✅", signed=_PODPIS)[0] == "✅"
+    # neúspech T6 je ❌ aj pri chýbajúcich bránach
+    assert overfit.status(overfit.gates(no_search=True), published=True, published_result=zle)[0] == "❌"
+
+
+def test_publikovana_8c_iny_typ_trhu_pred_zelenou():
+    bez = {k: v for k, v in _OK.items() if k not in ("candidate", "plateau", "pbo")}
+    g = overfit.gates(**bez, no_search=True)
+    ok = {"passed": True, "pf": 1.2, "t": 2.3, "trades": 400}
+    slaby = [{"related": False, "pf": 1.04, "market": "MGC"}]
+    assert overfit.status(g, published=True, published_result=ok, vault="✅", signed=_PODPIS,
+                          other_markets=slaby)[0] == "🟡"

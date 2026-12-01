@@ -36,7 +36,7 @@ from typing import Any, Sequence
 
 from .overfit import GATES, sortino
 
-__all__ = ["wf_windows", "train_count", "wf_gates", "daily_pnl", "BUDGET", "main"]
+__all__ = ["wf_windows", "train_count", "wf_gates", "fixed_folds", "daily_pnl", "BUDGET", "main"]
 
 #: Rozpočet epoch celého WF (V2 U8.2: ≤ 300 / počet okien na okno).
 BUDGET = 300
@@ -164,6 +164,40 @@ def wf_gates(folds: Sequence[dict[str, Any]], knobs: Sequence[Any] = (), *, wall
     return out
 
 
+def fixed_folds(runner: Any, profile: str | None, windows: Sequence[str], train_windows: int, *,
+                wallet: float = 10000) -> list[dict[str, Any]]:
+    """Walk-forward **bez reoptimalizácie** pre publikovanú hypotézu (§7 T6, 44_C C6): jedna pevná konfigurácia
+    profilu na každom kúsku L; fold = učenie `train_windows` kúskov (výkon v ladení pre WFE) a test nasledujúci kúsok.
+    Tvar foldov je ten istý ako z `native_hyperopt.walk_forward(..., keep_trades=True)`, brány `wf_gates` tie isté
+    (parameter sa nemení, stabilita prejde sama)."""
+    from tradebot.core import load_profile
+
+    from . import engines
+    from .native import _trades, rows_from_trades, summary_of, window_days
+
+    spec = runner.spec
+    cfg, _ = load_profile(profile or spec.default_profile, strategy=spec.key, engine=engines.MULTICHARTS)
+    cj = json.dumps(cfg.to_dict())
+    okna = list(windows)
+    res = dict(zip(okna, runner.run_many([(cj, w) for w in okna])))
+    zle = [w for w, r in res.items() if "error" in r]
+    if zle:                                # 46_C D6: spadnuté okno by sa rátalo ako 0 a nadhodnotilo WFE
+        raise RuntimeError(f"walk-forward: beh spadol na {', '.join(zle)}: {res[zle[0]].get('error')}")
+    summ = {w: summary_of(r, runner.inst, runner.fee, wallet) or {} for w, r in res.items()}
+    folds = []
+    for i in range(len(okna) - train_windows):
+        train, test = okna[i:i + train_windows], okna[i + train_windows]
+        r = res[test]
+        rows = rows_from_trades(_trades(r), runner.inst, runner.fee)      # spadnuté okno už vyššie = chyba
+        folds.append({"fold": i, "train": train, "test": test, "epochs": 0, "params": {}, "fixed": True,
+                      "trades": [{"close": x.get("close_date"), "pnl": x.get("profit_abs"), "gross": x.get("gross_abs")}
+                                 for x in rows],
+                      "is_pnl_pct": sum(float(summ[w].get("pnl_pct") or 0.0) for w in train),
+                      "is_days": sum(window_days(w) for w in train), "oos_days": window_days(test),
+                      "result": summ[test]})
+    return folds
+
+
 def verdict(g: dict[str, Any]) -> str:
     def f(v: Any, d: int = 2) -> str:
         return "—" if v is None else f"{v:.{d}f}"
@@ -218,7 +252,10 @@ def main(argv: list[str] | None = None) -> int:
           f"{nfold} foldov po {epochs} epoch (rozpočet {BUDGET})")
     print("  " + ", ".join(okna))
     space = dict(p.split("=", 1) for p in a.param)
-    if not space:
+    fixed = rg.published_n_of(a.hypothesis) is not None
+    if fixed and space:
+        ap.error("publikovaná hypotéza (§7 T6) nemá mriežku - walk-forward ide bez --param, s pevným profilom")
+    if not space and not fixed:
         ap.error("aspoň jeden --param (zmrazená mriežka z hlavičky)")
     try:
         rg.require_header(a.hypothesis)
@@ -226,27 +263,52 @@ def main(argv: list[str] | None = None) -> int:
         chyba = [n for n in space if n not in mriezka]
         if chyba:
             raise rg.RegisterError(f"parametre {', '.join(chyba)} nie sú v hlavičke („## Mriežka“) - mriežka je zmrazená")
+        if fixed and not a.profile:
+            raise rg.RegisterError("publikovaná hypotéza: walk-forward potrebuje --profile jej jedinej konfigurácie")
+        if fixed:
+            if (a.fill or "v2") != "v2" or a.skip_roll == "off":
+                raise rg.RegisterError("publikovaná hypotéza: walk-forward ide len s fill v2 a skip-roll auto")
+            if a.instrument != rg.MARKET_INSTRUMENT.get(market):          # 48_C E2: zdroj dát trhu, nie CFD
+                raise rg.RegisterError(f"publikovaná hypotéza: walk-forward na {market} ide na "
+                                       f"{rg.MARKET_INSTRUMENT.get(market)}, nie {a.instrument}")
+            from tradebot.core import load_profile
+
+            from tradebot.strategies import get_spec
+
+            pcfg, _ = load_profile(a.profile, strategy=a.strategy)
+            wf_config = rg.config_of(a.strategy, market,
+                                     a.timeframe or get_spec(a.strategy).default_timeframe, pcfg.to_dict())
+            if wf_config != rg._sole_config(rg.attempts(a.hypothesis)):
+                raise rg.RegisterError("publikovaná hypotéza: profil a TF walk-forwardu nie sú jej jediná konfigurácia "
+                                       "z registra (krok 3) — WF beží raz, omyl by ho minul")
         if a.dry_run:
             return 0
         rg.lock_wf(a.hypothesis)
     except rg.RegisterError as e:
         print(f"chyba: {e}")
         return 2
-    plan = build_plan(space, strategy=a.strategy, goal=a.goal, min_trades=a.min_trades)
+    plan = None if fixed else build_plan(space, strategy=a.strategy, goal=a.goal, min_trades=a.min_trades)
     spec = get_spec(a.strategy)
     tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
     runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
                           skip_roll=a.skip_roll)
     print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania)")
-    wf = walk_forward(runner, plan, a.profile, okna, epochs=epochs, sampler=a.sampler, seed=a.seed, wallet=a.wallet,
-                      train_windows=k, keep_trades=True)
-    g = wf_gates(wf.folds, plan.knobs, wallet=a.wallet)
+    if fixed:   # publikovaná hypotéza: bez reoptimalizácie, len OOS kúsky pevnej konfigurácie (44_C C6)
+        print("režim: pevná konfigurácia (publikovaná hypotéza, bez reoptimalizácie)")
+        folds = fixed_folds(runner, a.profile, okna, k, wallet=a.wallet)
+        wf = type("WF", (), {"folds": folds, "epochs": []})()
+        g = wf_gates(folds, (), wallet=a.wallet)
+    else:
+        wf = walk_forward(runner, plan, a.profile, okna, epochs=epochs, sampler=a.sampler, seed=a.seed,
+                          wallet=a.wallet, train_windows=k, keep_trades=True)
+        g = wf_gates(wf.folds, plan.knobs, wallet=a.wallet)
     print("\n" + verdict(g))
     try:   # stav sa počíta len z registra: brány WF V2 bez denného radu (ten je v --out)
         rg.append_event(a.hypothesis, "wf_result", {
             "gates": {**{k: v for k, v in g.items() if k != "daily"}, "mode": "walkforward_v2"},
             "verdict": verdict(g), "strategy": a.strategy, "market": market, "tf": f"{tf}m", "windows": okna,
-            "fill": runner.fill_mode, "skip_roll": a.skip_roll, "out": a.out})
+            "fill": runner.fill_mode, "skip_roll": a.skip_roll, "out": a.out, "fixed": fixed,
+            "config_id": wf_config if fixed else None})
     except rg.RegisterError as exc:
         print(f"POZOR: register (wf_result): {exc}")
     for e in wf.epochs:   # behy WF do registra (zdroj wf, do N sa nerátajú)

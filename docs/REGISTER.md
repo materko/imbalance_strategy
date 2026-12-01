@@ -11,7 +11,7 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | súbor | čo | kedy |
 |---|---|---|
 | `<hypotéza>.md` | hlavička: dôvod edge, zdroj, štúdie, mriežka, trhy, L, hranice brán, typ vstupu, pevné parametre, výnimka, iný režim | commit **pred prvým behom**; zmena po ňom = nová hypotéza |
-| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL; a **udalosti** (`event`): `vault_run`, `vault_result` (nemenný), `year_a` (nemenný), `other_market` (8c), `robust`, `wf_result`, `status`, `signed` | každý pokus a výsledok |
+| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL; a **udalosti** (`event`): `vault_run`, `vault_result` (nemenný), `year_a` (nemenný), `other_market` (8c), `robust`, `wf_result`, `status`, `signed`, `published_run`, `published_result` (nemenný; publikovaná hypotéza) | každý pokus a výsledok |
 | `vaults.json` | trezory na trh: L, B, A, `c_from`, počiatočné k s rozpisom, kto trezor otvoril (s obdobím, bonusom, výnimkou, hranicami a režimom z hlavičky), výsledok, pozretia `peeks` (spálenia), zámok walk-forwardu | k0 commit **pred prvým otvorením**, otvorenie commit **pred vyhodnotením** |
 
 ## Pravidlá v kóde
@@ -27,6 +27,8 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | ≤ 10 nových hypotéz za štvrťrok na jeden trezor | `append` (prvý pokus hypotézy) |
 | trezor raz na hypotézu, len s commitnutým k0 a trhom z hlavičky; dĺžka ≥ 2 roky alebo ≥ 30 % dát (L + B) | `open_vault` |
 | walk-forward raz na hypotézu | `lock_wf` |
+| publikovaná hypotéza (§7 T6): beh raz na okne z hlavičky, token na konfiguráciu, nie na trezor C, spálenie B +1 za kľúč; potom ani rok A, ani trezor B | `open_published`, `check_run_request` (`published`), `open_year_a`, `open_vault` |
+| publikovaná hypotéza: len ručný beh jednej konfigurácie, N = `published_n` (≥ 3) | `append`, `n_trials(…, published_n)` |
 
 Konfigurácia = kľúč, trh, TF a parametre. To isté nastavenie na inom okne nie je nový pokus.
 
@@ -77,6 +79,8 @@ python -m tester.webapp.cli run --hypothesis orb-pondelok --year-a --profile …
 python -m tester.webapp.cli run --hypothesis orb-pondelok --other-market MNQ --pair ES/USD --timerange 20160101-20170101 …   # 8c
 python -m tester.overfit status orb-pondelok [--profile cesta.json]   # stav len z registra (+ kópia `_robust` do profilu)
 python -m tester.register sign orb-pondelok --by Martin   # podpis ✅ (len interaktívne)
+python -m tester.webapp.cli run --hypothesis noa-clanok --published --strategy noanet --profile ZAKLAD_MNQ --keys noanet --fill v2 --skip-roll auto --note "T6"   # publikovaný test: 1. zámok -> commit, 2. beh
+python -m tester.register published noa-clanok <beh>   # výsledok publikovaného testu ručne (keď sa nezapísal sám)
 python -m tester.register legacy-all [--write]       # legacy N všetkých rodín (história + gl/hyper/wr/rr state)
 ```
 
@@ -90,6 +94,38 @@ jednorazový token viazaný na konfiguráciu (`config_id`). Beh ho nesie v `regi
 beh na celom trezore s fill v2 a predvoleným rolovaním. Spadnutý beh trezor nevracia, lebo otvorený je už výberom
 nastavenia. `tester.vault` overí, že beh je beh otvorenia (obdobie, značka v poznámke, fill v2, skip-roll nie off),
 že otvorenie je commitnuté, a výsledok zapíše raz (druhé vyhodnotenie sa odmietne).
+
+## Publikovaná hypotéza (§7 T6, od 30. 11. 2026)
+
+Vonkajšia hypotéza s parametrami zo zdroja (článok), bez hľadania na našich dátach. Namiesto trezoru B a roka A
+rozhoduje **jeden beh na okne po publikácii**. Hlavička má navyše časť:
+
+```
+## Publikovaná hypotéza
+- `published_timerange` = 20240601-20260904
+- `published_n` = 3
+- `published_pf_min` = 1,10
+- `published_t_min` = 2,0
+- `published_trades_min` = 200
+```
+
+- **Hranice** sa smú len sprísniť (PF ≥ 1,10 a t ≥ 2,0 zo smernice); `published_n` aspoň 3 (preklad na náš trh človekom).
+- **t** ako 8b (`tester.vault.t_stats`): min(t z R obchodov, t z mesačných súčtov R) pri ≥ 24 mesiacoch, inak HAC.
+- **`cli run --hypothesis H --published`** ide v dvoch krokoch: prvé spustenie len otvorí zámok (`vaults.json`
+  `published[H]`, raz, token na **jedinú konfiguráciu z registra** — najprv krok 3) a zapíše spálenie trezoru, na
+  ktorý okno siaha (B: k + 1 za kľúč); potom **commit a push `vaults.json`**; druhé spustenie toho istého príkazu
+  pustí beh (len so zámkom v HEAD) a zapíše `published_result`. Len lokálne, s fill v2 a skip-roll nie off. Okno
+  nesmie siahať na C, nesmie mať skoršie `--peek` so spoločným kľúčom a nesmie ho mať iná publikovaná hypotéza
+  s tým istým kľúčom alebo konfiguráciou (kópia hypotézy nie je nový test).
+- **Výsledok** sa zapíše len z dobehnutého behu s fill v2 a skip-roll nie off; T6 beží raz na hypotézu, preto jeho
+  neúspech je ❌ bez ohľadu na to, pre ktorú konfiguráciu sa stav počíta.
+- **Stav** (`tester.overfit`): neprešiel → ❌, nebežal → ⏳, prešiel → najviac 🟡; ✅ len trezor C ✅ a podpis.
+  Kandidát (krok 4), plató (krok 5) a PBO sa neaplikujú (`na`); ostatné brány platia (krok 1, 3, WF, DSR s N z registra,
+  haircut, break-even, Sortino z WF OOS, 8c, krok 9). Stav sa počíta pre jedinú konfiguráciu hypotézy.
+- **Walk-forward** publikovanej hypotézy: `tester.walkforward` **bez `--param`**, s `--profile` jej konfigurácie —
+  pevná konfigurácia na každom kúsku L, bez reoptimalizácie (`fixed_folds`), brány `wf_gates` tie isté.
+- Register pripustí len ručný beh jednej konfigurácie a WF (žiadna mriežka, hyperopt, plató, legacy ani štúdia);
+  rok A ani trezor B sa pre ňu nepúšťajú.
 
 ## Čo ešte nie je
 

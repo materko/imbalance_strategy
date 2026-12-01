@@ -1,0 +1,5 @@
+$ natívny emulátor MultiCharts (C#) ES 5m 20150101-20250904 (fill v2)
+predhistoria grafu: 4608 barov pred oknom (bez obchodov)
+rolovanie: 66 okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)
+hotovo: 2414 obchodov, nerozhodnutelnych minut 0, zamietnutych vstupov pri rolovani 275 orderov v 37 oknach (fill v2 es_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

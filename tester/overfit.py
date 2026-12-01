@@ -329,13 +329,15 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
           step3_pf: float | None = None, step3_trades: int | None = None, candidate: bool | None = None,
           breakeven: float | None = None, cost: float | None = None, nulltest: float | None = None,
           robust: dict[str, bool] | None = None, plateau: bool | None = None,
-          t2: dict[str, float] | None = None) -> dict[str, Any]:
+          t2: dict[str, float] | None = None, no_search: bool = False) -> dict[str, Any]:
     """Brány z čísel: `True` / `False`, `None` = nezmerané. `passed` len keď sú zmerané a prejdú všetky povinné.
 
     Povinné (32_A A6): krok 3 (`step3_pf` na L s fill v2), kandidát krok 4, plató V2, walk-forward V2, DSR, PBO,
     haircut, Sortino OOS, break-even ≥ 2× náklad (`breakeven` a `cost` v tej istej jednotke), test proti náhode
     (> 95 %, doplnok: neprejdenie = ⏳), odolnosť krok 9 (`robust` = {fee2, delay, atr}). Legacy: DSR, PBO
     a haircut len informácia, povinná je T2 (`t2` = {"tp_touch_share", "pf_after"}: ≤ 30 % a ≥ 1,10).
+    `no_search` = publikovaná hypotéza bez hľadania (§7 T6, jedna konfigurácia): kandidát (krok 4), plató (krok 5)
+    a PBO sa neaplikujú (rozhodnutie používateľa 30. 11. 2026) — sú v `na`, nie v povinných.
     Starý walk-forward (reťazec z `native_hyperopt` / webapp) sa ako brána **neberie** (32_A A15)."""
     lim = {**GATES, **(limits or {})}
     pf_h = pf_after_haircut(pf, haircut_ratio)
@@ -367,7 +369,8 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
     }
     keys = ["step3", "step3_fail", "candidate", "plateau", "dsr", "pbo", "walk_forward", "haircut_zero", "haircut",
             "sortino", "breakeven", "nulltest", "robust"] + (["t2"] if legacy else [])
-    povinne = [k for k in keys if k not in out["info"]]
+    out["na"] = ["candidate", "plateau", "pbo"] if no_search else []
+    povinne = [k for k in keys if k not in out["info"] and k not in out["na"]]
     out["required"] = povinne
     out["missing"] = [k for k in povinne if out[k] is None]
     out["failed"] = [k for k in povinne if out[k] is False]
@@ -383,16 +386,23 @@ def _vault_status(vault: Any) -> str | None:
 
 def status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = None, signed: Any = None,
            negative: bool = False, from_study: bool = False, year_a_measured: bool | None = None,
-           other_markets: Sequence[dict[str, Any]] = ()) -> tuple[str, str]:
+           other_markets: Sequence[dict[str, Any]] = (), published: bool = False,
+           published_result: dict[str, Any] | None = None) -> tuple[str, str]:
     """Stav (✅ 🟡 ⏳ ⚠ ❌) a dôvod. `vault` = výsledok trezoru 8b (dict zo `vault_result` registra alebo text),
     `year_a_pf` = PF roka A (< 1,0 -> ❌; bez merania najviac 🟡), `signed` = záznam podpisu z registra (dict
-    s dátumom; `True` z prepínača sa neráta — 32_A A8), `other_markets` = 8c z registra."""
+    s dátumom; `True` z prepínača sa neráta — 32_A A8), `other_markets` = 8c z registra.
+    `published` = publikovaná hypotéza (§7 T6): `published_result` z registra namiesto trezoru B a roka A;
+    neprešiel -> ❌, nebežal -> ⏳, prešiel -> najviac 🟡 (✅ len trezor C ✅ a podpis; rozhodnutie 30. 11. 2026)."""
     measured_a = year_a_measured if year_a_measured is not None else year_a_pf is not None
     if year_a_pf is not None and year_a_pf < 1.0:
         return "❌", f"rok A PF {year_a_pf:.2f} < 1,0"
     vs = _vault_status(vault)
     if vs == "❌":
         return "❌", "trezor neprešiel"
+    pr = published_result if published else None
+    if pr is not None and not pr.get("passed"):
+        return "❌", (f"publikovaný test (T6) neprešiel: PF {pr.get('pf')}, t {pr.get('t')}, "
+                     f"{pr.get('trades')} obchodov")
     for o in other_markets:
         if o.get("related") and o.get("pf") is not None and o["pf"] < 0.95:
             return "❌", f"8c príbuzný trh {o.get('market')} PF {o['pf']:.2f} < 0,95"
@@ -413,6 +423,16 @@ def status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = No
         return "⏳", "; ".join(why.get(k, k) for k in g["failed"])
     if any(o.get("points") for o in other_markets):
         return "⏳", "8c s bodovými prahmi (len ATR alebo %)"
+    if published:
+        if pr is None:
+            return "⏳", "brány prešli; publikovaný test (T6) ešte nebežal"
+        slabe = [o for o in other_markets if not o.get("related") and o.get("pf") is not None and o["pf"] < 1.05]
+        if slabe:                         # to isté pravidlo 8c ako bežná cesta (44_C C5)
+            return "🟡", f"8c iný typ trhu {slabe[0].get('market')} PF {slabe[0]['pf']:.2f} < 1,05"
+        if vs == "✅" and isinstance(signed, dict) and signed.get("date"):
+            return "✅", f"T6 prešiel, trezor C ✅ a podpis {signed.get('by', '')} {signed['date']}".strip()
+        return "🟡", ("T6 prešiel; publikovaná hypotéza najviac 🟡 — ✅ len cez trezor C"
+                     + (" a podpis" if vs == "✅" else ""))
     if vs in (None, "⏳") or from_study:
         return "🟡", "brány prešli; trezor " + ("neotvorený" if vs is None else "⏳") + (" (hypotéza zo štúdie)" if from_study else "")
     if vs == "🟡":
@@ -511,18 +531,21 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
               legacy=ctx["legacy"], limits=limits, step3_pf=rb.get("step3_pf", rb.get("pf")),
               step3_trades=rb.get("step3_trades", rb.get("trades")), candidate=rb.get("candidate"),
               breakeven=rb.get("breakeven"), cost=rb.get("cost"), nulltest=rb.get("nulltest"),
-              robust=rb.get("verdict"), plateau=rb.get("plateau"), t2=rb.get("t2"))
+              robust=rb.get("verdict"), plateau=rb.get("plateau"), t2=rb.get("t2"),
+              no_search=bool(ctx.get("published")))
     vaults = ctx["vault"]
     order = {"❌": 0, "⏳": 1, "🟡": 2, "✅": 3}
     vault = min(vaults, key=lambda v: order.get(v.get("status"), 1)) if vaults else None
     ya = ctx["year_a"]
     st, why = status(g, vault=vault, year_a_pf=(ya or {}).get("pf") if not (ya or {}).get("pf_inf") else math.inf,
                      year_a_measured=ya is not None, signed=ctx["signed"], from_study=ctx["from_study"],
-                     other_markets=ctx["other_market"])
+                     other_markets=ctx["other_market"], published=bool(ctx.get("published")),
+                     published_result=ctx.get("published_result"))
     out = {"status": st, "reason": why, "notes": notes, "N": ctx["N"], "N_eff": ctx["N_eff"], "pbo": ctx["pbo"],
            "config_id": ctx["config_id"],
            "gates": {k: g[k] for k in g["required"]}, "missing": g["missing"], "failed": g["failed"],
-           "info": g["info"], "legacy": g["legacy"], "pf_live": g["pf_live"],
+           "info": g["info"], "na": g["na"], "legacy": g["legacy"], "pf_live": g["pf_live"],
+           "published_result": ctx.get("published_result"),
            "vault_green": bool(vault and vault.get("status") == "✅"), "signed": ctx["signed"]}
     if record:
         out = {**append_event(hypothesis, "status", out, root)}

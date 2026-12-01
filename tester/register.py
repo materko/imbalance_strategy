@@ -59,6 +59,7 @@ __all__ = [
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
+    "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed",
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
@@ -253,6 +254,7 @@ def check_search(timerange: str, pair: str | None, what: str = "hľadanie") -> N
 def check_run_request(timerange: str | None, pair: str | None, info: dict[str, Any] | None = None, *,
                       peek: bool = False, keys: Sequence[str] = (), note: str = "", root: Path | None = None,
                       local_peeks: bool = True, consume: bool = False, config: str | None = None,
+                      lock_committed: Any = None,
                       run_id: str | None = None) -> dict[str, Any] | None:
     """Overí beh, ktorý prišiel zvonka (webapp API, hub), **sám** — `register_info` z klienta sa neberie na slovo
     (41_C3 C3-6). `info` = {hypothesis, vault, year_a, other_market, peek_id} z `cli run`:
@@ -266,30 +268,42 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
     - inak obyčajný beh = `guard_run` (s `peek` zapíše spálenie)."""
     info = info or {}
     hyp = info.get("hypothesis")
-    if info.get("vault") or info.get("year_a"):
-        # trezor / rok A: obdobie z otvorenia, jednorazový token behu a tá istá konfigurácia ako pri otvorení
-        # (41_C3 C3-19) — po otvorení sa nedá skúšať viac konfigurácií a vybrať najlepšiu
+    if info.get("vault") or info.get("year_a") or info.get("published"):
+        # trezor / rok A / publikovaný test: obdobie z otvorenia, jednorazový token behu a tá istá konfigurácia ako
+        # pri otvorení (41_C3 C3-19) — po otvorení sa nedá skúšať viac konfigurácií a vybrať najlepšiu
+        if info.get("published") and not local_peeks:
+            raise RegisterError("publikovaný test sa púšťa len lokálne (token je v registri klonu), nie cez hub")
         if info.get("vault"):
             guard_run(timerange, pair, hypothesis=hyp, vault=info["vault"], root=root)
+        elif info.get("published"):
+            guard_run(timerange, pair, hypothesis=hyp, published=True, root=root)
         else:
             guard_run(timerange, pair, hypothesis=hyp, year_a=True, root=root)
         data = load_vaults(root)
         if info.get("vault"):
             o = _opened_in(data, hyp, market_of(pair) or "", info["vault"])
             what = f"trezor {market_of(pair)} {info['vault']}"
+        elif info.get("published"):
+            o = (data.get("published") or {}).get(hyp)
+            what = "publikovaný test"
         else:
             o = (data.get("year_a") or {}).get(hyp)
             what = "rok A"
         if o is None:
             raise RegisterError(f"hypotéza {hyp}: {what} nie je otvorený")
         if not info.get("run_token") or info.get("run_token") != o.get("run_token"):
+            flag = "vault" if info.get("vault") else ("published" if info.get("published") else "year-a")
             raise RegisterError(f"hypotéza {hyp}: {what} — beh bez platného tokenu otvorenia (len `cli run "
-                                f"--hypothesis … --{'vault' if info.get('vault') else 'year-a'}`)")
+                                f"--hypothesis … --{flag}`)")
         if o.get("run_token_used"):
             raise RegisterError(f"hypotéza {hyp}: {what} už bežal ({o['run_token_used']}, beh {o.get('run')}) — "
                                 "druhý beh = nová hypotéza")
         if o.get("config_id") and config is not None and config != o["config_id"]:
             raise RegisterError(f"hypotéza {hyp}: {what} — konfigurácia behu nie je tá, s ktorou sa otvoril")
+        if info.get("published") and not (lock_committed or published_lock_committed)(hyp, root):
+            # každá cesta behu (CLI, webapp API, BacktestRunner.submit) — 46_C D3
+            raise RegisterError(f"hypotéza {hyp}: zámok publikovaného testu nie je commitnutý (vaults.json) — commit "
+                                "a push pred behom")
         if consume:
             o["run_token_used"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
             o["run"] = run_id
@@ -298,6 +312,9 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
                 append_event(hyp, "vault_run", {"market": market_of(pair), "vault": info["vault"], "run": run_id,
                                                 "timerange": timerange, "config_id": config or o.get("config_id"),
                                                 "keys": o.get("keys")}, root)
+            elif info.get("published"):
+                append_event(hyp, "published_run", {"market": market_of(pair), "run": run_id, "timerange": timerange,
+                                                    "config_id": config or o.get("config_id"), "keys": o.get("keys")}, root)
             else:
                 append_event(hyp, "year_a_run", {"run": run_id, "timerange": timerange,
                                                  "config_id": config or o.get("config_id")}, root)
@@ -334,15 +351,25 @@ def check_windows(windows: Iterable[str], market: str | None, what: str = "hľad
 
 def guard_run(timerange: str | None, pair: str | None, *, hypothesis: str | None = None, vault: str | None = None,
               year_a: bool = False, peek: bool = False, keys: Sequence[str] = (), note: str = "",
-              root: Path | None = None, today: date | None = None) -> dict[str, Any] | None:
+              root: Path | None = None, today: date | None = None, published: bool = False) -> dict[str, Any] | None:
     """Smie obyčajný beh (cli run, webapp, hub) na toto obdobie? (32_A A3b)
 
     - celé na L trhu (alebo pred dátami §1) alebo trh mimo §1 -> áno (None),
     - `vault` -> len beh otvoreného trezoru hypotézy presne na jeho obdobie,
     - `year_a` -> len kontrola roka A hypotézy s hlavičkou, presne na rok A,
     - `peek` -> výslovné pozretie: zapíše sa do `vaults.json` ako spálenie (trezor B: +1 do k za každý kľúč),
+    - `published` -> len beh otvoreného publikovaného testu hypotézy presne na jeho okne a trhu (§7 T6),
     - inak `RegisterError`. Vráti zapísané spálenie (alebo None)."""
     market = market_of(pair)
+    if published:
+        if not hypothesis:
+            raise RegisterError("publikovaný test potrebuje --hypothesis")
+        o = (load_vaults(root).get("published") or {}).get(hypothesis)
+        if o is None:
+            raise RegisterError(f"hypotéza {hypothesis}: publikovaný test nie je otvorený (cli run --hypothesis … --published)")
+        if timerange != o.get("timerange") or market != o.get("market"):
+            raise RegisterError(f"publikovaný test {hypothesis} je {o.get('market')} {o.get('timerange')}, nie {market} {timerange}")
+        return None
     if market is None or not timerange:
         return None
     z = [x for x in zones(timerange, market) if x != "mimo"]
@@ -431,6 +458,10 @@ def header_problems(text: str) -> list[str]:
             problems.append(f"časť „## {name}“ je prázdna")
     if s.get("Trhy") and not _markets_in(s["Trhy"]):
         problems.append("v „## Trhy“ nie je žiadny trh (ES, 6E, MNQ, MYM, BTC, MGC alebo CFD symbol)")
+    try:
+        _published_of_text(text)
+    except RegisterError as e:
+        problems.append(str(e))
     return problems
 
 
@@ -488,6 +519,55 @@ def header_limits(text: str) -> dict[str, float]:
     return out
 
 
+#: Publikovaná hypotéza (SMERNICA V2 §7 T6, koniec kroku 10): vonkajšia hypotéza s parametrami zo zdroja, bez hľadania.
+#: Jeden beh na okne po publikácii namiesto trezoru B a roka A (výnimka z 8a/8b). Rozhodnutie používateľa 30. 11. 2026:
+#: úspech = najviac 🟡 (✅ len cez trezor C a podpis), kandidát (krok 4), plató (krok 5) a PBO sa neaplikujú.
+PUBLISHED_SECTION = "Publikovaná hypotéza"
+PUBLISHED_LIMITS = {"published_pf_min": 1.10, "published_t_min": 2.0, "published_trades_min": 0.0}
+PUBLISHED_MIN_N = 3          # preklad na náš trh urobený človekom = N 3 (krok 10)
+_PUB_TR = re.compile(r"`?published_timerange`?\s*[:=]\s*`?([0-9]{8}-[0-9]{8})")
+_PUB_N = re.compile(r"`?published_n`?\s*[:=]\s*([0-9]+)")
+
+
+def _published_of_text(text: str) -> dict[str, Any] | None:
+    """`## Publikovaná hypotéza` z textu hlavičky: {timerange, n, published_pf_min, published_t_min,
+    published_trades_min}, alebo None (časť chýba alebo začína „Žiadna“). Hranice sa smú len sprísniť."""
+    body = _sections(text).get(PUBLISHED_SECTION)
+    if not _flag_section(body):
+        return None
+    assert body is not None
+    tr, n = _PUB_TR.search(body), _PUB_N.search(body)
+    if not tr or not n:
+        raise RegisterError(f"„## {PUBLISHED_SECTION}“ potrebuje `published_timerange` = YYYYMMDD-YYYYMMDD a `published_n` = N")
+    if int(n.group(1)) < PUBLISHED_MIN_N:
+        raise RegisterError(f"„## {PUBLISHED_SECTION}“: `published_n` {n.group(1)} < {PUBLISHED_MIN_N} "
+                            "(preklad na náš trh človekom = N 3, krok 10)")
+    out: dict[str, Any] = {"timerange": tr.group(1), "n": int(n.group(1)), **PUBLISHED_LIMITS}
+    for k, v in re.findall(r"`?(published_(?:pf_min|t_min|trades_min))`?\s*[:=≥]\s*([0-9]+(?:[.,][0-9]+)?)", body):
+        x = float(v.replace(",", "."))
+        if x >= PUBLISHED_LIMITS[k]:
+            out[k] = x
+    return out
+
+
+def header_published(hypothesis: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Publikovaná hypotéza z hlavičky (`_published_of_text`) alebo None."""
+    p = header_path(hypothesis, root)
+    if not p.exists():
+        return None
+    return _published_of_text(p.read_text(encoding="utf-8"))
+
+
+def published_n_of(hypothesis: str, root: Path | None = None) -> int | None:
+    """N publikovanej hypotézy z hlavičky (pre `n_trials` / `n_eff`), inak None. Pokazená časť = None (ohlási ju
+    `header_problems`)."""
+    try:
+        pub = header_published(hypothesis, root)
+    except RegisterError:
+        return None
+    return int(pub["n"]) if pub else None
+
+
 _REGIME = re.compile(r"režim\s+([A-Z0-9]+)\s*:\s*(iný|rovnaký)\b(.*)$", re.I)
 
 
@@ -496,7 +576,8 @@ def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     75 obchodov, hranice brán a zmeraný režim po trhoch (`{"MNQ": {"other": True, "line": …}}`)."""
     p = header_path(hypothesis, root)
     if not p.exists():
-        return {"economic": False, "few_trades": False, "limits": {}, "regime": {}, "studies": [], "studies_vault": {}}
+        return {"economic": False, "few_trades": False, "limits": {}, "regime": {}, "studies": [], "studies_vault": {},
+                "published": None}
     text = p.read_text(encoding="utf-8")
     sec = _sections(text)
     regime: dict[str, dict[str, Any]] = {}
@@ -514,9 +595,14 @@ def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
             b0, b1 = periods(mk)["B"]                                        # type: ignore[misc]
             if _d(a) <= b1 and _d(b) >= b0:
                 studies_vault.setdefault(mk, []).append(name)
+    try:
+        published = _published_of_text(text)
+    except RegisterError:
+        published = None
     return {"economic": _flag_section(sec.get("Bonus za ekonomický dôvod")),
             "few_trades": _flag_section(sec.get("Výnimka")),
-            "limits": header_limits(text), "regime": regime, "studies": studies, "studies_vault": studies_vault}
+            "limits": header_limits(text), "regime": regime, "studies": studies, "studies_vault": studies_vault,
+            "published": published}
 
 
 def measure_regime(market: str, daily: Any) -> dict[str, Any]:
@@ -680,7 +766,8 @@ def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
 
 
 #: Udalosti registra (32_A A8, A16; 34_A A5, A11): výsledky, z ktorých sa počíta stav — nie z prepínačov.
-EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result")
+EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result",
+          "published_run", "published_result")
 
 
 def events(hypothesis: str, kind: str | None = None, root: Path | None = None) -> list[dict[str, Any]]:
@@ -695,7 +782,7 @@ def append_event(hypothesis: str, kind: str, data: dict[str, Any], root: Path | 
         raise RegisterError(f"udalosť {kind!r} nie je jedna z {', '.join(EVENTS)}")
     _name(hypothesis)
     row = {"event": kind, "time": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"), **data}
-    if kind in ("vault_result", "year_a"):
+    if kind in ("vault_result", "year_a", "published_result"):
         ident = ("market", "vault") if kind == "vault_result" else ()
         for old in events(hypothesis, kind, root):
             if all(old.get(k) == row.get(k) for k in ident):
@@ -806,10 +893,14 @@ def full_months(series: Iterable[dict[str, float]]) -> list[str]:
     return out
 
 
-def n_trials(rows: Sequence[dict[str, Any]]) -> int:
-    """N pre DSR: konfigurácie bez WF; legacy a štúdia prispejú odhadom `n` (počet ich behov)."""
+def n_trials(rows: Sequence[dict[str, Any]], published_n: int | None = None) -> int:
+    """N pre DSR: konfigurácie bez WF; legacy a štúdia prispejú odhadom `n` (počet ich behov). Publikovaná hypotéza
+    (§7 T6, `published_n` z hlavičky): preklad na náš trh človekom = N z hlavičky (aspoň 3); jej jediná konfigurácia
+    sa k tomu nepripočíta (je to tá istá voľba)."""
     plain = _configs(rows, [s for s in SOURCES if s not in ("wf", "legacy", "study")])
     extra = sum(int(r.get("n") or 1) for r in rows if r.get("source") in ("legacy", "study"))
+    if published_n:
+        return max(len(plain), int(published_n)) + extra
     return len(plain) + extra
 
 
@@ -825,10 +916,10 @@ def _corr(a: Sequence[float], b: Sequence[float]) -> float:
     return sum((x - ma) * (y - mb) for x, y in zip(a, b)) / math.sqrt(va * vb)
 
 
-def n_eff(rows: Sequence[dict[str, Any]], rho: float = 0.5) -> int:
+def n_eff(rows: Sequence[dict[str, Any]], rho: float = 0.5, published_n: int | None = None) -> int:
     """Počet zhlukov mesačného PnL konfigurácií pri |ρ| > rho (hltavo, poradie registra), podlaha N/50.
     Rad konfigurácie je spojený zo všetkých jej riadkov a doplnený nulami za všetky kalendárne mesiace (32_A A5)."""
-    n = n_trials(rows)
+    n = n_trials(rows, published_n)
     if n == 0:
         return 0
     by_cfg = monthly_by_config(rows)
@@ -935,6 +1026,16 @@ def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, co
     if src != "legacy" and "git" not in row:
         row["git"] = _git_hash(row.get("key"))
     rows = attempts(hypothesis, root)
+    if _is_published(hypothesis, root):
+        # publikovaná hypotéza (§7 T6) = parametre zo zdroja, žiadne hľadanie: len ručný beh jednej konfigurácie a WF
+        # (legacy ani štúdia nie — N je `published_n` z hlavičky, 44_C C4)
+        if src not in ("manual", "wf"):
+            raise RegisterError(f"hypotéza {hypothesis} je publikovaná (bez hľadania) — zdroj {src} sa nepripúšťa")
+        uz = _sole_config(rows)
+        if src == "manual" and uz is not None and uz != config_of(row.get("key"), row.get("pair") or row.get("market"),
+                                                                    row.get("tf"), row.get("params")):
+            raise RegisterError(f"hypotéza {hypothesis} je publikovaná: má jednu konfiguráciu, iné parametre, TF "
+                                "alebo trh = nová hypotéza")
     if src in BUDGET_SOURCES:
         configs = _configs(rows, BUDGET_SOURCES)
         if config_id(row) not in configs and len(configs) >= BUDGET:
@@ -990,8 +1091,11 @@ def status(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     v = load_vaults(root)
     opened = [o for m in (v.get("markets") or {}).values() for o in (m.get("opened") or [])
               if o.get("hypothesis") == hypothesis]
+    pub_n = published_n_of(hypothesis, root)
     return {"hypothesis": hypothesis, "attempts": len(rows), "budget_used": budget, "budget": BUDGET,
-            "N": n_trials(rows), "N_eff": n_eff(rows), "free_params": free_params(rows, header_fixed(hypothesis, root)),
+            "N": n_trials(rows, pub_n), "N_eff": n_eff(rows, published_n=pub_n),
+            "free_params": free_params(rows, header_fixed(hypothesis, root)),
+            "published": (v.get("published") or {}).get(hypothesis),
             "markets": sorted({str(r.get("market")) for r in rows if r.get("market")}),
             "sources": {s: sum(1 for r in rows if r.get("source") == s) for s in SOURCES if any(r.get("source") == s for r in rows)},
             "vaults_opened": opened, "wf": (v.get("wf") or {}).get(hypothesis)}
@@ -1123,6 +1227,9 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
             raise RegisterError(f"trezor {market} B je krátky: {why}")
     if _opened_in(data, hypothesis, market, vault) or _opened_in(head_vaults(root), hypothesis, market, vault):
         raise RegisterError(f"hypotéza {hypothesis} už trezor {market} {vault} otvorila — druhé otvorenie = nová hypotéza")
+    if vault == "B" and _is_published(hypothesis, root, data):
+        raise RegisterError(f"hypotéza {hypothesis} je publikovaná (§7 T6): jej dôkaz je okno po publikácii, trezor B "
+                            "sa neotvára (✅ len cez trezor C)")
     flags = header_flags(hypothesis, root)
     reg = flags["regime"].get(market)
     tr = vault_timerange(market, vault, data)
@@ -1153,10 +1260,170 @@ def open_year_a(hypothesis: str, config_id: str, root: Path | None = None, *, co
     ya = data.setdefault("year_a", {})
     if hypothesis in ya:
         raise RegisterError(f"hypotéza {hypothesis}: rok A už bol otvorený {ya[hypothesis].get('date')} — rok A je raz")
+    if _is_published(hypothesis, root, data):
+        raise RegisterError(f"hypotéza {hypothesis} je publikovaná (§7 T6): rok A leží v okne po publikácii, "
+                            "druhý pohľad naň sa nepúšťa")
     ya[hypothesis] = {"date": (today or date.today()).isoformat(), "timerange": year_a_timerange(),
                       "config_id": config_id, "run_token": uuid.uuid4().hex, "run_token_used": None}
     save_vaults(data, root)
     return dict(ya[hypothesis])
+
+
+def _sole_config(rows: Sequence[dict[str, Any]]) -> str | None:
+    """Normalizovaný odtlačok (`config_of`) prvej konfigurácie rozpočtu — jediná konfigurácia publikovanej hypotézy."""
+    for r in rows:
+        if r.get("source") in BUDGET_SOURCES:
+            return config_of(r.get("key"), r.get("pair") or r.get("market"), r.get("tf"), r.get("params"))
+    return None
+
+
+def _family(keys: Iterable[str]) -> set[str]:
+    """Kľúče aj s predlohami (`base_key` / `logic_of`): `noanet` dáva tie isté obchody ako `noa` (46_C D5)."""
+    out: set[str] = set()
+    try:
+        from tradebot.strategies import STRATEGIES, canonical_key
+    except Exception:          # noqa: BLE001 — bez registra stratégií len samotné kľúče
+        return set(keys)
+    for k in keys:
+        out.add(k)
+        seen: set[str] = set()
+        try:
+            c: str | None = canonical_key(k)
+        except KeyError:
+            c = None
+        while c and c not in seen and c in STRATEGIES:
+            seen.add(c)
+            out.add(c)
+            s = STRATEGIES[c]
+            c = s.base_key or s.logic_of
+    return out
+
+
+def _is_published(hypothesis: str, root: Path | None = None, data: dict[str, Any] | None = None) -> bool:
+    """Hypotéza je publikovaná (§7 T6): hlavička má `## Publikovaná hypotéza` alebo vo `vaults.json` je jej zámok."""
+    if published_n_of(hypothesis, root):
+        return True
+    return hypothesis in ((data if data is not None else load_vaults(root)).get("published") or {})
+
+
+def open_published(hypothesis: str, market: str, keys: Sequence[str], config_id: str, root: Path | None = None, *,
+                   committed=_committed, head_vaults=_head_vaults, today: date | None = None) -> dict[str, Any]:
+    """Beh publikovanej hypotézy (§7 T6) raz: okno z hlavičky, jednorazový token viazaný na konfiguráciu
+    (`vaults.json` `published[<hypotéza>]`) a spálenie trezoru, na ktorý okno siaha (trezor B: k + 1 za kľúč, ako
+    `--peek`, s menom hypotézy). Okno nesmie siahať na trezor C. Vráti zápis zámku s `k` trezoru B."""
+    require_header(hypothesis, root, committed=committed)
+    pub = header_published(hypothesis, root)
+    if pub is None:
+        raise RegisterError(f"hypotéza {hypothesis}: hlavička nemá „## {PUBLISHED_SECTION}“ (`published_timerange`, `published_n`)")
+    if market not in header_markets(hypothesis, root):
+        raise RegisterError(f"hypotéza {hypothesis}: trh {market} nie je v hlavičke („## Trhy“)")
+    if not keys:
+        raise RegisterError("beh publikovanej hypotézy potrebuje kľúče stratégií (kópie rodiny sa rátajú do k)")
+    jedna = _sole_config(attempts(hypothesis, root))
+    if jedna is None:
+        raise RegisterError(f"hypotéza {hypothesis}: najprv krok 3 (ručný beh jej jedinej konfigurácie na L), potom T6")
+    if config_id != jedna:
+        raise RegisterError(f"hypotéza {hypothesis}: T6 musí bežať s jej jedinou konfiguráciou z registra (44_C C2)")
+    data = load_vaults(root)
+    pubs = data.setdefault("published", {})
+    if hypothesis in pubs or hypothesis in ((head_vaults(root) or {}).get("published") or {}):
+        raise RegisterError(f"hypotéza {hypothesis}: publikovaný test už bol otvorený — beží raz, druhý = nová hypotéza")
+    if hypothesis in (data.get("year_a") or {}):
+        raise RegisterError(f"hypotéza {hypothesis}: rok A už bol otvorený — publikovaný test ho nahrádza, nie dopĺňa")
+    if any(o.get("hypothesis") == hypothesis and o.get("vault") == "B"
+           for m in (data.get("markets") or {}).values() for o in (m.get("opened") or [])):
+        raise RegisterError(f"hypotéza {hypothesis}: trezor B už otvorila — publikovaný test sa nepúšťa")
+    tr = pub["timerange"]
+    z = [x for x in zones(tr, market) if x not in ("mimo",)]
+    if "C" in z:
+        raise RegisterError(f"okno publikovanej hypotézy {tr} siaha na trezor C {market} — C ostáva na ✅")
+    # „raz“ aj naprieč hypotézami (44_C C3): okno nesmel nikto pozrieť s týmto kľúčom (`--peek`) a žiadna iná
+    # publikovaná hypotéza nesmie mať prekryté okno na tom istom trhu so spoločným kľúčom alebo tou istou konfiguráciou
+    od, do = _span(tr)
+    kluce = _family(keys)
+    for src in (data, head_vaults(root) or {}):
+        for x in ((src.get("markets") or {}).get(market) or {}).get("peeks") or []:
+            try:
+                a, b = _span(str(x.get("timerange") or ""))
+            except RegisterError:
+                continue
+            if a <= do and b >= od and kluce & _family(x.get("keys") or []):
+                raise RegisterError(f"okno {tr} už pozrel {x.get('date')} kľúč {', '.join(sorted(x.get('keys') or []))} "
+                                    f"(`--peek` {x.get('id')}) — publikovaný test by nebol prvý pohľad")
+        for h, o in (src.get("published") or {}).items():
+            if h == hypothesis or o.get("market") != market:
+                continue
+            a, b = _span(str(o.get("timerange")))
+            if a <= do and b >= od and (kluce & _family(o.get("keys") or []) or o.get("config_id") == config_id):
+                raise RegisterError(f"publikovaná hypotéza {h} už má test na {market} {o.get('timerange')} s tým istým "
+                                    "kľúčom alebo konfiguráciou — kópia hypotézy nie je nový test")
+    rec = {"date": (today or date.today()).isoformat(), "market": market, "timerange": tr, "keys": sorted(set(keys)),
+           "config_id": config_id, "n": pub["n"],
+           "limits": {k: pub[k] for k in PUBLISHED_LIMITS}, "zones": z,
+           "header_git": _git_file_hash(header_path(hypothesis, root)),
+           "run_token": uuid.uuid4().hex, "run_token_used": None}
+    pubs[hypothesis] = rec
+    burned = [x for x in z if x != "L"]
+    if burned:
+        m = data.setdefault("markets", {}).setdefault(market, {})
+        m.setdefault("peeks", []).append({
+            "id": uuid.uuid4().hex[:12], "date": rec["date"], "timerange": tr, "pair": None, "zones": burned,
+            "keys": rec["keys"], "hypothesis": hypothesis, "note": f"publikovaná hypotéza {hypothesis} (§7 T6)",
+            "used": rec["date"]})
+    save_vaults(data, root)
+    return {**rec, "k": k_of(market, "B", data)}
+
+
+def published_lock(hypothesis: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Zámok publikovaného testu hypotézy z lokálneho `vaults.json`, alebo None."""
+    return (load_vaults(root).get("published") or {}).get(hypothesis)
+
+
+def published_lock_committed(hypothesis: str, root: Path | None = None) -> bool:
+    """Zámok publikovaného testu je aj v commitnutom `vaults.json` (HEAD) s tým istým tokenom (44_C C9)."""
+    head = ((_head_vaults(root) or {}).get("published") or {}).get(hypothesis)
+    loc = published_lock(hypothesis, root)
+    return bool(head and loc and head.get("run_token") == loc.get("run_token"))
+
+
+def record_published(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[str, Any]],
+                     root: Path | None = None) -> dict[str, Any]:
+    """Výsledok publikovaného testu (§7 T6) z behu histórie, raz a nemenný. PF z `profit_abs`, t ako 8b
+    (`tester.vault.t_stats`: min(t z R obchodov, t z mesačných súčtov R) pri ≥ 24 mesiacoch, inak HAC), počet obchodov;
+    hranice zo zámku (= z hlavičky pri otvorení). Len beh, ktorý prijatie zapísalo ako `published_run`."""
+    from .vault import months_of, r_multiples, t_stats
+
+    s = rec.get("settings") or {}
+    o = (load_vaults(root).get("published") or {}).get(hypothesis)
+    if o is None:
+        raise RegisterError(f"hypotéza {hypothesis}: publikovaný test nie je otvorený")
+    if s.get("timerange") != o.get("timerange"):
+        raise RegisterError(f"beh {rec.get('id')} nie je na okne publikovaného testu {o.get('timerange')} ({s.get('timerange')})")
+    # tie isté kontroly ako `tester.vault.check_run` (44_C C10): spadnutý beh ani iné plnenie sa nezapíšu
+    if rec.get("status") not in (None, "done"):
+        raise RegisterError(f"beh {rec.get('id')} nedobehol ({rec.get('status')}) — výsledok sa nezapíše")
+    if s.get("fill") != "v2":
+        raise RegisterError(f"beh {rec.get('id')} nie je na fill v2 ({s.get('fill')}) — publikovaný test ide len s v2")
+    if s.get("skip_roll") == "off":
+        raise RegisterError(f"beh {rec.get('id')} má skip-roll off — publikovaný test ide s predvoleným rolovaním")
+    cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
+    if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "published_run", root)):
+        raise RegisterError(f"beh {rec.get('id')} nie je beh publikovaného testu hypotézy {hypothesis} (published_run) — "
+                            "len `cli run --hypothesis … --published`")
+    rows = list(trades)
+    pf, n = _pf_of(rows)
+    ts = t_stats(r_multiples(rows), months_of(o["timerange"]))
+    lim = o.get("limits") or dict(PUBLISHED_LIMITS)
+    passed = (pf >= lim["published_pf_min"] and ts["t"] >= lim["published_t_min"]
+              and n >= lim["published_trades_min"])
+    return append_event(hypothesis, "published_result", {
+        "run": rec.get("id"), "config_id": cid, "market": o.get("market"), "timerange": o.get("timerange"),
+        "pf": None if not math.isfinite(pf) else round(pf, 4), "pf_inf": not math.isfinite(pf), "trades": n,
+        "t": round(ts["t"], 4), "t_trades": round(ts["t_trades"], 4),
+        "t_monthly": None if ts.get("t_monthly") is None else round(ts["t_monthly"], 4),
+        "t_hac": round(ts["t_hac"], 4), "months": ts.get("months"), "limits": lim, "n": o.get("n"),
+        "fill": s.get("fill"), "skip_roll": s.get("skip_roll"), "passed": bool(passed),
+        "status": "prešiel" if passed else "❌"}, root)
 
 
 def _git_file_hash(path: Path) -> str | None:
@@ -1280,7 +1547,7 @@ def sign(hypothesis: str, *, by: str, status_row: dict[str, Any], root: Path | N
 
 
 #: udalosti, po ktorých podpis ✅ prestane platiť (nový výsledok = treba nový podpis, 41_C3 C3-5)
-_RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result")
+_RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result", "published_result")
 
 
 def context(hypothesis: str, root: Path | None = None, *, config: str | None = None) -> dict[str, Any]:
@@ -1296,6 +1563,9 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     rows = attempts(hypothesis, root)
     ev = _lines(hypothesis, root)
     robust_ev = [r for r in ev if r.get("event") == "robust"]
+    if config is None and _is_published(hypothesis, root):
+        # publikovaná hypotéza má jednu konfiguráciu (44_C C1): stav sa počíta len pre ňu, nie pre poslednú robust
+        config = _sole_config(rows)
     if config is None:
         full = [r for r in robust_ev if not r.get("partial")]
         config = (full or robust_ev or [{}])[-1].get("config_id")
@@ -1315,6 +1585,8 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     year_a = mine("year_a")
     others = [r for r in ev if r.get("event") == "other_market" and pid is not None and r.get("params_id") == pid]
     wfs = [r for r in ev if r.get("event") == "wf_result" and (key is None or r.get("strategy") in (None, key))]
+    if _is_published(hypothesis, root):   # pevný WF publikovanej hypotézy platí len pre jej konfiguráciu (46_C D4)
+        wfs = [r for r in wfs if r.get("config_id") == config]
     signed = [r for r in ev if r.get("event") == "signed"]
     sig = signed[-1] if signed else None
     if sig is not None:
@@ -1325,8 +1597,14 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     statuses = [r for r in ev if r.get("event") == "status"]
     header = header_flags(hypothesis, root)
     pb = pbo_of_register(rows)
+    pub_n = (header.get("published") or {}).get("n")
+    # publikovaný test (§7 T6): výsledok len tej istej konfigurácie; bez robust udalosti jediný výsledok hypotézy
+    # T6 beží raz na hypotézu: jeho výsledok je stav hypotézy bez ohľadu na konfiguráciu (44_C C1)
+    pubs = [r for r in ev if r.get("event") == "published_result"]
+    pub_flag = header.get("published") or (load_vaults(root).get("published") or {}).get(hypothesis)
     return {"hypothesis": hypothesis, "config_id": config, "params_id": pid,
-            "N": n_trials(rows), "N_eff": n_eff(rows), "pbo": None if pb is None else pb["pbo"],
+            "published": pub_flag, "published_result": pubs[-1] if pubs else None,
+            "N": n_trials(rows, pub_n), "N_eff": n_eff(rows, published_n=pub_n), "pbo": None if pb is None else pb["pbo"],
             "pbo_detail": pb, "legacy": any(r.get("source") == "legacy" for r in rows),
             "from_study": any(r.get("source") == "study" for r in rows) or bool(header.get("studies_vault")),
             "vault": vaults, "year_a": year_a[-1] if year_a else None,
@@ -1573,6 +1851,9 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("year-a", help="zapíše rok A hypotézy z behu histórie (PF z obchodov, raz)")
     p.add_argument("hypothesis")
     p.add_argument("run_id")
+    p = sub.add_parser("published", help="zapíše výsledok publikovaného testu (§7 T6) z behu histórie (raz)")
+    p.add_argument("hypothesis")
+    p.add_argument("run_id")
     p = sub.add_parser("other-market", help="zapíše 8c (iný trh, len jeho L) z behu histórie")
     p.add_argument("hypothesis")
     p.add_argument("run_id")
@@ -1654,14 +1935,18 @@ def main(argv: list[str] | None = None) -> int:
             r = measure_regime(mk, _daily_bars(mk))
             print(regime_line(r))
             print("-> vlož riadok do „## Iný režim“ hlavičky a commitni ju pred otvorením trezoru")
-        elif a.cmd in ("year-a", "other-market"):
+        elif a.cmd in ("year-a", "other-market", "published"):
             from .webapp.store import RunStore
 
             store = RunStore()
             rec = store.get(a.run_id)
             if rec is None:
                 raise RegisterError(f"beh {a.run_id} v histórii nie je")
-            if a.cmd == "year-a":
+            if a.cmd == "published":
+                r = record_published(a.hypothesis, rec, store.trades(a.run_id), root)
+                print(f"{a.hypothesis}: publikovaný test PF {r.get('pf')}, t {r.get('t')}, {r['trades']} obchodov — "
+                      + ("prešiel (najviac 🟡)" if r["passed"] else "neprešiel (❌)"))
+            elif a.cmd == "year-a":
                 r = record_year_a(a.hypothesis, rec, store.trades(a.run_id), root)
                 print(f"{a.hypothesis}: rok A PF {r.get('pf')} ({r['trades']} obchodov) — len negatívna kontrola")
             else:

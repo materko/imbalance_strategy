@@ -607,6 +607,16 @@ od zadania (`ZADANIE_IT.md`) odchyľuje. Podrobne `.nightsearch/kritika/37_B3_re
   Trezor sa na náhradnom nástroji neotvára.
 - **Pozretie (`--peek`):** obyčajný beh na trezor alebo rok A bez hypotézy sa odmietne; výslovné pozretie sa zapíše do
   `vaults.json` ako spálenie a do k trezoru B pridá +1 za každý kľúč (ako otvorenie).
+- **Publikovaná hypotéza (§7 T6, koniec kroku 10; rozhodol používateľ 30. 11. 2026):** hlavička má časť
+  `## Publikovaná hypotéza` (`published_timerange`, `published_n` ≥ 3, hranice `published_pf_min` ≥ 1,10,
+  `published_t_min` ≥ 2,0, `published_trades_min` — len sprísniť). Beh `cli run --hypothesis … --published` je raz
+  a v dvoch krokoch (otvorenie zámku → commit → beh), s tokenom na jedinú konfiguráciu z registra; okno nesmie siahať
+  na trezor C ani mať skoršie pozretie či inú publikovanú hypotézu so spoločným kľúčom a otvorenie zapíše spálenie
+  (trezor B +1 za kľúč). Walk-forward ide s pevnou konfiguráciou bez reoptimalizácie. t ako 8b
+  (`tester.vault.t_stats`). Neprešiel → ❌; prešiel → **najviac 🟡**, ✅ len cez trezor C a podpis. Pri publikovanej
+  hypotéze (jedna konfigurácia, nič sa nevyberá) sa **kandidát (krok 4), plató (krok 5) a PBO neaplikujú**; register
+  pripustí len ručný beh jednej konfigurácie a N = `published_n`. Rok A ani trezor B sa pre ňu nepúšťajú (okno ich
+  nahrádza). Prvá: `tester/register/noa-clanok.md`.
 - **Haircut (krok 7):** BHY podľa Harvey–Liu — p-hodnota stratégie sa zaradí medzi p-hodnoty ostatných skúšok registra
   (Sharpe z mesačného PnL každej konfigurácie, zhustené na M − 1 = N_eff − 1). Bez nich (žiadny register) sa berie
   poradie 1 (p · M · c(M)), čo je najprísnejší krok BHY = horná hranica haircutu.

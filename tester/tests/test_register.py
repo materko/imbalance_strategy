@@ -422,3 +422,148 @@ def test_token_otvorenia_trezoru_a_roka_a_raz_a_s_tou_istou_konfiguraciou(reg):
             rg.check_run_request(rg.year_a_timerange(), "MNQ/USD", yi, root=reg, config=ca, consume=True, run_id="r-b")
     finally:
         rg.require_header = monkey
+
+
+PUBLIKOVANA = HLAVICKA.replace("`orb-test`", "`pub-test`").replace("## Trhy\nMNQ, ES", "## Trhy\nMNQ") + """
+## Publikovaná hypotéza
+Test T6 (§7): `published_timerange` = 20240601-20260904, `published_n` = 3, `published_trades_min` = 30,
+`published_pf_min` = 1,00 (miernejšie sa ignoruje)
+"""
+
+
+def _obchody(n: int, win: float, loss: float, every: int = 3) -> list[dict]:
+    """Obchody s R (riziko 10 b × 2 $ = 20 $) rozložené po mesiacoch okna T6."""
+    out = []
+    for i in range(n):
+        m = 6 + i % 27
+        y, mo = 2024 + (m - 1) // 12, (m - 1) % 12 + 1
+        p = win if i % every else loss
+        out.append({"open_rate": 100.0, "initial_stop_loss_abs": 90.0, "amount": 1.0, "point_value": 2.0,
+                    "profit_abs": p, "close_date": f"{y:04d}-{mo:02d}-15T15:00:00+00:00"})
+    return out
+
+
+@pytest.fixture
+def pub(tmp_path):
+    (tmp_path / "pub-test.md").write_text(PUBLIKOVANA, encoding="utf-8")
+    return tmp_path
+
+
+def test_publikovana_hlavicka_n_a_hranice(pub):
+    p = rg.header_published("pub-test", pub)
+    assert p["timerange"] == "20240601-20260904" and p["n"] == 3
+    assert p["published_trades_min"] == 30 and p["published_pf_min"] == pytest.approx(1.10)   # zmiernenie ignorované
+    assert rg.header_problems(PUBLIKOVANA) == []
+    assert rg.header_flags("pub-test", pub)["few_trades"] is False and rg.header_flags("pub-test", pub)["published"]
+    zle = PUBLIKOVANA.replace("`published_n` = 3", "`published_n` = 1")
+    assert any("published_n" in x for x in rg.header_problems(zle))
+    # N = 3 aj s jedným ručným pokusom, ďalšia konfigurácia ani mriežka sa nepripustí
+    rg.append("pub-test", {"key": "noanet", "market": "MNQ", "tf": "5m", "params": {}, "source": "manual",
+                           "timerange": "20190505-20221001"}, pub, committed=_ok)
+    assert rg.status("pub-test", pub)["N"] == 3
+    with pytest.raises(rg.RegisterError, match="jednu konfiguráciu"):
+        rg.append("pub-test", {"key": "noanet", "market": "MNQ", "tf": "5m", "params": {"checkEvery": 15},
+                               "source": "manual", "timerange": "20190505-20221001"}, pub, committed=_ok)
+    with pytest.raises(rg.RegisterError, match="publikovaná"):
+        rg.append("pub-test", {"key": "noanet", "market": "MNQ", "tf": "5m", "params": {}, "source": "grid",
+                               "timerange": "20190505-20221001"}, pub, committed=_ok)
+
+
+def test_publikovany_test_raz_token_spalenie_a_vysledok(pub):
+    cid = rg.config_of("noanet", "MNQ/USD", "5m", {})
+    data = rg.load_vaults(pub)
+    data.setdefault("markets", {})["MNQ"] = {"k0": {"B": {"k": 164}}}
+    rg.save_vaults(data, pub)
+    with pytest.raises(rg.RegisterError, match="krok 3"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, committed=_ok, head_vaults=lambda *_: None)
+    rg.append("pub-test", {"key": "noanet", "pair": "MNQ/USD", "tf": "5m", "params": {}, "source": "manual",
+                           "timerange": "20190505-20221001"}, pub, committed=_ok)
+    with pytest.raises(rg.RegisterError, match="jedinou konfiguráciou"):                # C2
+        rg.open_published("pub-test", "MNQ", ["noanet"], rg.config_of("noanet", "MNQ/USD", "5m", {"volMult": 0.8}),
+                          pub, committed=_ok, head_vaults=lambda *_: None)
+    o = rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, committed=_ok, head_vaults=lambda *_: None)
+    assert o["timerange"] == "20240601-20260904" and o["zones"] == ["B", "A"] and o["k"] == 165   # spálenie B +1
+    with pytest.raises(rg.RegisterError, match="raz"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, committed=_ok, head_vaults=lambda *_: None)
+    with pytest.raises(rg.RegisterError, match="publikovaná"):                       # rok A sa po T6 nepúšťa
+        rg.open_year_a("pub-test", cid, pub, committed=_ok)
+    with pytest.raises(rg.RegisterError, match="publikovaná"):                       # trezor B tiež nie
+        rg.open_vault("pub-test", "MNQ", "B", ["noanet"], pub, config_id=cid, committed=_ok,
+                      k0_committed=_ok, head_vaults=lambda *_: None)
+    info = {"hypothesis": "pub-test", "published": True, "run_token": o["run_token"]}
+    with pytest.raises(rg.RegisterError, match="nie MNQ"):                            # iné okno
+        rg.check_run_request("20240601-20250101", "MNQ/USD", info, root=pub, config=cid)
+    with pytest.raises(rg.RegisterError, match="lokálne"):                            # hub nie
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, local_peeks=False)
+    with pytest.raises(rg.RegisterError, match="konfigurácia"):
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config="iny")
+    with pytest.raises(rg.RegisterError, match="commitnutý"):                        # D3: bez commitu zámku nie
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, consume=True, run_id="t6")
+    rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, consume=True, run_id="t6",
+                         lock_committed=_ok)
+    with pytest.raises(rg.RegisterError, match="už bežal"):
+        rg.check_run_request(o["timerange"], "MNQ/USD", info, root=pub, config=cid, consume=True, run_id="t6b",
+                             lock_committed=_ok)
+    rec = {"id": "t6", "settings": {"timerange": o["timerange"], "pair": "MNQ/USD", "strategy": "noanet",
+                                    "timeframe": "5m", "fill": "v2"}, "params": {}}
+    with pytest.raises(rg.RegisterError, match="published_run"):
+        rg.record_published("pub-test", {**rec, "id": "iny"}, _obchody(60, 30, -20), pub)
+    r = rg.record_published("pub-test", rec, _obchody(60, 30, -20), pub)          # PF 3, t vysoké -> prešiel
+    assert r["passed"] and r["pf"] == pytest.approx(3.0) and r["trades"] == 60 and r["months"] == 28
+    with pytest.raises(rg.RegisterError, match="neprepisuje"):
+        rg.record_published("pub-test", rec, _obchody(60, 10, -20), pub)
+    assert len(rg.attempts("pub-test", pub)) == 1                                   # len krok 3; udalosti nie sú pokusy
+
+
+def test_publikovany_test_nesmie_na_trezor_c(pub):
+    (pub / "pub-test.md").write_text(PUBLIKOVANA.replace("20240601-20260904", "20240601-20261101"), encoding="utf-8")
+    rg.append("pub-test", {"key": "noanet", "pair": "MNQ/USD", "tf": "5m", "params": {}, "source": "manual",
+                           "timerange": "20190505-20221001"}, pub, committed=_ok)
+    with pytest.raises(rg.RegisterError, match="trezor C"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], rg.config_of("noanet", "MNQ/USD", "5m", {}), pub, committed=_ok, head_vaults=lambda *_: None)
+
+
+def _krok3(root, hyp="pub-test"):
+    rg.append(hyp, {"key": "noanet", "pair": "MNQ/USD", "tf": "5m", "params": {}, "source": "manual",
+                    "timerange": "20190505-20221001"}, root, committed=_ok)
+
+
+def test_publikovana_zdroje_peek_kopia_a_spadnuty_beh(pub):
+    """44_C C3, C4, C10: legacy/štúdia odmietnuté, pozretie okna pred T6 a kópia hypotézy blokujú, beh bez v2 /
+    spadnutý sa nezapíše."""
+    for src in ("legacy", "study"):
+        with pytest.raises(rg.RegisterError, match="nepripúšťa"):
+            rg.append("pub-test", {"key": "noanet", "market": "MNQ", "source": src, "n": 10}, pub, committed=_ok)
+    _krok3(pub)
+    cid = rg.config_of("noanet", "MNQ/USD", "5m", {})
+    kw = {"committed": _ok, "head_vaults": lambda *_: None}
+    data = rg.load_vaults(pub)
+    data.setdefault("markets", {})["MNQ"] = {"k0": {"B": {"k": 164}}, "peeks": [
+        {"id": "p1", "date": "2026-11-30", "timerange": "20250101-20250201", "zones": ["B"], "keys": ["noa"]}]}
+    rg.save_vaults(data, pub)
+    with pytest.raises(rg.RegisterError, match="pozrel"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, **kw)
+    data["markets"]["MNQ"]["peeks"] = []
+    data["published"] = {"ina": {"market": "MNQ", "timerange": "20240601-20260904", "keys": ["noanet"], "config_id": cid}}
+    rg.save_vaults(data, pub)
+    with pytest.raises(rg.RegisterError, match="kópia"):
+        rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, **kw)
+    data["published"] = {}
+    rg.save_vaults(data, pub)
+    o = rg.open_published("pub-test", "MNQ", ["noanet"], cid, pub, **kw)
+    rg.check_run_request(o["timerange"], "MNQ/USD", {"hypothesis": "pub-test", "published": True,
+                                                    "run_token": o["run_token"]}, root=pub, config=cid, consume=True,
+                         run_id="t6", lock_committed=_ok)
+    rec = {"id": "t6", "status": "done", "settings": {"timerange": o["timerange"], "pair": "MNQ/USD",
+                                                       "strategy": "noanet", "timeframe": "5m", "fill": "v2"}, "params": {}}
+    for zly, vzor in (({"status": "failed"}, "nedobehol"), ({"settings": {**rec["settings"], "fill": "v1"}}, "fill v2"),
+                      ({"settings": {**rec["settings"], "skip_roll": "off"}}, "skip-roll")):
+        with pytest.raises(rg.RegisterError, match=vzor):
+            rg.record_published("pub-test", {**rec, **zly}, _obchody(60, 30, -20), pub)
+    assert rg.events("pub-test", "published_result", pub) == []
+    r = rg.record_published("pub-test", rec, _obchody(60, 10, -25), pub)
+    assert not r["passed"]
+    # C1: neúspech T6 je ❌ aj keď posledná odolnosť patrí inej konfigurácii
+    from tester import overfit
+    rg.append_event("pub-test", "robust", {"config_id": rg.config_of("noanet", "MNQ/USD", "3m", {}), "pf": 1.3}, pub)
+    assert overfit.status_of_register("pub-test", pub, record=False)["status"] == "❌"
