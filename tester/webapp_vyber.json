@@ -96,7 +96,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_Volt_Break_1"
   ],
   "sigmamgcnet": [
    "ZAKLAD_MGC"
@@ -110,16 +111,19 @@
    "ZAKLAD_BTC"
   ],
   "spravynet": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "profil_1"
   ],
   "spravyeurnet": [
-   "ZAKLAD_6E"
+   "ZAKLAD_6E",
+   "profil_1"
   ],
   "noamgcnet": [
    "ZAKLAD_MGC"
   ],
   "mtkorbnet": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_MTK_ORB_MGC_1"
   ],
   "crt": [
    "ZAKLAD_MNQ",
@@ -179,7 +183,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_SPX_sila_1"
   ],
   "mtkzone": [
    "ZAKLAD_MNQ",
@@ -206,7 +211,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1"
   ],
   "orb15": [
    "ZAKLAD_MNQ",
@@ -214,7 +220,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1"
   ],
   "orb15es": [
    "ZAKLAD_ES"
@@ -285,7 +292,8 @@
    "ZAKLAD_MGC"
   ],
   "ibsentryes": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_IBS_EZ_ES_1"
   ],
   "ibsfvg": [
    "ZAKLAD_MNQ",
@@ -405,7 +413,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_Volt_Break_1"
   ],
   "vwapop": [
    "ZAKLAD_MNQ",
@@ -443,7 +452,8 @@
    "ZAKLAD_BTC"
   ],
   "fibomgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_Fibo_1_0_MGC_1"
   ],
   "percoco": [
    "ZAKLAD_MNQ",
@@ -497,7 +507,8 @@
    "ZAKLAD_BTC"
   ],
   "nyvaes": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1"
   ],
   "sdeur": [
    "ZAKLAD_6E"
@@ -528,7 +539,8 @@
    "ZAKLAD_MGC"
   ],
   "mtkorb": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_MTK_ORB_MGC_1"
   ],
   "ibsentrymym": [
    "ZAKLAD_MYM"
@@ -648,13 +660,15 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_SIGMA_MNQ_1"
   ],
   "sigmaes": [
    "ZAKLAD_ES"
   ],
   "sigmamgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_SIGMA_MGC_1"
   ],
   "nqprec": [
    "ZAKLAD_MNQ",
@@ -712,7 +726,8 @@
    "ZAKLAD_ES"
   ],
   "noamgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_NOA_1_0_MGC_1"
   ],
   "noaesnet": [
    "ZAKLAD_ES"

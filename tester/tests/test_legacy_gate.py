@@ -403,3 +403,53 @@ def test_t1_t4b_verdikty():
         assert [x["status"] for x in v] == [st] and v[0]["key"] == "orb15es" and v[0]["hypothesis"] == "legacy-orb15"
     for t in (*lg.T1, lg.T4B):                 # okná T1 aj T4b sú celé v L (nikdy trezor ani rok A)
         rg.check_windows(t["windows"], t["market"], "T")
+
+
+# -- kolo 3 (73_B): stav na stránku a do webapp ----------------------------------- #
+
+def test_report_a_webapp_len_metadata(tmp_path):
+    root = tmp_path / "reg"
+    root.mkdir()
+    rg.append("legacy-noa", {"source": "legacy", "key": "noa", "n": 10}, root)
+    prof = tmp_path / "P.json"
+    orig = {"_strategy": "noanet", "_instrument": "mnq_databento", "_timeframe": "5m", "_title": "stary · posl. rok PF 9",
+            "volMult": 2.5}
+    prof.write_text(json.dumps(orig), encoding="utf-8")
+    item = {"key": "noanet", "profile": str(prof), "origin": "tester/profiles/P.json"}
+    cid = lg.plan_one(item, root=root).config_id
+    _hdr(root, "legacy-noa", [cid])
+    overfit.record_robust("legacy-noa", _rep(), cost=0.01, root=root, fee_mult=2.0, windows=rg.l_windows("MNQ"),
+                          market="MNQ", config={"key": "noanet", "pair": "MNQ/USD", "tf": "5m",
+                                                "params": lg.plan_one(item, root=root).params},
+                          extra={"step3_pf": 1.3, "step3_trades": 400, "step3_years": _ROKY_OK, "wr": 41.0,
+                                 "t2": {"tp_touch_share": 0.1, "pf_after": 1.2}, "pre_reference": {"pf": 1.1, "trades": 50}})
+    rg.append_event("legacy-noa", "step1", {"key": "noanet", "config_id": cid, "passed": True}, root)
+    rows = lg.report([item], root=root)
+    r = rows[0]
+    assert r["status"] == "🟡" and r["pf"] == 1.3 and r["pf_pre"] == 1.1 and r["run"]
+    # nespustený profil s ❌ kľúča: stav z registra aj bez udalostí konfigurácie (verdikt podľa kľúča)
+    rg.append_event("legacy-noa", "verdict", {"key": "noaneteod", "status": "❌", "reason": "r", "source": "§7"}, root)
+    p2 = tmp_path / "P2.json"
+    p2.write_text(json.dumps({k: v for k, v in orig.items() if k != "_strategy"}), encoding="utf-8")
+    r2 = lg.report([{**item, "key": "noaneteod", "profile": str(p2)}], root=root)[0]
+    assert r2["status"] == "❌" and not r2["run"]
+    # webapp: mení sa len _title, _robust, _krok10; profil sa obnoví z gitu, ak chýba; výber dostane meno
+    repo = tmp_path / "repo"
+    sel = tmp_path / "vyber.json"
+    sel.write_text(json.dumps({"strategies": {"noanet": ["ZAKLAD_MNQ"]}}), encoding="utf-8")
+    lg.publish_webapp(rows, root=root, repo=repo, selection=sel, origin_text=lambda row: json.dumps(orig), write=True,
+                      log=lambda *_: None)
+    d = json.loads((repo / "tester/profiles/P.json").read_text(encoding="utf-8"))
+    assert {k: v for k, v in d.items() if not k.startswith("_")} == {"volMult": 2.5}
+    assert d["_title"].startswith("KROK 10 🟡") and "posl. rok" not in d["_title"] and d["_krok10"]["old_title"]
+    assert d["_robust"]["source"] == "register" and d["_robust"]["status"] == "🟡"
+    from tester.webapp.api.catalog import title_metrics, v2_view
+
+    assert title_metrics(d["_title"])["pf"] == 1.3 and v2_view(d["_robust"])["stav"] == "🟡"
+    assert json.loads(sel.read_text(encoding="utf-8"))["strategies"]["noanet"] == ["ZAKLAD_MNQ", "P"]
+    # zmenené parametre profilu = odmietnuté, nič sa neprepíše
+    d["volMult"] = 3.0
+    (repo / "tester/profiles/P.json").write_text(json.dumps(d), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="parametre"):
+        lg.publish_webapp(rows, root=root, repo=repo, selection=sel, origin_text=lambda row: json.dumps(orig),
+                          write=True, log=lambda *_: None)

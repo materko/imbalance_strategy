@@ -1,0 +1,17 @@
+# 73_B — stav kroku 10 na stránku a do webapp (4. 12. 2026)
+- **Stránka (lokálne hotová, push nie):** `.nightsearch/glkrok10.py` vyrobil `dash/tradebot_vysledky.html`.
+  - Obsahuje 41 profilov: 2 🟡, 3 ⏳, 2 ⚠, 34 ❌.
+  - Pri každom: stav a dôvod z registra, PF na L, obchody, obch/rok, WR, PF pred 10/2021, PF po rokoch L a dôvod, prečo profil nebežal.
+  - Kópia je na ploche a v iCloude, `glpublic build` je hotový.
+  - **Na GitHub Pages som nepushol** (zverejnenie potrebuje súhlas používateľa). Príkaz: `cd .nightsearch/dash/public && git add -A && git commit -m "Obnov vysledky (krok 10)" && git push`.
+- **Webapp:**
+  - 41 profilov (40 mien, `profil_1` je pod spravynet aj spravyeurnet) je na pôvodných miestach v `4929f9510^`. Chýbajúce súbory som obnovil z gitu a overil sha256.
+  - Zmenil som len `_title` (KROK 10 + stav + PF na L, bez roka A), `_robust` (kópia stavu z registra) a `_krok10`; parametre sú overene bez zmeny a nič som nezmazal.
+  - Mená som pridal do `tester/webapp_vyber.json`.
+- **Kontrola webapp:** reštart prebehol. `/api/meta` má 154 stratégií = registry. Všetkých 41 titulov sedí so stránkou a katalóg ukazuje stav V2 pri 40 z 40 mien.
+- **Výkon je prázdny:** beh kroku 10 nie je v histórii, takže webapp aj stránka majú čísla len z registra a bez krivky.
+- **Kód:**
+  - `legacy_gate report [--json] [--webapp --write]`.
+  - `status_of_register(key=)`: nespustený profil tak dostane verdikt svojho kľúča.
+  - Test `test_report_a_webapp_len_metadata`.
+  - ruff je čistý, dotknuté testy dali 193 + 28 passed. Necommitnuté.

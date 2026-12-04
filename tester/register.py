@@ -1857,7 +1857,8 @@ _RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result
                   "verdict")
 
 
-def context(hypothesis: str, root: Path | None = None, *, config: str | None = None) -> dict[str, Any]:
+def context(hypothesis: str, root: Path | None = None, *, config: str | None = None,
+            key: str | None = None) -> dict[str, Any]:
     """Všetko, z čoho sa počíta stav (32_A A8): N, N_eff, PBO a mesačné rady z pokusov, legacy/štúdia zo zdrojov
     a hlavičky, výsledky trezoru, roka A, 8c, odolnosti a podpis z udalostí, podmienky z hlavičky. Nič z prepínačov.
 
@@ -1881,7 +1882,7 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
         if r.get("config_id") == config:
             robust.update({k: v for k, v in r.items() if k not in ("event", "partial", "time")})
     pid = robust.get("params_id")
-    key = robust.get("key")
+    key = robust.get("key") or key        # `key` z volania: konfigurácia bez udalostí (verdikt kľúča, 73_B)
 
     def mine(kind: str) -> list[dict[str, Any]]:
         return [r for r in ev if r.get("event") == kind and r.get("config_id") == config]

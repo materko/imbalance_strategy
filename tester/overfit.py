@@ -561,14 +561,14 @@ def robust_problems(rb: dict[str, Any]) -> list[str]:
 
 
 def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True,
-                       config: str | None = None) -> dict[str, Any]:
+                       config: str | None = None, key: str | None = None) -> dict[str, Any]:
     """Stav hypotézy **len z registra** (U9, 32_A A8): N, N_eff, PBO, legacy/štúdia z pokusov a hlavičky; DSR,
     haircut, odolnosť, krok 3/4, plató, break-even a test proti náhode z udalosti `robust` **jednej konfigurácie**
     (`config`, bez neho poslednej); WF z `wf_result` (len V2); trezor, rok A, 8c a podpis z ich udalostí s tou istou
     konfiguráciou. Výsledok sa zapíše ako udalosť `status`."""
     from .register import append_event, context
 
-    ctx = context(hypothesis, root, config=config)
+    ctx = context(hypothesis, root, config=config, key=key)
     rb = ctx["robust"] or {}
     wf = ctx["wf"] or {}
     limits = ctx["header"].get("limits") or {}

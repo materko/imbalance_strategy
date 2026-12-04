@@ -135,7 +135,8 @@ def load_list(spec: str) -> tuple[list[dict[str, Any]], str | None]:
                 kand = [it.get("profile"), *(fx if isinstance(fx, list) else [fx]), it.get("loc")]
                 kand = [str(c) for c in kand if c and str(c).endswith(".json")]
                 path = next((c for c in kand if _resolve(c).is_file()), kand[0] if kand else it.get("profile"))
-                out.append({"key": it["key"], "profile": path, "sha256": it.get("sha256")})
+                out.append({"key": it["key"], "profile": path, "sha256": it.get("sha256"),
+                            **{k: it[k] for k in ("origin", "origin_sha256") if it.get(k)}})
         return out, src
     out = []
     for part in spec.split(","):
@@ -740,6 +741,128 @@ def t4b(run_fn=emulate_windows) -> dict[str, Any]:
                                               "status": st, "reason": why, "source": _SRC_T.format(t="T4b", c="t4b")}]}
 
 
+# -- stav kroku 10 na stránku výsledkov a do webapp (73_B) --------------------------- #
+
+SOURCE_REV = "4929f9510^"
+
+
+def _f(v: float | None, d: int = 2) -> str:
+    return "—" if v is None else f"{v:.{d}f}".replace(".", ",")
+
+
+def report(items: Iterable[dict[str, Any]], *, root: Path | None = None) -> list[dict[str, Any]]:
+    """Riadok na profil zoznamu: stav **len z registra** (`status_of_register`, bez zápisu), dôvod, PF na L (fill v2),
+    obchody, WR, PF pred 10/2021 a PF po rokoch L z udalosti `robust` tej istej konfigurácie. Nespustené profily majú
+    stav z registra (verdikt §7, T1/T4b) a dôvod z plánu. Tie isté čísla idú na stránku aj do webapp."""
+    from tradebot.strategies import get_spec
+
+    from .overfit import status_of_register
+    from .register import events
+
+    out = []
+    for it in items:
+        j = plan_one(it, root=root, include_closed=True)
+        row: dict[str, Any] = {"key": j.key, "name": j.name, "hypothesis": j.hypothesis, "market": j.market,
+                               "tf": j.tf, "pair": j.pair, "config_id": j.config_id, "origin": it.get("origin"),
+                               "origin_sha256": it.get("origin_sha256"), "flags": j.flags,
+                               "title": get_spec(j.key).title if j.family else j.key}
+        if not j.hypothesis or not j.config_id:
+            row.update(status="⏳", reason="; ".join(j.skip) or "profil sa nedá načítať", run=False)
+            out.append(row)
+            continue
+        st = status_of_register(j.hypothesis, root, record=False, config=j.config_id, key=j.key)
+        rb = [r for r in events(j.hypothesis, "robust", root) if r.get("config_id") == j.config_id]
+        s1 = [r for r in events(j.hypothesis, "step1", root) if r.get("config_id") == j.config_id]
+        rb_ = rb[-1] if rb else {}
+        pre = rb_.get("pre_reference") or {}
+        row.update(status=st["status"], reason=st["reason"], run=bool(rb), status_full=st,
+                   not_run=[x for x in j.skip if not x.startswith("smernica ❌")] if not rb else [],
+                   pf=rb_.get("pf"), trades=rb_.get("trades"), trades_per_year=rb_.get("trades_per_year"),
+                   wr=rb_.get("wr"), pf_pre=pre.get("pf"), trades_pre=pre.get("trades"),
+                   years={w: y.get("pf") for w, y in (rb_.get("step3_years") or {}).items()},
+                   robust=rb_.get("verdict"), step1=(s1[-1].get("passed") if s1 else None))
+        out.append(row)
+    return out
+
+
+def title_of(row: dict[str, Any]) -> str:
+    """`_title` profilu vo webapp — čísla z registra (PF na L fill v2), nikdy rok A; formát pre `title_metrics`."""
+    parts = [f"KROK 10 {row['status']}", row["title"]]
+    if row.get("pf") is not None:
+        parts += [f"PF {_f(row['pf'])}", f"WR {round(row.get('wr') or 0)} %",
+                  f"{round(row.get('trades_per_year') or 0)} obch/rok"]
+    parts.append(f"{row.get('market') or '?'} {row.get('tf') or ''}".strip())
+    if row.get("pf_pre") is not None:
+        parts.append(f"pred 10/2021 PF {_f(row['pf_pre'])}")
+    if not row.get("run"):
+        parts.append("nespustené")
+    return " · ".join(parts)
+
+
+def _origin_text(row: dict[str, Any]) -> str:
+    import subprocess
+
+    blob = subprocess.run(["git", "show", f"{SOURCE_REV}:{row['origin']}"], cwd=REPO, capture_output=True, check=True).stdout
+    if row.get("origin_sha256") and hashlib.sha256(blob).hexdigest() != row["origin_sha256"]:
+        raise RuntimeError(f"{row['origin']}: blob v gite nesedí so sha256 zoznamu")
+    return blob.decode("utf-8")
+
+
+def _params(d: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in d.items() if not k.startswith("_")}
+
+
+def publish_webapp(rows: Sequence[dict[str, Any]], *, root: Path | None = None, repo: Path | None = None,
+                   selection: Path | None = None, origin_text=None, write: bool = False, log=print) -> list[str]:
+    """Profily kroku 10 do webapp: súbor na pôvodnom mieste (`origin`, chýbajúci sa obnoví z gitu `SOURCE_REV`),
+    mení sa **len** `_title`, `_robust` (kópia stavu z registra, `overfit.profile_view`) a `_krok10`; parametre nie
+    (overí sa). Meno profilu sa pridá do `webapp_vyber.json`. Nič sa nemaže. Vráti zapísané cesty."""
+    from tester.atomic import write_json_atomic
+    from tradebot.core.paths import WEBAPP_SELECTION
+
+    from .overfit import profile_view
+
+    repo = Path(repo or REPO)
+    sel_path = Path(selection or WEBAPP_SELECTION)
+    origin_text = origin_text or _origin_text
+    done = []
+    sel = json.loads(sel_path.read_text(encoding="utf-8")) if sel_path.exists() else {"strategies": {}}
+    for r in rows:
+        if not r.get("origin"):
+            log(f"{r['key']} {r['name']}: bez pôvodnej cesty — preskočené")
+            continue
+        path = repo / r["origin"]
+        orig = json.loads(origin_text(r))
+        data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else dict(orig)
+        if _params(data) != _params(orig):
+            raise RuntimeError(f"{path}: parametre sa líšia od {SOURCE_REV} — nemením (profil niekto upravil)")
+        old = data.get("_krok10", {}).get("old_title", data.get("_title"))
+        data["_title"] = title_of(r)
+        data["_krok10"] = {"status": r["status"], "reason": r["reason"], "hypothesis": r["hypothesis"],
+                           "config_id": r["config_id"], "pf_l": r.get("pf"), "trades": r.get("trades"),
+                           "pf_pre_2021_10": r.get("pf_pre"), "run": r.get("run"), "not_run": r.get("not_run"),
+                           "date": date.today().isoformat(), "source": SOURCE_REV, "old_title": old}
+        if r.get("status_full"):
+            data["_robust"] = profile_view(r["hypothesis"], r["status_full"], root)
+        if _params(data) != _params(orig):                      # poistka: parametre sa nikdy nemenia
+            raise RuntimeError(f"{path}: zmena parametrov — nezapísané")
+        # výber: pod kľúčom zoznamu aj pod `_strategy` súboru (profil C# portu býva uložený pod predlohou — webapp ho
+        # ukazuje podľa `_strategy`; stav pred 27. 11.: strategies[<net>] aj dole[<predloha>])
+        for k in dict.fromkeys([r["key"], data.get("_strategy") or r["key"]]):
+            sec = "strategies" if k in (sel.get("strategies") or {}) or k == r["key"] else "dole"
+            names = sel.setdefault(sec, {}).setdefault(k, [])
+            if r["name"] not in names:
+                names.append(r["name"])
+        if write:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_json_atomic(path, data, indent=1)
+        done.append(str(path))
+        log(f"{'zapísané' if write else 'nasucho'} {r['key']:16s} {r['status']} {path.relative_to(repo)}")
+    if write:
+        write_json_atomic(sel_path, sel, indent=1)
+    return done
+
+
 # -- CLI --------------------------------------------------------------------------- #
 
 def _print_plan(jobs: Sequence[Job], log=print) -> None:
@@ -772,6 +895,11 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--jobs", type=int, default=1,
                            help="súbežných procesov (Mac mini najviac 2, kým na ňom pracuje používateľ; MacBooky nie)")
             p.add_argument("--json", help="zapíš súhrn do JSON")
+    rp = sub.add_parser("report", help="stav kroku 10 každého profilu zoznamu (z registra) -> JSON / webapp")
+    rp.add_argument("--profiles", required=True)
+    rp.add_argument("--json", help="zapíš riadky do JSON (podklad stránky výsledkov)")
+    rp.add_argument("--webapp", action="store_true", help="profily so stavom do webapp (_title, _robust, výber)")
+    rp.add_argument("--write", action="store_true", help="s --webapp naozaj zapísať (inak nasucho)")
     v = sub.add_parser("verdicts", help="❌ / ⚠ / ⏳ zo smernice §7 do registra (len kľúče bez verdiktu)")
     v.add_argument("--apply", action="store_true", help="zapísať (inak len vypíše)")
     w = sub.add_parser("verdict", help="jeden verdikt (výsledok T1, T4b, rozhodnutie) alebo jeho zrušenie")
@@ -800,6 +928,18 @@ def main(argv: list[str] | None = None) -> int:
             print(f"chyba: {e}")
             return 2
         print(f"{a.hypothesis} {a.key or '(celá)'}: verdikt „{r['status']}“ zapísaný")
+        return 0
+    if a.cmd == "report":
+        items, _src = load_list(a.profiles)
+        rows = report(items, root=root)
+        for r in rows:
+            print(f"{r['status']} {r['key']:16s} {r['name'][:44]:44s} PF L {_f(r.get('pf'))} {r.get('trades') or '—'} obch "
+                  f"| pred 10/2021 PF {_f(r.get('pf_pre'))} | {r['reason'][:90]}")
+        if a.json:
+            Path(a.json).write_text(json.dumps([{k: v for k, v in r.items() if k != "status_full"} for r in rows],
+                                               ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        if a.webapp:
+            publish_webapp(rows, root=root, write=a.write)
         return 0
     if a.cmd in ("t1", "t4b"):
         res = (t1 if a.cmd == "t1" else t4b)()
