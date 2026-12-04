@@ -1,0 +1,14 @@
+{
+  "_title": "MTK ORB — východisko z rozboru NY open",
+  "_strategy": "mtkorb",
+  "_instrument": "mgc_databento",
+  "_timeframe": "5m",
+  "gapFilter": 1,
+  "maxOrWidthMult": 1.25,
+  "orWidthLookback": 60,
+  "firstBreakOnly": true,
+  "entryAtLevel": true,
+  "useDailyBias": false,
+  "rr": 1.0,
+  "closeAtEnd": true
+}

@@ -1,0 +1,17 @@
+{
+ "_title": "MNQ 3m — Range Breakout východisko pre smernicu (z nas100 profilu)",
+ "_strategy": "range",
+ "_instrument": "mnq_databento",
+ "_timeframe": "3m",
+ "maxTradesPerDay": 2,
+ "maxWidthAtr": {
+  "value": 2.5,
+  "unit": "atr"
+ },
+ "rrRatio": 2.5,
+ "requireSecondClose": true,
+ "minClosePosPct": 70,
+ "enableTrailing": false,
+ "closeAtWindowEnd": false,
+ "maxHoldBars": 0
+}

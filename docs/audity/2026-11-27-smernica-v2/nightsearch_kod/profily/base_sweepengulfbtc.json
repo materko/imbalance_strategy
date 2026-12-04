@@ -1,0 +1,8 @@
+{
+ "_title": "BTC — východisko ladenia sweepengulfbtc",
+ "_strategy": "sweepengulfbtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "4h",
+ "trendFilter": "with",
+ "trendEmaLen": 200
+}

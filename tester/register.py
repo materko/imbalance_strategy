@@ -1365,25 +1365,81 @@ def _sole_config(rows: Sequence[dict[str, Any]]) -> str | None:
     return None
 
 
-def _family(keys: Iterable[str]) -> set[str]:
-    """Kľúče aj s predlohami (`base_key` / `logic_of`): `noanet` dáva tie isté obchody ako `noa` (46_C D5)."""
-    out: set[str] = set()
+#: Kľúče, ktoré z registra stratégií vypadli, ale ich behy sú v archíve histórie alebo v stave automatu Mac mini
+#: (`.nightsearch/archiv_pred_V2`). Legacy N rodiny ich musí zarátať (SMERNICA V2 krok 10, 64_A A5/A6):
+#: {kľúč: koreň rodiny}. Rodinu s živým potomkom (napr. `nyvaes` s `logic_of="nyva"`) koreň spája.
+DELETED_FAMILIES: dict[str, str] = {
+    "nyva": "nyva",            # NYVA_SPEC vypadol z registra v 6c8109696 (balík žije, kópie nyvaes/nyvaesnet áno)
+    "ibret": "ibret",          # IB RETRACE odstránená v 39bdf1379 (aj kópie trhov a C#)
+    "ibretmgc": "ibret",
+    "ibretmym": "ibret",
+    "ibretnet": "ibret",
+    "ibretmgcnet": "ibret",
+    "ibretmymnet": "ibret",
+    "nyvashape": "nyva",       # z registra vypadla v 6c8109696 (profil zmazal 4929f9510)
+    "va80": "va80",            # MTK RANGE odstránená v b334c0905
+    "va80net": "va80",
+    "intraday": "intraday",    # INTRADAY 1.0 odstránená v 910335f5a
+    # len v archíve behov (balík v dnešnej histórii gitu nie je): vlastné rodiny
+    "orbgap": "orbgap",
+    "bsprofile": "bsprofile",
+    "eodmom": "eodmom",
+    "uzlyprofilu": "uzlyprofilu",
+    "pp_test": "pp_test",
+}
+
+
+def _family_parent(key: str) -> str | None:
+    """Predloha kľúča v rodine: `base_key` (port do C#, kópia `eod`), inak `logic_of` len pri trhovej kópii
+    (`spec.market` nastavený, SMERNICA 3a.8 `<predloha><trh>[net|eod]`); variant s vlastnou logikou bez trhu
+    (`ibsentry`, `vwaporb`…) je samostatná rodina. Kľúč mimo registra podľa `DELETED_FAMILIES`."""
     try:
-        from tradebot.strategies import STRATEGIES, canonical_key
+        from tradebot.strategies import STRATEGIES
+    except Exception:          # noqa: BLE001 — bez registra stratégií len tabuľka zmazaných
+        STRATEGIES = {}
+    s = STRATEGIES.get(key)
+    if s is None:
+        p = DELETED_FAMILIES.get(key)
+        return p if p and p != key else None
+    if s.base_key:
+        return s.base_key
+    if s.logic_of and s.market:
+        return s.logic_of
+    return None
+
+
+def family_root(key: str) -> str:
+    """Koreň rodiny kľúča (rekurzívne cez `_family_parent`): `noaesnet` → `noaes` → `noa`, `nyvaes` → `nyva`.
+    Jedno pravidlo pre legacy N (`legacy_all`) aj pre prekryv kľúčov (`_family`)."""
+    from tradebot.strategies import canonical_key
+
+    k = canonical_key(key) or key
+    seen: set[str] = set()
+    while k not in seen:
+        seen.add(k)
+        p = _family_parent(k)
+        if not p:
+            break
+        k = canonical_key(p) or p
+    return k
+
+
+def _family(keys: Iterable[str]) -> set[str]:
+    """Kľúče aj s predlohami po koreň rodiny (`family_root`): `noanet` dáva tie isté obchody ako `noa` (46_C D5)."""
+    try:
+        from tradebot.strategies import canonical_key
     except Exception:          # noqa: BLE001 — bez registra stratégií len samotné kľúče
         return set(keys)
+    out: set[str] = set()
     for k in keys:
         out.add(k)
+        c: str | None = canonical_key(k) or k
         seen: set[str] = set()
-        try:
-            c: str | None = canonical_key(k)
-        except KeyError:
-            c = None
-        while c and c not in seen and c in STRATEGIES:
+        while c and c not in seen:
             seen.add(c)
             out.add(c)
-            s = STRATEGIES[c]
-            c = s.base_key or s.logic_of
+            p = _family_parent(c)
+            c = (canonical_key(p) or p) if p else None
     return out
 
 
@@ -1962,26 +2018,45 @@ def legacy_counts(state_dir: Path) -> dict[str, dict[str, int]]:
     return out
 
 
+#: stavové súbory automatu Mac mini, ktoré `legacy-all --write` vyžaduje (`legacy_counts`)
+LEGACY_STATE_FILES = ("gl_state.json", "hyper_state.json", "wr_state.json", "rr_state.json")
+
+
 def legacy_all(state_dir: Path, *, keys: Iterable[str] | None = None, write: bool = False,
-               root: Path | None = None, history: bool = True) -> list[dict[str, Any]]:
+               root: Path | None = None, history: bool = True,
+               report: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     """Legacy N pre všetky rodiny webapp (U6.6): `history_n` (história behov) + `legacy_counts` (automat).
-    Rodina = predloha a všetky jej kópie (base_key); hypotéza registra `legacy-<predloha>`. S `write` sa zapíše
+    Rodina = koreň `family_root` a všetky kľúče s ním (porty, kópie trhov, zmazané z `DELETED_FAMILIES`); hypotéza
+    registra `legacy-<koreň>`. `report["outside_families"]` = kľúče automatu bez rodiny (pri `write` chyba). S `write` sa zapíše
     riadok `source: legacy` (len raz na hypotézu — druhý zápis sa preskočí)."""
     from tradebot.strategies import STRATEGIES, canonical_key
 
     fam: dict[str, set[str]] = {}
-    for k, spec in STRATEGIES.items():
+    for k in [*STRATEGIES, *(d for d in DELETED_FAMILIES if d not in STRATEGIES)]:
         if k.startswith("demo"):
             continue
-        base = getattr(spec, "base_key", None) or k
-        fam.setdefault(canonical_key(base) or base, set()).add(k)
+        fam.setdefault(family_root(k), set()).add(k)
+    if write:                  # 65_C C1: prázdny alebo neúplný stav automatu by zapísal N len z histórie, raz a navždy
+        chyba = [n for n in LEGACY_STATE_FILES if not (Path(state_dir) / n).exists()]
+        if chyba:
+            raise RegisterError(f"legacy-all --write: v {state_dir} chýba {', '.join(chyba)}")
+    auto = legacy_counts(Path(state_dir))
+    if write and not sum(sum(v.values()) for v in auto.values()):
+        raise RegisterError(f"legacy-all --write: automat v {state_dir} dal 0 pokusov")
+    vsetky = {canonical_key(m) or m for m in set().union(*fam.values())}
+    mimo_rodin = sorted(k for k in auto if (canonical_key(k) or k) not in vsetky)
+    if report is not None:
+        report["outside_families"] = mimo_rodin
+    if write and mimo_rodin and keys is None:
+        raise RegisterError(f"legacy-all: kľúče automatu mimo rodín {mimo_rodin} — doplň DELETED_FAMILIES")
     if keys is not None:
         chcene = set(keys)
         fam = {b: m for b, m in fam.items() if b in chcene or m & chcene}
-    auto = legacy_counts(Path(state_dir))
+    # história sa prečíta raz pre všetky rodiny (archív má ~1,6 GB gz; po rodinách to bežalo hodiny)
+    hist_all = history_n(sorted(set().union(*fam.values()))) if history and fam else {}
     rows = []
     for base, members in sorted(fam.items()):
-        hist = history_n(sorted(members)) if history else {}
+        hist = {k: n for k, n in hist_all.items() if k in {canonical_key(m) or m for m in members}}
         mimo = {src: n for k in sorted(members) for src, n in (auto.get(k) or {}).items()}
         per_key = {k: auto[k] for k in sorted(members) if k in auto}
         n = sum(hist.values()) + sum(sum(v.values()) for v in per_key.values())
@@ -2156,7 +2231,10 @@ def main(argv: list[str] | None = None) -> int:
             r = sign(a.hypothesis, by=a.by, status_row=st, root=root)
             print(f"{a.hypothesis}: podpísal {r['by']} {r['date']} — prepočítaj stav (python -m tester.overfit status)")
         elif a.cmd == "legacy-all":
-            for r in legacy_all(Path(a.state_dir), write=a.write, root=root):
+            rep: dict[str, Any] = {}
+            rows_la = legacy_all(Path(a.state_dir), write=a.write, root=root, report=rep)
+            print(f"kľúče automatu mimo rodín: {', '.join(rep.get('outside_families') or []) or 'žiadne'}")
+            for r in rows_la:
                 print(f"{r['hypothesis']}: N {r['n']} ({', '.join(r['keys'])}; zdroje {', '.join(r['sources']) or 'len história'})"
                       + (" — zapísané" if r.get("written") else ""))
         elif a.cmd == "treq":

@@ -1,0 +1,15 @@
+{
+ "_strategy": "ibret",
+ "_instrument": "mnq_databento",
+ "_timeframe": "5m",
+ "breakOn": "wick",
+ "tpMode": "rr",
+ "rr": 1.25,
+ "shortRr": 1.25,
+ "shortLevels": true,
+ "entryRetr": 0.25,
+ "slRetr": 0.8,
+ "shortEntryRetr": 0.25,
+ "shortSlRetr": 0.9,
+ "closeAtEnd": false
+}

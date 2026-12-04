@@ -775,3 +775,66 @@ def test_8c_eth_pre_btc_publikovanej_hypotezy(tmp_path, monkeypatch):
                              home_config=rg.config_of("noanet", "BTC", "5m", {"volMult": 0.8}))
     with pytest.raises(rg.RegisterError, match="inom trhu"):                    # BTC pár na BTC hypotéze nie je 8c
         rg.check_run_request("20200101-20220101", "BTC/USDT:USDT", info, root=tmp_path, config=cid, home_config=cid)
+
+
+def test_family_root_pravidlo():
+    """64_A A4: koreň = base_key, inak logic_of len pri trhovej kópii, inak kľúč; zmazané podľa DELETED_FAMILIES."""
+    assert rg.family_root("noanet") == "noa"                  # base_key
+    assert rg.family_root("noaes") == "noa"                   # logic_of + market
+    assert rg.family_root("ibsentry") == "ibsentry"           # logic_of bez market = samostatná
+    assert rg.family_root("vwaporb") == "vwaporb"
+    assert rg.family_root("sdeur") == "sdeur"                 # market bez logic_of
+    assert rg.family_root("spravy") == "spravy"
+    assert rg.family_root("nyvaes") == "nyva"                 # koreň vypadol z registra
+    assert rg.family_root("ibretmgc") == "ibret"              # zmazaná rodina
+    assert rg.family_root("ibsninja") == "ibs"                # alias -> ibsnet -> ibs
+    assert {"noaes", "noa"} <= rg._family(["noaes"]) and "ibs" not in rg._family(["ibsentry"])
+
+
+def test_legacy_all_historia_raz_a_zmazane(tmp_path, monkeypatch):
+    """64_A A3/A6: history_n jediným volaním (aj so zmazanými kľúčmi a aliasom), výsledok = volanie po rodinách."""
+    import json
+
+    st = tmp_path / "state"
+    st.mkdir()
+    (st / "gl_state.json").write_text(json.dumps({"noaes": {"combos": 10}, "ibretmgc": {"combos": 4}}))
+    runs = tmp_path / "runs"
+    for i, (k, p) in enumerate([("ibsninja", 1), ("ibsnet", 2), ("noa", 1), ("noaes", 1), ("ibretmym", 3)]):
+        d = runs / f"r{i}"
+        d.mkdir(parents=True)
+        (d / "run.json").write_text(json.dumps({"settings": {"strategy": k, "pair": "X", "timeframe": "5m"},
+                                                "params": {"p": p}}))
+    monkeypatch.setattr(rg, "RUNS_DIR", runs)
+    monkeypatch.setattr(rg, "ARCHIVE_DIR", tmp_path / "nic")
+    calls = []
+    orig = rg.history_n
+    monkeypatch.setattr(rg, "history_n", lambda keys, *a, **k: calls.append(list(keys)) or orig(keys, *a, **k))
+    rep: dict = {}
+    rows = {r["hypothesis"]: r for r in rg.legacy_all(st, report=rep)}
+    assert len(calls) == 1 and rep["outside_families"] == []
+    assert rows["legacy-ibs"]["history"]["ibsnet"] == 2                       # alias ibsninja = ibsnet, p 1 a 2
+    assert rows["legacy-noa"]["n"] == 2 + 10 and "noaes" in rows["legacy-noa"]["keys"]
+    assert rows["legacy-ibret"]["n"] == 1 + 4 and "legacy-ibretmgc" not in rows
+    for h, r in rows.items():
+        assert r["history"] == orig(r["keys"]), h
+
+
+def test_legacy_all_write_odmietne_prazdny_stav(tmp_path, monkeypatch):
+    """65_C C1: --write bez niektorého stavového súboru alebo s 0 pokusmi automatu nič nezapíše."""
+    import json
+
+    monkeypatch.setattr(rg, "history_n", lambda keys, *a, **k: {k_: 1 for k_ in keys})
+    st = tmp_path / "state"
+    st.mkdir()
+    reg_dir = tmp_path / "reg"
+    (st / "gl_state.json").write_text(json.dumps({"orb": {"combos": 5}}))
+    with pytest.raises(rg.RegisterError, match="chýba"):
+        rg.legacy_all(st, keys=["orb"], write=True, root=reg_dir)
+    for n in ("hyper_state.json", "wr_state.json", "rr_state.json"):
+        (st / n).write_text("{}")
+    (st / "gl_state.json").write_text("{}")
+    with pytest.raises(rg.RegisterError, match="0 pokusov"):
+        rg.legacy_all(st, keys=["orb"], write=True, root=reg_dir)
+    assert not rg.attempts("legacy-orb", reg_dir)
+    assert rg.legacy_all(st, keys=["orb"])[0]["n"] >= 1          # suchý beh prejde
+    assert rg.family_root("ibretmgcnet") == "ibret" and rg.family_root("nyvashape") == "nyva"

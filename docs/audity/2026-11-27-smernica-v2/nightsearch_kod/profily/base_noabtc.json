@@ -1,0 +1,6 @@
+{
+ "_title": "BTC — východisko ladenia noabtc",
+ "_strategy": "noabtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "5m"
+}

@@ -1,0 +1,6 @@
+{
+ "_title": "BTC — východisko ladenia silverbulletbtc",
+ "_strategy": "silverbulletbtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "5m"
+}

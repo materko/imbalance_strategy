@@ -82,10 +82,10 @@ def years(key=None) -> float:
 
 
 def check_period(key, timerange: str, *, control: bool = False) -> None:
-    """Každý beh automatu: len L; `control=True` pripustí aj presne rok A (kontrola na stránke). Trezor nikdy."""
+    """Každý beh automatu: len L. Trezor ani rok A nikdy — rok A stránka len zobrazí z registra
+    (`tester.register.year_a_of`, zápis cez `cli run --hypothesis … --year-a`; 41_C3 C3-10). `control` ostáva len
+    kvôli starým volaniam a nič nepovolí."""
     from tester import register as REG
-    if control and timerange == year_a_tr():
-        return
     market(key)
     try:
         REG.check_search(timerange, instr(key)[1], f"automat ({key})")
@@ -856,7 +856,7 @@ _REFUSED: set = set()
 
 
 def evaluate(key: str, params: dict, timerange: str, *, control: bool = False) -> dict:
-    """Jeden bod na L (SMERNICA V2). `control=True` len pre rok A na stránke (gldash), nikdy pri hľadaní."""
+    """Jeden bod na L (SMERNICA V2). `control` nič nepovoľuje (rok A len z registra)."""
     check_period(key, timerange, control=control)
     import allcore as A
     from tradebot.core import load_profile

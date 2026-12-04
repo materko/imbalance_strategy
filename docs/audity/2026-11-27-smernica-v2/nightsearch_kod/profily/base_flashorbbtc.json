@@ -1,0 +1,6 @@
+{
+ "_title": "BTC — východisko ladenia flashorbbtc",
+ "_strategy": "flashorbbtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "15m"
+}

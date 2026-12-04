@@ -1,0 +1,8 @@
+{
+  "_title": "MYM — východisko ladenia sweepengulfmym",
+  "_strategy": "sweepengulfmym",
+  "_instrument": "mym_databento",
+  "_timeframe": "4h",
+  "trendFilter": "with",
+  "trendEmaLen": 200
+}

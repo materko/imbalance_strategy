@@ -133,12 +133,12 @@ def trades_for(args):
         f, t = timerange_ms(G.is_tr(key))
         res, _ = G.emulate_v2(key, cfg, K, A.m1(K), int(p["_tf"]), f, t, G.fee(key))
         rows = rows_from_trades(res.trades, inst, G.fee(key), 1.0)
-        rows_a = []
-        if with_oos:                                     # rok A: LEN kontrola (sivou), mimo súčtov a poradia
-            G.check_period(key, G.year_a_tr(), control=True)
-            fa, ta = timerange_ms(G.year_a_tr())
-            ra, _ = G.emulate_v2(key, cfg, K, A.m1(K), int(p["_tf"]), fa, ta, G.fee(key))
-            rows_a = rows_from_trades(ra.trades, inst, G.fee(key), 1.0)
+        # rok A: LEN kontrola (sivou), mimo súčtov a poradia — a len z registra (`cli run --hypothesis … --year-a`,
+        # raz); stránka nový beh na roku A nepúšťa (41_C3 C3-10). PF < 1,0 -> ❌ (smernica 8a).
+        ya_ev = None
+        if with_oos:
+            from tester import register as REG
+            ya_ev = REG.year_a_of(key, G.instr(key)[1], f"{int(p['_tf'])}m", q)
     out = []
     for r in rows:
         out.append({"open": str(r["open_date"])[:19] + "Z", "close": str(r["close_date"])[:19] + "Z",
@@ -148,7 +148,7 @@ def trades_for(args):
                     "r": (round(r["profit_abs"] / risk, 4) if (risk := abs(r["open_rate"] - (r.get("initial_stop_loss_abs") or r["open_rate"]))
                                                                  * r["point_value"] * r["amount"]) > 0 else None),
                     "pts": round(r["profit_abs"] / (r["point_value"] * r["amount"]), 3) if r["amount"] else None})
-    return {"trades": out, "analysis": analyze(key, p, rows, rows_a if with_oos else None)}
+    return {"trades": out, "analysis": analyze(key, p, rows, year_a=ya_ev)}
 
 
 YEAR_A_LABEL = "rok A (kontrola)"
@@ -176,8 +176,9 @@ def basic(pn):
             "avg_loss": round(sum(l) / len(l), 0) if l else None}
 
 
-def analyze(key, p, rows, rows_a=None):
-    """Analytika na L (`rows`); `rows_a` = rok A, len riadok kontroly (nejde do `total`, MC ani testu náhody)."""
+def analyze(key, p, rows, year_a=None):
+    """Analytika na L (`rows`); `year_a` = udalosť roka A z registra (len riadok kontroly: nejde do `total`, MC ani
+    testu náhody; PF < 1,0 = ❌)."""
     from datetime import datetime, timezone
     from zoneinfo import ZoneInfo
     from tester import nulltest as nt, montecarlo as mc
@@ -194,11 +195,14 @@ def analyze(key, p, rows, rows_a=None):
     for name, a, b in _years:
         pn = [x["profit_abs"] for x in rows if a <= str(x["close_date"])[:10] < b]
         years.append({"year": name, **basic(pn)})
-    if rows_a is None:
-        years.append({"year": YEAR_A_LABEL, "pending": True, "control": True})
+    if year_a is None:
+        years.append({"year": YEAR_A_LABEL, "pending": True, "control": True,
+                      "note": "rok A nie je v registri (cli run --hypothesis … --year-a)"})
     else:
-        pa = [x["profit_abs"] for x in sorted(rows_a, key=lambda r: str(r["close_date"]))]
-        years.append({"year": YEAR_A_LABEL, "control": True, **basic(pa)})
+        pf_a = year_a.get("pf")
+        years.append({"year": YEAR_A_LABEL, "control": True, "pf": pf_a, "trades": year_a.get("trades"),
+                      "from_register": year_a.get("hypothesis"), "run": year_a.get("run"),
+                      "fail": pf_a is not None and pf_a < 1.0})
     allpn = [x["profit_abs"] for x in rows]
     tot = basic(allpn)
     days, hours = {}, {}
@@ -482,6 +486,13 @@ def v2_for(key, p) -> dict:
                    _V2_INDEX.get(_canon(key, p)))
 
 
+def year_a_rule(v2: dict, ya: dict | None) -> dict:
+    """Smernica 8a: rok A z registra s PF < 1,0 -> stav ❌ (negatívna kontrola). Do poradia inak nevstupuje."""
+    if ya and ya.get("fail"):
+        return {**v2, "stav": "❌", "stav_reason": f"rok A PF {ya.get('pf')} < 1,0 (register {ya.get('from_register')})"}
+    return v2
+
+
 def rank(x):
     """U10.3: stav V2 → PF po haircute (L + WF) → PF na L. Rok A (`oos`, control) ani trezor sem nevstupujú."""
     if x.get("order"):                                  # pevné poradie PROFIL 1…n (používateľ 30. 10.)
@@ -570,7 +581,7 @@ def main():
                     "years": {k: v["pf"] for k, v in r.get("years", {}).items()}},
              "oos": ({"pf": ya.get("pf"), "trades": ya.get("trades"), "winrate": ya.get("winrate"), "pnl": ya.get("pnl"),
                       "maxdd": ya.get("maxdd"), "control": True} if ya and not ya.get("pending") else None),
-             "v2": v2_for(key, p),
+             "v2": year_a_rule(v2_for(key, p), ya),
              "plateau_min": cand.get("plateau_min") if cand else None,
              "analysis": an, "advice": advice(key, p, status, an, False),
              "equity": eq, "daily": sorted([[k, v] for k, v in daily.items()]), "trades": tr}

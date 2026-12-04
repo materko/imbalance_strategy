@@ -1,5 +1,13 @@
 # Čo treba z Mac mini (zoznam na jedno poslanie, 1. 12. 2026)
 
+> ✅ **Vybavené 4. 12. 2026** priamo na Mac mini (Inžinier B, `.nightsearch/kritika/63_B_mac_mini.md`), bez zipu a bez
+> posielania: porovnanie `base_noa.json` / `base_noaes.json` je v
+> [docs/merania/2026-12-04-noa-base-vs-zaklad.md](../../merania/2026-12-04-noa-base-vs-zaklad.md) (žiadny rozdiel v parametroch),
+> `legacy-all` overené bez zápisu (`--write` čaká na súhlas C: kolo 2 zjednotilo rodiny a doplnilo zmazané
+> stratégie, súčet sedí s `legacy_counts` — POKRAČOVANIE §3.2), `GROUPS` a profily automatu skopírované do
+> `nightsearch_kod/` (čaká na commit),
+> `gl_paused` a `dash/V2_cakam` existujú. Príkazy nižšie sú už len pre históriu.
+
 Všetko sa zíde do jedného priečinka `~/pre_claude`. Ten pošli celý (zip). Nič sa tým nezapíše do registra ani do gitu.
 
 ## Príkazy (Terminal na Mac mini)

@@ -10,6 +10,7 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    `README.md` „Kde sme“, tento súbor a `docs/audity/2026-11-27-smernica-v2/ZADANIE_IT.md` (U1–U12 a stav).
 3. Over, že testovanie stojí: na Mac mini existujú `.nightsearch/gl_paused` a `.nightsearch/dash/V2_cakam`, na hube
    nebeží nič. Kým nie je bod 6 hotový, nič z toho nezapínaj.
+   *4. 12. 2026:* `gl_paused` (27. 11.) aj `dash/V2_cakam` (27. 11.) na Mac mini existujú; nič nezapnuté.
 4. Ostrý stroj **nas-win11 sa nedotýka**. Žiadne nasadenie naživo bez výslovného súhlasu používateľa.
 
 ## 1. Čo je hotové
@@ -37,6 +38,10 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    *1. 12. 2026:* hlavička commitnutá (`1a9a48484`), krok 1 (parita `test_csharp_parity_noa.py`, 19 prešlo) a test E1
    hotové. **Krok 3 čaká** na porovnanie `base_noa.json` (Mac mini, `.nightsearch`) so `ZAKLAD_MNQ` do `docs/merania/`;
    pri rozdiele sa `noa-clanok` zruší. Čo treba z Mac mini naraz: [MAC_MINI_POTREBUJEM.md](MAC_MINI_POTREBUJEM.md).
+   *4. 12. 2026 (Mac mini, `63_B`):* porovnanie je v [docs/merania/2026-12-04-noa-base-vs-zaklad.md](../../merania/2026-12-04-noa-base-vs-zaklad.md).
+   `base_noa.json` je bajtovo zhodný s `noa/configs/mnq_databento_5m.json` a od `ZAKLAD_MNQ` (noa aj noanet) sa
+   **nelíši v žiadnom z 35 parametrov** (všade predvolené hodnoty kódu, rozdiel len `_title`, `_comment`, `_timerange`);
+   `base_noaes.json` = `ZAKLAD_ES` tiež. `noa-clanok` sa neruší, **krok 3 môže ísť** (potvrdí C / používateľ).
    D2 a D8 zo `47_B` sú vyriešené lokálnym denníkom registra v `.git` a kontrolou konfigurácie pred behom
    (`49_A` → `50_B` → `51_C` → `52_B` → `53_C`). H1 a H2 sú tiež vyriešené (`54_A` až `62_C`): 8c ide z trhu
    hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC. Ďalšia v poradí
@@ -47,6 +52,18 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    (ES 11, 6E 154, MNQ 164, MYM 156, BTC 157, MGC 159), pribudli len počty behov v trezore. Po ďalších behoch to zopakuj.
 2. `python -m tester.register legacy-all --write` zapíše N starých stratégií z histórie a stavov gl/hyper/wr/rr
    (`gl_state.json` má ~1 GB, beží dlhšie). Potom zmraz GROUPS a profily commitom.
+   *4. 12. 2026 (Mac mini, `63_B` → `64_A` → `63_B` kolo 2):* rodina je jedno pravidlo `tester.register.family_root`
+   (koreň = `base_key`, inak `logic_of` len pri trhovej kópii so `spec.market`, inak kľúč sám; rekurzívne) pre
+   `legacy_all` aj prekryv kľúčov `_family`. Stratégie vypadnuté z registra (`nyva`, `ibret*`, `va80*`, `intraday`
+   a kľúče len z archívu) sú v `DELETED_FAMILIES` s commitom odstránenia a rátajú sa aj v histórii. Predtým (kolo 1)
+   sa kópie trhov ako `noaes` rátali zvlášť a 76 501 pokusov (`ibret` 7 808, `ibretmgc` 6 936, `ibretmym` 7 561,
+   `nyva` 14 232, `va80` 39 964) nemalo rodinu. Suchý beh teraz: 60 rodín, N 1 926 738 = história 29 647 + automat
+   1 897 091 (= celé `legacy_counts` zo `.nightsearch/archiv_pred_V2`, rozdiel 0), kľúče mimo rodín žiadne,
+   žiadna `legacy-*` hypotéza ešte nemá riadok `source: legacy` (`legacy-noa` N 110 599). História sa číta raz
+   (26 s). **`--write` čaká na súhlas C**; pri kľúči automatu mimo rodín ho kód odmietne.
+   Zmrazenie: `glsearch.py` (GROUPS bez zmeny), `gldash.py` a 66 profilov `base_*.json` automatu skopírované do
+   `nightsearch_kod/` (`profily/`). Snímka je stav 4. 12. 2026 (predošlá z 27. 11. je v gite, rozdiel len rok A
+   z registra podľa 41_C3); zmrazí ich commit spolu so zápisom, ktorý to povie.
 3. Obe zmeny commitni a pushni **pred** prvou hlavičkou. Hub overuje trezor proti svojmu klonu, takže hub potom pull.
 
 ## 4. Hypotézy: hlavička pred prvým behom (pre každú vybranú stratégiu a trh)

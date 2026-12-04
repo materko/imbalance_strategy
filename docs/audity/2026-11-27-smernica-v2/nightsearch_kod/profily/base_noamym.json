@@ -1,0 +1,7 @@
+{
+  "_title": "MYM — východisko ladenia noamym",
+  "_strategy": "noamym",
+  "_instrument": "mym_databento",
+  "_timeframe": "5m",
+  "hardStopPct": 0.28
+}

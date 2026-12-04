@@ -1,0 +1,8 @@
+{
+ "_title": "BTC — východisko ladenia dailyopenbtc",
+ "_strategy": "dailyopenbtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "60m",
+ "slPts": 880.0,
+ "tpPts": 35.2
+}

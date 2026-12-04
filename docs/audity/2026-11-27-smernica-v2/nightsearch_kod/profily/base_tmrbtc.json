@@ -1,0 +1,6 @@
+{
+ "_title": "BTC — východisko ladenia tmrbtc",
+ "_strategy": "tmrbtc",
+ "_instrument": "btcusdt_binance",
+ "_timeframe": "15m"
+}
