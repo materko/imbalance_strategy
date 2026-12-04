@@ -1,1 +1,2 @@
 {"history": {"vwapadx": 18, "vwapadxnet": 10, "vwapadxneteod": 7}, "key": "vwapadx,vwapadxnet,vwapadxneteod", "n": 5736, "note": "legacy-all (U6.6): história + gl/hyper/wr/rr state", "outside_history": {"vwapadx": {"gl_state": 4861, "hyper_state": 840}}, "source": "legacy", "time": "2026-12-04T11:35:51+00:00"}
+{"event": "verdict", "key": "vwapadxneteod", "reason": "VWAP ADX EOD: staré roky PF < 1 alebo medián OOS ~1,0", "source": "SMERNICA V2 §7, stav stratégií k 27. 11. 2026", "status": "❌", "time": "2026-12-04T17:34:54+00:00"}
