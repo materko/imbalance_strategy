@@ -60,7 +60,7 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    `nyva` 14 232, `va80` 39 964) nemalo rodinu. Suchý beh teraz: 60 rodín, N 1 926 738 = história 29 647 + automat
    1 897 091 (= celé `legacy_counts` zo `.nightsearch/archiv_pred_V2`, rozdiel 0), kľúče mimo rodín žiadne,
    žiadna `legacy-*` hypotéza ešte nemá riadok `source: legacy` (`legacy-noa` N 110 599). História sa číta raz
-   (26 s). **`--write` čaká na súhlas C**; pri kľúči automatu mimo rodín ho kód odmietne.
+   (26 s). ✅ *4. 12. 2026:* `--write` zapísané so súhlasom používateľa (suchý beh pred zápisom zhodný s overeným), 60 súborov `tester/register/legacy-*.jsonl`; pri kľúči automatu mimo rodín ho kód odmietne.
    Zmrazenie: `glsearch.py` (GROUPS bez zmeny), `gldash.py` a 66 profilov `base_*.json` automatu skopírované do
    `nightsearch_kod/` (`profily/`). Snímka je stav 4. 12. 2026 (predošlá z 27. 11. je v gite, rozdiel len rok A
    z registra podľa 41_C3); zmrazí ich commit spolu so zápisom, ktorý to povie.
