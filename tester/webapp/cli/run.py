@@ -277,6 +277,11 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise SystemExit("trezor, rok A a publikovaný test sa púšťajú len lokálne (token otvorenia je v registri tohto "
                          "klonu), nie --remote")
     konfig = rg.config_of(args.strategy, pair, settings.get("timeframe"), params)
+    try:   # 68_C C2: legacy krok 10 — hľadanie, 8c a iná konfigurácia sa odmietnu pred behom (aj trezor, rok A)
+        rg.check_krok10(hyp, config=konfig, source=getattr(args, "source", "manual") if hyp else None,
+                        other_market=bool(other), what="cli run", need_config=True)
+    except rg.RegisterError as e:
+        raise SystemExit(str(e))
     if vault:
         if market is None or rg.is_proxy(pair):
             raise SystemExit(f"pár {pair} nemá v SMERNICI V2 §1 trezor (náhradný nástroj nie je trezor)")

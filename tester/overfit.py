@@ -307,6 +307,22 @@ def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | No
     return pf >= 1.15, fail
 
 
+def years_ok(years: dict[str, dict[str, Any]] | None, min_per_year: float = 75.0) -> bool | None:
+    """≥ 75 obchodov v každom roku L (neúplný rok pomerne 75 × mesiace / 12; krok 10.1 a §9 bod 2).
+    `years` = {okno: {"trades", "months"}}; bez rokov None (nezmerané)."""
+    if not years:
+        return None
+    return all(int(y.get("trades") or 0) >= min_per_year * float(y.get("months") or 12) / 12 for y in years.values())
+
+
+#: Legacy brána = krok 10.1 (rozhodnutie 4. 12. 2026, 66_A A1): povinné kroky 1, 3 (PF ≥ 1,15 na L, ≥ 75 obch v každom
+#: roku L) a 9 s T2; DSR, PBO a haircut len informácia; kandidát, plató, Sortino, break-even a test proti náhode sa
+#: neaplikujú a walk-forward je len negatívny filter (zmeraný a neprešiel -> ❌, inak bez vplyvu).
+LEGACY_REQUIRED = ("step1", "step3", "step3_fail", "step3_years", "robust", "t2")
+LEGACY_INFO = ("dsr", "pbo", "haircut", "haircut_zero")
+LEGACY_NA = ("candidate", "plateau", "walk_forward", "sortino", "breakeven", "nulltest")
+
+
 def candidate_ok(pf: float | None, years: dict[str, dict[str, Any]] | None) -> bool | None:
     """Kandidát krok 4: PF ≥ 1,25, žiadny rok L pod 0,95 a ≥ 75 obchodov v každom roku (neúplný rok pomerne
     75 × mesiace / 12). `years` = {rok: {"pf", "trades", "months"}}."""
@@ -329,7 +345,9 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
           step3_pf: float | None = None, step3_trades: int | None = None, candidate: bool | None = None,
           breakeven: float | None = None, cost: float | None = None, nulltest: float | None = None,
           robust: dict[str, bool] | None = None, plateau: bool | None = None,
-          t2: dict[str, float] | None = None, no_search: bool = False) -> dict[str, Any]:
+          t2: dict[str, float] | None = None, no_search: bool = False, step1: bool | None = None,
+          step3_years: dict[str, dict[str, Any]] | None = None, few_trades: bool = False,
+          krok10: bool = False) -> dict[str, Any]:
     """Brány z čísel: `True` / `False`, `None` = nezmerané. `passed` len keď sú zmerané a prejdú všetky povinné.
 
     Povinné (32_A A6): krok 3 (`step3_pf` na L s fill v2), kandidát krok 4, plató V2, walk-forward V2, DSR, PBO,
@@ -338,7 +356,11 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
     a haircut len informácia, povinná je T2 (`t2` = {"tp_touch_share", "pf_after"}: ≤ 30 % a ≥ 1,10).
     `no_search` = publikovaná hypotéza bez hľadania (§7 T6, jedna konfigurácia): kandidát (krok 4), plató (krok 5)
     a PBO sa neaplikujú (rozhodnutie používateľa 30. 11. 2026) — sú v `na`, nie v povinných.
-    Starý walk-forward (reťazec z `native_hyperopt` / webapp) sa ako brána **neberie** (32_A A15)."""
+    Starý walk-forward (reťazec z `native_hyperopt` / webapp) sa ako brána **neberie** (32_A A15).
+
+    `legacy` + `krok10` (hlavička s „## Krok 10“, 68_C C3) = krok 10.1 (`LEGACY_REQUIRED`, `LEGACY_INFO`,
+    `LEGACY_NA`): `step1` (krok 1 z udalosti `step1`), `step3_years` (≥ 75 obch v každom roku L; s výnimkou z hlavičky
+    `few_trades` len informácia). `legacy` bez `krok10` (legacy N v bežnej hypotéze) = pôvodná brána."""
     lim = {**GATES, **(limits or {})}
     pf_h = pf_after_haircut(pf, haircut_ratio)
     wf_ok: bool | None = None
@@ -364,16 +386,27 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
         "robust": None if not robust else all(bool(v) for v in robust.values()),
         "t2": None if not legacy else (None if not t2 else (t2.get("tp_touch_share", 1) <= 0.30
                                                             and t2.get("pf_after", 0) >= 1.10)),
+        "step1": step1, "step3_years": years_ok(step3_years),
         "pf_live": pf_h, "legacy": legacy,
-        "info": ["dsr", "pbo", "haircut", "haircut_zero"] if legacy else [],
+        "info": (list(LEGACY_INFO) + (["step3_years"] if few_trades and krok10 else [])) if legacy else [],
+        "krok10": bool(legacy and krok10),
     }
     keys = ["step3", "step3_fail", "candidate", "plateau", "dsr", "pbo", "walk_forward", "haircut_zero", "haircut",
-            "sortino", "breakeven", "nulltest", "robust"] + (["t2"] if legacy else [])
-    out["na"] = ["candidate", "plateau", "pbo"] if no_search else []
+            "sortino", "breakeven", "nulltest", "robust"]
+    k10 = legacy and krok10
+    if k10:
+        keys = list(LEGACY_REQUIRED) + list(LEGACY_INFO) + list(LEGACY_NA)
+        out["na"] = list(LEGACY_NA)
+    else:
+        if legacy:
+            keys.append("t2")
+        out["na"] = ["candidate", "plateau", "pbo"] if no_search else []
     povinne = [k for k in keys if k not in out["info"] and k not in out["na"]]
     out["required"] = povinne
     out["missing"] = [k for k in povinne if out[k] is None]
     out["failed"] = [k for k in povinne if out[k] is False]
+    if k10 and wf_ok is False:             # WF pri legacy = negatívny filter (smernica krok 6): neprešiel -> ❌
+        out["failed"].append("walk_forward")
     out["passed"] = not out["missing"] and not out["failed"]
     return out
 
@@ -387,7 +420,29 @@ def _vault_status(vault: Any) -> str | None:
 def status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = None, signed: Any = None,
            negative: bool = False, from_study: bool = False, year_a_measured: bool | None = None,
            other_markets: Sequence[dict[str, Any]] = (), published: bool = False,
-           published_result: dict[str, Any] | None = None) -> tuple[str, str]:
+           published_result: dict[str, Any] | None = None, verdict: dict[str, Any] | None = None) -> tuple[str, str]:
+    """Stav s verdiktom zo smernice (§7, udalosť `verdict`, 66_A A3): ❌ má prednosť pred všetkým, ⚠ pred všetkým
+    okrem vypočítaného ❌, ⏳ je strop. Krok 10 tak ručný ❌ / ⚠ zo smernice nezdvihne."""
+    vs_ = (verdict or {}).get("status")
+    why_v = f"{(verdict or {}).get('reason')} ({(verdict or {}).get('source')})"
+    if vs_ == "❌":
+        return "❌", "smernica: " + why_v
+    st, why = _status(g, vault=vault, year_a_pf=year_a_pf, signed=signed, negative=negative, from_study=from_study,
+                      year_a_measured=year_a_measured, other_markets=other_markets, published=published,
+                      published_result=published_result)
+    if st == "❌":
+        return st, why
+    if vs_ == "⚠":
+        return "⚠", "smernica: " + why_v + f"; brány: {st} {why}"
+    if vs_ == "⏳" and st in ("🟡", "✅"):
+        return "⏳", "smernica: " + why_v + f"; brány: {st} {why}"
+    return st, why
+
+
+def _status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = None, signed: Any = None,
+            negative: bool = False, from_study: bool = False, year_a_measured: bool | None = None,
+            other_markets: Sequence[dict[str, Any]] = (), published: bool = False,
+            published_result: dict[str, Any] | None = None) -> tuple[str, str]:
     """Stav (✅ 🟡 ⏳ ⚠ ❌) a dôvod. `vault` = výsledok trezoru 8b (dict zo `vault_result` registra alebo text),
     `year_a_pf` = PF roka A (< 1,0 -> ❌; bez merania najviac 🟡), `signed` = záznam podpisu z registra (dict
     s dátumom; `True` z prepínača sa neráta — 32_A A8), `other_markets` = 8c z registra.
@@ -414,6 +469,8 @@ def status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = No
             return "⚠", "legacy so zápornou správou"
         if g.get("missing") or g.get("failed"):
             return "⏳", "legacy: chýba/neprešlo " + ", ".join((g.get("missing") or []) + (g.get("failed") or []))
+        if g.get("krok10"):
+            return "🟡", "legacy (krok 10.1): kroky 1, 3, 9 a T2 prešli; DSR, PBO a haircut len informácia, najviac 🟡"
         return "🟡", "legacy: DSR, PBO a haircut len informácia, najviac 🟡"
     if g.get("missing"):
         return "⏳", "chýba: " + ", ".join(g["missing"])
@@ -532,7 +589,9 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
               step3_trades=rb.get("step3_trades", rb.get("trades")), candidate=rb.get("candidate"),
               breakeven=rb.get("breakeven"), cost=rb.get("cost"), nulltest=rb.get("nulltest"),
               robust=rb.get("verdict"), plateau=rb.get("plateau"), t2=rb.get("t2"),
-              no_search=bool(ctx.get("published")))
+              no_search=bool(ctx.get("published")), step1=(ctx.get("step1") or {}).get("passed"),
+              step3_years=rb.get("step3_years"), few_trades=bool(ctx["header"].get("few_trades")),
+              krok10=bool(ctx.get("krok10")))
     vaults = ctx["vault"]
     order = {"❌": 0, "⏳": 1, "🟡": 2, "✅": 3}
     vault = min(vaults, key=lambda v: order.get(v.get("status"), 1)) if vaults else None
@@ -540,7 +599,7 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
     st, why = status(g, vault=vault, year_a_pf=(ya or {}).get("pf") if not (ya or {}).get("pf_inf") else math.inf,
                      year_a_measured=ya is not None, signed=ctx["signed"], from_study=ctx["from_study"],
                      other_markets=ctx["other_market"], published=bool(ctx.get("published")),
-                     published_result=ctx.get("published_result"))
+                     published_result=ctx.get("published_result"), verdict=ctx.get("verdict"))
     pending = ctx.get("pending_runs") or []
     if pending and st not in ("❌", "⚠"):
         # beh trezoru / roka A / T6 prebehol a výsledok nie je zapísaný (aj po vrátení registra): stav čaká naň,
@@ -555,7 +614,8 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
            "gates": {k: g[k] for k in g["required"]}, "missing": g["missing"], "failed": g["failed"],
            "info": g["info"], "na": g["na"], "legacy": g["legacy"], "pf_live": g["pf_live"],
            "published_result": ctx.get("published_result"),
-           "vault_green": bool(vault and vault.get("status") == "✅"), "signed": ctx["signed"]}
+           "vault_green": bool(vault and vault.get("status") == "✅"), "signed": ctx["signed"],
+           "verdict": ctx.get("verdict"), "step1": ctx.get("step1")}
     if record:
         out = {**append_event(hypothesis, "status", out, root)}
     return out
@@ -612,6 +672,10 @@ def main(argv: Iterable[str] | None = None) -> int:
     sp.add_argument("hypothesis")
     sp.add_argument("--profile", help="profil (cesta k súboru), do ktorého sa zapíše kópia `_robust` pre webapp")
     sp.add_argument("--dry-run", action="store_true", help="nezapisovať do registra ani profilu")
+    sc = sp.add_mutually_exclusive_group()
+    sc.add_argument("--config", help="odtlačok konfigurácie (config_id); bez neho konfigurácia poslednej udalosti robust")
+    sc.add_argument("--all-configs", action="store_true",
+                    help="stav každej konfigurácie hypotézy (z udalostí robust a step1), napr. rodina s viacerými profilmi")
     hp = sub.add_parser("haircut", help="Harvey–Liu haircut Sharpe a PF")
     hp.add_argument("--sr", type=float, required=True, help="ročný Sharpe")
     hp.add_argument("--days", type=int, required=True, help="počet denných pozorovaní")
@@ -632,13 +696,28 @@ def main(argv: Iterable[str] | None = None) -> int:
               f"{r['splits']} delení) — hranica ≤ {GATES['pbo_max']:.2f}: {'prešlo' if r['pbo'] <= GATES['pbo_max'] else 'NEPREŠLO'}")
         return 0
     if a.cmd == "status":
-        st = status_of_register(a.hypothesis, record=not a.dry_run)
-        print(f"{a.hypothesis}: {st['status']} {st['reason']} (N {st['N']}, N_eff {st['N_eff']}, PBO "
-              + ("—" if st["pbo"] is None else f"{st['pbo']:.3f}") + ")")
-        for n in st["notes"]:
-            print(f"  {n}")
-        if st["missing"]:
-            print("  nezmerané: " + ", ".join(st["missing"]))
+        if a.all_configs:
+            from .register import events
+
+            ids = list(dict.fromkeys(r.get("config_id") for r in events(a.hypothesis)
+                                     if r.get("event") in ("robust", "step1") and r.get("config_id")))
+            if a.profile:
+                print("--profile sa s --all-configs nepíše (profil patrí jednej konfigurácii)")
+                return 2
+        else:
+            ids = [a.config]
+        st: dict[str, Any] = {}
+        for cid in ids or [None]:
+            st = status_of_register(a.hypothesis, record=not a.dry_run, config=cid)
+            print(f"{a.hypothesis}" + (f" [{st['config_id']}]" if a.all_configs or a.config else "")
+                  + f": {st['status']} {st['reason']} (N {st['N']}, N_eff {st['N_eff']}, PBO "
+                  + ("—" if st["pbo"] is None else f"{st['pbo']:.3f}") + ")")
+            for n in st["notes"]:
+                print(f"  {n}")
+            if st["missing"]:
+                print("  nezmerané: " + ", ".join(st["missing"]))
+            if st.get("na"):
+                print("  neaplikuje sa: " + ", ".join(st["na"]))
         if a.profile and not a.dry_run:
             from pathlib import Path
 

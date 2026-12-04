@@ -195,7 +195,7 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
                pbo: float | None = None, walk_forward: Any = None, n_eff: int | None = None,
                sortino_oos: float | None = None, economic: bool = False, fill: str | None = None,
                skip_roll: str = "auto", register_rows: list[dict[str, Any]] | None = None,
-               nulltest_iterations: int | None = None) -> Report:
+               nulltest_iterations: int | None = None, strategy: str | None = None) -> Report:
     """Odolnosť, DSR, haircut a brány SMERNICE V2 na **L trhu po rokoch** (`hyperopt.windows_for`); pre trh mimo
     §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N).
 
@@ -206,7 +206,9 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     `register_rows` = pokusy hypotézy z registra: DSR berie rozptyl Sharpe skúšok (`overfit.trials_sr_variance`)
     a haircut p-hodnoty ostatných skúšok (`overfit.register_pvalues`). Stav sa tu **nepočíta** — počíta ho len
     register (`overfit.status_of_register`) z udalosti `robust`, ktorú zapíše `main`. `rep.gates` je len náhľad.
-    `nulltest_iterations` = počet náhodných behov testu proti náhode (None = nespúšťa sa)."""
+    `nulltest_iterations` = počet náhodných behov testu proti náhode (None = nespúšťa sa).
+    `strategy` = kľúč stratégie profilu bez `_strategy` (fixtures, profily webapp); bez neho by sa taký profil
+    načítal do predvolenej stratégie (ibs) a odolnosť by merala inú stratégiu."""
     import pandas as pd
 
     from .hyperopt import windows_for
@@ -215,7 +217,7 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
 
     if windows is None:
         windows = windows_for(pair)
-    cfg, _ = load_profile(profile, engine=engines.MULTICHARTS)
+    cfg, _ = load_profile(profile, strategy=strategy, engine=engines.MULTICHARTS)
     inst = INSTRUMENTS[instrument_for_pair(pair)]
     if m1 is None:
         m1 = pd.read_feather(engines.one_minute_file(inst))
@@ -297,7 +299,13 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     roky = {r["window"]: {"pf": r["pf"], "trades": r["trades"], "months": window_days(r["window"]) / 30.44}
             for r in rep.windows}
     volume = float(money.get("volume_abs") or 0.0)
+    from .register import REFERENCE_SPAN
+
+    pred = [r for r in all_base if str(r["open_date"])[:10] < REFERENCE_SPAN[0]]
     rep.extra = {
+        "step3_years": roky,
+        # PF pred referenčnými oknami ladenia (10/2021–9/2026): jediná časť L, ktorú legacy ladenie nevidelo (66_A A7)
+        "pre_reference": {"before": REFERENCE_SPAN[0], "trades": len(pred), "pf": _pf(pred) if pred else None},
         "step3_pf": t["pf"], "step3_trades": t["trades"], "candidate": candidate_ok(t["pf"], roky),
         "breakeven": _break_even(all_base),
         # náklad na stranu v tej istej jednotke (% nominálu): poplatky obchodov / objem; pri v2 je spread a sklz
@@ -430,6 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--profile", action="append", required=True, help="profil (dá sa zopakovať)")
     ap.add_argument("--hypothesis", required=True,
                     help="hypotéza registra (tester.register): N, N_eff, PBO a rozptyl skúšok; výsledok ide do registra")
+    ap.add_argument("--strategy", help="kľúč stratégie (povinný pre profil bez `_strategy`, napr. fixtures a profily webapp)")
     ap.add_argument("--pair", default="MNQ/USD")
     ap.add_argument("--timeframe", default="3m")
     ap.add_argument("--fee", type=float, default=1.755e-05, help="poplatok behu (len v1 a denný limit výhier)")
@@ -488,6 +497,30 @@ def main(argv: list[str] | None = None) -> int:
         print("POZOR: okná nie sú celé L trhu — výsledok sa zapíše, ale stav ho za bránu nevezme (41_C3 C3-7)")
     if args.skip_roll == "off":
         print("POZOR: --skip-roll off — výsledok sa zapíše, ale stav ho za bránu nevezme")
+    for p in args.profile:
+        if not args.strategy and str(p).endswith(".json"):
+            try:
+                bez = "_strategy" not in json.loads(open(p, encoding="utf-8").read())
+            except (OSError, ValueError):
+                bez = False
+            if bez:
+                print(f"chyba: profil {p} nemá `_strategy` — zadaj --strategy <kľúč> (inak by sa meral ibs)")
+                return 2
+        if not args.dry_run:          # 68_C C2c: krok 10 len s konfiguráciou z hlavičky, odmietnuť pred výpočtom
+            try:
+                cfg_k, _ = load_profile(p, strategy=args.strategy, engine=engines.MULTICHARTS)
+                from tradebot.strategies import spec_for_config as _sfc
+
+                from .register import check_krok10, config_of, header_krok10
+
+                kk = _sfc(cfg_k).key
+                check_krok10(args.hypothesis, config=config_of(kk, args.pair, args.timeframe, cfg_k.to_dict()),
+                             what="robust", need_config=True)
+                if args.hypothesis.startswith("legacy-") and header_krok10(args.hypothesis) is None:
+                    raise RegisterError(f"{args.hypothesis}: legacy rodina len cez krok 10 (python -m tester.legacy_gate)")
+            except RegisterError as exc:
+                print(f"chyba: {exc}")
+                return 2
     m1 = pd.read_feather(engines.one_minute_file(inst))
     nul = DEFAULT_ITERATIONS if args.nulltest is None else args.nulltest
     out = []
@@ -501,7 +534,7 @@ def main(argv: list[str] | None = None) -> int:
                          delay=args.delay, m1=m1, windows=windows, pbo=extra.get("pbo"),
                          walk_forward=extra.get("walk_forward"), n_eff=neff, sortino_oos=extra.get("sortino"),
                          economic=economic, fill=args.fill, skip_roll=args.skip_roll, register_rows=rows,
-                         nulltest_iterations=nul or None)
+                         nulltest_iterations=nul or None, strategy=args.strategy)
         t, d, dn, h, x = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.extra
         print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok), WR {f(t.get('wr'), 1)} % | "
               f"2× náklad {t['pf_fee2']:.2f} | o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "
@@ -513,7 +546,7 @@ def main(argv: list[str] | None = None) -> int:
               f"proti nákladu {f(x.get('cost'), 4)} % | T2 {x.get('t2')} | proti náhode {f(x.get('nulltest'), 3)}")
         print(f"  odolnosť: {rep.verdict} (fill {rep.fill}, skip-roll {rep.skip_roll})")
         if not args.dry_run:
-            cfg_p, _ = load_profile(p, engine=engines.MULTICHARTS)
+            cfg_p, _ = load_profile(p, strategy=args.strategy, engine=engines.MULTICHARTS)
             from tradebot.strategies import spec_for_config
 
             konfig = {"key": spec_for_config(cfg_p).key, "pair": args.pair, "tf": args.timeframe,

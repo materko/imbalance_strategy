@@ -252,9 +252,11 @@ def main(argv: list[str] | None = None) -> int:
           f"{nfold} foldov po {epochs} epoch (rozpočet {BUDGET})")
     print("  " + ", ".join(okna))
     space = dict(p.split("=", 1) for p in a.param)
-    fixed = rg.published_n_of(a.hypothesis) is not None
+    k10 = rg.header_krok10(a.hypothesis)      # 68_C C2b: legacy krok 10 = WF len pevnej konfigurácie (negatívny filter)
+    fixed = rg.published_n_of(a.hypothesis) is not None or k10 is not None
     if fixed and space:
-        ap.error("publikovaná hypotéza (§7 T6) nemá mriežku - walk-forward ide bez --param, s pevným profilom")
+        ap.error("publikovaná hypotéza (§7 T6) ani legacy krok 10 nemá mriežku - walk-forward ide bez --param, "
+                 "s pevným profilom")
     if not space and not fixed:
         ap.error("aspoň jeden --param (zmrazená mriežka z hlavičky)")
     try:
@@ -278,7 +280,9 @@ def main(argv: list[str] | None = None) -> int:
             pcfg, _ = load_profile(a.profile, strategy=a.strategy)
             wf_config = rg.config_of(a.strategy, market,
                                      a.timeframe or get_spec(a.strategy).default_timeframe, pcfg.to_dict())
-            if wf_config != rg._sole_config(rg.attempts(a.hypothesis)):
+            if k10 is not None:
+                rg.check_krok10(a.hypothesis, config=wf_config, what="walk-forward", need_config=True)
+            elif wf_config != rg._sole_config(rg.attempts(a.hypothesis)):
                 raise rg.RegisterError("publikovaná hypotéza: profil a TF walk-forwardu nie sú jej jediná konfigurácia "
                                        "z registra (krok 3) — WF beží raz, omyl by ho minul")
         if a.dry_run:

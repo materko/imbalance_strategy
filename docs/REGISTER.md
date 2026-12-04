@@ -11,7 +11,7 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | súbor | čo | kedy |
 |---|---|---|
 | `<hypotéza>.md` | hlavička: dôvod edge, zdroj, štúdie, mriežka, trhy, L, hranice brán, typ vstupu, pevné parametre, výnimka, iný režim | commit **pred prvým behom**; zmena po ňom = nová hypotéza |
-| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL; a **udalosti** (`event`): `vault_run`, `vault_result` (nemenný), `year_a` (nemenný), `other_market` (8c), `robust`, `wf_result`, `status`, `signed`, `published_run`, `published_result` (nemenný; publikovaná hypotéza) | každý pokus a výsledok |
+| `<hypotéza>.jsonl` | pokusy, len pridávanie: čas, kľúč, trh, TF, parametre, obdobie, zdroj, git hash kódu stratégie, PF, obchody, mesačný PnL; a **udalosti** (`event`): `vault_run`, `vault_result` (nemenný), `year_a` (nemenný), `other_market` (8c), `robust`, `wf_result`, `status`, `signed`, `published_run`, `published_result` (nemenný; publikovaná hypotéza), `step1` (krok 1: utnutie dát a C# parita na okne v L), `verdict` (❌ / ⚠ / ⏳ zo smernice §7, má prednosť pred vypočítaným stavom) | každý pokus a výsledok |
 | `vaults.json` | trezory na trh: L, B, A, `c_from`, počiatočné k s rozpisom, kto trezor otvoril (s obdobím, bonusom, výnimkou, hranicami a režimom z hlavičky), výsledok, pozretia `peeks` (spálenia), zámok walk-forwardu | k0 commit **pred prvým otvorením**, otvorenie commit **pred vyhodnotením** |
 
 ## Pravidlá v kóde
@@ -78,6 +78,12 @@ python -m tester.vault <beh> --hypothesis orb-pondelok   # vyhodnotenie raz; pod
 python -m tester.webapp.cli run --hypothesis orb-pondelok --year-a --profile … --note "rok A"   # 8a, PF do registra
 python -m tester.webapp.cli run --hypothesis orb-pondelok --other-market MNQ --pair ES/USD --timerange 20160101-20170101 …   # 8c
 python -m tester.overfit status orb-pondelok [--profile cesta.json]   # stav len z registra (+ kópia `_robust` do profilu)
+python -m tester.overfit status legacy-noa --all-configs [--dry-run]   # stav každej konfigurácie rodiny (alebo --config <id>)
+python -m tester.legacy_gate run --profiles docs/audity/2026-11-27-smernica-v2/krok10_profily.json --jobs 2   # krok 10.1 legacy (plan, headers, verdicts: viď modul)
+python -m tester.legacy_gate t1|t4b [--apply]                           # T1 / T4b (§7 P8) -> verdikt
+python -m tester.legacy_gate verdict --hypothesis legacy-orb15 --key orb15es --clear --reason "…" --source "…"   # verdikt ručne / zrušenie
+# legacy-* s „## Krok 10“ v hlavičke: register pred behom odmietne hľadanie, 8c a konfiguráciu mimo hlavičky (cli run,
+# webapp, hub, plató, WF len pevný, tester.robust); brána 10.1 platí len pre takú hypotézu
 python -m tester.register sign orb-pondelok --by Martin   # podpis ✅ (len interaktívne)
 python -m tester.webapp.cli run --hypothesis noa-clanok --published --strategy noanet --profile ZAKLAD_MNQ --keys noanet --fill v2 --skip-roll auto --note "T6"   # publikovaný test: 1. zámok -> commit, 2. beh
 python -m tester.register published noa-clanok <beh>   # výsledok publikovaného testu ručne (keď sa nezapísal sám)

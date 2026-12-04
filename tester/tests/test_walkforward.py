@@ -23,6 +23,7 @@ def _patch(monkeypatch, tmp_path, folds):
     events, appended = [], []
     monkeypatch.setattr(rg, "require_header", lambda h: None)
     monkeypatch.setattr(rg, "header_path", lambda h: SimpleNamespace(read_text=lambda **k: "## Mriežka\nrrRatio\n"))
+    monkeypatch.setattr(rg, "header_krok10", lambda h, root=None: None)          # nie legacy krok 10
     monkeypatch.setattr(rg, "lock_wf", lambda h: None)
     monkeypatch.setattr(rg, "published_n_of", lambda h: None)
     monkeypatch.setattr(rg, "append", lambda h, rec: appended.append(rec))
@@ -118,6 +119,7 @@ def _patch_pevny(monkeypatch, sole="cfgA", wf="cfgA"):
     zamky = []
     monkeypatch.setattr(rg, "require_header", lambda h: None)
     monkeypatch.setattr(rg, "header_path", lambda h: SimpleNamespace(read_text=lambda **k: "## Mriežka\nŽiadna\n"))
+    monkeypatch.setattr(rg, "header_krok10", lambda h, root=None: None)          # nie legacy krok 10
     monkeypatch.setattr(rg, "published_n_of", lambda h: 3)
     monkeypatch.setattr(rg, "attempts", lambda h: [])
     monkeypatch.setattr(rg, "_sole_config", lambda rows: sole)

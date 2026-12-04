@@ -64,6 +64,7 @@ __all__ = [
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
+    "KROK10_SECTION", "header_krok10", "check_krok10", "VERDICTS", "family_root",
 ]
 
 
@@ -338,6 +339,7 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
         require_header(hyp, root)
         check_search(timerange, pair, "8c" if info.get("other_market") else "pokus")   # ETH = L BTC (market_of)
         home = info.get("other_market")
+        check_krok10(hyp, config=config, source=info.get("source"), other_market=bool(home), root=root)  # 68_C C2
         if home:
             check_other_market(hyp, pair, home, root)                             # 49_A F6, 53_C H1, 54_A I1
         if _is_published(hyp, root):                  # 47_B D8: odmietnuť pred behom, nie až pri zápise pokusu
@@ -627,6 +629,45 @@ def header_published(hypothesis: str, root: Path | None = None) -> dict[str, Any
     return _published_of_text(p.read_text(encoding="utf-8"))
 
 
+#: Hlavička legacy hypotézy pre krok 10 (bez hľadania): `## Krok 10` s riadkami `config_id: <odtlačok>` — register
+#: pripustí len tieto konfigurácie (žiadna mriežka, hyperopt, plató, WF ani štúdia; ručný pokus len s nimi).
+KROK10_SECTION = "Krok 10"
+_KROK10_ID = re.compile(r"config_id`?\s*[:=]\s*`?([0-9a-f]{8,64})")
+
+
+def header_krok10(hypothesis: str, root: Path | None = None) -> set[str] | None:
+    """Konfigurácie legacy hypotézy kroku 10 z hlavičky (`## Krok 10`), alebo None (hlavička časť nemá)."""
+    p = header_path(hypothesis, root)
+    if not p.exists():
+        return None
+    body = _sections(p.read_text(encoding="utf-8")).get(KROK10_SECTION)
+    if body is None:
+        return None
+    return set(_KROK10_ID.findall(body))
+
+
+def check_krok10(hypothesis: str | None, *, config: str | None = None, source: str | None = "manual",
+                 other_market: bool = False, what: str = "beh", root: Path | None = None,
+                 need_config: bool = False) -> None:
+    """Legacy hypotéza kroku 10 (hlavička s „## Krok 10“) odmietne **pred behom** hľadanie (zdroj ≠ manual), 8c a
+    konfiguráciu mimo hlavičky (68_C C2). `config` None = volajúci ju ešte nepozná (webapp API pred zložením
+    configu); `need_config` ju vyžaduje. Bez časti „## Krok 10“ nerobí nič."""
+    if not hypothesis:
+        return
+    k10 = header_krok10(hypothesis, root)
+    if k10 is None:
+        return
+    if source not in (None, "manual"):
+        raise RegisterError(f"hypotéza {hypothesis} je krok 10 bez hľadania — {what} so zdrojom {source} sa nepripúšťa")
+    if other_market:
+        raise RegisterError(f"hypotéza {hypothesis} je krok 10 — 8c (iný trh) do kroku 10 nepatrí")
+    if config is None and need_config:
+        raise RegisterError(f"hypotéza {hypothesis} je krok 10 — {what} bez odtlačku konfigurácie sa nepripúšťa")
+    if config is not None and config not in k10:
+        raise RegisterError(f"hypotéza {hypothesis} je krok 10: konfigurácia {config} nie je v „## {KROK10_SECTION}“ "
+                            "hlavičky (iné parametre, TF alebo trh = hľadanie, nepripúšťa sa)")
+
+
 def published_n_of(hypothesis: str, root: Path | None = None) -> int | None:
     """N publikovanej hypotézy z hlavičky (pre `n_trials` / `n_eff`), inak None. Pokazená časť = None (ohlási ju
     `header_problems`)."""
@@ -844,7 +885,11 @@ def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
 
 #: Udalosti registra (32_A A8, A16; 34_A A5, A11): výsledky, z ktorých sa počíta stav — nie z prepínačov.
 EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result",
-          "published_run", "published_result")
+          "published_run", "published_result", "step1", "verdict")
+
+#: Stav zo smernice, ktorý sa zapisuje ručne udalosťou `verdict` (§7 tabuľka triedenia, 66_A A3): ❌ má prednosť pred
+#: všetkým, ⚠ pred ⏳ / 🟡 / ✅, ⏳ je strop (najviac ⏳). Prázdny `status` zruší skorší verdikt toho istého kľúča.
+VERDICTS = ("❌", "⚠", "⏳", "")
 
 
 #: udalosti behu s jednorazovým tokenom (zapisuje ich len prijatie behu) — kópia ide aj do lokálneho denníka
@@ -862,6 +907,17 @@ def append_event(hypothesis: str, kind: str, data: dict[str, Any], root: Path | 
     if kind not in EVENTS:
         raise RegisterError(f"udalosť {kind!r} nie je jedna z {', '.join(EVENTS)}")
     _name(hypothesis)
+    if kind == "verdict" and (data.get("status") not in VERDICTS or not data.get("reason") or not data.get("source")):
+        raise RegisterError(f"verdikt potrebuje status z {VERDICTS}, dôvod (`reason`) a zdroj (`source`)")
+    if kind in ("robust", "step1", "wf_result") and not data.get("partial"):
+        # 68_C C2c: výsledok kroku 10 len pre konfiguráciu z hlavičky; legacy-* bez hlavičky kroku 10 nič
+        if header_krok10(hypothesis, root) is not None:
+            if kind == "wf_result" and not data.get("fixed"):
+                raise RegisterError(f"hypotéza {hypothesis} je krok 10 — walk-forward len s pevnou konfiguráciou")
+            check_krok10(hypothesis, config=data.get("config_id"), what=kind, root=root, need_config=True)
+        elif hypothesis.startswith("legacy-") and kind in ("robust", "step1"):
+            raise RegisterError(f"hypotéza {hypothesis}: {kind} legacy rodiny len cez krok 10 (hlavička s "
+                                f"„## {KROK10_SECTION}“, python -m tester.legacy_gate)")
     row = {"event": kind, "time": (now or datetime.now(timezone.utc)).isoformat(timespec="seconds"), **data}
     if kind in ("vault_result", "year_a", "published_result"):
         ident = ("market", "vault") if kind == "vault_result" else ()
@@ -1107,6 +1163,15 @@ def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, co
     if src != "legacy" and "git" not in row:
         row["git"] = _git_hash(row.get("key"))
     rows = attempts(hypothesis, root)
+    k10 = header_krok10(hypothesis, root) if src != "legacy" else None
+    if k10 is not None:
+        # legacy krok 10 (rozhodnutie 4. 12. 2026, 66_A A6): bez hľadania, len konfigurácie z hlavičky
+        if src != "manual":
+            raise RegisterError(f"hypotéza {hypothesis} je krok 10 bez hľadania — zdroj {src} sa nepripúšťa")
+        cid = config_of(row.get("key"), row.get("pair") or row.get("market"), row.get("tf"), row.get("params"))
+        if cid not in k10:
+            raise RegisterError(f"hypotéza {hypothesis} je krok 10: konfigurácia {cid} nie je v „## {KROK10_SECTION}“ "
+                                "hlavičky (iné parametre, TF alebo trh = hľadanie, nepripúšťa sa)")
     if _is_published(hypothesis, root):
         # publikovaná hypotéza (§7 T6) = parametre zo zdroja, žiadne hľadanie: len ručný beh jednej konfigurácie a WF
         # (legacy ani štúdia nie — N je `published_n` z hlavičky, 44_C C4)
@@ -1788,7 +1853,8 @@ def sign(hypothesis: str, *, by: str, status_row: dict[str, Any], root: Path | N
 
 
 #: udalosti, po ktorých podpis ✅ prestane platiť (nový výsledok = treba nový podpis, 41_C3 C3-5)
-_RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result", "published_result")
+_RESULT_EVENTS = ("robust", "vault_result", "year_a", "other_market", "wf_result", "published_result", "step1",
+                  "verdict")
 
 
 def context(hypothesis: str, root: Path | None = None, *, config: str | None = None) -> dict[str, Any]:
@@ -1809,7 +1875,7 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
         config = _sole_config(rows)
     if config is None:
         full = [r for r in robust_ev if not r.get("partial")]
-        config = (full or robust_ev or [{}])[-1].get("config_id")
+        config = (full or robust_ev or [r for r in ev if r.get("event") == "step1"] or [{}])[-1].get("config_id")
     robust: dict[str, Any] = {}
     for r in robust_ev:                   # odolnosť a plató môžu prísť zvlášť: neskorší zápis prepíše kľúč
         if r.get("config_id") == config:
@@ -1836,6 +1902,18 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
         if not idx or po or ev[idx[-1]].get("config_id") != config:
             sig = None                    # nový výsledok po podpísanom stave alebo iná konfigurácia -> nový podpis
     statuses = [r for r in ev if r.get("event") == "status"]
+    step1 = mine("step1")
+    key = key or (step1[-1].get("key") if step1 else None)
+    # verdikt zo smernice (§7): posledný zápis pre kľúč (alebo celú hypotézu, `key` None) a konfiguráciu (alebo všetky)
+    verdict: dict[str, Any] | None = None
+    last: dict[tuple[Any, Any], dict[str, Any]] = {}
+    for r in ev:
+        if r.get("event") == "verdict" and r.get("key") in (None, key) and r.get("config_id") in (None, config):
+            last[(r.get("key"), r.get("config_id"))] = r
+    order = {"❌": 0, "⚠": 1, "⏳": 2}
+    for r in last.values():
+        if r.get("status") in order and (verdict is None or order[r["status"]] < order[verdict["status"]]):
+            verdict = r
     header = header_flags(hypothesis, root)
     pb = pbo_of_register(rows)
     pub_n = (header.get("published") or {}).get("n")
@@ -1855,7 +1933,9 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
             "vault": vaults, "year_a": year_a[-1] if year_a else None,
             "other_market": others, "robust": robust or None,
             "wf": wfs[-1] if wfs else None, "signed": sig, "status": statuses[-1] if statuses else None,
-            "header": header, "pending_runs": pending}
+            "header": header, "pending_runs": pending, "key": key,
+            "krok10": header_krok10(hypothesis, root) is not None,
+            "step1": step1[-1] if step1 else None, "verdict": verdict}
 
 
 # -- počiatočné k ------------------------------------------------------------ #

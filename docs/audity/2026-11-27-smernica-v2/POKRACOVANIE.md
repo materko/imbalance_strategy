@@ -42,6 +42,10 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    `base_noa.json` je bajtovo zhodný s `noa/configs/mnq_databento_5m.json` a od `ZAKLAD_MNQ` (noa aj noanet) sa
    **nelíši v žiadnom z 35 parametrov** (všade predvolené hodnoty kódu, rozdiel len `_title`, `_comment`, `_timerange`);
    `base_noaes.json` = `ZAKLAD_ES` tiež. `noa-clanok` sa neruší, **krok 3 môže ísť** (potvrdí C / používateľ).
+   *4. 12. 2026 (`66_A`, `67_B`):* beh `cli run --hypothesis noa-clanok` zapíše len pokus (`source: manual`); krok 3 aj
+   krok 9 vidí stav **až z udalosti `robust`**: `python -m tester.robust --hypothesis noa-clanok --strategy noanet
+   --profile tradebot/strategies/noanet/configs/ZAKLAD_MNQ.json --pair MNQ/USD --timeframe 5m` (bez `--save`).
+   `config_id` robust = `config_id` pokusu (`b6e65025559477be`, overené). Potom ostáva ⏳ pre `walk_forward` a `sortino`.
    D2 a D8 zo `47_B` sú vyriešené lokálnym denníkom registra v `.git` a kontrolou konfigurácie pred behom
    (`49_A` → `50_B` → `51_C` → `52_B` → `53_C`). H1 a H2 sú tiež vyriešené (`54_A` až `62_C`): 8c ide z trhu
    hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC. Ďalšia v poradí
@@ -81,7 +85,11 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 ## 5. Priebeh jednej hypotézy (smernica, skrátene)
 1. Ladenie len na L trhu (`cli hyperopt` / `cli sweep` / automat). Fill v2 a skip-roll sú predvolené, nemeniť.
 2. Kandidát: krok 3 a 4 smernice, plató V2 (`cli plateau <id> --v2 --hypothesis …`),
-   `python -m tester.walkforward --hypothesis …` a `python -m tester.robust --hypothesis …`.
+   `python -m tester.walkforward --hypothesis …` a `python -m tester.robust --hypothesis … --strategy <kľúč>`.
+   Krok 3 (PF na L pri fill v2) do stavu zapíše **len `tester.robust`** (udalosť `robust`); `cli run --hypothesis`
+   zapíše iba pokus a stav z neho krok 3 neberie.
+   Legacy (krok 10): `python -m tester.legacy_gate verdicts --apply` (§7), `plan` / `headers --write` / `run
+   --profiles <zoznam> --jobs N` — kroky 1, 3, 9 a T2 na L, najviac 🟡; trezor ani C sa nepúšťajú.
 3. Trezor raz: `cli run --hypothesis … --vault B` (jednorazový token, len z vlastného stroja, nie cez hub),
    potom `python -m tester.vault <beh> --hypothesis …`.
 4. Rok A len ako kontrola: `cli run --hypothesis … --year-a`. Nikdy sa podľa neho nezoraďuje.

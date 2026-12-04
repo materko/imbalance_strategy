@@ -290,6 +290,7 @@ def _plateau_v2(args: argparse.Namespace, store, zadanie: dict, vitaz: dict, vit
     if hyp:
         try:
             rg.require_header(hyp)
+            rg.check_krok10(hyp, source="plateau", what="plató")          # 68_C C2: krok 10 je bez hľadania
         except rg.RegisterError as e:
             raise SystemExit(str(e))
     center_pf = (vitaz.get("result") or {}).get("profit_factor")
