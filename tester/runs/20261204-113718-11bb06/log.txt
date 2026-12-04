@@ -1,0 +1,4 @@
+$ natívny emulátor MultiCharts (C#) MNQ 5m 20190505-20221001 (fill v2)
+rolovanie: 30 okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)
+hotovo: 762 obchodov, nerozhodnutelnych minut 0, zamietnutych vstupov pri rolovani 88 orderov v 12 oknach (fill v2 mnq_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu
