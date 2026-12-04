@@ -280,7 +280,8 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
     # -- agenti ------------------------------------------------------------- #
 
     def register(self, name: str, *, instance: str, cores: int, slots: int, accept: bool,
-                 send: bool = True, version: str = "", role: str = "", kind: str = "") -> dict[str, Any]:
+                 send: bool = True, version: str = "", role: str = "", kind: str = "",
+                 kinds: list[str] | None = None) -> dict[str, Any]:
         name = (name or "").strip()
         if not name:
             raise ValueError("agent musí mať meno")
@@ -294,7 +295,7 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
                 **(stary or {}),
                 "name": name, "instance": instance, "cores": int(cores), "slots": int(slots),
                 "accept": bool(accept), "send": bool(send), "version": version,
-                "role": _role(role), "kind": str(kind or ""),
+                "role": _role(role), "kind": str(kind or ""), "kinds": [str(k) for k in (kinds or [])],
                 "registered": _iso(now), "last_seen": now, "online": True,
                 "load": (stary or {}).get("load") or {},
             }
@@ -328,7 +329,7 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
             agent["last_seen"] = now
             agent["online"] = True
             agent.pop("bye_at", None)
-            for k in ("accept", "send", "cores", "slots", "version", "needs_restart", "updating", "kind"):
+            for k in ("accept", "send", "cores", "slots", "version", "needs_restart", "updating", "kind", "kinds"):
                 if k in body and body[k] is not None:
                     agent[k] = body[k]
             if body.get("role") is not None:
@@ -634,7 +635,7 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
         return {
             "name": agent["name"], "cores": agent.get("cores"), "slots": b["slots"],
             "accept": bool(agent.get("accept")), "send": bool(agent.get("send")),
-            "role": self._role_of(agent), "kind": agent.get("kind") or None,
+            "role": self._role_of(agent), "kind": agent.get("kind") or None, "kinds": list(agent.get("kinds") or []),
             "online": bool(agent.get("online")), "last_seen": _iso(float(agent.get("last_seen") or 0)),
             "version": agent.get("version"), "needs_restart": bool(agent.get("needs_restart")),
             "updating": bool(agent.get("updating")),
@@ -780,9 +781,10 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
                     "queued": len(cakaju), "agents": agenti,
                     "online": sum(1 for a in self.agents.values() if a.get("online"))}
 
-    def _eta_start(self, demand: int | str) -> float | None:
-        """Najskorší štart nového výpočtu: najbližšie uvoľnenie + čo je vo fronte pred ním."""
-        prijimaju = self._online_accepting()
+    def _eta_start(self, demand: int | str, kind: str | None = None) -> float | None:
+        """Najskorší štart nového výpočtu: najbližšie uvoľnenie + čo je vo fronte pred ním. `kind` obmedzí agentov
+        na tých, ktorí výpočet toho druhu smú dostať (`protocol.can_take`)."""
+        prijimaju = [a for a in self._online_accepting() if P.can_take(a, kind)]
         if not prijimaju:
             return None
         etas = [e for e in (P.eta_free(a, demand, self._agent_jobs(a["name"])) for a in prijimaju)
@@ -814,8 +816,8 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
                     if stary.get("request_id") == request_id and stary.get("submitter") == submitter:
                         return self._job_public(stary)
             self._sweep()
-            volny = self._pick_agent(demand, version)
-            eta = self._eta_start(demand)
+            volny = self._pick_agent(demand, version, kind=kind)
+            eta = self._eta_start(demand, kind)
             if volny is None:
                 agenti = [self._agent_public(a) for a in self.agents.values()]
                 if not queue and self.drain is not None:
@@ -826,6 +828,9 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
                                      "zadaj výpočet s frontou (--queue)", eta, agenti)
                 if not queue:
                     raise NoCapacity("nikto nie je voľný a fronta nebola povolená", eta, agenti)
+                if eta is None and kind in P.HEADLESS_ONLY:
+                    raise NoCapacity(f"žiadny headless agent online neprijíma výpočty druhu {kind} "
+                                     f"(starý kód: python -m tester.hub update <agent>)", eta, agenti)
                 if eta is None:
                     raise NoCapacity("žiadny agent online neprijíma výpočty", eta, agenti)
                 if max_wait_seconds is not None and eta > float(max_wait_seconds):
@@ -899,17 +904,19 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
 
     def _pick_agent(self, demand: int | str, version: str | None = None, *,
                     agents: list[dict[str, Any]] | None = None,
-                    jobs_of: dict[str, list[dict[str, Any]]] | None = None) -> dict[str, Any] | None:
+                    jobs_of: dict[str, list[dict[str, Any]]] | None = None,
+                    kind: str | None = None) -> dict[str, Any] | None:
         """Voľný agent — najradšej ten, čo už má commit zadávateľa (bez pullu), a z nich
         ten s najväčšou rezervou, nech sa záťaž rozloží a nie nakopí. `agents` a `jobs_of` podá
-        `_dispatch`, aby sa nepočítali znova pre každý výpočet vo fronte."""
+        `_dispatch`, aby sa nepočítali znova pre každý výpočet vo fronte. `kind` vylúči agentov, ktorí výpočet
+        toho druhu dostať nesmú (meranie odolnosti len headless, `protocol.can_take`)."""
         if self.draining:
             return None
         if agents is None:
             agents = self._online_accepting()
         def joby(a: dict[str, Any]) -> list[dict[str, Any]]:
             return jobs_of[a["name"]] if jobs_of is not None else self._agent_jobs(a["name"])
-        kandidati = [a for a in agents if P.fits(a, demand, joby(a))]
+        kandidati = [a for a in agents if P.can_take(a, kind) and P.fits(a, demand, joby(a))]
         if not kandidati:
             return None
         def kluc(a: dict[str, Any]) -> tuple[bool, int, str]:
@@ -941,7 +948,8 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
             if j.get("agent") in jobs_of and j["status"] in P.LIVE_STATES and j["status"] != "queued":
                 jobs_of[j["agent"]].append(j)
         for job in fronta:
-            agent = self._pick_agent(job["cores"], job.get("version"), agents=agents, jobs_of=jobs_of)
+            agent = self._pick_agent(job["cores"], job.get("version"), agents=agents, jobs_of=jobs_of,
+                                     kind=job.get("kind"))
             if agent is not None:
                 self._assign(job, agent)
                 jobs_of[agent["name"]].append(job)

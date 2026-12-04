@@ -80,6 +80,7 @@ python -m tester.webapp.cli run --hypothesis orb-pondelok --other-market MNQ --p
 python -m tester.overfit status orb-pondelok [--profile cesta.json]   # stav len z registra (+ kópia `_robust` do profilu)
 python -m tester.overfit status legacy-noa --all-configs [--dry-run]   # stav každej konfigurácie rodiny (alebo --config <id>)
 python -m tester.legacy_gate run --profiles docs/audity/2026-11-27-smernica-v2/krok10_profily.json --jobs 2   # krok 10.1 legacy (plan, headers, verdicts: viď modul)
+python -m tester.legacy_gate run --profiles … --remote --plan-total 41   # to isté, meranie na headless agentoch hubu (docs/HUB.md)
 python -m tester.legacy_gate t1|t4b [--apply]                           # T1 / T4b (§7 P8) -> verdikt
 python -m tester.legacy_gate verdict --hypothesis legacy-orb15 --key orb15es --clear --reason "…" --source "…"   # verdikt ručne / zrušenie
 # legacy-* s „## Krok 10“ v hlavičke: register pred behom odmietne hľadanie, 8c a konfiguráciu mimo hlavičky (cli run,

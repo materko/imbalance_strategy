@@ -93,6 +93,7 @@ strop). Každý výpočet žiada `cores`:
 | backtest | 1 | Freqtrade s 1m detailom vyťaží jedno jadro |
 | hyperopt | `all` (alebo `jobs`) | epochy idú cez joblib na všetky jadrá; na emulátore MultiCharts (C# stratégie) ich počíta C# na vláknach (`tester.native_hyperopt`) |
 | beh s AI vrstvou | `all` | FreqAI trénuje na všetkých jadrách |
+| meranie odolnosti (`robust`) | 1 | behy emulátora MultiCharts v jednom podprocese; len headless agent |
 
 Backtest sa zmestí vedľa iných backtestov; hyperopt chce prázdny stroj a kým beží, nič
 ďalšie na ten stroj nejde. Lokálna fronta agenta (čo si tester spustil sám vo webapp)
@@ -187,6 +188,33 @@ nesie jednorazový token otvorenia z registra klonu zadávateľa a spotrebuje ho
 **do k trezoru sa tento záznam nezapočítava** — spálenie ráta `vaults.json` zadávateľa, ktorý nesie `cli push`.
 Agent volá `BacktestRunner.submit(..., trusted_hub=True)` — obyčajný beh znova neoveruje (overil hub), hľadanie
 áno. Značka `hub` v `settings` nič neobchádza; prehratie bodu ju (aj `register_info`) zahodí.
+
+## Odolnosť cez hub (`robust`)
+
+`python -m tester.robust … --remote` a `python -m tester.legacy_gate run … --remote [--plan-total N]` pošlú meranie
+odolnosti na hub. Kód je v [`tester/hub/robustjob.py`](../tester/hub/robustjob.py).
+
+- Zadanie nesie obsah profilu (`params`), pár, TF, okná L, fee, 2× náklad, posun vstupu, plnenie a skip-roll
+  (`settings`). Predvolené sú fill v2 a `--skip-roll auto`.
+- Hub okná overí sám (`server._robust_check`): len trh §1 a len okná L. Trezor B, rok A, C, `register_info` ani
+  pozretie meranie nenesie (422).
+- Hub meranie pridelí len **headless** agentovi, ktorý druh `robust` hlási v `kinds` (`protocol.can_take`). Webapp
+  agent (notebooky, MacBooky, Mac mini s webapp) a obchodný stroj (`nas-win11`) ho nedostanú. Starý headless agent
+  bez `kinds` ho nedostane, kým sa neaktualizuje (`python -m tester.hub update <agent>`).
+- Agent počíta `tester.robust.measure` v podprocese `python -m tester.hub.robustjob tester/hub_robust/jobs/<id>`:
+  behy emulátora na každom okne, tercily ATR, T2 a odtlačok 1m dát. Register nečíta, nič doň nepíše a profil nemení.
+- Výsledok je `robust.json` v zipe. Zadávateľ ho dostane do `tester/hub_robust/results/<id>.zip` (CLI alebo agent
+  jeho webapp v heartbeate) a overí odtlačok 1m dát proti svojim dátam. Iné dáta = chyba, nič sa nezapíše.
+- DSR, haircut, krok 3, break-even a stav počíta zadávateľ (`tester.robust.evaluate`) z registra svojho klonu.
+  Udalosť `robust` zapíše len on. Meranie sú hodnoty JSON, preto je výsledok bit po bite rovnaký ako lokálny
+  `robustness()` (`tester/tests/test_hub_robust.py`).
+- Krok 1 kroku 10 (utnutie dát, C# parita) beží u zadávateľa, kým hub meria.
+- Strop na čas merania je 3× odhad, najmenej 60 min (`--max-runtime MIN`). Merania sú vždy vo fronte (`--max-wait`).
+
+```bash
+PY -m tester.legacy_gate run --profiles docs/audity/2026-11-27-smernica-v2/krok10_profily.json --remote --plan-total 41
+PY -m tester.robust --hypothesis orb-pondelok --profile … --pair MNQ/USD --timeframe 3m --remote
+```
 
 ## Rušenie
 

@@ -453,3 +453,74 @@ def test_report_a_webapp_len_metadata(tmp_path):
     with pytest.raises(RuntimeError, match="parametre"):
         lg.publish_webapp(rows, root=root, repo=repo, selection=sel, origin_text=lambda row: json.dumps(orig),
                           write=True, log=lambda *_: None)
+
+
+def test_davka_na_hube_meria_vzdialene_a_zapisuje_lokalne(tmp_path):
+    """`run --remote`: zadania merania idú na hub všetky hneď, register zapíše zadávateľ v poradí zoznamu."""
+    hyp = "legacy-noa"
+    rg.append(hyp, {"source": "legacy", "key": "noa", "n": 100}, tmp_path)
+    prof = tmp_path / "p.json"
+    prof.write_text(json.dumps({"_strategy": "noanet", "a": 1}), encoding="utf-8")
+    job = _job(profile=str(prof))
+    job.config_id = rg.config_of("noanet", "MNQ/USD", "5m", job.params)
+    (tmp_path / f"{hyp}.md").write_text(lg.header_text(hyp, [job]), encoding="utf-8")
+
+    class Batch:
+        def __init__(self):
+            self.added, self.taken = {}, []
+
+        def add(self, key, payload):
+            assert not self.taken          # všetko sa zadá pred prvým výsledkom
+            self.added[key] = payload
+
+        def result(self, key):
+            self.taken.append(key)
+            return {"measurement": {"m": key}, "job": {"agent": "srvnas"}}
+
+    seen = []
+
+    def worker(j, ctx, measurement=None):
+        seen.append(measurement())
+        rep = _rep()
+        rep.extra = {"step3_pf": 1.3, "step3_trades": 400, "step3_years": _ROKY_OK, "cost": 0.01,
+                     "t2": {"tp_touch_share": 0.1, "pf_after": 1.2}, "pre_reference": {"pf": 1.1, "trades": 300}}
+        return {"job": {}, "step1": {"key": j.key, "passed": True, "window": "x"}, "report": rep,
+                "windows": rg.l_windows("MNQ")}
+
+    b = Batch()
+    out = lg.run([job], root=tmp_path, worker=worker, log=lambda *_: None, require=lambda h, r: None, remote=b)
+    s = b.added[0]["settings"]
+    assert s["robust"] and s["windows"] == rg.l_windows("MNQ") and s["strategy"] == "noanet"
+    assert s["fill"] is None and s["skip_roll"] == "auto" and s["fee_mult"] == 2.0 and s["nulltest"] is None
+    assert b.added[0]["params"] == {"_strategy": "noanet", "a": 1}
+    assert b.taken == [0] and seen[0]["measurement"] == {"m": 0}
+    assert out[0]["status"]["status"] == "🟡"
+    assert rg.events(hyp, "robust", tmp_path)[-1]["config_id"] == job.config_id
+
+
+def test_run_job_s_meranim_z_hubu_overi_data():
+    """Meranie z hubu ide do `robustness(measurement=…)` len s tými istými 1m dátami ako u zadávateľa."""
+    import pandas as pd
+
+    okna = rg.l_windows("MNQ")
+    od = pd.Timestamp(okna[0].split("-")[0], tz="UTC")
+    m1 = pd.DataFrame({"date": pd.date_range(od, periods=50, freq="1min"), "open": 1.0, "high": 1.0, "low": 1.0,
+                       "close": 1.0, "volume": 1.0})
+    st = robust.data_stamp(m1, okna)
+    seen = {}
+
+    def fake_rob(*a, **kw):
+        seen.update(kw)
+        return _rep()
+
+    def step1(j):
+        return {"passed": True}
+
+    res = lg.run_job(_job(), {"N": 5, "N_eff": 2}, robustness_fn=fake_rob, step1_fn=step1, m1=m1,
+                     measurement=lambda: {"measurement": {"x": 1}, "data": st, "job": {"agent": "srvnas"}})
+    assert "error" not in res and seen["measurement"] == {"x": 1} and res["hub"]["agent"] == "srvnas"
+    assert seen["fill"] is None and seen["skip_roll"] == "auto" and seen["windows"] == okna
+    res = lg.run_job(_job(), {"N": 5, "N_eff": 2}, robustness_fn=fake_rob, step1_fn=step1, m1=m1,
+                     measurement=lambda: {"measurement": {"x": 1}, "data": {**st, "sha256": "iny"},
+                                          "job": {"agent": "srvnas"}})
+    assert "líšia" in res["error"] and "report" not in res

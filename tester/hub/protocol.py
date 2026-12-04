@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Any, Iterable
 
 __all__ = [
-    "KIND_BACKTEST", "KIND_HYPEROPT", "KINDS", "ALL", "LIVE_STATES", "BUSY_STATES", "FINAL_STATES",
+    "KIND_BACKTEST", "KIND_HYPEROPT", "KIND_ROBUST", "KINDS", "HEADLESS_ONLY", "can_take", "ALL", "LIVE_STATES", "BUSY_STATES", "FINAL_STATES",
     "REFERENCE_VERIFY_RUNS", "kind_of", "cores_for", "window_days", "seconds_per_day",
     "seconds_per_epoch", "estimate_seconds", "progress_from_log", "progress_from_results",
     "remaining_seconds",
@@ -32,7 +32,12 @@ __all__ = [
 
 KIND_BACKTEST = "backtest"
 KIND_HYPEROPT = "hyperopt"
-KINDS = (KIND_BACKTEST, KIND_HYPEROPT)
+#: Meranie odolnosti (`tester.hub.robustjob`): behy emulátora na oknách L, výsledok je JSON, nie beh histórie.
+KIND_ROBUST = "robust"
+KINDS = (KIND_BACKTEST, KIND_HYPEROPT, KIND_ROBUST)
+#: Druhy, ktoré hub prideľuje len headless agentom (`kind: headless`), ktoré ich hlásia v `kinds`.
+#: Webapp agent (notebooky, MacBooky) ani obchodný stroj ich nedostanú.
+HEADLESS_ONLY = (KIND_ROBUST,)
 
 #: Požiadavka „celý stroj" — hyperopt, AI vrstva.
 ALL = "all"
@@ -55,6 +60,8 @@ FALLBACK_SECONDS_PER_DAY = 20.0 / 365.0
 NATIVE_SECONDS_PER_DAY = 0.6 / 365.0
 #: Bez 1m detailu je beh rádovo rýchlejší.
 FALLBACK_SECONDS_PER_DAY_NO_DETAIL = 4.0 / 365.0
+#: Meranie odolnosti: tri behy emulátora na deň L (základ, 2× náklad, vstup o sviečku neskôr) bez histórie.
+ROBUST_SECONDS_PER_DAY = 3 * 30.0 / 365.0
 #: AI vrstva trénuje walk-forward — rádovo pomalšie než holý backtest.
 AI_SLOWDOWN = 20.0
 #: Keď o bežiacom výpočte nevieme nič (agent ešte nič nenahlásil).
@@ -69,8 +76,18 @@ HISTORY_WINDOW = 20
 
 
 def kind_of(settings: dict[str, Any]) -> str:
-    """Hyperopt sa pozná podľa `settings.hyperopt.knobs`, všetko ostatné je backtest."""
+    """Meranie odolnosti sa pozná podľa `settings.robust`, hyperopt podľa `settings.hyperopt.knobs`, všetko
+    ostatné je backtest."""
+    if settings.get("robust"):
+        return KIND_ROBUST
     return KIND_HYPEROPT if ((settings.get("hyperopt") or {}).get("knobs")) else KIND_BACKTEST
+
+
+def can_take(agent: dict[str, Any], kind: str | None) -> bool:
+    """Smie agent výpočet tohto druhu dostať? Druhy z `HEADLESS_ONLY` len headless agent, ktorý ich hlási."""
+    if kind not in HEADLESS_ONLY:
+        return True
+    return agent.get("kind") == "headless" and kind in (agent.get("kinds") or ())
 
 
 def cores_for(settings: dict[str, Any], kind: str | None = None) -> int | str:
@@ -173,6 +190,8 @@ def estimate_seconds(settings: dict[str, Any], history: Iterable[dict[str, Any]]
     """
     history = list(history)
     days = window_days(settings.get("timerange"))
+    if kind_of(settings) == KIND_ROBUST:
+        return STARTUP_SECONDS + max(days, 1.0) * ROBUST_SECONDS_PER_DAY
     per_day = seconds_per_day(history, settings)
     okno = max(days, 1.0) * per_day
     if kind_of(settings) == KIND_BACKTEST:

@@ -23,6 +23,8 @@ Výsledok je stav ✅ 🟡 ⏳ ⚠ ❌.
 
     PY -m tester.robust --profile tradebot/strategies/orb/configs/ZAKLAD_MNQ.json --pair MNQ/USD --timeframe 3m \\
         --fee 1.755e-05 --hypothesis orb-pondelok --hyperopt wf.json --save
+
+S `--remote` počítajú meranie (`measure`) headless agenti hubu a register zapíše tento klon (`tester.hub.robustjob`).
 """
 
 from __future__ import annotations
@@ -43,7 +45,8 @@ from tradebot.core.types import INSTRUMENTS
 from . import engines
 from .webapp.market import instrument_for_pair
 
-__all__ = ["WINDOWS", "deflated_sharpe", "robustness", "from_hyperopt", "save_to_profile", "main"]
+__all__ = ["WINDOWS", "MEASUREMENT_VERSION", "deflated_sharpe", "robustness", "measure", "evaluate",
+           "window_line", "data_stamp", "from_hyperopt", "save_to_profile", "main"]
 
 WINDOWS = ("20211001-20221001", "20221001-20231001", "20231001-20241001",
            "20240904-20250904", "20250904-20260904")
@@ -190,12 +193,17 @@ def _atr_terciles(rows: list[dict[str, Any]], m1) -> list[dict[str, Any]]:
     return out
 
 
+#: verzia tvaru merania (`measure`) - hub ho nesie od agenta k zadávateľovi (`tester.hub.robustjob`)
+MEASUREMENT_VERSION = 1
+
+
 def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int, *, fee_mult: float = 2.0,
                delay: int = 1, wallet: float = 100_000.0, windows=None, m1=None, log=print,
                pbo: float | None = None, walk_forward: Any = None, n_eff: int | None = None,
                sortino_oos: float | None = None, economic: bool = False, fill: str | None = None,
                skip_roll: str = "auto", register_rows: list[dict[str, Any]] | None = None,
-               nulltest_iterations: int | None = None, strategy: str | None = None) -> Report:
+               nulltest_iterations: int | None = None, strategy: str | None = None,
+               measurement: dict[str, Any] | None = None) -> Report:
     """Odolnosť, DSR, haircut a brány SMERNICE V2 na **L trhu po rokoch** (`hyperopt.windows_for`); pre trh mimo
     §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N).
 
@@ -208,15 +216,43 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     register (`overfit.status_of_register`) z udalosti `robust`, ktorú zapíše `main`. `rep.gates` je len náhľad.
     `nulltest_iterations` = počet náhodných behov testu proti náhode (None = nespúšťa sa).
     `strategy` = kľúč stratégie profilu bez `_strategy` (fixtures, profily webapp); bez neho by sa taký profil
-    načítal do predvolenej stratégie (ibs) a odolnosť by merala inú stratégiu."""
+    načítal do predvolenej stratégie (ibs) a odolnosť by merala inú stratégiu.
+
+    Výpočet má dve časti: `measure` (behy emulátora, tercily ATR, T2 a test proti náhode; potrebuje len profil, pár,
+    TF, okná, náklad a plnenie) a `evaluate` (DSR, haircut, krok 3 a brány z čísel registra). `measurement` je
+    hotové meranie z hubu (`tester.hub.robustjob`); s ním sa emulátor nespúšťa a výsledok je ten istý ako lokálne."""
+    if windows is None:
+        from .hyperopt import windows_for
+
+        windows = windows_for(pair)
+    if measurement is None:
+        measurement = measure(profile, pair, timeframe, fee, fee_mult=fee_mult, delay=delay, wallet=wallet,
+                              windows=windows, m1=m1, log=log, fill=fill, skip_roll=skip_roll,
+                              nulltest_iterations=nulltest_iterations, strategy=strategy)
+    elif list(measurement.get("windows") or []) != list(windows):
+        raise ValueError(f"meranie je z okien {measurement.get('windows')}, nie z {list(windows)}")
+    return evaluate(measurement, profile=profile, trials=trials, wallet=wallet, windows=windows, pbo=pbo,
+                    walk_forward=walk_forward, n_eff=n_eff, sortino_oos=sortino_oos, economic=economic,
+                    register_rows=register_rows)
+
+
+def window_line(row: dict[str, Any]) -> str:
+    """Riadok výpisu jedného okna merania (lokálne aj po návrate z hubu)."""
+    return (f"  {row['window']}: {row['trades']} obch PF {row['pf']:.2f} | 2× poplatok {row['pf_fee2']:.2f} | "
+            f"o sviečku neskôr {row['trades_delay']} obch PF {row['pf_delay']:.2f}")
+
+
+def measure(profile: str, pair: str, timeframe: str, fee: float, *, windows, fee_mult: float = 2.0,
+            delay: int = 1, wallet: float = 100_000.0, m1=None, log=print, fill: str | None = None,
+            skip_roll: str = "auto", nulltest_iterations: int | None = None,
+            strategy: str | None = None) -> dict[str, Any]:
+    """Časť odolnosti, ktorá potrebuje sviečky: behy emulátora na každom okne (základ, 2× náklad, vstup o `delay`
+    sviečok neskôr), tercily ATR, T2 a test proti náhode.
+
+    - Register nečíta a nič nezapisuje, preto ju smie počítať agent hubu.
+    - Vráti len hodnoty JSON (riadky obchodov, čísla), preto cesta cez hub nezmení ani bit."""
     import pandas as pd
 
-    from .hyperopt import windows_for
-    from .overfit import candidate_ok, dsr as dsr_of, gates, haircut_hl, pf_after_haircut, register_pvalues, \
-        trials_sr_variance
-
-    if windows is None:
-        windows = windows_for(pair)
     cfg, _ = load_profile(profile, strategy=strategy, engine=engines.MULTICHARTS)
     inst = INSTRUMENTS[instrument_for_pair(pair)]
     if m1 is None:
@@ -228,11 +264,12 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     from tradebot.core.rolls import resolve as rolls_resolve
     from tradebot.strategies import spec_for_config
 
+    windows = list(windows)
     fm, fill_mode = fill_resolve(fill, instrument_for_pair(pair), log=log)
     fm2 = replace(fm, spread=fm.spread * fee_mult, commission=fm.commission * fee_mult) if fm is not None and fm.cfd else None
     blocked = rolls_resolve(skip_roll, spec_for_config(cfg).key, inst, cfg)
     log(f"  plnenie fill {fill_mode}, skip-roll {skip_roll} ({len(blocked)} okien rolovania)")
-    rep = Report(profile=str(profile), fill=fill_mode, skip_roll=skip_roll)
+    rows: list[dict[str, Any]] = []
     all_base, all_fee2, all_delay = [], [], []
     for w in windows:
         a, b = w.split("-")
@@ -253,19 +290,46 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
                            blocked=blocked, fill=fm)
         dl = rows_from_trades(res_d.trades, inst, fee)
         # do súčtov cez okná len to, čo skoršie okno ešte nepokrylo (audit M-CORE-2); riadok okna je celý
-        seen = list(windows)[:len(rep.windows)]
+        seen = windows[:len(rows)]
         all_base += _outside(base, seen)
         all_fee2 += _outside(fee2, seen)
         all_delay += _outside(dl, seen)
         row = {"window": w, "trades": len(base), "pf": _pf(base), "pf_fee2": _pf(fee2),
                "trades_delay": len(dl), "pf_delay": _pf(dl),
                "be": summary_money(base, wallet).get("break_even_pct")}
-        rep.windows.append(row)
-        log(f"  {w}: {row['trades']} obch PF {row['pf']:.2f} | 2× poplatok {row['pf_fee2']:.2f} | "
-            f"o sviečku neskôr {row['trades_delay']} obch PF {row['pf_delay']:.2f}")
+        rows.append(row)
+        log(window_line(row))
+    out: dict[str, Any] = {
+        "version": MEASUREMENT_VERSION, "windows": windows, "fill": fill_mode, "skip_roll": skip_roll,
+        "rows": rows, "base": all_base, "pf_fee2": _pf(all_fee2), "pf_delay": _pf(all_delay),
+        "trades_delay": len(all_delay), "terciles": _atr_terciles(all_base, m1), "t2": _t2(all_base, m1, inst),
+        "nulltest": None,
+    }
+    if nulltest_iterations and all_base:
+        from .nulltest import compare
+
+        nt = compare(all_base, pair=pair, timeframe=timeframe, timerange=list(windows), iterations=nulltest_iterations)
+        out["nulltest"] = None if nt.percentile is None else nt.percentile / 100.0
+        out["nulltest_sigma"] = nt.sigma
+    return out
+
+
+def evaluate(m: dict[str, Any], *, profile: str, trials: int, wallet: float = 100_000.0, windows=None,
+             pbo: float | None = None, walk_forward: Any = None, n_eff: int | None = None,
+             sortino_oos: float | None = None, economic: bool = False,
+             register_rows: list[dict[str, Any]] | None = None) -> Report:
+    """Druhá časť odolnosti: z merania (`measure`) a čísel registra DSR, haircut, krok 3, break-even a náhľad brán.
+    Sviečky nepotrebuje, preto ju počíta zadávateľ aj vtedy, keď meranie spočítal hub."""
+    from .overfit import candidate_ok, dsr as dsr_of, gates, haircut_hl, pf_after_haircut, register_pvalues, \
+        trials_sr_variance
+
+    windows = list(m["windows"] if windows is None else windows)
+    all_base = m["base"]
+    rep = Report(profile=str(profile), fill=m["fill"], skip_roll=m["skip_roll"])
+    rep.windows = [dict(r) for r in m["rows"]]
     years = sum(window_days(w) for w in windows) / 365.25
-    rep.total = {"pf": _pf(all_base), "pf_fee2": _pf(all_fee2), "pf_delay": _pf(all_delay),
-                 "trades": len(all_base), "trades_delay": len(all_delay), "years": years,
+    rep.total = {"pf": _pf(all_base), "pf_fee2": m["pf_fee2"], "pf_delay": m["pf_delay"],
+                 "trades": len(all_base), "trades_delay": m["trades_delay"], "years": years,
                  "trades_per_year": len(all_base) / years if years else None,
                  "win_fee2": sum(1 for r in rep.windows if r["pf_fee2"] >= 1.0),
                  "win_delay": sum(1 for r in rep.windows if r["pf_delay"] >= 1.0)}
@@ -279,7 +343,7 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
         else:
             d = {"sr": 0.0, "dsr": 0.0, "trials": max(1, int(n)), "days": base_sr.get("days", 0), "sr_annual": 0.0}
         setattr(rep, name, d)
-    rep.terciles = _atr_terciles(all_base, m1)
+    rep.terciles = [dict(x) for x in m["terciles"]]
     t = rep.total
     rep.verdict = {   # krok 9 / U9: odolnosť
         "fee2": t["pf_fee2"] >= 1.05,
@@ -311,22 +375,43 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
         # náklad na stranu v tej istej jednotke (% nominálu): poplatky obchodov / objem; pri v2 je spread a sklz
         # už v cene plnenia (break-even je teda po nich), sem ide náklad strany z tabuľky (`cost_ticks`, provízia)
         "cost": (sum(float(r.get("fees_abs") or 0.0) for r in all_base) / volume * 100.0) if volume > 0 else None,
-        "t2": _t2(all_base, m1, inst),
+        "t2": None if m["t2"] is None else dict(m["t2"]),
         "wr": t["wr"],
-        "nulltest": None,
+        "nulltest": m.get("nulltest"),
     }
-    if nulltest_iterations and all_base:
-        from .nulltest import compare
-
-        nt = compare(all_base, pair=pair, timeframe=timeframe, timerange=list(windows), iterations=nulltest_iterations)
-        rep.extra["nulltest"] = None if nt.percentile is None else nt.percentile / 100.0
-        rep.extra["nulltest_sigma"] = nt.sigma
+    if "nulltest_sigma" in m:
+        rep.extra["nulltest_sigma"] = m["nulltest_sigma"]
     rep.gates = gates(dsr_neff=rep.dsr_neff.get("dsr"), dsr_n=rep.dsr.get("dsr"), pbo=pbo, walk_forward=walk_forward,
                       pf=t["pf"], haircut_ratio=rep.haircut.get("ratio"), sortino_oos=sortino_oos,
                       step3_pf=t["pf"], step3_trades=t["trades"], candidate=rep.extra["candidate"],
                       breakeven=rep.extra["breakeven"], cost=rep.extra["cost"], nulltest=rep.extra["nulltest"],
                       robust=rep.verdict)
     return rep
+
+
+def data_stamp(m1, windows) -> dict[str, Any]:
+    """Odtlačok 1m sviečok v rozpätí okien: počet riadkov, prvá a posledná minúta a sha256 bajtov času (ms) a cien.
+
+    - Zadávateľ ho porovná s odtlačkom agenta, aby meranie z hubu nebolo z iných dát.
+    - Súčet cien by na inom procesore mohol dať iný posledný bit, bajty nie."""
+    import hashlib
+
+    import numpy as np
+    import pandas as pd
+
+    od = min(_ms(w.split("-")[0]) for w in windows)
+    do = max(_ms(w.split("-")[1]) for w in windows)
+    d = pd.to_datetime(m1["date"], utc=True)
+    ms = ((d - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)).astype("int64").to_numpy()
+    sel = (ms >= od) & (ms < do)
+    h = hashlib.sha256(np.ascontiguousarray(ms[sel]).tobytes())
+    for col in ("open", "high", "low", "close", "volume"):
+        if col in m1.columns:
+            h.update(col.encode())
+            h.update(np.ascontiguousarray(m1[col].to_numpy(dtype="float64")[sel]).tobytes())
+    n = int(sel.sum())
+    return {"rows": n, "first": int(ms[sel][0]) if n else None, "last": int(ms[sel][-1]) if n else None,
+            "sha256": h.hexdigest()}
 
 
 def _break_even(rows: list[dict[str, Any]]) -> float | None:
@@ -457,6 +542,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--dry-run", action="store_true", help="nezapisovať do registra ani profilu")
     ap.add_argument("--save", action="store_true",
                     help="po zápise do registra kópia stavu do profilu ako `_robust` (= tester.overfit status --profile)")
+    ap.add_argument("--remote", action="store_true",
+                    help="meranie (behy emulátora) na headless agentoch hubu; register zapíše tento klon (docs/HUB.md)")
+    ap.add_argument("--plan-total", type=int, help="s --remote: koľko výpočtov dávka spolu dá (karta Hub)")
+    ap.add_argument("--plan-done", type=int, help="s --remote: koľko z plánu je už hotových")
+    ap.add_argument("--max-wait", type=float, metavar="MIN", help="s --remote: najdlhšie odhadované čakanie vo fronte")
+    ap.add_argument("--max-runtime", type=float, metavar="MIN",
+                    help="s --remote: strop na čas merania (predvolene 3× odhad, najmenej 60 min)")
     args = ap.parse_args(argv)
     from .nulltest import DEFAULT_ITERATIONS
     from .overfit import pbo_of_register, profile_view, record_robust, status_of_register
@@ -524,17 +616,46 @@ def main(argv: list[str] | None = None) -> int:
     m1 = pd.read_feather(engines.one_minute_file(inst))
     nul = DEFAULT_ITERATIONS if args.nulltest is None else args.nulltest
     out = []
+    batch = None
+    chyby = 0
+    if args.remote:
+        from .hub.robustjob import Batch, build_payload, check_data
+
+        batch = Batch(plan_total=args.plan_total, plan_done=args.plan_done, max_wait_minutes=args.max_wait,
+                      max_runtime_minutes=args.max_runtime)
+        for p in args.profile:
+            batch.add(p, build_payload(p, args.pair, args.timeframe, args.fee, windows=okna, fee_mult=args.fee_mult,
+                                       delay=args.delay, fill=args.fill, skip_roll=args.skip_roll, nulltest=nul or None,
+                                       strategy=args.strategy, note=f"robust {args.hypothesis} {p}"))
 
     def f(v: Any, d: int = 2) -> str:
         return "—" if v is None else f"{v:.{d}f}"
 
     for p in args.profile:
         print(f"== {p}")
+        meranie = None
+        if batch is not None:
+            try:
+                got = batch.result(p)
+            except RuntimeError as exc:
+                print(f"  chyba merania na hube: {exc} — nezapísané")
+                chyby += 1
+                continue
+            problem = check_data(got, m1, okna)
+            if problem:
+                print(f"  chyba: {problem}")
+                chyby += 1
+                continue
+            meranie = got["measurement"]
+            print(f"  meranie z hubu: agent {got['job'].get('agent')}, {got.get('seconds')} s; plnenie fill "
+                  f"{meranie['fill']}, skip-roll {meranie['skip_roll']}")
+            for row in meranie["rows"]:
+                print(window_line(row))
         rep = robustness(p, args.pair, args.timeframe, args.fee, trials, fee_mult=args.fee_mult,
                          delay=args.delay, m1=m1, windows=windows, pbo=extra.get("pbo"),
                          walk_forward=extra.get("walk_forward"), n_eff=neff, sortino_oos=extra.get("sortino"),
                          economic=economic, fill=args.fill, skip_roll=args.skip_roll, register_rows=rows,
-                         nulltest_iterations=nul or None, strategy=args.strategy)
+                         nulltest_iterations=nul or None, strategy=args.strategy, measurement=meranie)
         t, d, dn, h, x = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.extra
         print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok), WR {f(t.get('wr'), 1)} % | "
               f"2× náklad {t['pf_fee2']:.2f} | o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "
@@ -575,7 +696,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.json:
         with open(args.json, "w", encoding="utf-8") as fh:
             json.dump(out, fh, ensure_ascii=False, indent=1, default=str)
-    return 0
+    return 1 if chyby else 0
 
 
 if __name__ == "__main__":

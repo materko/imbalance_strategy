@@ -204,12 +204,14 @@ class HubAgent:
                  clock: Callable[[], float] = time.time, version: str = "",
                  live_cursor: Path | None = None, reconciler: Any = None,
                  apply_state: Path | None = None, updater: Any = None, plugins: Any = None,
-                 kind: str = "headless") -> None:
+                 kind: str = "headless", robust: Any = None) -> None:
         self.cfg = cfg
         #: Druh procesu: `webapp` (agent v Testeri) alebo `headless` (`python -m tester.hub agent`).
         self.kind = kind
         self.runner = runner
         self.store = store
+        #: Merania odolnosti z hubu (`robustjob.RobustRunner`, podprocesy) — vznikne pri prvom meraní.
+        self._robust: Any = robust
         self.http = http or HubHttp(cfg.hub_url, cfg.token)
         #: Heartbeat a registrácia idú vlastným spojením s krátkym timeoutom (`HEARTBEAT_TIMEOUT`); zipy a dávky
         #: spoolu ostávajú na `self.http` s dlhým.
@@ -841,7 +843,7 @@ class HubAgent:
         self._hb_http.post("/api/agents/register", {
             "name": self.cfg.name, "instance": self.instance, "cores": self.cores,
             "slots": self.slots, "accept": self.cfg.accept, "send": self.cfg.send,
-            "version": self.version, "role": self.cfg.role, "kind": self.kind,
+            "version": self.version, "role": self.cfg.role, "kind": self.kind, "kinds": self._kinds(),
         })
         self.registered = True
 
@@ -982,6 +984,8 @@ class HubAgent:
 
     def _report(self, job_id: str, entry: dict[str, Any]) -> dict[str, Any] | None:
         """Stav jedného výpočtu hubu pre heartbeat; `None`, keď beh lokálne neexistuje."""
+        if entry.get("robust"):
+            return self._robust_report(job_id, entry)
         run_id = entry.get("run_id")
         if not run_id:
             return None
@@ -1048,7 +1052,7 @@ class HubAgent:
             if r is not None:
                 jobs.append(r)
         return {"instance": self.instance, "accept": self.cfg.accept, "send": self.cfg.send,
-                "role": self.cfg.role, "kind": self.kind, "cores": self.cores, "slots": self.slots,
+                "role": self.cfg.role, "kind": self.kind, "kinds": self._kinds(), "cores": self.cores, "slots": self.slots,
                 "version": self.version, "needs_restart": self.needs_restart, "updating": bool(self.updating),
                 "load": self._local_load(), "jobs": jobs, "live": self._live_body(), "pull_done": self._pull_done,
                 "plugins": self._plugins_body()}
@@ -1213,6 +1217,9 @@ class HubAgent:
             return  # kód sa práve prepisuje pod rukami; hub ho pošle znova
         if not self._ensure_version(job):
             return
+        if job.get("kind") == P.KIND_ROBUST:
+            self._accept_robust(job)
+            return
         payload = job.get("payload") or {}
         # Beh v histórii agenta (a po vrátení aj zadávateľa) nesie, odkiaľ prišiel a na
         # akom kóde bežal — inak by sa o týždeň nedalo povedať, prečo dal iné čísla.
@@ -1242,7 +1249,9 @@ class HubAgent:
             return
         self._set(entry, cancel_requested=True)
         self._save()
-        if entry.get("run_id"):
+        if entry.get("robust"):
+            self._robust_runner().cancel(job_id)
+        elif entry.get("run_id"):
             self._kill(entry["run_id"])
 
     def _kill(self, run_id: str) -> None:
@@ -1287,6 +1296,9 @@ class HubAgent:
         natrvalo — vtedy ide do `undelivered` a behy ostanú aspoň v histórii tohto klonu.
         """
         for job_id, entry in self._computing():
+            if entry.get("robust"):
+                self._upload_robust(job_id, entry)
+                continue
             run_id = entry.get("run_id")
             if not run_id:
                 continue
@@ -1321,37 +1333,123 @@ class HubAgent:
             else:
                 stav = status
                 chyba = ((self.store.find(run_id) or {}).get("error") or "") if status == "failed" else ""
-            q = (f"?status={stav}&agent={self.cfg.name}&version={_q(self.version)}"
-                 f"&run_ids={','.join(run_ids)}")
-            if chyba:
-                q += f"&error={_q(chyba[:500])}"
-            try:
-                self.http.post_bytes(f"/api/jobs/{job_id}/result{q}", data)
-            except HubError as exc:
-                if exc.status == 410:
-                    # Hub výpočet medzitým vybavil inde (agent sa mu odmlčal) — náš výsledok je
-                    # navyše; nie je to nedoručené, behy idú preč z histórie ako odovzdané.
-                    log.info("hub agent: vypocet %s uz hub vybavil inde — vysledok %s netreba",
-                             job_id, ", ".join(run_ids))
-                    self._drop(job_id)
-                    self._retire(entry, run_ids)
-                    continue
-                if exc.status == 404:
-                    # Hub môže byť po reštarte ešte bez stavu — pár tickov to skúsime znova.
-                    self._set(entry, notfound=int(entry.get("notfound") or 0) + 1)
-                    if entry["notfound"] < DELIVER_404_TRIES:
-                        self._deliver_failed(job_id, entry, f"hub 404: {exc.detail}")
-                        continue
-                if exc.status in (400, 403, 404, 413, 422):   # 413: zip nad strop hubu — opakovanie nepomôže
-                    self._park(job_id, entry, run_ids, stav, f"hub {exc.status}: {exc.detail}")
-                    continue
-                self._deliver_failed(job_id, entry, str(exc))  # 401, 5xx — chyba sa dá opraviť
-                continue
-            except (OSError, ValueError) as exc:  # hub mimo, sieť, rozsypaná odpoveď
-                self._deliver_failed(job_id, entry, f"{type(exc).__name__}: {exc}")
-                continue
+            self._send_result(job_id, entry, data, stav, chyba, run_ids,
+                              lambda e=entry, ids=run_ids: self._retire(e, ids))
+
+    def _send_result(self, job_id: str, entry: dict[str, Any], data: bytes, stav: str, chyba: str,
+                     run_ids: list[str], delivered_fn: Callable[[], None]) -> None:
+        """Výsledok hubu (zip behov alebo merania). Odovzdaný alebo vybavený inde = von z `computing` a
+        `delivered_fn` (behy do `hub_delivered`, meranie zmazať); inak sa skúsi o tick znova alebo sa odloží."""
+        q = (f"?status={stav}&agent={self.cfg.name}&version={_q(self.version)}"
+             f"&run_ids={','.join(run_ids)}")
+        if chyba:
+            q += f"&error={_q(chyba[:500])}"
+        try:
+            self.http.post_bytes(f"/api/jobs/{job_id}/result{q}", data)
+        except HubError as exc:
+            if exc.status == 410:
+                # Hub výpočet medzitým vybavil inde (agent sa mu odmlčal) — náš výsledok je
+                # navyše; nie je to nedoručené, behy idú preč z histórie ako odovzdané.
+                log.info("hub agent: vypocet %s uz hub vybavil inde — vysledok %s netreba",
+                         job_id, ", ".join(run_ids) or "merania")
+                self._drop(job_id)
+                delivered_fn()
+                return
+            if exc.status == 404:
+                # Hub môže byť po reštarte ešte bez stavu — pár tickov to skúsime znova.
+                self._set(entry, notfound=int(entry.get("notfound") or 0) + 1)
+                if entry["notfound"] < DELIVER_404_TRIES:
+                    self._deliver_failed(job_id, entry, f"hub 404: {exc.detail}")
+                    return
+            if exc.status in (400, 403, 404, 413, 422):   # 413: zip nad strop hubu — opakovanie nepomôže
+                self._park(job_id, entry, run_ids, stav, f"hub {exc.status}: {exc.detail}")
+                return
+            self._deliver_failed(job_id, entry, str(exc))  # 401, 5xx — chyba sa dá opraviť
+            return
+        except (OSError, ValueError) as exc:  # hub mimo, sieť, rozsypaná odpoveď
+            self._deliver_failed(job_id, entry, f"{type(exc).__name__}: {exc}")
+            return
+        self._drop(job_id)
+        delivered_fn()
+
+    # -- merania odolnosti (`robustjob`) ------------------------------------ #
+
+    def _kinds(self) -> list[str]:
+        """Druhy výpočtov, ktoré tento agent počíta: meranie odolnosti len headless (`protocol.HEADLESS_ONLY`)."""
+        return [k for k in P.KINDS if self.kind == "headless" or k not in P.HEADLESS_ONLY]
+
+    def _robust_runner(self) -> Any:
+        if self._robust is None:
+            from .robustjob import RobustRunner
+
+            self._robust = RobustRunner()
+        return self._robust
+
+    def _accept_robust(self, job: dict[str, Any]) -> None:
+        job_id = job["id"]
+        if job.get("kind") not in self._kinds():
+            self._fail(job_id, f"meranie odolnosti počíta len headless agent; {self.cfg.name} je {self.kind}")
+            return
+        try:
+            self._robust_runner().start(job_id, job.get("payload") or {})
+        except Exception as exc:  # noqa: BLE001 - zlé zadanie nech zlyhá ako výpočet, nie ako agent
+            self._fail(job_id, f"meranie sa nespustilo: {type(exc).__name__}: {exc}")
+            return
+        with self._state_lock:
+            self.state.computing[job_id] = {"run_id": None, "robust": True, "kind": job.get("kind"),
+                                            "submitter": job.get("submitter"),
+                                            "max_seconds": job.get("max_seconds"),
+                                            "estimate_seconds": job.get("estimate_seconds"),
+                                            "accepted": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            self._save()
+
+    def _robust_report(self, job_id: str, entry: dict[str, Any]) -> dict[str, Any] | None:
+        """Stav merania pre heartbeat; `None`, keď proces po reštarte agenta chýba (hub ho zaradí znova)."""
+        r = self._robust_runner()
+        stav = r.status(job_id)
+        if stav == "lost":
+            return None
+        if stav in ("done", "failed"):
+            return {"id": job_id, "status": stav, "progress": 1.0, "eta_seconds": 0.0}
+        uplynulo = r.elapsed(job_id)
+        odhad = float(entry.get("estimate_seconds") or P.DEFAULT_ETA_SECONDS)
+        limit = float(entry.get("max_seconds") or max(MAX_RUNTIME_FACTOR * odhad, MIN_MAX_SECONDS))
+        if uplynulo > limit and not entry.get("timed_out"):
+            log.warning("hub agent: meranie %s prekrocilo strop %.0f min, zabijam", job_id, limit / 60)
+            self._set(entry, timed_out=True, max_seconds=limit)
+            self._save()
+            r.cancel(job_id)
+        return {"id": job_id, "status": "running", "progress": None,
+                "eta_seconds": round(P.remaining_seconds(odhad, uplynulo, None), 1),
+                "elapsed_seconds": round(uplynulo, 1)}
+
+    def _upload_robust(self, job_id: str, entry: dict[str, Any]) -> None:
+        r = self._robust_runner()
+        stav = r.status(job_id)
+        if stav == "running":
+            return
+        if stav == "lost":
+            # ako stratený beh: agent ho zabudne a hub ho po troch heartbeatoch bez neho zaradí znova
+            log.warning("hub agent: meranie %s sa po restarte agenta stratilo - vraciam ho hubu", job_id)
             self._drop(job_id)
-            self._retire(entry, run_ids)
+            return
+        data = b""
+        chyba = ""
+        if stav == "done":
+            try:
+                data = r.result(job_id)
+            except OSError as exc:
+                self._deliver_failed(job_id, entry, f"výsledok merania sa nedal prečítať: {exc}")
+                return
+        elif entry.get("timed_out"):
+            stav = "failed"
+            chyba = (f"prekročilo strop {float(entry.get('max_seconds') or 0) / 60:.0f} min "
+                     f"a agent {self.cfg.name} ho zabil")
+        elif entry.get("cancel_requested"):
+            stav = "cancelled"
+        else:
+            chyba = r.error(job_id)
+        self._send_result(job_id, entry, data, stav, chyba, [], lambda: r.cleanup(job_id))
 
     def _retire(self, entry: dict[str, Any], run_ids: list[str]) -> None:
         """Odovzdaný výpočet iného zadávateľa von z histórie (`tester.hub.delivered`) —
@@ -1463,7 +1561,13 @@ class HubAgent:
                 if exc.status != 410:
                     raise
                 data = b""
-            if data:
+            if data and job.get("kind") == P.KIND_ROBUST:
+                # meranie odolnosti nie je beh histórie: zip ide do `hub_robust/results/`, odkiaľ ho vezme
+                # `tester.robust --remote` / `legacy_gate run --remote` a zapíše do registra
+                from .robustjob import save_result
+
+                save_result(job_id, data)
+            elif data:
                 run_ids = unpack_runs(data, self.store.root, self.store.batches)
         self._set(zaznam, status=job.get("status"), error=job.get("error"),
                   run_ids=run_ids or list(job.get("run_ids") or []), agent=job.get("agent"),

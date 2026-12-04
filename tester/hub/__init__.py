@@ -44,6 +44,8 @@ a to rozhoduje, či sa výpočet do fronty dá alebo zadávateľ dostane „nikt
 Výsledok: agent spočíta beh do **vlastnej** histórie (`tester/runs/`), po dobehnutí
 adresár behu (u hyperoptu aj overovacie behy) zabalí a odovzdá hubu; zadávateľ si ho
 stiahne a rozbalí do svojej histórie — beh potom vyzerá, ako keby bežal u neho.
+Meranie odolnosti (`robust`, `tester.hub.robustjob`) nie je beh histórie: počíta ho len headless agent, výsledok
+je JSON v zipe a do registra ho zapíše zadávateľ.
 
 Bezpečnosť: hub je verejný, preto každé volanie nesie token (`TRADEBOT_HUB_TOKEN`,
 hlavička `Authorization: Bearer …`). TLS nech rieši reverse proxy pred hubom.

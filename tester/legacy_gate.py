@@ -14,6 +14,7 @@ idú do registra `legacy-<rodina>` (udalosti `step1` a `robust`), stav počíta 
     PY -m tester.legacy_gate plan --profiles zoznam.json            # 2. čo by bežalo, čo nie a prečo
     PY -m tester.legacy_gate headers --profiles zoznam.json --write  # 3. hlavičky legacy-<rodina>.md (commit pred behom)
     PY -m tester.legacy_gate run --profiles zoznam.json --jobs 2     # 4. krok 1 + 3 + 9 (+ 7 ako informácia)
+    PY -m tester.legacy_gate run --profiles zoznam.json --remote --plan-total N   # 4. meranie na hube
     PY -m tester.legacy_gate t1|t4b [--apply]                        # T1 / T4b (§7 P8) -> verdikt
     PY -m tester.legacy_gate verdict --hypothesis H --key K --status ❌|⚠|⏳ | --clear --reason … --source …
 
@@ -493,9 +494,27 @@ def run_step1(job: Job, *, lookahead=None, parity=None) -> dict[str, Any]:
 
 # -- beh --------------------------------------------------------------------------- #
 
-def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None, m1=None) -> dict[str, Any]:
+#: odolnosť kroku 10: fee behu, 2× náklad, vstup o sviečku neskôr, fill v2 a skip-roll auto, bez testu proti náhode
+ROBUST_ARGS: dict[str, Any] = {"fee": 1.755e-05, "fee_mult": 2.0, "delay": 1, "fill": None, "skip_roll": "auto"}
+
+
+def robust_payload(job: Job) -> dict[str, Any]:
+    """Zadanie merania odolnosti jednej konfigurácie pre hub (`tester.hub.robustjob`) — tie isté argumenty ako
+    lokálny `run_job`, okná L trhu."""
+    from .hub.robustjob import build_payload
+    from .register import l_windows
+
+    a = ROBUST_ARGS
+    return build_payload(job.profile, job.pair, job.tf, a["fee"], windows=l_windows(str(job.market)),
+                         fee_mult=a["fee_mult"], delay=a["delay"], fill=a["fill"], skip_roll=a["skip_roll"],
+                         nulltest=None, strategy=job.key, note=f"krok 10 {job.hypothesis} {job.name}")
+
+
+def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None, m1=None,
+            measurement: Callable[[], dict[str, Any]] | None = None) -> dict[str, Any]:
     """Krok 1 a odolnosť jednej konfigurácie (bez zápisu; zapisuje hlavný proces). `ctx` = N, N_eff, PBO, pokusy
-    a ekonomický bonus z registra."""
+    a ekonomický bonus z registra. `measurement` = výsledok merania z hubu (`robustjob.Batch.result`): behy
+    emulátora sa lokálne nepúšťajú, len sa overí, že agent mal tie isté 1m dáta."""
     import pandas as pd
 
     from tradebot.core.types import INSTRUMENTS
@@ -509,6 +528,8 @@ def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None,
         res["step1"] = (step1_fn or run_step1)(job)
         okna = l_windows(str(job.market))
         check_windows(okna, job.market, "krok 10")      # pojistka: len L
+        # výsledok z hubu sa vyzdvihne (a potvrdí) hneď, aj keď ho kontrola dát nižšie nepustí do registra
+        got = measurement() if measurement is not None else None
         if m1 is None:
             m1 = pd.read_feather(engines.one_minute_file(INSTRUMENTS[instrument_for_pair(job.pair)]))
         first = str(pd.to_datetime(m1["date"].iloc[0], utc=True).date()).replace("-", "")
@@ -519,10 +540,21 @@ def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None,
                 return res
         if robustness_fn is None:
             from .robust import robustness as robustness_fn
-        rep = robustness_fn(job.profile, job.pair, job.tf, 1.755e-05, ctx["N"], fee_mult=2.0, delay=1, m1=m1,
-                            windows=okna, pbo=ctx.get("pbo"), n_eff=ctx["N_eff"], economic=ctx.get("economic", False),
-                            fill=None, skip_roll="auto", register_rows=ctx.get("rows"), nulltest_iterations=None,
-                            strategy=job.key, log=lambda *_: None)
+        a = ROBUST_ARGS
+        kw: dict[str, Any] = {}
+        if got is not None:
+            from .hub.robustjob import check_data
+
+            if (problem := check_data(got, m1, okna)):
+                res["error"] = problem
+                return res
+            kw["measurement"] = got["measurement"]
+            res["hub"] = got.get("job")
+        rep = robustness_fn(job.profile, job.pair, job.tf, a["fee"], ctx["N"], fee_mult=a["fee_mult"], delay=a["delay"],
+                            m1=m1, windows=okna, pbo=ctx.get("pbo"), n_eff=ctx["N_eff"],
+                            economic=ctx.get("economic", False), fill=a["fill"], skip_roll=a["skip_roll"],
+                            register_rows=ctx.get("rows"), nulltest_iterations=None, strategy=job.key,
+                            log=lambda *_: None, **kw)
         res["report"] = rep
         res["windows"] = okna
     except Exception as e:  # noqa: BLE001 — chyba jedného profilu nesmie zhodiť dávku
@@ -561,9 +593,12 @@ def _record(res: dict[str, Any], job: Job, source: str | None, root: Path | None
 
 
 def run(jobs: Sequence[Job], *, jobs_n: int = 1, root: Path | None = None, source: str | None = None,
-        require=None, log=print, worker=None) -> list[dict[str, Any]]:
+        require=None, log=print, worker=None, remote: Any = None) -> list[dict[str, Any]]:
     """Spustí krok 10.1 pre spustiteľné položky. Hlavička rodiny musí byť commitnutá a konfigurácia v jej
-    „## Krok 10“. Výpočet ide v `jobs_n` procesoch, zápis do registra len v hlavnom procese."""
+    „## Krok 10“. Výpočet ide v `jobs_n` procesoch, zápis do registra len v hlavnom procese.
+
+    `remote` = dávka hubu (`tester.hub.robustjob.Batch`): merania odolnosti všetkých položiek sa zadajú hneď na
+    headless agentov, krok 1 beží lokálne a výsledky sa zapisujú do registra v poradí zoznamu."""
     from concurrent.futures import ProcessPoolExecutor
 
     from .register import RegisterError, header_krok10, require_header
@@ -598,7 +633,12 @@ def run(jobs: Sequence[Job], *, jobs_n: int = 1, root: Path | None = None, sourc
             + (f" | PF L {pf:.2f}" if pf is not None else "") + (f" | chyba: {res['error']}" if res.get("error") else ""))
         out.append(res)
 
-    if jobs_n <= 1:
+    if remote is not None:
+        for i, j in enumerate(ready):
+            remote.add(i, robust_payload(j))
+        for i, j in enumerate(ready):
+            done(j, worker(j, ctxs[j.hypothesis], measurement=lambda i=i: remote.result(i)))
+    elif jobs_n <= 1:
         for j in ready:
             done(j, worker(j, ctxs[j.hypothesis]))
     else:
@@ -895,6 +935,13 @@ def main(argv: list[str] | None = None) -> int:
             p.add_argument("--jobs", type=int, default=1,
                            help="súbežných procesov (Mac mini najviac 2, kým na ňom pracuje používateľ; MacBooky nie)")
             p.add_argument("--json", help="zapíš súhrn do JSON")
+            p.add_argument("--remote", action="store_true",
+                           help="merania odolnosti na headless agentoch hubu (krok 1 a zápis do registra lokálne)")
+            p.add_argument("--plan-total", type=int, help="s --remote: koľko výpočtov dávka spolu dá (karta Hub)")
+            p.add_argument("--plan-done", type=int, help="s --remote: koľko z plánu je už hotových")
+            p.add_argument("--max-wait", type=float, metavar="MIN", help="s --remote: najdlhšie čakanie vo fronte")
+            p.add_argument("--max-runtime", type=float, metavar="MIN",
+                           help="s --remote: strop na čas merania (predvolene 3× odhad, najmenej 60 min)")
     rp = sub.add_parser("report", help="stav kroku 10 každého profilu zoznamu (z registra) -> JSON / webapp")
     rp.add_argument("--profiles", required=True)
     rp.add_argument("--json", help="zapíš riadky do JSON (podklad stránky výsledkov)")
@@ -971,7 +1018,13 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "headers":
         write_headers(jobs, root=root, source=src, write=a.write)
         return 0
-    res = run(jobs, jobs_n=max(1, a.jobs), root=root, source=src)
+    remote = None
+    if a.remote:
+        from .hub.robustjob import Batch
+
+        remote = Batch(plan_total=a.plan_total, plan_done=a.plan_done, max_wait_minutes=a.max_wait,
+                       max_runtime_minutes=a.max_runtime)
+    res = run(jobs, jobs_n=max(1, a.jobs), root=root, source=src, remote=remote)
     for j in jobs:
         for s in j.skip:
             print(f"nespustené {j.key} {j.name}: {s}")

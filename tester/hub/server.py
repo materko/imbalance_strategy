@@ -100,6 +100,8 @@ class RegisterRequest(BaseModel):
     #: `compute` / `live` (docs/HUB.md „Druhy agentov“) a `webapp` / `headless`; starý agent neposiela.
     role: str = ""
     kind: str = ""
+    #: Druhy výpočtov, ktoré agent vie počítať (`protocol.KINDS` jeho kódu); starý agent neposiela.
+    kinds: list[str] | None = None
 
 
 class HeartbeatRequest(BaseModel):
@@ -108,6 +110,7 @@ class HeartbeatRequest(BaseModel):
     send: bool | None = None
     role: str | None = None
     kind: str | None = None
+    kinds: list[str] | None = None
     cores: int | None = None
     slots: int | None = None
     version: str | None = None
@@ -220,6 +223,9 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
 
     s = (payload or {}).get("settings") or {}
     tr, pair = s.get("timerange"), s.get("pair")
+    if kind == P.KIND_ROBUST:
+        _robust_check(s)
+        return
     if not pair:
         return
     if kind == P.KIND_HYPEROPT:
@@ -254,6 +260,28 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
             f.write(json.dumps({**peek, "submitter": submitter, "strategy": s.get("strategy"),
                                 "time": datetime.now(timezone.utc).isoformat(timespec="seconds")},
                                ensure_ascii=False) + "\n")
+
+
+def _robust_check(s: dict[str, Any]) -> None:
+    """Meranie odolnosti cez hub (`tester.hub.robustjob`) len na oknách L trhu §1: trezor B, rok A ani C nikdy.
+    Hub to overí sám z okien zadania; `register_info`, pozretie ani otvorenie trezoru meranie nenesie."""
+    from tester import register as rg
+
+    pair = s.get("pair")
+    market = rg.market_of(pair)
+    okna = [str(w) for w in (s.get("windows") or [])]
+    if market is None or not okna:
+        raise HTTPException(422, f"odolnosť cez hub len na oknách L trhu §1 (pár {pair!r}, okná {okna})")
+    if any(s.get(k) for k in ("register_info", "peek_id", "peek", "vault", "year_a")):
+        raise HTTPException(422, "odolnosť cez hub nenesie trezor, rok A ani pozretie — len okná L")
+    try:
+        rg.check_windows(okna, market, "odolnosť cez hub")
+        if s.get("timerange"):
+            rg.check_windows([str(s["timerange"])], market, "odolnosť cez hub")
+    except rg.RegisterError as exc:
+        raise HTTPException(422, str(exc))
+    except ValueError:
+        raise HTTPException(422, f"okná {okna} musia byť YYYYMMDD-YYYYMMDD")
 
 
 def create_hub_app(state: HubState | None = None, live_store: LiveStore | None = None,
@@ -334,7 +362,7 @@ def create_hub_app(state: HubState | None = None, live_store: LiveStore | None =
         try:
             return state.register(req.name, instance=req.instance, cores=req.cores, slots=req.slots,
                                   accept=req.accept, send=req.send, version=req.version,
-                                  role=req.role, kind=req.kind)
+                                  role=req.role, kind=req.kind, kinds=req.kinds)
         except NameTaken as exc:
             raise HTTPException(409, str(exc))
         except ValueError as exc:

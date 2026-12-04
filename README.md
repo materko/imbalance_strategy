@@ -165,7 +165,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-11-30)
+## Kde sme (2026-12-04)
 
 - **Ďalší krok: spustenie testovania podľa SMERNICE V2** — postup po bodoch v
   [docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md](docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md)
@@ -236,6 +236,8 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   - **Brány:** `tester.overfit` — PBO zo 16 blokov mesačného PnL registra ≤ 0,20, haircut Harvey–Liu, Sortino a
     stav ✅ 🟡 ⏳ ⚠ ❌.
   - **Robustnosť:** `tester.robust` počíta na L — DSR pri N_eff aj N, 2× náklad, vstup o sviečku neskôr, tercily ATR.
+    S `--remote` (aj `tester.legacy_gate run --remote`) meria headless agent hubu, register zapíše zadávateľ
+    (4. 12., [docs/HUB.md](docs/HUB.md), „Odolnosť cez hub“).
   - **Webapp:** ukazuje stav a stĺpce V2 len z kópie stavu registra (`source: register`); „—“ znamená nespočítané,
     červená nesplnenú bránu, rok A je sivou (katalóg aj stránka výsledkov „rok A (kontrola)“) a poradie ide podľa
     stavu.

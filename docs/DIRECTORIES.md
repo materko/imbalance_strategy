@@ -117,7 +117,7 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 | `pyproject.toml`, `.github/`, `.gitignore`, `.gitattributes`, `.dockerignore`, `.env.example` | project settings, lint in CI | configuration |
 
 Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
-`data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`,
+`data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`, `tester/hub_robust/`,
 `tester/live/`, `tester/agent.json`, `tester/runs/.index/`, `.claude/`, `.ibs-role`.
 
 ## Where does a new file go
