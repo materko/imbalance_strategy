@@ -1121,7 +1121,26 @@
           "series_sha256": "0cecb19716eb9bb2d645f0b8963f4f1636470f65d6074701d4fab44bee086566",
           "units": 2
         }
-      }
+      },
+      "peeks": [
+        {
+          "date": "2026-12-05",
+          "id": "6e903ede9af9",
+          "keys": [
+            "spravynet"
+          ],
+          "note": "",
+          "pair": "MGC/USD",
+          "timerange": "20101003-20260916",
+          "used": "2026-12-05T10:49:55+00:00",
+          "zones": [
+            "L",
+            "B",
+            "A",
+            "C"
+          ]
+        }
+      ]
     },
     "MNQ": {
       "A": [
@@ -1318,38 +1337,6 @@
           ]
         }
       },
-      "peeks": [
-        {
-          "date": "2026-12-05",
-          "hypothesis": "noa-clanok",
-          "id": "1b4d1b624439",
-          "keys": [
-            "noanet"
-          ],
-          "note": "publikovaná hypotéza noa-clanok (§7 T6)",
-          "pair": null,
-          "timerange": "20240601-20260904",
-          "used": "2026-12-05",
-          "zones": [
-            "B",
-            "A"
-          ]
-        },
-        {
-          "date": "2026-12-04",
-          "id": "64b43c4a2653",
-          "keys": [
-            "voltbreak"
-          ],
-          "note": "",
-          "pair": "MNQ/USD",
-          "timerange": "20250904-20260904",
-          "used": "2026-12-04T18:16:55+00:00",
-          "zones": [
-            "A"
-          ]
-        }
-      ],
       "k_eff": {
         "B": {
           "alone": [
@@ -1622,7 +1609,39 @@
           "series_sha256": "7df4c3c960292e5287d6956030360124e1ae45dd1ef717d23e4fad5aef33bdfc",
           "units": 3
         }
-      }
+      },
+      "peeks": [
+        {
+          "date": "2026-12-05",
+          "hypothesis": "noa-clanok",
+          "id": "1b4d1b624439",
+          "keys": [
+            "noanet"
+          ],
+          "note": "publikovaná hypotéza noa-clanok (§7 T6)",
+          "pair": null,
+          "timerange": "20240601-20260904",
+          "used": "2026-12-05",
+          "zones": [
+            "B",
+            "A"
+          ]
+        },
+        {
+          "date": "2026-12-04",
+          "id": "64b43c4a2653",
+          "keys": [
+            "voltbreak"
+          ],
+          "note": "",
+          "pair": "MNQ/USD",
+          "timerange": "20250904-20260904",
+          "used": "2026-12-04T18:16:55+00:00",
+          "zones": [
+            "A"
+          ]
+        }
+      ]
     },
     "MYM": {
       "A": [
