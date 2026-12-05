@@ -514,11 +514,11 @@ async function renderHubSmernica() {
     const postup = t.total ? `${t.done || 0} / ${t.total}` : "–";
     const vysledok = [t.verdict, t.reason].filter(Boolean).join(" ");
     return `<tr class="plain" title="${esc(t.note || "")}${t.error ? "\nchyba: " + esc(t.error) : ""}">
-      <td><b>${esc(t.hypothesis)}</b></td><td><span class="chip ${chipOf[t.status] || ""}">${esc(t.status)}</span>${t.error ? ' <span class="chip bad" title="príkaz zlyhal — automat krok zopakuje">chyba</span>' : ""}</td>
-      <td>${esc(SMERNICA_KROK[t.step] || t.step || "–")}</td><td class="num">${postup}</td>
+      <td><b>${esc(t.hypothesis)}</b></td><td><span class="chip ${chipOf[t.status] || ""}">${esc(t.status)}</span>${t.error ? ' <span class="chip bad" title="krok sa nespustil alebo zlyhal (napríklad žiadny headless agent) — automat ho zopakuje">chyba</span>' : ""}</td>
+      <td>${esc(SMERNICA_KROK[t.step] || t.step || "–")}${t.job && zive.has(t.status) ? ` <span class="muted" title="výpočet ${esc(t.job.id || "")} na hube">· ${esc(t.job.agent || t.job.status || "")}</span>` : ""}</td><td class="num">${postup}</td>
       <td>${zive.has(t.status) && t.eta_seconds ? fmtEta(t.eta_seconds) : "–"}</td><td>${esc(t.submitter || "–")}</td>
       <td>${esc((t.submitted || "").replace("T", " ").slice(0, 16))}</td><td>${esc(vysledok || "–")}</td>
-      <td>${zive.has(t.status) ? `<button class="ghost small" data-smernica-cancel="${esc(t.id)}" title="zrušiť úlohu (automat sa zastaví pred ďalším krokom, register ostáva)">✕</button>` : ""}</td></tr>`;
+      <td>${zive.has(t.status) ? `<button class="ghost small" data-smernica-cancel="${esc(t.id)}" title="zrušiť úlohu (automat zruší bežiaci výpočet a zastaví sa, register ostáva)">✕</button>` : ""}</td></tr>`;
   }).join("") || `<tr class="plain"><td colspan="9" class="muted">nič</td></tr>`;
   for (const b of $$("[data-smernica-cancel]")) b.onclick = async () => {
     if (!confirm("Zrušiť úlohu automatu smernice? Zápisy v registri ostávajú.")) return;

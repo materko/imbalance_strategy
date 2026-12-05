@@ -23,7 +23,7 @@ from datetime import datetime
 from typing import Any, Iterable
 
 __all__ = [
-    "KIND_BACKTEST", "KIND_HYPEROPT", "KIND_ROBUST", "KINDS", "HEADLESS_ONLY", "can_take", "ALL", "LIVE_STATES", "BUSY_STATES", "FINAL_STATES",
+    "KIND_BACKTEST", "KIND_HYPEROPT", "KIND_ROBUST", "KIND_SMERNICA", "KINDS", "HEADLESS_ONLY", "can_take", "ALL", "LIVE_STATES", "BUSY_STATES", "FINAL_STATES",
     "REFERENCE_VERIFY_RUNS", "kind_of", "cores_for", "window_days", "seconds_per_day",
     "seconds_per_epoch", "estimate_seconds", "progress_from_log", "progress_from_results",
     "remaining_seconds",
@@ -34,10 +34,13 @@ KIND_BACKTEST = "backtest"
 KIND_HYPEROPT = "hyperopt"
 #: Meranie odolnosti (`tester.hub.robustjob`): behy emulátora na oknách L, výsledok je JSON, nie beh histórie.
 KIND_ROBUST = "robust"
-KINDS = (KIND_BACKTEST, KIND_HYPEROPT, KIND_ROBUST)
+#: Jeden príkaz automatu smernice (`tester.smernica.job`): register a vstupy od hubu, späť register, výstupy a behy.
+#: Zadáva ho len hub sám (`tester.smernica.driver`), nie agent cez HTTP.
+KIND_SMERNICA = "smernica"
+KINDS = (KIND_BACKTEST, KIND_HYPEROPT, KIND_ROBUST, KIND_SMERNICA)
 #: Druhy, ktoré hub prideľuje len headless agentom (`kind: headless`), ktoré ich hlásia v `kinds`.
 #: Webapp agent (notebooky, MacBooky) ani obchodný stroj ich nedostanú.
-HEADLESS_ONLY = (KIND_ROBUST,)
+HEADLESS_ONLY = (KIND_ROBUST, KIND_SMERNICA)
 
 #: Požiadavka „celý stroj" — hyperopt, AI vrstva.
 ALL = "all"
@@ -78,6 +81,8 @@ HISTORY_WINDOW = 20
 def kind_of(settings: dict[str, Any]) -> str:
     """Meranie odolnosti sa pozná podľa `settings.robust`, hyperopt podľa `settings.hyperopt.knobs`, všetko
     ostatné je backtest."""
+    if settings.get("smernica"):
+        return KIND_SMERNICA
     if settings.get("robust"):
         return KIND_ROBUST
     return KIND_HYPEROPT if ((settings.get("hyperopt") or {}).get("knobs")) else KIND_BACKTEST
@@ -189,6 +194,8 @@ def estimate_seconds(settings: dict[str, Any], history: Iterable[dict[str, Any]]
     epocha celý backtest ladeného okna rozdelený medzi jadrá.
     """
     history = list(history)
+    if kind_of(settings) == KIND_SMERNICA:
+        return float(settings.get("estimate_seconds") or 3600.0)
     days = window_days(settings.get("timerange"))
     if kind_of(settings) == KIND_ROBUST:
         return STARTUP_SECONDS + max(days, 1.0) * ROBUST_SECONDS_PER_DAY

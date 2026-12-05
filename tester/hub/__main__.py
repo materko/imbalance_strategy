@@ -55,6 +55,7 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     drain = DrainWatch(state)
     drain.start()
+    smernica = _start_smernica(app, state)
     if not token and not state.token_names():
         # Bind na localhost nič neznamená, keď pred hubom stojí reverse proxy: hub je
         # potom verejný a bez tokenu ho smie ovládať ktokoľvek, kto sa naň dostane.
@@ -67,7 +68,19 @@ def cmd_serve(args: argparse.Namespace) -> int:
         updater.stop()
     drain.stop()
     plugins.stop()
+    smernica.stop()
     return 0
+
+
+def _start_smernica(app, state):
+    """Automat smernice v procese hubu (`tester.smernica.driver`): úlohy z tabule, výpočty na headless agentoch."""
+    from tradebot.core.paths import HUB_SMERNICA
+
+    from tester.smernica.driver import SmernicaDriver
+
+    driver = SmernicaDriver(app.state.smernica, state, state.root / HUB_SMERNICA.name)
+    driver.start()
+    return driver
 
 
 def _plugin_host(root, hub=None):

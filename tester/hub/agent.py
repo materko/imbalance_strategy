@@ -204,7 +204,7 @@ class HubAgent:
                  clock: Callable[[], float] = time.time, version: str = "",
                  live_cursor: Path | None = None, reconciler: Any = None,
                  apply_state: Path | None = None, updater: Any = None, plugins: Any = None,
-                 kind: str = "headless", robust: Any = None) -> None:
+                 kind: str = "headless", robust: Any = None, smernica: Any = None) -> None:
         self.cfg = cfg
         #: Druh procesu: `webapp` (agent v Testeri) alebo `headless` (`python -m tester.hub agent`).
         self.kind = kind
@@ -212,6 +212,8 @@ class HubAgent:
         self.store = store
         #: Merania odolnosti z hubu (`robustjob.RobustRunner`, podprocesy) — vznikne pri prvom meraní.
         self._robust: Any = robust
+        #: Príkazy automatu smernice z hubu (`RobustRunner` s `tester.smernica.job`) — vznikne pri prvom príkaze.
+        self._smernica: Any = smernica
         self.http = http or HubHttp(cfg.hub_url, cfg.token)
         #: Heartbeat a registrácia idú vlastným spojením s krátkym timeoutom (`HEARTBEAT_TIMEOUT`); zipy a dávky
         #: spoolu ostávajú na `self.http` s dlhým.
@@ -1220,7 +1222,7 @@ class HubAgent:
             return  # kód sa práve prepisuje pod rukami; hub ho pošle znova
         if not self._ensure_version(job):
             return
-        if job.get("kind") == P.KIND_ROBUST:
+        if job.get("kind") in (P.KIND_ROBUST, P.KIND_SMERNICA):
             self._accept_robust(job)
             return
         payload = job.get("payload") or {}
@@ -1253,7 +1255,7 @@ class HubAgent:
         self._set(entry, cancel_requested=True)
         self._save()
         if entry.get("robust"):
-            self._robust_runner().cancel(job_id)
+            self._robust_runner(entry.get("kind")).cancel(job_id)
         elif entry.get("run_id"):
             self._kill(entry["run_id"])
 
@@ -1381,7 +1383,16 @@ class HubAgent:
         """Druhy výpočtov, ktoré tento agent počíta: meranie odolnosti len headless (`protocol.HEADLESS_ONLY`)."""
         return [k for k in P.KINDS if self.kind == "headless" or k not in P.HEADLESS_ONLY]
 
-    def _robust_runner(self) -> Any:
+    def _robust_runner(self, kind: str | None = None) -> Any:
+        """Podprocesy výpočtov mimo histórie: meranie odolnosti, príkaz automatu smernice (`tester.smernica.job`)."""
+        if kind == P.KIND_SMERNICA:
+            if self._smernica is None:
+                from tradebot.core.paths import SMERNICA_JOBS
+
+                from .robustjob import RobustRunner
+
+                self._smernica = RobustRunner(SMERNICA_JOBS, module="tester.smernica.job")
+            return self._smernica
         if self._robust is None:
             from .robustjob import RobustRunner
 
@@ -1390,13 +1401,22 @@ class HubAgent:
 
     def _accept_robust(self, job: dict[str, Any]) -> None:
         job_id = job["id"]
-        if job.get("kind") not in self._kinds():
-            self._fail(job_id, f"meranie odolnosti počíta len headless agent; {self.cfg.name} je {self.kind}")
+        kind = job.get("kind")
+        if kind not in self._kinds():
+            self._fail(job_id, f"výpočet {kind} počíta len headless agent; {self.cfg.name} je {self.kind}")
             return
+        payload = job.get("payload") or {}
         try:
-            self._robust_runner().start(job_id, job.get("payload") or {})
+            files = None
+            if kind == P.KIND_SMERNICA:
+                # zadanie príkazu automatu smernice (register, vstupy, behy) je na hube ako súbor, nie v stave výpočtu
+                from tester.smernica.job import BUNDLE
+
+                sha = str((payload.get("settings") or {}).get("bundle") or "")
+                files = {BUNDLE: self.http.get_bytes(f"/api/smernica/bundles/{sha}")}
+            self._robust_runner(kind).start(job_id, payload, files)
         except Exception as exc:  # noqa: BLE001 - zlé zadanie nech zlyhá ako výpočet, nie ako agent
-            self._fail(job_id, f"meranie sa nespustilo: {type(exc).__name__}: {exc}")
+            self._fail(job_id, f"výpočet sa nespustil: {type(exc).__name__}: {exc}")
             return
         with self._state_lock:
             self.state.computing[job_id] = {"run_id": None, "robust": True, "kind": job.get("kind"),
@@ -1408,7 +1428,7 @@ class HubAgent:
 
     def _robust_report(self, job_id: str, entry: dict[str, Any]) -> dict[str, Any] | None:
         """Stav merania pre heartbeat; `None`, keď proces po reštarte agenta chýba (hub ho zaradí znova)."""
-        r = self._robust_runner()
+        r = self._robust_runner(entry.get("kind"))
         stav = r.status(job_id)
         if stav == "lost":
             return None
@@ -1427,7 +1447,7 @@ class HubAgent:
                 "elapsed_seconds": round(uplynulo, 1)}
 
     def _upload_robust(self, job_id: str, entry: dict[str, Any]) -> None:
-        r = self._robust_runner()
+        r = self._robust_runner(entry.get("kind"))
         stav = r.status(job_id)
         if stav == "running":
             return

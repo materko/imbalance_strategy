@@ -56,6 +56,7 @@ v tom istom súbore): mutácie len s hlavným tokenom, agent si svoj diel berie 
 from __future__ import annotations
 
 import json
+import re
 import zlib
 from typing import Any
 
@@ -66,7 +67,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from tradebot.core.env import getenv
-from tradebot.core.paths import HUB_DIR, HUB_LIVE_DB
+from tradebot.core.paths import HUB_DIR, HUB_LIVE_DB, HUB_SMERNICA
 from tradebot.live.deploy import DeployStore
 from tradebot.live.store import LiveStore
 
@@ -135,22 +136,6 @@ class SmernicaSubmit(BaseModel):
     header: str
     submitter: str
     note: str = ""
-
-
-class SmernicaProgress(BaseModel):
-    worker: str
-    step: str
-    done: int = 0
-    total: int = 0
-    error: str | None = None
-
-
-class SmernicaFinish(BaseModel):
-    worker: str
-    status: str
-    step: str
-    reason: str = ""
-    verdict: str | None = None
 
 
 class SubmitRequest(BaseModel):
@@ -250,6 +235,9 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
     if kind == P.KIND_ROBUST:
         _robust_check(s)
         return
+    if kind == P.KIND_SMERNICA:
+        # príkazy automatu smernice zadáva len hub sám (`tester.smernica.driver`); agent zadá hypotézu, nie príkaz
+        raise HTTPException(403, "výpočet smernica zadáva len automat v hube (POST /api/smernica)")
     if not pair:
         return
     if kind == P.KIND_HYPEROPT:
@@ -622,22 +610,15 @@ def create_hub_app(state: HubState | None = None, live_store: LiveStore | None =
     def smernica_get(task_id: str, header: bool = False, who: str = Depends(auth)):
         return _board(board.get, task_id, header=header)
 
-    @app.post("/api/smernica/claim")
-    def smernica_claim(worker: str, who: str = Depends(auth)):
-        own(who, worker)
-        return {"task": board.claim(worker)}
-
-    @app.post("/api/smernica/{task_id}/progress")
-    def smernica_progress(task_id: str, req: SmernicaProgress, who: str = Depends(auth)):
-        own(who, req.worker)
-        return _board(board.progress, task_id, worker=req.worker, step=req.step, done=req.done, total=req.total,
-                      error=req.error)
-
-    @app.post("/api/smernica/{task_id}/finish")
-    def smernica_finish(task_id: str, req: SmernicaFinish, who: str = Depends(auth)):
-        own(who, req.worker)
-        return _board(board.finish, task_id, worker=req.worker, status=req.status, step=req.step,
-                      reason=req.reason, verdict=req.verdict)
+    @app.get("/api/smernica/bundles/{sha}")
+    def smernica_bundle(sha: str, who: str = Depends(auth)):
+        """Zadanie príkazu automatu smernice (register, vstupy, behy) pre agenta, ktorý výpočet dostal."""
+        if not re.fullmatch(r"[0-9a-f]{64}", sha):
+            raise HTTPException(422, "zlý odtlačok zadania")
+        path = state.root / HUB_SMERNICA.name / "bundles" / f"{sha}.zip"
+        if not path.is_file():
+            raise HTTPException(404, "zadanie nie je")
+        return FileResponse(path, media_type="application/zip")
 
     @app.post("/api/smernica/{task_id}/cancel")
     def smernica_cancel(task_id: str, by: str = "", who: str = Depends(auth)):

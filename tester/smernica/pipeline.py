@@ -3,13 +3,13 @@
 - Automat je deterministický: rovnaká hlavička na rovnakom commite dá rovnaké príkazy, seedy a verdikt.
 - Zadanie je hlavička hypotézy (`tester/register/<hypotéza>.md`): kľúč a ZAKLAD z „Východisko“, trh z „Trhy“, mriežka.
 - Poradie krokov je pevné: 1 → 3 → 4 → 5 → 6 → 9 → 8a → 8c → 8b → stav (§13 bod 6).
-- Každý krok volá existujúci príkaz testera (`tester.robust`, `cli hyperopt`, `cli plateau`, `tester.walkforward`,
-  `cli run`, `tester.vault`), s hubom cez `--remote`, kde ho príkaz pozná.
+- Každý krok volá existujúci príkaz testera (`tester.smernica step1`, `tester.robust`, `cli hyperopt`, `cli plateau`,
+  `tester.walkforward`, `cli run`, `tester.vault`) cez `executor`.
+- V hube je `executor` výpočet na agentovi (`tester.smernica.driver.HubExecutor`); lokálne je to podproces.
 - Verdikt kroku je vždy z registra; automat stav nemení sám a ✅ nepodpisuje.
-- Pred každým krokom automat overí v registri, či je krok hotový — po reštarte hubu aj automatu pokračuje tam, kde
-  skončil.
-- Stav kroku a medzivýsledky (víťaz hľadania, profil kandidáta, WF) sú v `SMERNICA_WORK/<hypotéza>/state.json`.
-- Po každom kroku automat commitne a pushne `tester/register/` (zapisuje len hub, §13 bod 6).
+- Pred každým krokom automat overí v registri, či je krok hotový — po reštarte hubu pokračuje tam, kde skončil.
+- Stav kroku a medzivýsledky (víťaz hľadania, profil kandidáta, WF) sú v `<work>/<hypotéza>/state.json`.
+- Po každom kroku automat commitne register (`committer`; v hube commit a push z klonu registra hubu).
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from tradebot.core.paths import REGISTER_DIR, REPO, SMERNICA_WORK
 from . import rules
 
 __all__ = ["Spec", "spec_of", "State", "Outcome", "Pipeline", "STEPS", "PAIR_OF", "seed_of", "param_specs",
-           "rr_pairs", "scale_profile", "subprocess_executor", "git_committer"]
+           "rr_pairs", "scale_profile", "subprocess_executor", "git_committer", "step1", "StepError"]
 
 #: Pár hlavného nástroja trhu §1 (Databento, Binance perp).
 PAIR_OF = {"ES": "ES/USD", "6E": "6E/USD", "MNQ": "MNQ/USD", "MYM": "MYM/USD", "MGC": "MGC/USD",
@@ -273,6 +273,32 @@ def git_committer(message: str, *, push: bool = True) -> None:
 # --------------------------------------------------------------------------- #
 
 
+def _rel(path: Path | str) -> str:
+    """Cesta profilu v repozitári (`tradebot/strategies/…`) bez ohľadu na stroj; mimo repozitára celá cesta."""
+    p = Path(str(path))
+    try:
+        return p.resolve().relative_to(Path(REPO).resolve()).as_posix()
+    except (ValueError, OSError):
+        return p.as_posix()
+
+
+def step1(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
+    """Krok 1 hypotézy (`legacy_gate.run_step1` na ZAKLAD z hlavičky) a udalosť `step1` v registri. Počíta agent."""
+    from types import SimpleNamespace
+
+    from .. import register as rg
+    from ..legacy_gate import run_step1
+
+    s = spec_of(hypothesis, root)
+    base = _rel(s.base)
+    job = SimpleNamespace(key=s.key, market=s.market, pair=s.pair, profile=str(s.base.resolve()), tf=s.timeframe)
+    res = run_step1(job)
+    if res.get("passed") is None:
+        raise StepError(f"krok 1 nezmeraný: {json.dumps(res, ensure_ascii=False)[:300]}")
+    rg.append_event(hypothesis, "step1", {**res, "profile": base, "smernica": rules.RULES_VERSION}, root)
+    return res
+
+
 _RUN_ID = re.compile(r"cli plateau (\S+)")
 _VAULT_RUN = re.compile(r"python -m tester\.vault (\S+) --hypothesis")
 
@@ -345,16 +371,15 @@ class Pipeline:
                            f"{reason}")
 
     def _robust_event(self, profile: Path) -> dict[str, Any] | None:
-        """Posledná úplná udalosť `robust` profilu (nie čiastočná z plató)."""
-        want = str(Path(profile).resolve())
+        """Posledná úplná udalosť `robust` profilu (nie čiastočná z plató). Profil sa porovná podľa mena súboru:
+        agent ho má pod inou cestou (`{in}/kandidat.json`, relatívna cesta v repozitári) a hypotéza má len ZAKLAD
+        a kandidáta."""
+        want = Path(profile).name
         for e in reversed(self._events("robust")):
             if e.get("partial") or e.get("pf") is None:
                 continue
-            try:
-                same = str(Path(str(e.get("profile") or "")).resolve()) == want
-            except OSError:
-                same = False
-            if same:
+            got = str(e.get("profile") or "").replace("\\", "/").rsplit("/", 1)[-1]
+            if got == want:
                 return e
         return None
 
@@ -370,24 +395,15 @@ class Pipeline:
     # -- kroky ---------------------------------------------------------------- #
 
     def krok1(self) -> tuple[str, str]:
-        """Krok 1: utnutie dát a pri C# parita na okne vnútri L (`legacy_gate.run_step1`)."""
-        from types import SimpleNamespace
-
-        from .. import register as rg
-        from ..legacy_gate import run_step1
-
-        base = str(self.spec.base.resolve())
-        hotove = [e for e in self._events("step1") if e.get("profile") == base]
-        if hotove:
-            res = hotove[-1]
-        else:
-            s = self.spec
-            job = SimpleNamespace(key=s.key, market=s.market, pair=s.pair, profile=base, tf=s.timeframe)
-            res = run_step1(job)
-            if res.get("passed") is None:
-                raise StepError(f"krok 1 nezmeraný: {json.dumps(res, ensure_ascii=False)[:300]}")
-            rg.append_event(self.hypothesis, "step1", {**res, "profile": base, "smernica": rules.RULES_VERSION},
-                            self.root)
+        """Krok 1: utnutie dát a pri C# parita na okne vnútri L (`python -m tester.smernica step1`)."""
+        base = _rel(self.spec.base)
+        hotove = [e for e in self._events("step1") if _rel(e.get("profile") or "") == base]
+        if not hotove:
+            self._exec("krok1", ["tester.smernica", "step1", self.hypothesis])
+            hotove = [e for e in self._events("step1") if _rel(e.get("profile") or "") == base]
+            if not hotove:
+                raise StepError("krok 1: step1 nezapísal udalosť step1")
+        res = hotove[-1]
         if res.get("passed") is False:
             return "stop", "krok 1: naživo ≠ história (oprava kódu, nové východisko)"
         return "done", "krok 1 prešiel"

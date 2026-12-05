@@ -35,6 +35,16 @@ je to tester.
 > **Rozpracované (30. 11. 2026): spustenie testovania podľa SMERNICE V2.** Kód je hotový, testovanie stojí. Kto
 > pokračuje, nech najprv prečíta [docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md](docs/audity/2026-11-27-smernica-v2/POKRACOVANIE.md)
 > a ide po jeho bodoch; každá práca ide cez kontrolu A → B → C.
+>
+> **Od 5. 12. 2026 (§13 bod 6): novú hypotézu s ladením posúva automat smernice (`tester/smernica/`), nie AI agent.**
+> - Agent napíše hlavičku `tester/register/<hypotéza>.md`; používateľ ju schváli a hlavička sa commitne.
+> - Zadanie: `python -m tester.smernica submit <hypotéza> --header tester/register/<hypotéza>.md`, alebo webapp
+>   Hub → **Zadať do automatu**. Stav: `python -m tester.smernica tasks` (alebo karta Hub).
+> - Kroky 1 až 8b tejto hypotézy agent ručne nespúšťa; poradie a rozhodnutia robí kód.
+> - Automat beží v procese hubu: hub riadi kroky, drží stav a každý výpočet dá headless agentovi
+>   ([docs/HUB.md](docs/HUB.md), „Automat smernice“). Agent nič ďalšie nespúšťa.
+> - Úloha s chybou na karte Hub (napríklad „žiadny headless agent“) čaká; agent to povie používateľovi.
+> - Legacy profily (krok 10) a publikované hypotézy (T6) idú ďalej podľa POKRACOVANIE.md.
 
 Bez obmedzení. Platia len konvencie repozitára:
 

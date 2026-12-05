@@ -221,34 +221,55 @@ PY -m tester.robust --hypothesis orb-pondelok --profile … --pair MNQ/USD --tim
 ## Automat smernice (`smernica`)
 
 Automat posúva hypotézu krokmi SMERNICE V2 a §13 deterministicky: rovnaká hlavička dá rovnaké príkazy a rovnaký
-seed. Kód je v [`tester/smernica/`](../tester/smernica/): `rules.py` (pravidlá §13), `pipeline.py` (kroky),
-`service.py` (služba na hube), [`tester/hub/smernica.py`](../tester/hub/smernica.py) (úlohy na hube).
+seed. Hub riadi kroky a drží stav. Každý výpočet kroku počíta headless agent. Kód je v
+[`tester/smernica/`](../tester/smernica/): `rules.py` (pravidlá §13), `pipeline.py` (kroky), `driver.py` (riadenie v
+hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hubgit.py` (commit registra z hubu) a
+[`tester/hub/smernica.py`](../tester/hub/smernica.py) (úlohy na hube).
 
 - Kroky idú v poradí krok 1 → 3 → 4 (hyperopt) → 5 (plató) → 6 (walk-forward) → 9 → 8a (rok A) → 8c (iný trh) →
-  8b (trezor B) → stav. Každý krok volá existujúci príkaz testera; výpočty idú na hub (`--remote`).
+  8b (trezor B) → stav. Každý krok volá existujúci príkaz testera.
 - Zadanie je hlavička hypotézy (`tester/register/<hypotéza>.md`), schválená používateľom. Kľúč, trh, TF, mriežka,
   väzby, RR a základný profil sú z nej. `python -m tester.smernica plan <hypotéza>` zadanie vypíše a nič nespustí.
-- Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`, alebo vo webapp
-  na karte Hub tlačidlom **Zadať do automatu** (len hypotéza s hotovou a commitnutou hlavičkou v registri klonu).
-  Hub stratégiu menom nepozná a hlavičku nečíta; drží len meno hypotézy a text.
-- Služba `python -m tester.smernica serve` beží vo vlastnom klone na hostiteľovi hubu s `tester/agent.json` (agent bez
-  výpočtov). Úlohu si vezme cez `claim`, zapíše hlavičku do registra a commitne ju pred prvým behom.
-- Služba každé kolo spraví `git pull`. Nový kód mimo registra a dokumentov ju spustí znova; pokračuje na tej istej
-  úlohe.
-- Register je pravda. Krok s verdiktom v registri sa po reštarte nespustí znova; stav v `tester/smernica_work/`
-  len skracuje cestu. Hyperopt sa obnoví z epoch v registri, beh trezoru z udalosti `vault_run`.
-- Úlohy hubu sú v `hub_data/smernica.json`. Po reštarte hubu `claim` vráti službe najprv jej rozpracovanú úlohu.
-- Chyba príkazu (hub alebo sieť dole) nechá úlohu bežať; ďalšie kolo zopakuje ten istý krok.
+- Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`, alebo webapp na
+  karte Hub tlačidlom **Zadať do automatu** (len hypotéza s hotovou a commitnutou hlavičkou v registri klonu).
+- Automat beží v procese hubu (`python -m tester.hub serve` ho spustí). Nič iné netreba spúšťať.
+- Hub zapíše hlavičku do svojho klonu registra a commitne ju pred prvým behom. Hlavička, ktorá v registri už je a
+  líši sa, znamená novú hypotézu; úloha skončí ⏳ bez behu.
+- Každý príkaz kroku ide ako výpočet druhu `smernica` na headless agenta (`protocol.KIND_SMERNICA`). Webapp agent,
+  MacBook ani obchodný stroj ho nedostanú. Hub sám nič nepočíta, len číta register.
+- Zadanie výpočtu je zip na hube (`hub_data/smernica/bundles/`): register, jeho commitnutá podoba, vstupy (kandidát,
+  výstup walk-forwardu) a behy z príkazu (víťaz hyperoptu pre plató, beh trezoru pre `tester.vault`). Agent ho
+  stiahne cez `GET /api/smernica/bundles/{sha}`.
+- Agent spustí príkaz v podprocese `python -m tester.smernica.job` s registrom úlohy (`TRADEBOT_REGISTER`,
+  `TRADEBOT_REGISTER_HEAD`) a s históriou úlohy (`TRADEBOT_RUNS`). Register ani história agenta sa nezmenia.
+- Výsledok (register, výstupy, nové behy, kód a výpis príkazu) hub zlúči do svojho registra: riadky `.jsonl` sa len
+  pridajú, `vaults.json` sa zlúči po kľúčoch. Po kroku hub commitne a pushne `tester/register/`.
+- Register hubu je vlastný klon `hub_data/smernica/repo` (sparse na `tester/register/`). Push ide deploy kľúčom z
+  `hub_data/smernica/git.json`; bez neho platí nastavenie pluginu livedata (ten istý repozitár a kľúč).
+- Register je pravda. Krok s verdiktom v registri sa po reštarte hubu nespustí znova. Stav krokov a čísla výpočtov
+  sú v `hub_data/smernica/work/<hypotéza>/state.json`.
+- Po reštarte hubu automat pokračuje od prvého nehotového kroku. Na výpočet, ktorý agent ešte počíta, sa pripojí a
+  nezadá ho znova. Reštart hubu na nový kód na výpočty `smernica` nečaká; agent výsledok odovzdá po reštarte.
+- Chyba (žiadny headless agent, sieť, git) nechá úlohu bežať s chybou na karte Hub; automat krok zopakuje o 10 minút.
 - Trezor B sa otvorí raz. Otvorený trezor bez behu znamená ⏳ „rozhoduje používateľ“; automat ho znova neotvorí.
-- Koniec: `done` (všetky kroky), `fail` (❌), `stop` (⏳). Zadávateľ dostane správu do Telegramu hubu a stav v
-  `python -m tester.smernica tasks`. ✅ podpisuje len používateľ (`python -m tester.register sign`).
-- Zrušenie: `POST /api/smernica/{id}/cancel?by=` (zadávateľ alebo správca). Automat sa zastaví pred ďalším krokom;
-  zápisy v registri ostávajú.
+- Koniec: `done` (všetky kroky), `fail` (❌), `stop` (⏳). Zadávateľ dostane správu do Telegramu hubu, stav vidí
+  na karte Hub a v `python -m tester.smernica tasks`. ✅ podpisuje len používateľ (`python -m tester.register sign`).
+- Zrušenie: `POST /api/smernica/{id}/cancel?by=` (zadávateľ alebo správca). Automat zruší bežiaci výpočet a zastaví
+  sa; zápisy v registri ostávajú.
+
+Nastavenie gitu registra na hostiteľovi hubu (`hub_data/smernica/git.json`, kľúč v tom istom adresári):
+
+```json
+{"remote": "git@github.com:<vlastník>/<repo>.git", "ssh_key": "deploy_key", "branch": "main",
+ "author": "TradeBot hub <hub@tradebot.local>"}
+```
+
+Deploy kľúč s právom zápisu pripraví používateľ na hostiteľovi hubu. Kľúč nejde do gitu ani do správ.
 
 ```bash
 PY -m tester.smernica submit mnq-vwapdrift --header tester/register/mnq-vwapdrift.md --wait
-PY -m tester.smernica serve                 # na hostiteľovi hubu, vlastný klon
-PY -m tester.smernica run mnq-vwapdrift --remote --no-push   # ten istý automat ručne na vlastnom stroji
+PY -m tester.smernica tasks                                  # úlohy automatu: krok, výpočet, postup, výsledok
+PY -m tester.smernica run mnq-vwapdrift --no-push            # ten istý automat ručne na vlastnom stroji (skúška)
 ```
 
 ## Rušenie
@@ -943,7 +964,7 @@ Všetko pod `/api/`, s tokenom; `/api/health` bez neho.
 | `POST /api/live/accounts`, `PATCH/DELETE /api/live/accounts/{id}?force=`, `POST /api/live/deployments`, `PATCH/DELETE /api/live/deployments/{id}?force=` | správca | zmeny účtov a nasadení (`?by=` = meno človeka do auditu); účet nesie denný stop (predvolene zapnutý, vypnúť `{"on": false}`) a `sum_group`, podľa ktorej hub odmietne duplicitnú stratégiu s tým istým profilom naprieč strojmi ([DAILY_STOP.md](DAILY_STOP.md)) |
 | `POST /api/live/agents/{name}/update {version?, force?}`, `DELETE …/update` | správca | nový kód na stroji agenta (fáza 2c, nižšie) |
 | `POST /api/smernica`, `GET /api/smernica[/{id}]` | zadávateľ, ktokoľvek | zadať hypotézu (`hypothesis`, `header`, `submitter`); úlohy automatu smernice s krokom, postupom, ETA a výsledkom |
-| `POST /api/smernica/claim?worker=`, `…/{id}/progress`, `…/{id}/finish` | služba automatu | vziať úlohu (najprv vlastnú rozpracovanú), hlásiť krok a koniec |
+| `GET /api/smernica/bundles/{sha}` | agent s výpočtom `smernica` | zadanie príkazu automatu (zip: register, vstupy, behy) |
 | `POST /api/smernica/{id}/cancel?by=` | zadávateľ / správca | zrušiť úlohu automatu |
 
 ### Live telemetria

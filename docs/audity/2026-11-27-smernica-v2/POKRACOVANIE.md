@@ -3,6 +3,15 @@
 *Stav 30. 11. 2026, commit `1e31d8472` a novší. Píše sa pre kolegu aj pre Claude na inom zariadení: kto to číta,
 nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B → C.*
 
+> **5. 12. 2026 — automat smernice (§13 bod 6).** Nová hypotéza s ladením (napríklad es-structure, es-vwapop,
+> mnq-fvgpolarity, mnq-vwapdrift) už nejde po bodoch tohto súboru ručne.
+> - Hlavička je v `tester/register/<hypotéza>.md`, schválená používateľom a commitnutá.
+> - Zadanie: `python -m tester.smernica submit <hypotéza> --header tester/register/<hypotéza>.md` alebo webapp Hub →
+>   **Zadať do automatu**. Automat spraví kroky 1, 3, 4, 5, 6, 9, 8a, 8c, 8b a stav, commitne register a pošle výsledok.
+> - Automat beží v procese hubu: hub riadi kroky a drží stav, výpočty počítajú headless agenti
+>   ([docs/HUB.md](../../HUB.md), „Automat smernice“). Register commitne a pushne hub deploy kľúčom.
+> - Tento súbor ďalej platí pre legacy (krok 10), publikované hypotézy (T6) a rozhodnutia používateľa nižšie.
+
 ## 0. Najprv si over stav (Claude to urobí sám)
 1. `git pull` v `~/IBS` (rola `developer` v `.ibs-role`), potom reštart webapp a overenie 154 stratégií
    v `/api/meta` proti registru stratégií.

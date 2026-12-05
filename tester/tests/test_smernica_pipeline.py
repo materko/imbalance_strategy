@@ -52,6 +52,10 @@ class FakeTester:
         def opt(name: str) -> str:
             return argv[argv.index(name) + 1]
 
+        if cmd == "tester.smernica":
+            assert argv[1:] == ["step1", HYP]
+            pp.step1(HYP, self.root)
+            return 0, "{}"
         if cmd == "tester.robust":
             prof = opt("--profile")
             kand = "kandidat" in prof

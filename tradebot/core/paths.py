@@ -53,14 +53,14 @@ __all__ = [
     "TESTER_DIR", "FAULTSIM_DIR", "FAULTSIM_EXE", "RUNS_DIR", "PROFILES_DIR", "STRATEGY_AUDIT", "TMP_PROFILES", "ANALYTICS_DIR",
     "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR",
     "HUB_DIR", "AGENT_CONFIG", "AGENT_STATE", "HUB_PULL_REQUEST", "HUB_PULL_RESULT", "HUB_PULL_CONFLICTS", "HUB_DELIVERED",
-    "HUB_ROBUST", "SMERNICA_WORK",
+    "HUB_ROBUST", "SMERNICA_WORK", "SMERNICA_JOBS", "HUB_SMERNICA",
     "HUB_LIVE_DB", "LIVE_DIR", "LIVE_CURSOR", "LIVE_CURSOR_WEBAPP", "LIVE_MIRROR", "LIVE_MIRROR_CURSOR",
     "LIVE_SECRETS", "LIVE_APPLY_STATE", "LIVE_MT5_DIR", "LIVE_DATA_CURSOR", "LIVE_DATA_HUB",
     "TELEGRAM_CONFIG", "TELEGRAM_STATE", "TELEGRAM_CURSOR", "LIVE_JOURNAL", "LIVE_JOURNAL_STATE",
     "LIVE_JOURNAL_CURSOR", "HUB_TELEGRAM_CONFIG", "HUB_TELEGRAM_STATE",
     "HUB_PLUGINS_DIR",
     "DOCS_DIR", "MERANIA_DIR",
-    "ARCHIVE_ROOTS", "REGISTER_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "K_EFF_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
+    "ARCHIVE_ROOTS", "REGISTER_DIR", "REGISTER_HEAD_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "K_EFF_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
 ]
 
 #: Koreň repozitára — `tradebot/core/paths.py` → `tradebot/core` → `tradebot` → repo.
@@ -143,7 +143,8 @@ TESTER_DIR = REPO / "tester"
 #: (`tester.faultsim`); preklad ide k ostatným assembly, do NinjaTradera sa neinštaluje.
 FAULTSIM_DIR = TESTER_DIR / "faultsim"
 FAULTSIM_EXE = CSHARP_BIN / "TradeBot.FaultSim.exe"
-RUNS_DIR = TESTER_DIR / "runs"
+#: `TRADEBOT_RUNS` ho presunie inam (úloha automatu smernice na agentovi má vlastnú históriu v adresári úlohy).
+RUNS_DIR = Path(getenv("RUNS") or TESTER_DIR / "runs")
 PROFILES_DIR = TESTER_DIR / "profiles"
 #: staré (vyladené) profily ako pevné vstupy testov parity — od SMERNICE V2 (27. 11. 2026) nie sú vo webapp;
 #: `<kľúč>/configs/*.json` z repozitára stratégií a `_tester/*.json` z tester/profiles
@@ -169,7 +170,11 @@ SWEEPS_DIR = TESTER_DIR / "sweeps"
 ARCHIVE_DIR = TESTER_DIR / "archive"
 #: Register pokusov podľa SMERNICE V2 (§2, U6/U7): hlavička hypotézy `<hypotéza>.md` (commit pred prvým behom),
 #: pokusy `<hypotéza>.jsonl` (len pridávanie) a trezory so zámkami a počiatočným k `vaults.json`. Ide do gitu.
-REGISTER_DIR = Path(getenv("TRADEBOT_REGISTER") or TESTER_DIR / "register")
+_REGISTER_ENV = getenv("REGISTER") or getenv("TRADEBOT_REGISTER")
+REGISTER_DIR = Path(_REGISTER_ENV or TESTER_DIR / "register")
+#: Commitnutá podoba registra bez gitu (`TRADEBOT_REGISTER_HEAD`): úloha automatu smernice na agentovi dostane od hubu
+#: register aj jeho commitnutý stav; „je commitnuté“ a „je v HEAD / upstream“ sa potom čítajú z tohto adresára.
+REGISTER_HEAD_DIR = Path(_h) if (_h := getenv("REGISTER_HEAD")) else None
 #: automat nočného hľadania (mimo gitu) a jeho stav spred SMERNICE V2 — zdroj odhadu legacy N (`register legacy-all`)
 NIGHTSEARCH_DIR = REPO / ".nightsearch"
 LEGACY_STATE_DIR = NIGHTSEARCH_DIR / "archiv_pred_V2"
@@ -202,7 +207,7 @@ def _git_common_dir(repo: Path) -> Path | None:
 #: lokálny denník registra (otvorenia zámkov, spotrebované tokeny a behy trezoru / roka A / publikovaného testu)
 #: v spoločnom `.git` klonu: `git checkout` ani `git clean` registra ho nevrátia a všetky worktree ho zdieľajú
 #: (47_B D2, 49_A F3); s vlastným `TRADEBOT_REGISTER` (testy, iný register) alebo bez gitu vedľa registra
-REGISTER_LEDGER_FILE = (REGISTER_DIR / ".ledger.jsonl" if getenv("TRADEBOT_REGISTER") or _git_common_dir(REPO) is None
+REGISTER_LEDGER_FILE = (REGISTER_DIR / ".ledger.jsonl" if _REGISTER_ENV or _git_common_dir(REPO) is None
                         else _git_common_dir(REPO) / "tradebot_register_ledger.jsonl")
 #: Kresby enginu pre graf páru (`<run_id>.json.gz`) a výsledok kontroly prehrania.
 #: Megabajty na beh a z uloženého configu sa dajú kedykoľvek prepočítať, takže do gitu
@@ -240,6 +245,11 @@ HUB_ROBUST = TESTER_DIR / "hub_robust"
 #: Automat smernice (`tester.smernica`): `<hypotéza>/state.json` (hotové kroky, víťaz hľadania), profil kandidáta,
 #: výstup walk-forwardu a logy príkazov. Gitignored — pravdou je register, stav len skracuje pokračovanie po reštarte.
 SMERNICA_WORK = TESTER_DIR / "smernica_work"
+#: Úlohy automatu smernice, ktoré počíta tento agent (`jobs/<id>/`: zadanie, register úlohy, log, výsledok).
+SMERNICA_JOBS = SMERNICA_WORK / "jobs"
+#: Automat smernice v hube: `work/<hypotéza>/` (stav krokov, kandidát, behy z úloh), `repo/` (klon registra, z ktorého
+#: hub commitne a pushne), `bundles/` (zadania úloh pre agentov) a `git.json` (remote a deploy kľúč).
+HUB_SMERNICA = HUB_DIR / "smernica"
 
 # -- Live telemetria (tradebot.live, docs/LIVE.md) -------------------------- #
 

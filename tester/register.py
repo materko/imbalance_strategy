@@ -973,15 +973,75 @@ Riadok vloží `python -m tester.register regime <TRH>`.
 """
 
 
-def _committed(path: Path) -> bool:
-    """Súbor je v gite a bez necommitnutých zmien."""
+def _head_dir() -> Path | None:
+    """Commitnutá podoba registra bez gitu (`TRADEBOT_REGISTER_HEAD`, úloha automatu smernice na agentovi), inak None."""
+    from tradebot.core import paths as _paths
+
+    return _paths.REGISTER_HEAD_DIR
+
+
+def _repo_of(path: Path) -> tuple[Path, str] | None:
+    """Git klon, v ktorom súbor leží, a cesta v ňom: klon repozitára, inak najbližší rodič s `.git` (klon registra
+    automatu smernice v hube). Bez klonu None."""
+    path = Path(path).resolve()
+    for repo in (REPO.resolve(), *path.parents):
+        try:
+            rel = str(path.relative_to(repo)).replace("\\", "/")
+        except ValueError:
+            continue
+        if (repo / ".git").exists():
+            return repo, rel
+    return None
+
+
+def _snapshot_rel(path: Path) -> Path | None:
+    """Súbor registra v commitnutej podobe bez gitu (`_head_dir`), alebo None mimo režimu snímky."""
+    head = _head_dir()
+    if head is None:
+        return None
+    from tradebot.core import paths as _paths
+
     try:
-        rel = str(path.resolve().relative_to(REPO.resolve())).replace("\\", "/")
+        return Path(head) / Path(path).resolve().relative_to(Path(_paths.REGISTER_DIR).resolve())
     except ValueError:
-        return False
+        return Path(head) / "__mimo_registra__"
+
+
+def _head_text(path: Path, rev: str = "HEAD") -> str | None:
+    """Obsah súboru v commite (`HEAD`, `@{upstream}`) alebo v snímke bez gitu; bez neho None."""
+    snap = _snapshot_rel(path)
+    if snap is not None:
+        try:
+            return snap.read_text(encoding="utf-8")
+        except OSError:
+            return None
+    where = _repo_of(path)
+    if where is None:
+        return None
+    repo, rel = where
     try:
-        tracked = subprocess.run(["git", "ls-files", "--error-unmatch", rel], cwd=REPO, capture_output=True).returncode == 0
-        clean = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", rel], cwd=REPO, capture_output=True).returncode == 0
+        out = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=repo, capture_output=True, text=True, encoding="utf-8")
+    except OSError:
+        return None
+    return out.stdout if out.returncode == 0 else None
+
+
+def _committed(path: Path) -> bool:
+    """Súbor je v gite a bez necommitnutých zmien (v režime snímky: zhodný so snímkou commitnutého registra)."""
+    snap = _snapshot_rel(path)
+    if snap is not None:
+        try:
+            norm = (lambda x: x.replace(bytes((13, 10)), bytes((10,))))
+            return norm(snap.read_bytes()) == norm(Path(path).read_bytes())
+        except OSError:
+            return False
+    where = _repo_of(path)
+    if where is None:
+        return False
+    repo, rel = where
+    try:
+        tracked = subprocess.run(["git", "ls-files", "--error-unmatch", rel], cwd=repo, capture_output=True).returncode == 0
+        clean = subprocess.run(["git", "diff", "--quiet", "HEAD", "--", rel], cwd=repo, capture_output=True).returncode == 0
     except OSError:
         return False
     return tracked and clean
@@ -1609,16 +1669,9 @@ def vault_length_ok(market: str) -> tuple[bool, str]:
 
 def _head_vaults(root: Path | None = None) -> dict[str, Any] | None:
     """`vaults.json` v HEAD (commitnutá verzia) alebo None."""
-    p = _vaults_path(root)
+    text = _head_text(_vaults_path(root))
     try:
-        rel = str(p.resolve().relative_to(REPO.resolve())).replace("\\", "/")
-        out = subprocess.run(["git", "show", f"HEAD:{rel}"], cwd=REPO, capture_output=True, text=True, encoding="utf-8")
-    except (ValueError, OSError):
-        return None
-    if out.returncode != 0:
-        return None
-    try:
-        return json.loads(out.stdout)
+        return None if text is None else json.loads(text)
     except ValueError:
         return None
 
@@ -1972,18 +2025,11 @@ def _refuse_reopen(hypothesis: str, lock: str, what: str, root: Path | None) -> 
 
 
 def _upstream_vaults(root: Path | None = None) -> dict[str, Any] | None:
-    """`vaults.json` vo vzdialenej vetve (`@{upstream}`, bez fetch) alebo None."""
-    p = _vaults_path(root)
+    """`vaults.json` vo vzdialenej vetve (`@{upstream}`, bez fetch) alebo None. V režime snímky je to snímka: hub ju
+    pošle agentovi až po pushi."""
+    text = _head_text(_vaults_path(root), "@{upstream}")
     try:
-        rel = str(p.resolve().relative_to(REPO.resolve())).replace("\\", "/")
-        out = subprocess.run(["git", "show", f"@{{upstream}}:{rel}"], cwd=REPO, capture_output=True, text=True,
-                             encoding="utf-8")
-    except (ValueError, OSError):
-        return None
-    if out.returncode != 0:
-        return None
-    try:
-        return json.loads(out.stdout)
+        return None if text is None else json.loads(text)
     except ValueError:
         return None
 

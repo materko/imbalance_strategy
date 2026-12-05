@@ -3,8 +3,9 @@
 - `python -m tester.smernica plan <hypotéza>` vypíše zadanie z hlavičky (kľúč, trh, TF, mriežka, seed) a nič nespustí.
 - `python -m tester.smernica run <hypotéza> [--remote] [--no-push]` posunie hypotézu krokmi od prvého nehotového.
 - `python -m tester.smernica state <hypotéza>` vypíše hotové kroky zo stavu na disku.
-- `python -m tester.smernica serve` je slučka na hube: berie zadania z hubu a hlási postup (`tester.smernica.service`).
-- `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]` zadá hypotézu na hub (agent zadávateľa).
+- `python -m tester.smernica step1 <hypotéza>` spočíta krok 1 a zapíše udalosť `step1` (príkaz kroku 1, počíta agent).
+- `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]` zadá hypotézu na hub. Kroky potom riadi
+  automat v procese hubu (`tester.smernica.driver`) a každý výpočet dá headless agentovi.
 - `python -m tester.smernica tasks` vypíše úlohy automatu na hube (krok, postup, odhad, výsledok).
 - `python -m tester.smernica k-eff-series <TRH> [--remote]` spustí behy pre série k_eff a zapíše ich
   (`tester.smernica.keff`); k_eff potom zapíše `python -m tester.register k-eff <TRH> --write`.
@@ -36,9 +37,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--no-commit", action="store_true", help="register bez commitu (len skúška)")
     p = sub.add_parser("state", help="hotové kroky zo stavu na disku")
     p.add_argument("hypothesis")
-    p = sub.add_parser("serve", help="slučka na hube: zadania z hubu, postup na kartu Smernica")
-    p.add_argument("--once", action="store_true", help="jedno kolo (test, cron)")
-    p.add_argument("--interval", type=float, default=60.0)
+    p = sub.add_parser("step1", help="krok 1 hypotézy (utnutie dát, C# parita) a udalosť step1 v registri")
+    p.add_argument("hypothesis")
     p = sub.add_parser("submit", help="zadať hypotézu automatu na hube")
     p.add_argument("hypothesis")
     p.add_argument("--header", required=True, help="hlavička hypotézy (.md), schválená používateľom")
@@ -76,10 +76,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             r = st.steps.get(name)
             print(f"{name:7} {r['status'] if r else '-':5} {r.get('reason', '') if r else ''}")
         return 0
-    if a.cmd == "serve":
-        from .service import serve
+    if a.cmd == "step1":
+        from .pipeline import step1
 
-        return serve(once=a.once, interval=a.interval)
+        res = step1(a.hypothesis)
+        print(json.dumps(res, ensure_ascii=False, default=str))
+        return 0
     committer = None if a.no_commit else (lambda m: git_committer(m, push=not a.no_push))
     out = Pipeline(a.hypothesis, remote=a.remote, committer=committer,
                    progress=lambda step, done, total: print(f"[{done}/{total}] {step}", flush=True)).run()

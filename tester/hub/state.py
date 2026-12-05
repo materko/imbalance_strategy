@@ -871,9 +871,11 @@ class HubState(TokensMixin, EventsMixin, StatsMixin, PlansMixin):
             self.updater is not None and getattr(self.updater, "pending", None) is not None)
 
     def busy(self) -> list[str]:
-        """Výpočty, ktoré by reštart hubu prerušil (fronta ho prežije v `state.json`)."""
+        """Výpočty, ktoré by reštart hubu prerušil (fronta ho prežije v `state.json`). Príkaz automatu smernice reštart
+        nepreruší: trvá hodiny, agent ho dopočíta a výsledok odovzdá hubu po reštarte, automat v hube na neho čaká."""
         with self._lock:
-            return [j["id"] for j in self.jobs.values() if j["status"] in P.BUSY_STATES]
+            return [j["id"] for j in self.jobs.values()
+                    if j["status"] in P.BUSY_STATES and j.get("kind") != P.KIND_SMERNICA]
 
     def start_drain(self, *, by: str = "", stop: bool = False) -> dict[str, Any]:
         """Ručný drain pred reštartom hubu: z fronty sa už nič nepridelí, bežiace dobehnú.

@@ -1,10 +1,9 @@
 """Úlohy automatu smernice na hube (§13 bod 6): zadanie, postup, výsledok.
 
-- Agent zadá hypotézu: meno a text hlavičky (`POST /api/smernica`). Hub stratégiu menom nepozná, text nečíta.
-- Automat (`python -m tester.smernica serve`) si úlohu vezme (`claim`), hlási krok a postup a na konci výsledok.
-- Úlohy sú na disku (`hub_data/smernica.json`). Po reštarte hubu ostávajú; `claim` vráti automatu najprv jeho
-  rozpracovanú úlohu, takže pokračuje tam, kde skončil.
-- Zadávateľ vidí stav v `GET /api/smernica` (karta Smernica vo webapp) a dostane správu do Telegramu hubu.
+- Agent alebo webapp zadá hypotézu: meno a text hlavičky (`POST /api/smernica`).
+- Automat v procese hubu (`tester.smernica.driver`) úlohu spustí, hlási krok, výpočet a postup a na konci výsledok.
+- Úlohy sú na disku (`hub_data/smernica.json`). Po reštarte hubu ostávajú; bežiaca úloha pokračuje tam, kde skončila.
+- Zadávateľ vidí stav v `GET /api/smernica` (karta Hub vo webapp, `submit --wait`) a dostane správu do Telegramu hubu.
 """
 
 from __future__ import annotations
@@ -22,7 +21,7 @@ from tradebot.core.atomic import write_json_atomic
 
 __all__ = ["SmernicaBoard", "TaskError", "ACTIVE", "FINAL", "MAX_HEADER"]
 
-#: Stavy úlohy: čaká, beží (automat ju má), hotová (všetky kroky), ❌, ⏳ (nič ďalej), zrušená.
+#: Stavy úlohy: čaká, beží (automat v hube ju posúva), hotová (všetky kroky), ❌, ⏳ (nič ďalej), zrušená.
 ACTIVE = ("queued", "running")
 FINAL = ("done", "fail", "stop", "cancelled")
 #: Najväčšia hlavička, ktorú hub prijme (bajty UTF-8).
@@ -91,9 +90,10 @@ class SmernicaBoard:
             raise TaskError(f"úloha {task_id} neexistuje", 404)
         return t
 
-    def _worker(self, t: dict[str, Any], worker: str) -> None:
-        if t.get("status") != "running" or t.get("worker") != worker:
-            raise TaskError(f"úloha {t['id']} nebeží u {worker!r} (stav {t.get('status')}, {t.get('worker')})", 409)
+    @staticmethod
+    def _running(t: dict[str, Any]) -> None:
+        if t.get("status") != "running":
+            raise TaskError(f"úloha {t['id']} nebeží (stav {t.get('status')})", 409)
 
     # -- zadávateľ ------------------------------------------------------------ #
 
@@ -140,38 +140,58 @@ class SmernicaBoard:
         self._event("cancelled", task=task_id, by=by)
         return self.public(t)
 
-    # -- automat -------------------------------------------------------------- #
+    # -- automat v hube ------------------------------------------------------- #
 
-    def claim(self, worker: str) -> dict[str, Any] | None:
-        """Rozpracovaná úloha tohto automatu (po reštarte), inak najstaršia čakajúca. Vráti aj hlavičku."""
+    def active(self) -> list[dict[str, Any]]:
+        """Čakajúce a bežiace úlohy (aj s hlavičkou) — automat ich po reštarte hubu vezme znova."""
         with self._lock:
-            mine = [t for t in self.tasks.values() if t["status"] == "running" and t.get("worker") == worker]
-            if not mine:
-                mine = [t for t in self.tasks.values() if t["status"] == "queued"]
-                mine.sort(key=lambda t: t["submitted"])
-                if not mine:
-                    return None
-                t = mine[0]
-                now = self.clock()
-                t.update(status="running", worker=worker, started=_iso(now), started_ts=now, updated=_iso(now))
-                self._save()
-                self._event("claimed", task=t["id"], hypothesis=t["hypothesis"], worker=worker)
-            else:
-                t = mine[0]
-            return self.public(t, header=True)
+            return [self.public(t, header=True) for t in self.tasks.values() if t["status"] in ACTIVE]
 
-    def progress(self, task_id: str, *, worker: str, step: str, done: int, total: int,
-                 error: str | None = None) -> dict[str, Any]:
+    def start(self, task_id: str) -> dict[str, Any]:
         with self._lock:
             t = self._get(task_id)
-            self._worker(t, worker)
+            if t["status"] != "queued":
+                raise TaskError(f"úloha {task_id} nečaká (stav {t['status']})", 409)
+            now = self.clock()
+            t.update(status="running", worker="hub", started=_iso(now), started_ts=now, updated=_iso(now))
+            self._save()
+        self._event("started", task=task_id, hypothesis=t["hypothesis"])
+        return self.public(t)
+
+    def progress(self, task_id: str, *, step: str, done: int, total: int) -> dict[str, Any]:
+        with self._lock:
+            t = self._get(task_id)
+            self._running(t)
             now = self.clock()
             if step != t.get("step"):
                 t["history"] = [*(t.get("history") or []), {"step": step, "start": _iso(now), "start_ts": now}][-40:]
-            t.update(step=step, done=int(done), total=int(total), error=error, updated=_iso(now))
+            t.update(step=step, done=int(done), total=int(total), error=None, updated=_iso(now))
             t["eta_seconds"] = self._eta(t, now)
             self._save()
             return self.public(t)
+
+    def error(self, task_id: str, *, step: str | None, error: str) -> dict[str, Any]:
+        """Chyba kroku (žiadny headless agent, sieť, git): úloha beží ďalej a automat krok zopakuje."""
+        with self._lock:
+            t = self._get(task_id)
+            self._running(t)
+            now = self.clock()
+            t.update(error=error, updated=_iso(now), **({"step": step} if step else {}))
+            self._save()
+        self._event("error", task=task_id, hypothesis=t["hypothesis"], error=error[:200])
+        return self.public(t)
+
+    def job(self, task_id: str, job: dict[str, Any]) -> None:
+        """Výpočet, na ktorý krok čaká (id, agent, stav, odhad agenta) — na kartu Hub."""
+        with self._lock:
+            t = self.tasks.get(task_id)
+            if t is None or t["status"] != "running":
+                return
+            view = {k: job.get(k) for k in ("id", "status", "agent", "eta_seconds", "progress")}
+            if t.get("job") == view:
+                return
+            t.update(job=view, updated=_iso(self.clock()))
+            self._save()
 
     @staticmethod
     def _eta(t: dict[str, Any], now: float) -> float | None:
@@ -182,16 +202,16 @@ class SmernicaBoard:
             return None
         return round((now - float(start)) / done * max(0, total - done), 0)
 
-    def finish(self, task_id: str, *, worker: str, status: str, step: str, reason: str,
+    def finish(self, task_id: str, *, status: str, step: str, reason: str,
                verdict: str | None = None) -> dict[str, Any]:
         if status not in ("done", "fail", "stop"):
             raise TaskError(f"koniec úlohy je done, fail alebo stop, nie {status!r}")
         with self._lock:
             t = self._get(task_id)
-            self._worker(t, worker)
+            self._running(t)
             now = self.clock()
             t.update(status=status, step=step, reason=reason, verdict=verdict, error=None, finished=_iso(now),
-                     updated=_iso(now), eta_seconds=0)
+                     updated=_iso(now), eta_seconds=0, job=None)
             if status == "done":
                 t["done"] = t.get("total") or t.get("done")
             self._save()

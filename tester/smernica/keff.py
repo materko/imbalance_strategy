@@ -4,7 +4,7 @@
 - Každý kľúč beží raz: predvolené nastavenie stratégie (Pine defaulty), hlavný pár trhu, predvolený TF stratégie,
   celé L trhu, fill v2 a skip-roll auto (predvolené `cli run`). Beh ide do histórie; s `--remote` na hub naraz.
 - Beh, ktorý zlyhá alebo nemá obchod, nemá sériu; taký kľúč je v k_eff vlastný zhluk (konzervatívne).
-- Stav je v `tester/smernica_work/k_eff/<TRH>.json`; po páde alebo reštarte sa hotové kľúče nespúšťajú znova.
+- Stav je v `SMERNICA_WORK/k_eff/<TRH>.json`; po páde alebo reštarte sa hotové kľúče nespúšťajú znova.
 - Výsledok je `tester/register/k_eff/<TRH>.json` ({kľúč: {RRRR-MM: PnL}}). k_eff zapíše až
   `python -m tester.register k-eff <TRH> --write`; zápis treba commitnúť pred otvorením trezoru.
 """

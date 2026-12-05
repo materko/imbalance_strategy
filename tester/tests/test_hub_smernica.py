@@ -1,9 +1,13 @@
-"""Úlohy automatu smernice na hube (`tester.hub.smernica`) a služba `tester.smernica.service`: zadanie, prevzatie,
-postup, koniec, pokračovanie po reštarte hubu aj automatu."""
+"""Automat smernice v hube: úlohy (`tester.hub.smernica`), riadenie krokov v procese hubu (`tester.smernica.driver`),
+príkaz na agentovi (`tester.smernica.job`), zlúčenie registra (`regmerge`) a commit z klonu registra (`hubgit`).
+Hub sám nič nepočíta; po reštarte hubu automat pokračuje a na výpočet, ktorý agent ešte počíta, počká."""
 
 from __future__ import annotations
 
+import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -11,10 +15,13 @@ import pytest
 
 from tester import register as rg
 from tester.hub.smernica import SmernicaBoard, TaskError
-from tester.smernica import service
-from tester.smernica.pipeline import Outcome
+from tester.smernica import job as job_mod, regmerge
+from tester.smernica.driver import SmernicaDriver
+from tester.smernica.hubgit import RegisterRepo
+from tester.smernica.pipeline import Pipeline
 
 HEADER = "# Hypotéza `h-test`\n\n## Dôvod edge\ntext\n"
+HYP = "mnq-vwapdrift"
 
 
 class Clock:
@@ -25,7 +32,7 @@ class Clock:
         return self.t
 
 
-def test_zadanie_prevzatie_postup_koniec(tmp_path: Path):
+def test_zadanie_spustenie_postup_koniec(tmp_path: Path):
     clock, sent = Clock(), []
     b = SmernicaBoard(tmp_path / "smernica.json", clock=clock, notify=sent.append)
     with pytest.raises(TaskError):
@@ -37,20 +44,24 @@ def test_zadanie_prevzatie_postup_koniec(tmp_path: Path):
     with pytest.raises(TaskError) as e:
         b.submit(hypothesis="h-test", header=HEADER, submitter="mac")
     assert e.value.status == 409
-    c = b.claim("hub")
-    assert c["id"] == t["id"] and c["header"] == HEADER and c["status"] == "running"
-    clock.t += 600
-    b.progress(t["id"], worker="hub", step="krok3", done=2, total=10)
-    assert b.get(t["id"])["eta_seconds"] == pytest.approx(600 / 2 * 8)
     with pytest.raises(TaskError):
-        b.progress(t["id"], worker="iny", step="krok3", done=2, total=10)
-    # reštart hubu: nová inštancia z toho istého súboru; automat dostane späť svoju rozpracovanú úlohu
+        b.progress(t["id"], step="krok1", done=0, total=10)          # čakajúca úloha postup nemá
+    assert b.start(t["id"])["status"] == "running"
+    clock.t += 600
+    b.progress(t["id"], step="krok3", done=2, total=10)
+    assert b.get(t["id"])["eta_seconds"] == pytest.approx(600 / 2 * 8)
+    b.job(t["id"], {"id": "j1", "status": "running", "agent": "srv", "eta_seconds": 60, "payload": "x"})
+    assert b.get(t["id"])["job"] == {"id": "j1", "status": "running", "agent": "srv", "eta_seconds": 60,
+                                     "progress": None}
+    b.error(t["id"], step="krok3", error="žiadny headless agent")
+    # reštart hubu: nová inštancia z toho istého súboru; bežiaca úloha je stále aktívna aj s hlavičkou
     b2 = SmernicaBoard(tmp_path / "smernica.json", clock=clock, notify=sent.append)
-    assert b2.claim("hub")["id"] == t["id"] and b2.claim("iny") is None
-    b2.finish(t["id"], worker="hub", status="stop", step="krok3", reason="PF < 1,15", verdict="⏳")
+    act = b2.active()
+    assert [x["id"] for x in act] == [t["id"]] and act[0]["header"] == HEADER and act[0]["error"]
+    b2.finish(t["id"], status="stop", step="krok3", reason="PF < 1,15", verdict="⏳")
     f = b2.get(t["id"])
-    assert f["status"] == "stop" and f["verdict"] == "⏳" and sent and "h-test" in sent[-1]
-    assert b2.claim("hub") is None
+    assert f["status"] == "stop" and f["verdict"] == "⏳" and f["job"] is None and sent and "h-test" in sent[-1]
+    assert b2.active() == []
     # po konci sa smie zadať znova (nová úloha), zrušiť ju smie len zadávateľ alebo správca
     t2 = b2.submit(hypothesis="h-test", header=HEADER, submitter="mac")
     with pytest.raises(TaskError):
@@ -72,122 +83,275 @@ def test_http_api(tmp_path: Path):
     tid = r.json()["id"]
     assert c.post("/api/smernica", headers=H, json={"hypothesis": "h-test", "header": HEADER,
                                                     "submitter": "mac"}).status_code == 409
-    task = c.post("/api/smernica/claim?worker=hub", headers=H).json()["task"]
-    assert task["id"] == tid and task["header"] == HEADER
-    assert c.post(f"/api/smernica/{tid}/progress", headers=H,
-                  json={"worker": "hub", "step": "krok1", "done": 0, "total": 10}).status_code == 200
-    assert c.post(f"/api/smernica/{tid}/finish", headers=H,
-                  json={"worker": "hub", "status": "zle", "step": "x"}).status_code == 422
-    assert c.post(f"/api/smernica/{tid}/finish", headers=H,
-                  json={"worker": "hub", "status": "done", "step": "stav", "verdict": "🟡"}).status_code == 200
+    # externý automat už nie je: prevzatie, postup ani koniec cez HTTP nejdú
+    assert c.post("/api/smernica/claim?worker=hub", headers=H).status_code in (404, 405)
     lst = c.get("/api/smernica", headers=H).json()
-    assert lst[0]["status"] == "done" and lst[0]["verdict"] == "🟡" and "header" not in lst[0]
+    assert lst[0]["id"] == tid and lst[0]["status"] == "queued" and "header" not in lst[0]
+    assert c.get(f"/api/smernica/{tid}?header=true", headers=H).json()["header"] == HEADER
     assert c.get("/api/smernica/nie", headers=H).status_code == 404
     assert c.get("/api/smernica", headers={"Authorization": "Bearer zle"}).status_code == 401
+    # príkaz smernice zadáva len hub sám
+    r = c.post("/api/jobs", headers=H, json={"kind": "smernica", "submitter": "mac",
+                                             "payload": {"params": {}, "settings": {"smernica": True}}})
+    assert r.status_code == 403
+    # zadanie príkazu pre agenta
+    assert c.get("/api/smernica/bundles/zle", headers=H).status_code == 422
+    assert c.get("/api/smernica/bundles/" + "a" * 64, headers=H).status_code == 404
+    d = tmp_path / "hub" / "smernica" / "bundles"
+    d.mkdir(parents=True)
+    (d / ("b" * 64 + ".zip")).write_bytes(b"PK zip")
+    assert c.get("/api/smernica/bundles/" + "b" * 64, headers=H).content == b"PK zip"
+    assert c.post(f"/api/smernica/{tid}/cancel", headers=H).json()["status"] == "cancelled"
 
 
-class FakeHttp:
-    def __init__(self) -> None:
-        self.posts: list[tuple[str, dict[str, Any]]] = []
-
-    def post(self, path: str, body: dict[str, Any] | None = None) -> Any:
-        self.posts.append((path, body or {}))
-        return {}
-
-
-class FakeClient:
-    name = "hub"
-
-    def __init__(self) -> None:
-        self.http = FakeHttp()
-
-
-def _task(header: str, hyp: str = "mnq-vwapdrift") -> dict[str, Any]:
-    import hashlib
-
-    return {"id": "t1", "hypothesis": hyp, "header": header, "submitter": "mac",
-            "header_sha": hashlib.sha256(header.encode("utf-8")).hexdigest()}
-
-
-def test_sluzba_zapise_hlavicku_a_hlasi_vysledok(tmp_path: Path):
-    root = tmp_path / "register"
+def test_zlucenie_registra(tmp_path: Path):
+    root = tmp_path / "reg"
     root.mkdir()
-    header = rg.header_path("mnq-vwapdrift").read_text(encoding="utf-8")
-    commits: list[str] = []
-    seen: dict[str, Any] = {}
-
-    def factory(hyp, *, remote, committer, progress, root):
-        seen.update(hyp=hyp, remote=remote)
-        progress("krok1", 0, 10)
-
-        class P:
-            def run(self):
-                return Outcome(hyp, "stop", "krok3", "PF < 1,15", "⏳", 1)
-
-        return P()
-
-    client = FakeClient()
-    out = service.handle(client, _task(header), pipeline_factory=factory, committer=commits.append, root=root)
-    assert (root / "mnq-vwapdrift.md").read_text(encoding="utf-8") == header        # hlavička pred prvým behom
-    assert commits and "hlavičku" in commits[0] and seen == {"hyp": "mnq-vwapdrift", "remote": True}
-    assert out["status"] == "stop"
-    paths = [p for p, _ in client.http.posts]
-    assert paths == ["/api/smernica/t1/progress", "/api/smernica/t1/finish"]
-    assert client.http.posts[-1][1]["verdict"] == "⏳"
+    base = {"h.jsonl": b'{"a":1}\n', "vaults.json": json.dumps({"markets": {"ES": {"opened": [], "k0": 11}}}).encode()}
+    for rel, blob in base.items():
+        (root / rel).write_bytes(blob)
+    # medzitým hub zapísal inú hypotézu (iný trh) do vaults.json a riadok do h.jsonl
+    (root / "vaults.json").write_text(json.dumps({"markets": {"ES": {"opened": [], "k0": 11},
+                                                              "MNQ": {"k0": 164}}}), encoding="utf-8")
+    (root / "h.jsonl").write_bytes(b'{"a":1}\n{"b":2}\n')
+    theirs = {"h.jsonl": b'{"a":1}\n{"c":3}\n',
+              "vaults.json": json.dumps({"markets": {"ES": {"opened": [{"hypothesis": "h"}], "k0": 11}}}).encode(),
+              "h.md": b"# h\n"}
+    changed = regmerge.merge(root, base, theirs)
+    assert sorted(changed) == ["h.jsonl", "h.md", "vaults.json"]
+    assert (root / "h.jsonl").read_bytes().splitlines() == [b'{"a":1}', b'{"b":2}', b'{"c":3}']
+    v = json.loads((root / "vaults.json").read_text(encoding="utf-8"))
+    assert v["markets"]["MNQ"] == {"k0": 164} and v["markets"]["ES"]["opened"] == [{"hypothesis": "h"}]
+    assert regmerge.merge(root, base, theirs) == []                      # druhé zlúčenie nič nezdvojí
+    with pytest.raises(regmerge.MergeError):
+        regmerge.merge(root, base, {"h.jsonl": b'{"x":0}\n'})            # prepísaný riadok registra
 
 
-def test_sluzba_odmietne_inu_hlavicku_a_chyba_necha_ulohu_bezat(tmp_path: Path):
-    root = tmp_path / "register"
-    root.mkdir()
-    shutil.copy(rg.header_path("mnq-vwapdrift"), root / "mnq-vwapdrift.md")
-    client = FakeClient()
-    out = service.handle(client, _task("# iná hlavička\n"), committer=None, root=root)
-    assert out["status"] == "stop" and "líši" in out["reason"]
-    assert client.http.posts[-1][0].endswith("/finish")
+# --------------------------------------------------------------------------- #
+# celý beh: hub riadi, falošný agent počíta skutočným `tester.smernica.job`
+# --------------------------------------------------------------------------- #
 
-    def factory(hyp, **kw):
-        class P:
-            def run(self):
-                return Outcome(hyp, "error", "krok6", "hub nedostupný", None, 4)
+FAKE_CMD = r'''
+"""Falošné príkazy testera pre test automatu: zapíšu do registra úlohy to, čo by zapísali ony."""
+import json, os, sys
+from pathlib import Path
+from tester import register as rg
+from tester.smernica import pipeline as pp
 
-        return P()
+HYP = "mnq-vwapdrift"
+argv = sys.argv[1:]
+cmd = argv[0]
 
-    client = FakeClient()
-    header = (root / "mnq-vwapdrift.md").read_text(encoding="utf-8")
-    out = service.handle(client, _task(header), pipeline_factory=factory, committer=None, root=root)
-    assert out["status"] == "error"
-    path, body = client.http.posts[-1]
-    assert path.endswith("/progress") and body["error"] == "hub nedostupný"            # úloha beží ďalej
+def opt(name):
+    return argv[argv.index(name) + 1]
+
+reg = Path(os.environ["TRADEBOT_REGISTER"])
+runs = Path(os.environ["TRADEBOT_RUNS"])
+assert rg.header_path(HYP).parent.resolve() == reg.resolve()
+assert rg._committed(rg.header_path(HYP)), "hlavička musí byť v snímke HEAD"
+if cmd == "step1":
+    rg.append_event(HYP, "step1", {"passed": True, "profile": pp._rel(pp.spec_of(HYP).base)})
+elif cmd == "robust":
+    prof = opt("--profile")
+    assert Path(prof).is_file(), prof
+    kand = "kandidat" in prof
+    rg.append_event(HYP, "robust", {"profile": prof, "pf": 1.4, "step3_pf": 1.4, "trades": 400,
+                                    "step3_trades": 400, "config_id": "kand" if kand else "zaklad"})
+elif cmd == "hyperopt":
+    tf = opt("--timeframe")
+    run_id = "20261205-120000-00000" + ("5" if tf == "5m" else "3")
+    pf = 1.5 if tf == "5m" else 1.3
+    (runs / run_id).mkdir(parents=True)
+    (runs / run_id / "run.json").write_text(json.dumps({"id": run_id, "result": {"profit_factor": pf},
+                                                         "params": {"slPointsLong": 70, "tpPointsLong": 50}}))
+    with open(reg / f"{HYP}.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": "vwapdrift", "source": "hyperopt", "run": run_id, "epoch": 1, "tf": tf,
+                            "params": {}, "pf": pf}) + "\n")
+    print(f"okolie vitaza:   python -m tester.webapp.cli plateau {run_id}")
+elif cmd == "plateau":
+    assert (runs / argv[1] / "run.json").is_file(), "beh víťaza musí prísť so zadaním"
+    rg.append_event(HYP, "robust", {"plateau": True, "partial": True, "center_run": argv[1], "config_id": "kand"})
+elif cmd == "walkforward":
+    Path(opt("--out")).write_text("{}", encoding="utf-8")
+    rg.append_event(HYP, "wf_result", {"gates": {"passed": True, "mode": "walkforward_v2"}})
+else:
+    raise SystemExit(f"neznámy príkaz {argv}")
+'''
 
 
-def test_zrusena_uloha_zastavi_automat(tmp_path: Path):
-    from tester.hub.client import HubError
+class FakeHub:
+    """Hub pre automat: `submit`, `job`, `cancel`, `result_path`, `ack`. Výpočet spočíta hneď (alebo podrží) cez
+    skutočný `tester.smernica.job.run` v adresári agenta."""
 
-    root = tmp_path / "register"
-    root.mkdir()
-    shutil.copy(rg.header_path("mnq-vwapdrift"), root / "mnq-vwapdrift.md")
-    header = (root / "mnq-vwapdrift.md").read_text(encoding="utf-8")
+    def __init__(self, root: Path, bundles: Path, python: str) -> None:
+        self.root, self.bundles, self.python = root, bundles, python
+        self.jobs: dict[str, dict[str, Any]] = {}
+        self.hold = False
+        self.acked: list[str] = []
 
-    class GoneHttp(FakeHttp):
-        def post(self, path, body=None):
-            super().post(path, body)
-            raise HubError(409, "úloha nebeží")
+    def submit(self, *, kind, payload, submitter, cores, queue, estimate_seconds, note, max_seconds):
+        assert kind == "smernica" and queue and submitter == "hub-smernica"
+        jid = f"j{len(self.jobs) + 1}"
+        self.jobs[jid] = {"id": jid, "kind": kind, "status": "queued", "payload": payload, "has_result": False,
+                          "argv": payload["settings"]["argv"]}
+        if not self.hold:
+            self.compute(jid)
+        return dict(self.jobs[jid])
 
-    kroky: list[str] = []
+    def compute(self, jid: str) -> None:
+        j = self.jobs[jid]
+        d = self.root / "agent" / jid
+        d.mkdir(parents=True)
+        (d / "payload.json").write_text(json.dumps(j["payload"]), encoding="utf-8")
+        shutil.copy(self.bundles / f"{j['payload']['settings']['bundle']}.zip", d / job_mod.BUNDLE)
+        job_mod.run(d, python=self.python)
+        (self.root / "results").mkdir(exist_ok=True)
+        shutil.copy(d / job_mod.RESULT, self.result_path(jid))
+        j.update(status="done", has_result=True)
 
-    def factory(hyp, *, progress, **kw):
-        class P:
-            def run(self):
-                progress("krok1", 0, 10)          # hub odpovie 409 = zrušená
-                kroky.append("krok1")
-                return Outcome(hyp, "done", "stav", "", "🟡", 10)
+    def job(self, jid):
+        return {k: v for k, v in self.jobs[jid].items() if k != "payload"} if jid in self.jobs else None
 
-        return P()
+    def cancel(self, jid, by=""):
+        self.jobs[jid]["status"] = "cancelled"
 
-    client = FakeClient()
-    client.http = GoneHttp()
-    out = service.handle(client, _task(header), pipeline_factory=factory, committer=None, root=root)
-    assert out["status"] == "cancelled" and kroky == []
+    def result_path(self, jid):
+        return self.root / "results" / f"{jid}.zip"
+
+    def ack(self, jid):
+        self.acked.append(jid)
+
+
+def _git(*a, cwd):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=cwd, check=True,
+                          capture_output=True, text=True, encoding="utf-8")
+
+
+@pytest.fixture
+def world(tmp_path: Path, monkeypatch):
+    """Vzdialený repozitár s registrom (bare), falošné príkazy testera (modul `fake_cmd`) a hub."""
+    if shutil.which("git") is None:
+        pytest.skip("git nie je")
+    seed = tmp_path / "seed"
+    (seed / "tester" / "register").mkdir(parents=True)
+    (seed / "tester" / "register" / "vaults.json").write_text('{"markets": {}}\n', encoding="utf-8")
+    _git("init", "-q", "-b", "main", cwd=seed)
+    _git("add", "-A", cwd=seed)
+    _git("commit", "-q", "-m", "register", cwd=seed)
+    bare = tmp_path / "remote.git"
+    _git("clone", "-q", "--bare", str(seed), str(bare), cwd=tmp_path)
+    mods = tmp_path / "mods"
+    (mods / "fake_cmd").mkdir(parents=True)
+    (mods / "fake_cmd" / "__init__.py").write_text("", encoding="utf-8")
+    (mods / "fake_cmd" / "__main__.py").write_text(FAKE_CMD, encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(mods) + ";" + str(Path(rg.REPO)) if sys.platform == "win32"
+                       else str(mods) + ":" + str(Path(rg.REPO)))
+    home = tmp_path / "hub" / "smernica"
+    return {"bare": bare, "home": home, "hub": FakeHub(tmp_path / "hub", home / "bundles", sys.executable)}
+
+
+class FakeCmdPipeline(Pipeline):
+    """Skutočný automat, len príkazy testera idú do falošného modulu a kroky po 6 sa zastavia ⏳."""
+
+    MAP = {"tester.smernica": "step1", "tester.robust": "robust", "tester.walkforward": "walkforward"}
+
+    def _exec(self, step, argv, *, ok_codes=(0,)):
+        argv = list(argv)
+        if argv[0] == "tester.webapp.cli":
+            name, rest = argv[1], argv[2:]
+        else:
+            name, rest = self.MAP[argv[0]], argv[1:]
+            if name == "step1":
+                rest = []
+        return super()._exec(step, ["fake_cmd", name, *rest], ok_codes=ok_codes)
+
+    def krok9(self):
+        return "stop", "test: koniec po kroku 6"
+
+    def stav(self):
+        return "done", "stav ⏳"
+
+
+def _driver(world, board, **kw) -> SmernicaDriver:
+    home = world["home"]
+    return SmernicaDriver(board, world["hub"], home, poll=0.0, retry_seconds=0.0,
+                          repo_factory=lambda: RegisterRepo(home / "repo", str(world["bare"])),
+                          pipeline_factory=FakeCmdPipeline, **kw)
+
+
+def test_hub_riadi_kroky_agent_pocita_hub_commitne(world, tmp_path: Path):
+    header = rg.header_path(HYP).read_text(encoding="utf-8")
+    board = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
+    t = board.submit(hypothesis=HYP, header=header, submitter="mac")
+    assert _driver(world, board).tick(wait=True) == [t["id"]]
+    f = board.get(t["id"])
+    assert f["status"] == "stop" and f["step"] == "krok9", f
+    hub = world["hub"]
+    cmds = [j["argv"][1] for j in hub.jobs.values()]
+    assert cmds == ["step1", "robust", "hyperopt", "hyperopt", "plateau", "walkforward"]
+    assert sorted(hub.acked) == sorted(hub.jobs)
+    # register hubu má zápisy agentov a je pushnutý
+    reg = world["home"] / "repo" / "tester" / "register"
+    kinds = [e.get("event") or e.get("kind") for e in map(json.loads, (reg / f"{HYP}.jsonl").read_text(
+        encoding="utf-8").splitlines())]
+    assert kinds.count("robust") == 2 and "step1" in kinds and "wf_result" in kinds and kinds.count(None) == 2
+    log = _git("log", "--format=%s", "main", cwd=world["bare"]).stdout
+    assert "Pridaj hlavičku hypotézy mnq-vwapdrift" in log and "krok 6" in log
+    shown = _git("show", f"main:tester/register/{HYP}.jsonl", cwd=world["bare"]).stdout
+    assert "wf_result" in shown and "center_run" in shown
+    # výstup walk-forwardu a behy víťazov sú na hube
+    work = world["home"] / "work" / HYP
+    assert (work / "wf.json").is_file() and (work / "runs" / "20261205-120000-000005" / "run.json").is_file()
+
+
+def test_po_restarte_hubu_pocka_na_ten_isty_vypocet(world, tmp_path: Path):
+    header = rg.header_path(HYP).read_text(encoding="utf-8")
+    board = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
+    t = board.submit(hypothesis=HYP, header=header, submitter="mac")
+    hub = world["hub"]
+    hub.hold = True
+    calls = {"n": 0}
+
+    def cancelled_after_first_wait(_):
+        calls["n"] += 1
+        if calls["n"] > 1:
+            raise SystemExit                         # „reštart hubu“: vlákno automatu skončí uprostred čakania
+
+    d = _driver(world, board)
+    orig = board.job
+    board.job = lambda tid, j: (orig(tid, j), cancelled_after_first_wait(j))
+    with pytest.raises(SystemExit):
+        d._run_task(board.start(t["id"])["id"])
+    assert list(hub.jobs) == ["j1"] and hub.jobs["j1"]["status"] == "queued"
+    # agent medzitým dopočíta; nový hub (nová tabuľa z disku, nový automat) sa pripojí na j1, nezadá ho znova
+    hub.compute("j1")
+    hub.hold = False
+    board2 = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
+    assert _driver(world, board2).tick(wait=True) == [t["id"]]
+    assert board2.get(t["id"])["status"] == "stop"
+    cmds = [j["argv"][1] for j in hub.jobs.values()]
+    assert cmds == ["step1", "robust", "hyperopt", "hyperopt", "plateau", "walkforward"]   # step1 len raz
+
+
+def test_ina_hlavicka_a_ziadny_agent(world, tmp_path: Path):
+    board = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
+    header = rg.header_path(HYP).read_text(encoding="utf-8")
+    t = board.submit(hypothesis=HYP, header=header, submitter="mac")
+
+    class NoAgent(FakeHub):
+        def submit(self, **kw):
+            raise RuntimeError("žiadny headless agent online neprijíma výpočty druhu smernica")
+
+    world["hub"] = NoAgent(tmp_path / "hub", world["home"] / "bundles", sys.executable)
+    _driver(world, board).tick(wait=True)
+    f = board.get(t["id"])
+    assert f["status"] == "running" and "headless" in (f["error"] or "")        # úloha čaká, skúsi to znova
+    board.cancel(t["id"], by="mac")
+    # iná hlavička k hypotéze, ktorá už v registri je = nová hypotéza, úloha skončí ⏳ bez behu
+    t2 = board.submit(hypothesis=HYP, header=header + "\nzmena\n", submitter="mac")
+    _driver(world, board).tick(wait=True)
+    f = board.get(t2["id"])
+    assert f["status"] == "stop" and "líši" in f["reason"]
 
 
 def test_webapp_karta_hub_cita_ulohy_smernice(monkeypatch, tmp_path: Path):

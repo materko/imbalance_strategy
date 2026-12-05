@@ -119,8 +119,9 @@ class FakeRobust:
         self.cleaned: list[str] = []
         self.killed: list[str] = []
 
-    def start(self, job_id, payload):
+    def start(self, job_id, payload, files=None):
         self.started[job_id] = payload
+        self.files = {**getattr(self, "files", {}), job_id: files}
         self.state[job_id] = "running"
 
     def status(self, job_id):
@@ -303,3 +304,34 @@ def test_odtlacok_dat_pozna_ine_data():
     i = ine.index[(ine["date"] >= "2026-03-03")][0]
     ine.loc[i, "close"] = float(ine.loc[i, "close"]) + 0.25
     assert "líšia" in robustjob.check_data({"data": st, "job": {"agent": "srvnas"}}, ine, okna)
+
+
+def test_prikaz_smernice_pocita_headless_agent_so_zadanim_z_hubu(hub_robust, tmp_path: Path):
+    """Príkaz automatu smernice zadá hub sám; dostane ho len headless agent, zadanie stiahne z hubu, výsledok
+    odovzdá hubu a reštart hubu naň nečaká (agent ho dopočíta a odovzdá po reštarte)."""
+    state, http, srv, lap = hub_robust
+    srv._smernica = FakeRobust()
+    bundles = state.root / "smernica" / "bundles"
+    bundles.mkdir(parents=True)
+    sha = "c" * 64
+    (bundles / f"{sha}.zip").write_bytes(b"zadanie")
+    settings = {"smernica": True, "argv": ["tester.robust", "--hypothesis", "h"], "bundle": sha,
+                "estimate_seconds": 600.0}
+    assert P.kind_of(settings) == P.KIND_SMERNICA and P.estimate_seconds(settings, []) == 600.0
+    assert not P.can_take({"kind": "webapp", "kinds": list(P.KINDS)}, P.KIND_SMERNICA)
+    job = state.submit(kind=P.KIND_SMERNICA, payload={"params": {}, "settings": settings}, submitter="hub-smernica",
+                       cores=1, queue=True, max_seconds=3600.0)
+    assert job["agent"] == "srv"
+    srv.tick()
+    fake: FakeRobust = srv._smernica
+    assert fake.started[job["id"]]["settings"]["argv"][0] == "tester.robust"
+    assert fake.files[job["id"]] == {"bundle.zip": b"zadanie"}
+    assert srv._robust.started == {}                       # meranie odolnosti nič nedostalo
+    srv.tick()
+    assert state.job(job["id"])["status"] == "running"
+    assert job["id"] not in state.busy()                   # reštart hubu (nový kód) na príkaz smernice nečaká
+    fake.data[job["id"]] = b"PK vysledok"
+    fake.state[job["id"]] = "done"
+    srv.tick()
+    j = state.job(job["id"])
+    assert j["status"] == "done" and j["has_result"] and state.result_path(job["id"]).read_bytes() == b"PK vysledok"

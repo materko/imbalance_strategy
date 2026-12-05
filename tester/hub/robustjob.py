@@ -151,11 +151,14 @@ class RobustRunner:
     """Merania hubu na agentovi, každé vo vlastnom podprocese (sloty agenta, zrušenie, strop na čas).
 
     - Stav je na disku (`HUB_ROBUST/jobs/<id>/`): `result.zip` = hotové, `error.txt` = zlyhané.
-    - Po reštarte agenta proces nemá: bez výsledku je meranie stratené a hub ho zaradí znova."""
+    - Po reštarte agenta proces nemá: bez výsledku je meranie stratené a hub ho zaradí znova.
+    - `module` = podproces (`tester.hub.robustjob`, pre príkaz automatu smernice `tester.smernica.job`)."""
 
     def __init__(self, root: Path | None = None, *, python: str | None = None,
-                 popen: Callable[..., Any] = subprocess.Popen, clock: Callable[[], float] = time.time) -> None:
+                 popen: Callable[..., Any] = subprocess.Popen, clock: Callable[[], float] = time.time,
+                 module: str = "tester.hub.robustjob") -> None:
         self.root = Path(root or HUB_ROBUST / "jobs")
+        self.module = module
         self.python = python or sys.executable
         self.popen = popen
         self.clock = clock
@@ -165,14 +168,16 @@ class RobustRunner:
     def dir(self, job_id: str) -> Path:
         return self.root / job_id
 
-    def start(self, job_id: str, payload: dict[str, Any]) -> None:
+    def start(self, job_id: str, payload: dict[str, Any], files: dict[str, bytes] | None = None) -> None:
         d = self.dir(job_id)
         if d.exists():
             shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True, exist_ok=True)
         (d / "payload.json").write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+        for name, data in (files or {}).items():
+            (d / name).write_bytes(data)
         with open(d / "log.txt", "wb") as out:
-            self._procs[job_id] = self.popen([self.python, "-m", "tester.hub.robustjob", str(d)], cwd=str(REPO),
+            self._procs[job_id] = self.popen([self.python, "-m", self.module, str(d)], cwd=str(REPO),
                                              stdout=out, stderr=subprocess.STDOUT)
         self._started[job_id] = self.clock()
 
