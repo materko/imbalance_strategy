@@ -4,15 +4,15 @@
  * `strategyClass` zo settings.js — ten istý, ktorý triedi výber stratégie vo formulári. */
 "use strict";
 
-const cat = { data: null, deployments: [], market: "", type: "", sort: "stav", query: "", onlySmernica: false,
+const cat = { data: null, deployments: [], smernica: [], market: "", type: "", sort: "stav", query: "",
   state: "", drawer: null, tab: "all" };
 
 /** Stav podľa SMERNICE V2 (U9/U10): počíta ho skript z registra (`tester.robust … --save` -> `_robust.status`),
  *  webapp ho len ukazuje. Stav rodiny = najlepší stav jej profilov; nezmeraná rodina = „—“. */
 const CAT_STAV = {
   "✅": ["✅ schválená", "on", "brány, trezor a podpis používateľa v registri"],
-  "🟡": ["🟡 demo", "new", "brány prešli (bez trezoru, legacy alebo zo štúdie) — demo, malá veľkosť"],
-  "⏳": ["⏳ čaká", "port", "chýba meranie alebo PF po haircute < 1,10"],
+  "🟡": ["🟡 demo", "new", "rozhodujúce brány prešli (bez trezoru, legacy alebo zo štúdie) — demo, malá veľkosť"],
+  "⏳": ["⏳ čaká", "port", "chýba krok smernice alebo meranie"],
   "⚠": ["⚠ legacy", "off", "legacy so zápornou správou"],
   "❌": ["❌ uzavretá", "off", "neprešla bránou — hypotéza uzavretá, nič sa nemaže"],
 };
@@ -21,16 +21,17 @@ function catStage(f) {
   const st = f.profiles.map(p => (p.v2 || {}).stav).filter(Boolean);
   return st.length ? st.sort((a, b) => CAT_STAV_RANK[a] - CAT_STAV_RANK[b])[0] : "";
 }
-/** Najlepší PF po haircute rodiny (z L a WF) — druhý kľúč poradia podľa stavu; rok A ani trezor nie. */
-const catPfLive = f => Math.max(-1, ...f.profiles.map(p => (p.v2 || {}).pf_live ?? -1));
+/** Najlepší PF v2 rodiny na L — druhý kľúč poradia podľa stavu (haircut je podľa §13 len informácia); rok A ani
+ *  trezor nie. */
+const catPfV2 = f => Math.max(-1, ...f.profiles.map(p => (p.v2 || {}).pf_v2 ?? -1));
 
 /** Filter Stav: "" = všetky, run = len bežiace, stop = nasadené, ale zastavené; ďalej stavy SMERNICE V2 a nezmerané. */
 const CAT_STATES = { run: f => f.running.length > 0, stop: f => f.deps.length > 0 && !f.running.length,
   "✅": f => catStage(f) === "✅", "🟡": f => catStage(f) === "🟡", "⏳": f => catStage(f) === "⏳",
   "⚠": f => catStage(f) === "⚠", "❌": f => catStage(f) === "❌", none: f => !catStage(f) };
 
-const CAT_GROUPS = { smernica: "prešiel smernicou", repo: "repozitár", user: "vlastný" };
-const CAT_GROUP_ORDER = { smernica: 0, repo: 1, user: 2 };
+/** Skupiny profilov. Skupina „prešiel smernicou“ (smernica V1, čísla z roka A) je zrušená (§13); stav dáva register. */
+const CAT_GROUPS = { repo: "repozitár", user: "vlastný" };
 
 /** Zisk na jednotku drawdownu — to isté poradie, akým backend vyberá najlepší beh. */
 const catScore = b => b ? (b.pnl_pct || 0) / Math.max(b.max_drawdown_pct || 0, 1) : -Infinity;
@@ -78,7 +79,7 @@ function catFamilies(rows) {
     const best = f.members.map(m => m.best && { ...m.best, strategy: m.key })
       .filter(Boolean).sort((a, b) => catScore(b) - catScore(a))[0] || null;
     const [market, type] = strategyClass(f.key);
-    const counts = { smernica: 0, repo: 0, user: 0 };
+    const counts = { repo: 0, user: 0 };
     for (const p of profiles) counts[p.group] = (counts[p.group] || 0) + 1;
     const memberKeys = new Set(f.members.map(m => m.key));
     // všetky nasadenia rodiny na účtoch (aj pozastavené), z nich bežiace = aktívne a inštancia žije
@@ -88,15 +89,15 @@ function catFamilies(rows) {
       const mine = deps.filter(d => d.profile === p.name && d.strategy === p.strategy);
       p.deployed = mine.length; p.running = mine.filter(catDepRunning).length;
     }
+    // úlohy automatu smernice na hube (karta Hub) pre túto rodinu: kľúč stratégie z hlavičky hypotézy
+    const tasks = cat.smernica.filter(t => memberKeys.has(t.key) && (t.status === "queued" || t.status === "running"));
     return {
-      deps, running, stopped,
+      deps, running, stopped, tasks,
       key: f.key, title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
       ports, profiles, best, counts, market, type,
       live: ports.some(p => p.csharp) || head.csharp,
       runs: f.members.reduce((s, m) => s + (m.runs || 0), 0),
       lastRun: f.members.map(m => m.last_run || "").sort().pop() || "",
-      isNew: NOVE_STRATEGIE.has(f.key),
-      mc: (f.members.find(m => m.mc && m.mc.p_edge != null) || head).mc || {},
       kind: (STRATEGIA_TRH_TYP[baseStrategyKey(f.key)] || [])[1] || "",
       other: !sel(head),
     };
@@ -104,7 +105,7 @@ function catFamilies(rows) {
 }
 
 /** Poradie profilov v karte aj v paneli = poradie servera (`rank`, `api/catalog.profile_order`): stav SMERNICE V2,
- *  potom PF po haircute z L a WF. Nikdy PF z titulu (stará smernica radila podľa roka A) ani rok A / trezor. */
+ *  potom PF v2 na L. Nikdy PF z titulu (stará smernica radila podľa roka A) ani rok A / trezor. */
 function catProfileSort(a, b) {
   return (a.rank ?? 1e9) - (b.rank ?? 1e9) || a.name.localeCompare(b.name);
 }
@@ -117,27 +118,30 @@ function catProfileStats(p) {
   return null;
 }
 
-/** Stĺpce SMERNICE V2 profilu v paneli (U10): stav, PF v2, PF po haircute, DSR, PBO, N / N_eff, t / t_req a k,
- *  Sortino, obchody za rok, MC 95 % DD, iné trhy a rok A (sivou, len kontrola). Hodnota, ktorá nesplní bránu, je
- *  červená; nespočítaná „—" (nikdy 0); pri legacy majú DSR, PBO a haircut značku „info". Čísla píše
- *  `tester.robust … --save` do `_robust` profilu. */
+/** Stĺpce SMERNICE V2 profilu v paneli: stav, PF v2, PF po haircute, DSR, PBO, N / N_eff, t / t_req a k, Sortino,
+ *  obchody za rok, roky L s PF > 1, MC 95 % DD, iné trhy a rok A (sivou, len kontrola). Rozhodujúca brána, ktorá
+ *  neprešla, je červená; DSR, PBO, haircut a Sortino sú podľa §13 len informácia (sivou, značka „info", nikdy
+ *  červené); nespočítaná „—" (nikdy 0). Čísla sú kópia stavu registra (`tester.overfit status --profile`). */
 function catV2Cells(p) {
   const v = p.v2 || { fail: {}, info: [] }, f = v.fail || {};
-  const info = k => (v.info || []).includes(k) ? ' <small class="cat-badge port" title="legacy: len informácia">info</small>' : "";
+  const info = k => (v.info || []).includes(k) ? ' <small class="cat-badge port" title="len informácia (§13)">info</small>' : "";
   const cell = (val, bad, tip, extra = "") => `<td class="num${bad ? " neg" : ""}${extra}" title="${esc(tip)}">${val}</td>`;
   const n = (x, d = 2) => x == null ? "—" : catNum(x, d);
   const st = v.stav ? CAT_STAV[v.stav] : null;
   return [
     `<td title="${esc(st ? `${st[2]}${v.stav_reason ? ` — ${v.stav_reason}` : ""}${v.date ? ` (${v.date})` : ""}` : "nezmerané — python -m tester.robust … --save")}">${st ? esc(v.stav) : "—"}</td>`,
     cell(n(v.pf_v2), false, "PF po nákladoch fill v2 na L"),
-    cell(n(v.pf_live) + info("haircut"), f.pf_live && !(v.info || []).includes("haircut"), "PF po haircute Harvey–Liu (hranica ≥ 1,10)"),
-    cell(`${n(v.dsr_neff)} / ${n(v.dsr)}` + info("dsr"), f.dsr && !(v.info || []).includes("dsr"),
-      "DSR pri N_eff (≥ 0,95) / pri surovom N (≥ 0,50)"),
-    cell(n(v.pbo) + info("pbo"), f.pbo && !(v.info || []).includes("pbo"), "PBO — CSCV, 16 blokov mesačného PnL (≤ 0,20)"),
+    cell(n(v.pf_live) + info("haircut"), false, "PF po haircute Harvey–Liu — len informácia (§13)", " muted"),
+    cell(`${n(v.dsr_neff)} / ${n(v.dsr)}` + info("dsr"), false, "DSR pri N_eff / pri surovom N — len informácia (§13)", " muted"),
+    cell(n(v.pbo) + info("pbo"), false, "PBO — CSCV, 16 blokov mesačného PnL — len informácia (§13)", " muted"),
     cell(`${v.n ?? "—"} / ${v.n_eff ?? "—"}`, false, "N konfigurácií v registri / N_eff (zhluky mesačného PnL)"),
-    cell(`${n(v.t)} / ${n(v.t_req)}${v.k != null ? ` <small>k ${v.k}</small>` : ""}`, f.t, "t na trezore / t_req = Φ⁻¹(1 − 0,025 / k)"),
-    cell(n(v.sortino), f.sortino, "Sortino z walk-forward OOS a trezorov (≥ 1,0)"),
-    cell(n(v.trades_year, 0), f.trades_year, "obchody za rok na L (≥ 75)"),
+    cell(`${n(v.t)} / ${n(v.t_req)}${v.k != null ? ` <small>k ${v.k}</small>` : ""}`, f.t,
+      "t na trezore / t_req — FDR BHY nad k_eff trhu (§13)"),
+    cell(n(v.sortino) + info("sortino"), false, "Sortino z walk-forward OOS a trezorov — len informácia (§13)", " muted"),
+    cell(`${n((v.years || {}).mean ?? v.trades_year, 0)}${(v.years || {}).min_year != null ? ` <small>min ${n(v.years.min_year, 0)}</small>` : ""}`,
+      f.trades_year, "obchody za rok na L: priemer ≥ 75 a žiadny rok pod 50 (neúplný rok pomerne, §13)"),
+    cell(v.years && v.years.n ? `${v.years.positive}/${v.years.n}` : "—", f.years,
+      `roky L s PF > 1: treba ⌈2/3⌉${v.years && v.years.n ? ` = ${v.years.need}` : ""} (§13)`),
     cell(v.mc_dd95 != null ? `${n(v.mc_dd95, 1)} %` : "—", false, "Monte Carlo: 95 % najväčší pokles dennej equity"),
     cell(`${n(v.other_related)} / ${n(v.other_type)}`, f.other_related || f.other_type,
       "iné trhy (krok 8c): príbuzný trh PF ≥ 0,95 / iný typ trhu PF ≥ 1,05"),
@@ -157,11 +161,33 @@ function catSpark(eq) {
     <polyline points="${pts.join(" ")}" class="line"/></svg>`;
 }
 
-/** Krátke meno profilu. Popis smernice nesie aj čísla („NOA 1 C# · PF 1,82 · WR 40 % · …"),
- *  tie sú v karte a v paneli zvlášť, takže z neho ostane len prvý úsek. */
+/** Krátke meno profilu. Starý popis smernice V1 nesie aj čísla z roka A („NOA 1 C# · PF 1,82 · …"); ostane len
+ *  prvý úsek. */
 function catProfileName(p) {
   const t = p.title || p.name.replace(/^(PRESIEL_SMERNICAMI_|SMERNICE_CS_)/, "").replace(/_/g, " ");
-  return p.group === "smernica" ? t.split(" · ")[0] : t;
+  return t.split(" · ")[0];
+}
+
+/** Čísla z registra naj profilu (SMERNICA V2 a §13): PF v2 na L, roky s PF > 1, obchody za rok a trezor. */
+function catRegLine(p) {
+  const v = (p && p.v2) || {}, y = v.years || {};
+  if (!v.stav) return "";
+  const n = (x, d = 2) => x == null ? "—" : catNum(x, d);
+  const bad = c => c ? ' class="neg"' : "";
+  return `<div class="cat-best small" title="z registra (python -m tester.overfit status): rozhodujú trezor, odolnosť, walk-forward, roky a obchody na L">
+    register: PF v2 na L <b>${n(v.pf_v2)}</b>
+    · roky PF &gt; 1 <b${bad((v.fail || {}).years)}>${y.n ? `${y.positive}/${y.n}` : "—"}</b>${y.n ? ` <small>(treba ${y.need})</small>` : ""}
+    · obch/rok <b${bad((v.fail || {}).trades_year)}>${n(y.mean ?? v.trades_year, 0)}</b>${y.min_year != null ? ` <small>(min ${n(y.min_year, 0)})</small>` : ""}
+    · trezor <b${bad((v.fail || {}).t)}>${v.t != null ? `t ${n(v.t)} / ${n(v.t_req)}` : "—"}</b></div>`;
+}
+
+/** Úloha automatu smernice na hube: krok, postup a odhad. */
+function catTaskBadge(f) {
+  return f.tasks.map(t => {
+    const krok = SMERNICA_KROK[t.step] || t.step || "čaká";
+    const eta = t.eta_seconds ? ` · ~${fmtEta(t.eta_seconds)}` : "";
+    return `<span class="cat-badge new" title="${esc(`automat smernice: ${t.hypothesis} (${t.submitter || "—"})${t.error ? ` — chyba: ${t.error}` : ""}`)}">⚙ ${esc(t.status === "queued" ? "v rade" : krok)}${t.total ? ` ${t.done || 0}/${t.total}` : ""}${esc(eta)}</span>`;
+  }).join("");
 }
 
 /** Jeden profil rodiny — „naj": nasadený naživo, potom zo smernice, potom s najlepším behom (zisk / DD).
@@ -178,14 +204,14 @@ function catCard(f) {
   const top = [catTopProfile(f)].filter(Boolean);
   const kpi = (label, val, cls = "", tip = "") => `<div class="cat-kpi"${tip ? ` title="${esc(tip)}"` : ""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
   const st = CAT_STAV[catStage(f)];
-  const badges = catLiveBadges(f) + (f.isNew ? '<span class="cat-badge new">nová</span>' : "")
+  const badges = catLiveBadges(f) + catTaskBadge(f)
     + (st ? `<span class="cat-badge ${st[1]}" title="${esc(st[2])}">${esc(st[0])}</span>`
       : '<span class="cat-badge port" title="stav SMERNICE V2 nie je spočítaný (python -m tester.robust … --save)">— nezmerané</span>');
   const ports = f.ports.length ? `<div class="cat-ports small muted">C# porty: ${f.ports.map(p =>
     `<button type="button" class="linkish" data-cat-open="${esc(p.key)}">${esc(p.key)}</button>`).join(", ")}</div>` : "";
   return `<article class="cat-card card" data-key="${esc(f.key)}" title="klik otvorí hodnotenie stratégie">
     <div class="cat-head">
-      <div><h3 class="cat-title">${auditBadges(f.key)}${esc(f.title)}</h3>
+      <div><h3 class="cat-title">${esc(f.title)}</h3>
         <div class="cat-tags"><span class="chip">${esc(f.market)}</span>${f.type ? `<span class="chip">${esc(f.type)}</span>` : ""}${badges}</div></div>
       <code class="muted small">${esc(f.key)}</code>
     </div>
@@ -196,11 +222,6 @@ function catCard(f) {
     <div class="cat-kpis">
       ${kpi("Zisk", `${catSigned(b.pnl_pct)} %`, (b.pnl_pct || 0) >= 0 ? "pos" : "neg")}
       ${kpi("PF", catNum(b.profit_factor, 2))}
-      ${(() => { const v = (top[0] && top[0].v2) || {}; return kpi("Sortino", v.sortino != null ? catNum(v.sortino, 2) : "—",
-        v.sortino != null ? (v.sortino >= 1 ? "pos" : "neg") : "", "Sortino SMERNICE V2 (len WF OOS a trezory) naj profilu; nespočítané = —"); })()}
-      ${kpi("MC", f.mc && f.mc.p_edge != null ? `${catNum(f.mc.p_edge, 0)} %${f.mc.dd95 != null ? `<small class="cat-kpi-sub">DD ${catNum(f.mc.dd95, 0)} %</small>` : ""}` : "—",
-        f.mc && f.mc.p_edge != null ? (f.mc.p_edge >= 95 ? "pos" : "neg") : "",
-        "Monte Carlo (bootstrap 10 000×, analytika nastavenia č. 1): hore pravdepodobnosť, že edge prekoná poplatok" + (f.mc && f.mc.dd95 != null ? `; dole max drawdown v 95 % prípadov (95. percentil): ${catNum(f.mc.dd95, 1)} %` : ""))}
       ${kpi("RR", b.rr != null ? catNum(b.rr, 2) : "—")}
       ${kpi("Win", `${catNum(b.winrate)} %`)}
       ${kpi("DD", `${catNum(b.max_drawdown_pct)} %`)}
@@ -208,12 +229,12 @@ function catCard(f) {
     </div>
     ${b.r_n ? `<div class="cat-rline small" title="kde obchody najlepšieho behu v priemere zatvoria, v násobkoch rizika (vzdialenosti stopu); ${b.r_n} obchodov">
       Ø zatvára: zisk <b class="pos">${b.r_win != null ? `${catSigned(b.r_win, 2)} R` : "—"}</b> · strata <b class="neg">${b.r_loss != null ? `${catSigned(b.r_loss, 2)} R` : "—"}</b>
-      · obchod <b>${catSigned(b.r_avg, 2)} R</b></div>` : ""}` : `<div class="cat-nobest muted small">Žiadny beh v histórii neprešiel sitom (aspoň 40 obchodov, PF &gt; 1, DD pod 35 %).
+      · obchod <b>${catSigned(b.r_avg, 2)} R</b></div>` : ""}${catRegLine(top[0])}` : `${catRegLine(top[0])}<div class="cat-nobest muted small">Žiadny beh v histórii neprešiel sitom (aspoň 40 obchodov, PF &gt; 1, DD pod 35 %).
       Behov spolu: ${f.runs}.</div>`}
     <section class="cat-prof">
       <div class="cat-prof-head"><b>${n} ${n === 1 ? "profil" : n < 5 && n > 0 ? "profily" : "profilov"}</b>
-        <span class="small muted">${f.counts.smernica} smernica · ${f.counts.repo} repo · ${f.counts.user} vlastné</span></div>
-      <div class="cat-bar" aria-hidden="true"><i class="g-smernica" style="width:${seg("smernica")}%"></i><i class="g-repo" style="width:${seg("repo")}%"></i><i class="g-user" style="width:${seg("user")}%"></i></div>
+        <span class="small muted">${f.counts.repo} repo · ${f.counts.user} vlastné</span></div>
+      <div class="cat-bar" aria-hidden="true"><i class="g-repo" style="width:${seg("repo")}%"></i><i class="g-user" style="width:${seg("user")}%"></i></div>
       <ul class="cat-top">${top.map(p => { const s = catProfileStats(p); return `<li>
         <span class="small muted">naj</span><span class="cat-dot g-${p.group}" title="${CAT_GROUPS[p.group]}"></span>
         <button type="button" class="linkish cat-pname" data-cat-open="${esc(p.strategy)}" data-cat-profile="${esc(p.name)}" title="${esc(p.name)} — otvoriť v Novom behu">${esc(catProfileName(p))}</button>
@@ -235,12 +256,10 @@ function catCard(f) {
   </article>`;
 }
 
-/** Skupina auditu rodiny: 0 = AS, 1 = A, 2 = BS, 3 = B, 4 = C, 5 = bez hodnotenia (tester/audit.json). */
-const CAT_AUDIT_GROUPS = ["AS — funguje a prešiel Sortino", "A — funguje, Sortino neprešiel", "BS — s výhradou, prešiel Sortino",
-  "B — s výhradou, Sortino neprešiel", "C — nefunguje (zatiaľ)", "Bez hodnotenia auditu",
-  "Ostatné stratégie — mimo výberu (neprešli smernicou a Sortino)"];
+/** Nadpis stratégií mimo výberu webapp (bez C# jadra zo stránky výsledkov), ktoré idú dole. */
+const CAT_OTHER_HEAD = "Ostatné stratégie — mimo výberu";
 /** Skupina podľa typu: 0 trendové, 1 skalpovacie, 2 rangeové, 3 nezaradené, 4 ostatné (dole). */
-const CAT_KIND_GROUPS = ["Trendové", "Skalpovacie", "Rangeové", "Nezaradené", "Ostatné stratégie — mimo výberu (neprešli smernicou a Sortino)"];
+const CAT_KIND_GROUPS = ["Trendové", "Skalpovacie", "Rangeové", "Nezaradené", CAT_OTHER_HEAD];
 function catKindRank(f) {
   if (f.other) return 4;
   const i = TYPY.indexOf(f.kind);
@@ -252,26 +271,19 @@ function catFiltered() {
   const list = catFamilies(cat.data).filter(f =>
     (!cat.market || f.market === cat.market)
     && (!cat.type || (cat.type === "LIVE" ? f.deps.length > 0 : f.type === cat.type))
-    && (!cat.onlySmernica || f.counts.smernica > 0)
     && (!cat.state || CAT_STATES[cat.state](f))
     && (!q || [f.key, f.title, ...f.ports.map(p => p.key), ...f.profiles.map(p => p.name + " " + p.title)]
       .some(s => String(s).toLowerCase().includes(q))));
-  const val = (f, k) => f.best && f.best[k] != null ? f.best[k] : -Infinity;
+  const byStav = (a, b) => (CAT_STAV_RANK[catStage(a)] ?? 2.5) - (CAT_STAV_RANK[catStage(b)] ?? 2.5) || catPfV2(b) - catPfV2(a);
+  // poradie len podľa registra (stav, PF v2 na L), typu, nasadenia, času a mena; poradie podľa najlepšieho behu
+  // z histórie (zisk, PF, RR — beh môže byť z hocijakého obdobia) a podľa auditu V1 je zrušené (§13)
   const sorts = {
-    stav: (a, b) => (CAT_STAV_RANK[catStage(a)] ?? 2.5) - (CAT_STAV_RANK[catStage(b)] ?? 2.5) || catPfLive(b) - catPfLive(a),
-    kind: (a, b) => catKindRank(a) - catKindRank(b) || (CAT_STAV_RANK[catStage(a)] ?? 2.5) - (CAT_STAV_RANK[catStage(b)] ?? 2.5)
-      || catPfLive(b) - catPfLive(a),
-    score: (a, b) => catScore(b.best) - catScore(a.best),
-    pnl: (a, b) => val(b, "pnl_pct") - val(a, "pnl_pct"),
-    pf: (a, b) => val(b, "profit_factor") - val(a, "profit_factor") || catScore(b.best) - catScore(a.best),
-    rr: (a, b) => val(b, "rr") - val(a, "rr"),
-    live: (a, b) => b.running.length - a.running.length || b.deps.length - a.deps.length || (b.live - a.live) || catScore(b.best) - catScore(a.best),
-    profiles: (a, b) => b.profiles.length - a.profiles.length,
-    smernica: (a, b) => b.counts.smernica - a.counts.smernica || catScore(b.best) - catScore(a.best),
+    stav: byStav,
+    kind: (a, b) => catKindRank(a) - catKindRank(b) || byStav(a, b),
+    live: (a, b) => b.running.length - a.running.length || b.deps.length - a.deps.length || (b.live - a.live) || byStav(a, b),
     recent: (a, b) => b.lastRun.localeCompare(a.lastRun),
     title: (a, b) => a.title.localeCompare(b.title, "sk"),
   };
-  // zoradenie podľa starého auditu (trieda A/B/C, Sortino z ladenia, pravidlo roka A) je zrušené — U10.5
   const by = sorts[cat.sort] || sorts.stav;
   // typ LIVE = nasadené na účtoch: najprv bežiace, potom zastavené, v rámci nich zvolené poradie
   if (cat.type === "LIVE") return list.sort((a, b) => (b.running.length > 0) - (a.running.length > 0) || by(a, b));
@@ -294,20 +306,20 @@ function renderCatalog() {
     `<button type="button" class="chip-btn${v === cat.state ? " active" : ""}" data-cat-state="${v}">${t}${v
       ? ` (${all.filter(CAT_STATES[v]).length})` : ""}</button>`).join("");
   const list = catFiltered();
-  // stratégie bez dobrého behu a bez profilu zo smernice idú do zbaleného bloku na koniec
+  // stratégie bez dobrého behu, bez stavu v registri a bez úlohy automatu idú do zbaleného bloku na koniec
   // (pri LIVE nie: nasadená stratégia sa nesmie schovať do zbaleného bloku)
-  const weak = f => cat.type !== "LIVE" && !cat.state && !f.best && !f.counts.smernica;
+  const weak = f => cat.type !== "LIVE" && !cat.state && !f.best && !catStage(f) && !f.tasks.length;
   const shown = list.filter(f => !weak(f)), rest = list.filter(weak);
   const nProf = all.reduce((s, f) => s + f.profiles.length, 0);
   const nRun = all.filter(f => f.running.length).length, nStop = all.filter(f => f.deps.length && !f.running.length).length;
   $("#cat-summary").textContent = `${list.length} z ${all.length} stratégií · ${nProf} profilov · ${all.filter(f => f.live).length} s C# portom`
     + (nRun ? ` · ${nRun} beží` : "") + (nStop ? ` · ${nStop} zastavených` : "");
-  // pri poradí podľa hodnotenia nadpis pred každou skupinou (AS, A, BS, B, C, bez hodnotenia)
+  // pri poradí podľa typu nadpis pred každou skupinou; stratégie mimo výberu majú vlastný nadpis vždy
   let lastGroup = -1;
   $("#cat-grid").innerHTML = shown.map(f => {
     if (cat.sort !== "kind" && !f.other) return catCard(f);
-    const rk = cat.sort === "kind" ? catKindRank : (x => x.other ? 6 : -1);
-    const names = cat.sort === "kind" ? CAT_KIND_GROUPS : CAT_AUDIT_GROUPS;
+    const rk = cat.sort === "kind" ? catKindRank : (x => x.other ? 4 : -1);
+    const names = CAT_KIND_GROUPS;
     const g = rk(f), head = g !== lastGroup
       ? `<h3 class="cat-group-head">${esc(names[g])} <span class="muted small">(${shown.filter(x => rk(x) === g).length})</span></h3>` : "";
     lastGroup = g;
@@ -341,7 +353,7 @@ function renderCatDrawer() {
       ${catV2Cells(p)}
       <td><button type="button" class="ghost small" data-cat-open="${esc(p.strategy)}" data-cat-profile="${esc(p.name)}">Otestovať</button></td>
     </tr>`;
-  }).join("") || '<tr><td colspan="19" class="muted">V tejto skupine nie je žiadny profil.</td></tr>';
+  }).join("") || '<tr><td colspan="20" class="muted">V tejto skupine nie je žiadny profil.</td></tr>';
   $("#cat-drawer").hidden = false;
 }
 
@@ -358,9 +370,11 @@ async function loadCatalog(force = false) {
   $("#cat-grid").innerHTML = '<div class="muted">Načítavam stratégie, profily a históriu…</div>';
   try {
     // nasadenia naživo sú z hubu — bez hubu ostane katalóg bez nich
-    const [c, deps] = await Promise.all([api("/api/catalog"), api("/api/live/deployments").catch(() => [])]);
+    const [c, deps, tasks] = await Promise.all([api("/api/catalog"), api("/api/live/deployments").catch(() => []),
+      api("/api/hub/smernica").catch(() => [])]);
     cat.data = c.strategies;
     cat.deployments = Array.isArray(deps) ? deps : [];
+    cat.smernica = Array.isArray(tasks) ? tasks : [];
     renderCatalog();
   } catch (e) {
     $("#cat-grid").innerHTML = `<div class="error">Katalóg sa nepodarilo načítať: ${esc(e.message)}</div>`;
@@ -371,7 +385,6 @@ function initCatalog() {
   const view = $("#view-catalog");
   $("#cat-search").addEventListener("input", e => { cat.query = e.target.value; renderCatalog(); });
   $("#cat-sort").onchange = e => { cat.sort = e.target.value; renderCatalog(); };
-  $("#cat-only-smernica").onchange = e => { cat.onlySmernica = e.target.checked; renderCatalog(); };
   $("#cat-refresh").onclick = () => loadCatalog(true);
   const onClick = e => {
     const t = e.target.closest("button");

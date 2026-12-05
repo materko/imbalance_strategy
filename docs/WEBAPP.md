@@ -159,43 +159,46 @@ ostatné stratégie sú celkom dole, každá len s najviac 3 profilmi s analytik
 Úvodná karta (adresa bez `#`; ostatné karty majú `#new`, `#history`…) je katalóg: každá stratégia
 registry ako karta s trhom a typom (`STRATEGIA_TRH_TYP`, to isté, čo triedi výber stratégie vo formulári),
 krivkou a číslami **najlepšieho behu** z histórie (zisk, PF, RR, winrate, drawdown, break-even poplatok)
-a jedným profilom **naj** — nasadený naživo, inak zo smernice s najvyšším PF, inak profil s najlepším
-behom. Pod číslami je počet profilov po skupinách: prešli smernicou (`PRESIEL_SMERNICAMI_*`,
-`SMERNICE_CS_*`), z repozitára a vlastné. C# porty (`tksnet`, `tksneteod`) nemajú vlastnú kartu, sú pri
+a jedným profilom **naj** — nasadený naživo, inak podľa stavu z registra a PF v2 na L. Vedľa najlepšieho behu
+je riadok **register** naj profilu: PF v2 na L, roky L s PF > 1 (treba ⌈2/3⌉), obchody za rok (priemer a najmenší
+rok) a trezor t / t_req (§13). Štítok **⚙** ukazuje úlohu automatu smernice na hube (krok, postup, odhad).
+Pod číslami je počet profilov po skupinách: z repozitára a vlastné. Skupina „prešli smernicou“ (smernica V1,
+čísla z roka A v názve profilu), značky auditu V1 a štítok „nová“ sú zrušené (§13, 5. 12. 2026). C# porty (`tksnet`, `tksneteod`) nemajú vlastnú kartu, sú pri
 predlohe so štítkom **C#** a ich profily sú v jej zozname. Nasadenia na účtoch (karta Live, z hubu —
 bez hubu sa neukážu) dávajú štítky **● BEŽÍ** (nasadenie je aktívne a inštancia v spoole žije, aj keď trh
 stojí) a **■ ZASTAVENÁ** (pozastavené, vypnuté, alebo aktívne, ale inštancia mlčí); pri viacerých nasadeniach
 s počtom, v tooltipe účet, profil a stav každého. To isté ukazuje profil „naj“ (beží / zastavený) a okno
-Hodnotenie. Nad mriežkou je hľadanie (`/`, hľadá aj v menách profilov), filtre trh / typ, „len so smernicou",
+Hodnotenie. Nad mriežkou je hľadanie (`/`, hľadá aj v menách profilov), filtre trh / typ,
 stav (všetky / ● bežiace / ■ zastavené, s počtom) a poradie. Typ **LIVE** v katalógu = stratégie nasadené na účtoch, najprv bežiace, potom
 zastavené (vo formulári Nový beh je LIVE ďalej skupina C# portov). Poradie:
-zisk na drawdown, výkon (zisk), RR, naživo nasadené najprv, profily zo smernice, počet profilov,
-posledný beh. Stratégie bez dobrého behu a bez profilu zo smernice sú v zbalenom bloku pod mriežkou.
+stav (z registra, potom PF v2 na L), typ, naživo nasadené najprv, posledný beh, abecedne. Stratégie bez dobrého
+behu, bez stavu v registri a bez úlohy automatu sú v zbalenom bloku pod mriežkou.
 
 **Stav a stĺpce SMERNICE V2** (U10, 28. 11. 2026; [SMERNICA_TESTOVANIA.md](SMERNICA_TESTOVANIA.md) §5):
 
 - **Štítok na karte:** stav rodiny = najlepší stav jej profilov — **✅** schválená (brány, trezor a podpis
-  používateľa), **🟡** demo (brány prešli, bez trezoru, legacy alebo zo štúdie), **⏳** chýba meranie alebo PF po
-  haircute < 1,10, **⚠** legacy so zápornou správou, **❌** uzavretá; **— nezmerané**, kým stav nikto nespočítal.
+  používateľa), **🟡** demo (brány prešli, bez trezoru, legacy alebo zo štúdie), **⏳** chýba krok smernice alebo
+  meranie, **⚠** legacy so zápornou správou, **❌** uzavretá; **— nezmerané**, kým stav nikto nespočítal.
   ● BEŽÍ / ■ ZASTAVENÁ sú zvlášť (nasadenia).
-- **Filter Stav** má tie isté stavy s počtom. **Zoradiť → stav (V2)** (predvolené): najprv stav, potom PF po haircute
-  z L a WF — nikdy podľa roka A ani trezoru.
+- **Filter Stav** má tie isté stavy s počtom. **Zoradiť → stav (V2)** (predvolené): najprv stav, potom PF v2 na L
+  — nikdy podľa roka A ani trezoru.
 - **Panel Profily** má stĺpce:
   - Stav;
   - PF v2 (náklady fill v2);
-  - PF po haircute (Harvey–Liu);
-  - DSR pri N_eff / N;
-  - PBO;
+  - PF po haircute (Harvey–Liu) — info;
+  - DSR pri N_eff / N — info;
+  - PBO — info;
   - N / N_eff;
-  - t / t_req a k trezoru;
-  - Sortino (WF OOS a trezory);
-  - obchody za rok;
+  - t / t_req (FDR BHY nad k_eff) a k trezoru;
+  - Sortino (WF OOS a trezory) — info;
+  - obchody za rok (priemer a najmenší rok);
+  - roky L s PF > 1 (treba ⌈2/3⌉);
   - MC 95 % DD;
   - iné trhy (príbuzný / iný typ);
   - rok A — sivou, len kontrola.
 
-  Hodnota, ktorá nesplní bránu, je **červená**, nespočítaná **„—“** (nikdy 0). Pri legacy majú DSR, PBO a haircut značku
-  „info“.
+  Rozhodujúca brána, ktorá neprešla, je **červená**, nespočítaná **„—“** (nikdy 0). DSR, PBO, haircut a Sortino sú
+  podľa §13 len informácia: sivou so značkou „info“, nikdy červené.
 - **Odkiaľ sú čísla:** stav aj stĺpce počíta skript (`python -m tester.robust … --hypothesis <h> --hyperopt wf.json
   --save` → `_robust` v profile so značkou `smernica: V2`). Webapp nič neodhaduje; staré `_robust` spred V2 sa neukazuje.
 - **Hyperopt len na L trhu:** ladenie aj walk-forward, ktoré siahajú na trezor B, rok A alebo C trhu zo SMERNICE V2 §1

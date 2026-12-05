@@ -649,7 +649,7 @@ def profile_view(hypothesis: str, st: dict[str, Any], root: Any = None) -> dict[
         "pf": rb.get("pf"), "pf_v2": rb.get("pf") if rb.get("fill") == "v2" else None, "pf_live": st.get("pf_live"),
         "haircut": None if rb.get("haircut_ratio") is None else 1 - rb["haircut_ratio"], "wr": rb.get("wr"),
         "pf_fee2": rb.get("pf_fee2"), "pf_delay": rb.get("pf_delay"), "robust": rb.get("verdict"),
-        "trades_per_year": rb.get("trades_per_year"),
+        "trades_per_year": rb.get("trades_per_year"), "years": _rules.years_summary(rb.get("step3_years")),
         "walk_forward": wf.get("passed"), "wfe": wf.get("wfe"), "sortino": wf.get("sortino_oos"),
         "t": vault.get("t"), "t_req": vault.get("t_req"), "k": vault.get("k"), "vault_status": vault.get("status"),
         "mc_dd95": mc.get("dd95_r"), "risk_pct": mc.get("risk_pct"),

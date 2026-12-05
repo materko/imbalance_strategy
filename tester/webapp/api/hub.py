@@ -339,13 +339,21 @@ def build(ctx: AppContext) -> APIRouter:
         """Úlohy automatu smernice na hube (docs/HUB.md, „Automat smernice“); starší hub bez nich = prázdny zoznam."""
         from ...hub.client import HubError
 
+        from ...smernica.pipeline import spec_of
+
         _, client = _hub_client()
         try:
-            return client.http.get("/api/smernica")
+            tasks = client.http.get("/api/smernica")
         except HubError as exc:
             if exc.status == 404:
                 return []
             raise HTTPException(exc.status if exc.status == 401 else 502, str(exc))
+        for t in tasks:
+            try:
+                t["key"] = spec_of(t["hypothesis"]).key
+            except Exception:  # noqa: BLE001 - hlavička ešte nie je v klone (pull) alebo je zlá
+                t["key"] = None
+        return tasks
 
     @router.post("/api/hub/smernica/{task_id}/cancel")
     def hub_smernica_cancel(task_id: str):

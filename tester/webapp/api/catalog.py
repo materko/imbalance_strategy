@@ -22,7 +22,6 @@ from .. import profiles as user_profiles, vyber
 from ..repo_profiles import profile_info
 from ..store import strategy_of
 from .context import AppContext
-from .meta import SMERNICE_PREFIXES
 
 #: Najlepší beh stratégie: aspoň toľko obchodov, PF > 1 a znesiteľný drawdown; poradie podľa
 #: zisku na jednotku drawdownu. PF nad stropom je skoro vždy pár obchodov bez strát, nie edge.
@@ -33,39 +32,10 @@ BEST_MAX_PF = 50.0
 #: Krivka do karty: toľko bodov stačí na tvar, viac je len objem odpovede.
 EQUITY_POINTS = 48
 
-#: Čísla z popisu profilu, ktorý prešiel smernicou („… · PF 1,52 · WR 91 % · 154 obch/rok ·
-#: … · max DD 1 113 $ · posl. rok PF 1,46"). Ranná úloha ich píše do `_title`; behy s týmto
-#: profilom v histórii často nie sú, takže iné čísla profil nemá.
-_TITLE_NUMS = {
-    "pf": r"(?<!rok )\bPF ([\d,]+)",
-    "winrate": r"\bWR ([\d,]+) ?%",
-    "trades_year": r"([\d ]+) obch/rok",
-    "max_dd_usd": r"max DD ([\d  ]+) ?\$",
-    "pf_last_year": r"posl\. rok PF ([\d,]+)",
-}
-
-
-def _num(text: str) -> float | None:
-    try:
-        return float(re.sub(r"[\s ]", "", text).replace(",", "."))
-    except ValueError:
-        return None
-
-
-def title_metrics(title: str) -> dict[str, float]:
-    """Čísla z `_title` profilu smernice; čo v popise nie je, chýba."""
-    out = {}
-    for key, pattern in _TITLE_NUMS.items():
-        m = re.search(pattern, title or "")
-        if m and (v := _num(m.group(1))) is not None:
-            out[key] = v
-    return out
-
 
 def profile_group(name: str, strategy: str) -> str:
-    """`smernica` (prešiel smernicou), `user` (vlastný profil testera) alebo `repo`."""
-    if name.startswith(SMERNICE_PREFIXES):
-        return "smernica"
+    """`user` (vlastný profil testera) alebo `repo`. Skupina „prešiel smernicou“ (smernica V1, čísla z roka A v názve
+    profilu) je zrušená (§13, rozhodnutie používateľa 5. 12. 2026); stav dáva len register."""
     return "user" if user_profiles.is_user(name, strategy) else "repo"
 
 
@@ -89,7 +59,7 @@ def profile_haircut(claimed: dict[str, Any], best_run: dict[str, Any] | None,
 def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
     """Stĺpce SMERNICE V2 profilu (U10) z `_robust`: hodnota, alebo None (= „—“, nikdy 0), a `fail` = hodnota
     nesplnila bránu (červená). Pri legacy sú DSR, PBO a haircut len informácia (`info`)."""
-    from ...overfit import GATES
+    from ...smernica.rules import INFO, L_TRADES_MEAN_MIN
 
     # stav a stĺpce len z kópie stavu registra (`tester.overfit status --profile`): `_robust` bez `source: register`
     # a hypotézy (ručná úprava, starý skript, glaudit) sa ukazuje ako nezmerané (41_C3 C3-4)
@@ -105,6 +75,7 @@ def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
         "pf_v2": r.get("pf_v2"), "pf_live": r.get("pf_live"), "dsr_neff": r.get("dsr_neff"), "dsr": r.get("dsr"),
         "pbo": r.get("pbo"), "n": r.get("trials"), "n_eff": r.get("n_eff"), "t": r.get("t"), "t_req": r.get("t_req"),
         "k": r.get("k"), "sortino": r.get("sortino"), "trades_year": r.get("trades_per_year"),
+        "years": r.get("years"),
         "mc_dd95": r.get("mc_dd95"), "other_related": other.get("related_pf"), "other_type": other.get("type_pf"),
         "year_a": r.get("year_a_pf"), "wfe": r.get("wfe"), "walk_forward": r.get("walk_forward"),
         "legacy": bool(r.get("legacy")), "info": list(r.get("info") or []), "date": r.get("date"),
@@ -112,25 +83,25 @@ def v2_view(robust: dict[str, Any] | None) -> dict[str, Any]:
         "detail": {"wfe": r.get("wfe"), "k": r.get("k"), "tp_touch_share": r.get("tp_touch_share"),
                    "burned": r.get("burned"), "vault_status": r.get("vault_status"), "risk_pct": r.get("risk_pct")},
     }
+    # §13: DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia — nikdy nie sú červené
+    years = out["years"] or {}
+    out["info"] = sorted(set(out["info"]) | set(INFO))
     out["fail"] = {
-        "pf_live": out["pf_live"] is not None and out["pf_live"] < GATES["pf_haircut_min"],
-        "dsr": (out["dsr_neff"] is not None and out["dsr_neff"] < GATES["dsr_neff_min"])
-        or (out["dsr"] is not None and out["dsr"] < GATES["dsr_n_min"]),
-        "pbo": out["pbo"] is not None and out["pbo"] > GATES["pbo_max"],
         "t": out["t"] is not None and out["t_req"] is not None and out["t"] < out["t_req"],
-        "sortino": out["sortino"] is not None and out["sortino"] < GATES["sortino_min"],
         "walk_forward": out["walk_forward"] is False,
         "other_related": out["other_related"] is not None and out["other_related"] < 0.95,
         "other_type": out["other_type"] is not None and out["other_type"] < 1.05,
-        "trades_year": out["trades_year"] is not None and out["trades_year"] < 75,
+        "trades_year": years.get("trades_ok") is False
+        or (not years and out["trades_year"] is not None and out["trades_year"] < L_TRADES_MEAN_MIN),
+        "years": years.get("positive_ok") is False,
     }
     return out
 
 
 def profile_order(view: dict[str, Any], name: str = "") -> tuple:
-    """Zoraďovací kľúč profilu (menší = vyššie): stav, potom PF po haircute z L a WF, potom meno. Rok A, trezor ani
-    PF z titulu (stará smernica, rok A) v ňom nie sú (U10.3, 32_A A11). Nespočítaný stav ide za ⏳."""
-    pf = view.get("pf_live")
+    """Zoraďovací kľúč profilu (menší = vyššie): stav, potom PF v2 na L, potom meno. Haircut je podľa §13 len
+    informácia; rok A, trezor ani PF z titulu (stará smernica, rok A) v ňom nie sú. Nespočítaný stav ide za ⏳."""
+    pf = view.get("pf_v2")
     return (STAV_RANK.get(view.get("stav") or "", 2.5), -(pf if pf is not None else -1.0), name)
 
 
@@ -257,7 +228,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
         for name, info in vyber.filter_map(key, profile_info(key)).items():
             group = profile_group(name, key)
             hit = best_of_profile.get(name.lower())
-            claimed = title_metrics(info.get("title") or "") if group == "smernica" else {}
+            claimed: dict[str, Any] = {}
             best_run = _metrics(hit[1]) if hit else None
             profiles.append({
                 "name": name, "group": group, "title": info.get("title") or "",

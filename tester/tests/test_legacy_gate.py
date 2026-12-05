@@ -446,9 +446,9 @@ def test_report_a_webapp_len_metadata(tmp_path):
     assert {k: v for k, v in d.items() if not k.startswith("_")} == {"volMult": 2.5}
     assert d["_title"].startswith("KROK 10 🟡") and "posl. rok" not in d["_title"] and d["_krok10"]["old_title"]
     assert d["_robust"]["source"] == "register" and d["_robust"]["status"] == "🟡"
-    from tester.webapp.api.catalog import title_metrics, v2_view
+    from tester.webapp.api.catalog import v2_view          # čísla z titulu webapp nečíta (§13), stav je z registra
 
-    assert title_metrics(d["_title"])["pf"] == 1.3 and v2_view(d["_robust"])["stav"] == "🟡"
+    assert v2_view(d["_robust"])["stav"] == "🟡"
     assert json.loads(sel.read_text(encoding="utf-8"))["strategies"]["noanet"] == ["ZAKLAD_MNQ", "P"]
     # zmenené parametre profilu = odmietnuté, nič sa neprepíše
     d["volMult"] = 3.0

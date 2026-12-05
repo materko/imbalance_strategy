@@ -371,26 +371,19 @@
   <div class="card cat-toolbar">
     <div class="dv-head"><h2>Stratégie <span id="cat-summary" class="muted small"></span></h2>
       <button type="button" class="ghost" id="cat-refresh" title="znova načítať profily a históriu">Obnoviť</button></div>
-    <p class="mode-hint">Všetky stratégie s profilmi a najlepším behom z histórie. Profily sú v troch skupinách:
-      <span class="cat-dot g-smernica"></span> prešli smernicou, <span class="cat-dot g-repo"></span> z repozitára
-      a <span class="cat-dot g-user"></span> vlastné. C# porty sú pri svojej predlohe. <b>Otestovať</b> otvorí Nový beh
+    <p class="mode-hint">Všetky stratégie s profilmi, stavom zo smernice (register, §13) a najlepším behom z histórie.
+      Profily sú <span class="cat-dot g-repo"></span> z repozitára a <span class="cat-dot g-user"></span> vlastné.
+      ⚙ = hypotéza je v automate smernice na hube. C# porty sú pri svojej predlohe. <b>Otestovať</b> otvorí Nový beh
       so stratégiou a profilom.</p>
     <div class="cat-filters">
       <input id="cat-search" type="search" placeholder="Hľadať stratégiu alebo profil  ( / )" aria-label="Hľadať stratégiu alebo profil">
       <div class="cat-filter"><span class="small muted">Trh</span><div id="cat-markets" class="cat-pills"></div></div>
       <div class="cat-filter"><span class="small muted">Typ</span><div id="cat-types" class="cat-pills"></div></div>
-      <label class="inline small"><input type="checkbox" id="cat-only-smernica"> len so smernicou</label>
       <div class="cat-filter" title="nasadenia na účtoch (karta Live): bežiace = aktívne nasadenie a živá inštancia; stav SMERNICE V2: ✅ schválená, 🟡 demo, ⏳ chýba meranie, ⚠ legacy so zápornou správou, ❌ uzavretá; — nezmerané"><span class="small muted">Stav</span><div id="cat-states" class="cat-pills"></div></div>
       <label class="inline small">Zoradiť <select id="cat-sort">
-        <option value="stav" title="SMERNICA V2: najprv stav, potom PF po haircute z L a WF (nikdy rok A ani trezor)">stav (V2)</option>
-        <option value="kind" title="trendové, skalpovacie, rangeové; v nich podľa stavu V2 a PF po haircute">typ (trend / skalp / range)</option>
-        <option value="score">najlepší zisk / DD</option>
-        <option value="pnl">najlepší výkon (zisk)</option>
-        <option value="pf" title="profit factor najlepšieho behu rodiny (ten istý PF, aký ukazuje karta)">najvyšší PF</option>
-        <option value="rr" title="priemerný zisk / priemerná strata obchodu">najlepšie RR</option>
+        <option value="stav" title="z registra: najprv stav, potom PF v2 na L (nikdy rok A ani trezor)">stav (V2)</option>
+        <option value="kind" title="trendové, skalpovacie, rangeové; v nich podľa stavu a PF v2 na L">typ (trend / skalp / range)</option>
         <option value="live">naživo nasadené najprv</option>
-        <option value="smernica">najviac profilov zo smernice</option>
-        <option value="profiles">najviac profilov</option>
         <option value="recent">posledný beh</option>
         <option value="title">abecedne</option>
       </select></label>
@@ -398,8 +391,8 @@
   </div>
   <div id="cat-grid" class="cat-grid"></div>
   <details id="cat-rest" class="cat-rest" hidden>
-    <summary>Bez dobrého behu a bez smernice (<span id="cat-rest-count"></span>)
-      <span class="muted small">— žiadny beh nemá aspoň 40 obchodov, PF &gt; 1 a DD pod 35 % a žiadny profil neprešiel smernicou</span></summary>
+    <summary>Bez dobrého behu a bez stavu v registri (<span id="cat-rest-count"></span>)
+      <span class="muted small">— žiadny beh nemá aspoň 40 obchodov, PF &gt; 1 a DD pod 35 % a žiadny profil nemá stav zo smernice</span></summary>
     <div id="cat-rest-grid" class="cat-grid"></div>
   </details>
   <div id="cat-drawer" class="xp-overlay cat-drawer" hidden>
@@ -411,19 +404,21 @@
         <th></th><th>Profil</th><th>Pár · TF</th><th class="num">PF</th><th class="num">WR</th><th>Ďalšie</th>
         <th title="stav SMERNICE V2: ✅ 🟡 ⏳ ⚠ ❌ (počíta tester.robust z registra)">Stav</th>
         <th class="num" title="PF po nákladoch fill v2 na L">PF v2</th>
-        <th class="num" title="PF po haircute Harvey–Liu, hranica ≥ 1,10">PF haircut</th>
-        <th class="num" title="Deflated Sharpe pri N_eff (≥ 0,95) / pri surovom N (≥ 0,50)">DSR</th>
-        <th class="num" title="PBO — CSCV, 16 blokov mesačného PnL, hranica ≤ 0,20">PBO</th>
+        <th class="num muted" title="PF po haircute Harvey–Liu — len informácia (§13)">PF haircut</th>
+        <th class="num muted" title="Deflated Sharpe pri N_eff / pri surovom N — len informácia (§13)">DSR</th>
+        <th class="num muted" title="PBO — CSCV, 16 blokov mesačného PnL — len informácia (§13)">PBO</th>
         <th class="num" title="N konfigurácií v registri / N_eff">N / N_eff</th>
-        <th class="num" title="t na trezore / t_req a k trezoru">t / t_req</th>
-        <th class="num" title="Sortino z walk-forward OOS a trezorov, hranica ≥ 1,0">Sortino</th>
-        <th class="num" title="obchody za rok na L (≥ 75)">obch/rok</th>
+        <th class="num" title="t na trezore / t_req (FDR BHY nad k_eff) a k trezoru">t / t_req</th>
+        <th class="num muted" title="Sortino z walk-forward OOS a trezorov — len informácia (§13)">Sortino</th>
+        <th class="num" title="obchody za rok na L: priemer ≥ 75, žiadny rok pod 50 (§13)">obch/rok</th>
+        <th class="num" title="roky L s PF &gt; 1: treba ⌈2/3⌉ (§13)">roky L</th>
         <th class="num" title="Monte Carlo: 95 % najväčší pokles dennej equity">MC DD95</th>
         <th class="num" title="iné trhy: príbuzný (≥ 0,95) / iný typ (≥ 1,05)">iné trhy</th>
         <th class="num muted" title="rok A — len negatívna kontrola, nikdy do poradia">rok A</th><th></th>
       </tr></thead><tbody id="cat-drawer-rows"></tbody></table></div>
-      <p class="small muted">Profily zo smernice majú čísla z posudku smernice (v názve profilu), ostatné z najlepšieho
-        behu s týmto profilom v histórii (aspoň 40 obchodov, PF &gt; 1, DD pod 35 %).</p>
+      <p class="small muted">PF, WR a ďalšie sú z najlepšieho behu s týmto profilom v histórii (aspoň 40 obchodov,
+        PF &gt; 1, DD pod 35 %). Stav a stĺpce smernice sú kópia stavu registra; rozhodujú trezor, odolnosť,
+        walk-forward, roky a obchody na L, ostatné sú len informácia (§13).</p>
     </div>
   </div>
   <div id="srep" class="xp-overlay srep" hidden>

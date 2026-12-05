@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from tester.webapp.api.catalog import equity_curve, explainer_lead, payoff_ratio, profile_group, realized_r, title_metrics
+from tester.webapp.api.catalog import equity_curve, explainer_lead, payoff_ratio, profile_group, realized_r
 from tester.webapp.store import RunStore
 
 
@@ -33,16 +33,10 @@ def client(tmp_path: Path):
     return TestClient(create_app(store, runner)), store
 
 
-def test_title_metrics_cita_cisla_z_popisu_smernice():
-    t = "NOA 1 C# · PF 1,82 · WR 40 % · 156 obch/rok · MNQ 5m · max DD 1 745 $ · posl. rok PF 1,55"
-    assert title_metrics(t) == {"pf": 1.82, "winrate": 40.0, "trades_year": 156.0,
-                                "max_dd_usd": 1745.0, "pf_last_year": 1.55}
-    assert title_metrics("Referenčný golden test") == {}
-
-
 def test_profile_group_podla_prefixu():
-    assert profile_group("PRESIEL_SMERNICAMI_TKS_1", "tks") == "smernica"
-    assert profile_group("SMERNICE_CS_NOA_1", "noanet") == "smernica"
+    # skupina „prešiel smernicou“ (smernica V1) je zrušená (§13): profily s prefixom sú profily repozitára
+    assert profile_group("PRESIEL_SMERNICAMI_TKS_1", "tks") == "repo"
+    assert profile_group("SMERNICE_CS_NOA_1", "noanet") == "repo"
     assert profile_group("golden_binance_btcusdt_3m", "ibs") == "repo"
 
 

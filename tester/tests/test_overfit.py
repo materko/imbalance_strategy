@@ -11,6 +11,7 @@ from statistics import NormalDist
 import pytest
 
 from tester import overfit, robust
+from tester.smernica import rules
 
 
 def test_bloky_pokryju_obdobie_bez_diery():
@@ -299,23 +300,29 @@ def test_robust_berie_walk_forward_v2_a_pbo(tmp_path):
 
 
 def test_webapp_v2_stlpce_pomlcka_cervena_a_poradie_bez_roka_a():
-    """U10: nespočítané = None („—“, nikdy 0), nesplnená brána = fail, poradie stav -> PF po haircute, rok A nie."""
+    """Nespočítané = None („—“, nikdy 0). §13: DSR, PBO, haircut a Sortino sú info (nikdy fail), roky L a obchody
+    za rok z udalosti `robust`; poradie stav -> PF v2 na L, rok A nie."""
     from tester.webapp.api.catalog import profile_haircut, profile_order, v2_view
 
     empty = v2_view(None)
     assert empty["stav"] is None and empty["pf_live"] is None and empty["dsr"] is None and not any(empty["fail"].values())
     assert profile_haircut({"pf": 1.5}, {"profit_factor": 1.4}, None) is None             # žiadny odhad ½
-    r = {"smernica": "V2", "source": "register", "hypothesis": "h", "status": "🟡", "pf_live": 1.05, "dsr_neff": 0.97, "dsr": 0.4, "pbo": 0.3, "trials": 120,
-         "n_eff": 30, "sortino": 1.2, "trades_per_year": 60, "year_a_pf": 1.3, "legacy": True, "info": ["dsr", "pbo", "haircut"]}
+    years = rules.years_summary({"2021": {"pf": 1.3, "trades": 90, "months": 12}, "2022": {"pf": 0.9, "trades": 40, "months": 12},
+                                 "2023": {"pf": 1.2, "trades": 80, "months": 12}})
+    r = {"smernica": "V2", "source": "register", "hypothesis": "h", "status": "🟡", "pf_live": 1.05, "dsr_neff": 0.97,
+         "dsr": 0.4, "pbo": 0.3, "trials": 120, "n_eff": 30, "sortino": 0.5, "trades_per_year": 70, "year_a_pf": 1.3,
+         "legacy": True, "info": ["dsr", "pbo", "haircut"], "years": years, "pf": 1.3, "pf_v2": 1.3}
     v = v2_view(r)
-    assert v["fail"]["pf_live"] and v["fail"]["dsr"] and v["fail"]["pbo"] and v["fail"]["trades_year"] and not v["fail"]["sortino"]
-    assert v["legacy"] and v["info"] == ["dsr", "pbo", "haircut"] and v["n"] == 120 and v["n_eff"] == 30
-    a = v2_view({**r, "status": "🟡", "pf_live": 1.3})
-    b = v2_view({**r, "status": "⏳", "pf_live": 1.9})
-    c = v2_view({**r, "status": "🟡", "pf_live": 1.2})
+    assert not any(v["fail"].get(k) for k in ("pf_live", "dsr", "pbo", "sortino"))        # info brány nie sú červené
+    assert set(rules.INFO) <= set(v["info"]) and v["n"] == 120 and v["n_eff"] == 30
+    assert v["years"]["positive"] == 2 and v["years"]["need"] == 2 and not v["fail"]["years"]
+    assert v["fail"]["trades_year"] and v["years"]["min_year"] == 40.0                    # rok pod 50
+    a = v2_view({**r, "status": "🟡", "pf_v2": 1.3})
+    b = v2_view({**r, "status": "⏳", "pf_v2": 1.9})
+    c = v2_view({**r, "status": "🟡", "pf_v2": 1.2})
     assert sorted([b, c, a], key=profile_order) == [a, c, b]
-    a2 = v2_view({**r, "status": "🟡", "pf_live": 1.3, "year_a_pf": 0.5})                  # zmena len roka A
-    c2 = v2_view({**r, "status": "🟡", "pf_live": 1.2, "year_a_pf": 9.0})
+    a2 = v2_view({**r, "status": "🟡", "pf_v2": 1.3, "year_a_pf": 0.5})                    # zmena len roka A
+    c2 = v2_view({**r, "status": "🟡", "pf_v2": 1.2, "year_a_pf": 9.0})
     assert sorted([c2, a2], key=profile_order) == [a2, c2]
     assert v2_view({"status": "✅"})["stav"] is None                                       # starý `_robust` (pred V2) sa neukazuje
     assert v2_view({**r, "status": "✅", "source": None})["stav"] is None                  # ✅ mimo registra sa neukazuje

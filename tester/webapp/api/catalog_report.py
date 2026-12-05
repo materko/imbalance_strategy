@@ -30,7 +30,7 @@ from ...checkup import DOC_NAME, doc_path, extract_posudok
 from ...hyperopt import windows_for
 from ..repo_profiles import default_params, profile_info
 from ..store import strategy_of
-from .catalog import _metrics, _profile_stem, explainer_lead, payoff_ratio, profile_group, realized_r, title_metrics
+from .catalog import _metrics, _profile_stem, explainer_lead, payoff_ratio, profile_group, realized_r
 
 #: Krivka do okna: dosť bodov na tvar aj na roky, nie celý zoznam obchodov.
 CURVE_POINTS = 400
@@ -362,7 +362,7 @@ def report(key: str, profile: str, records: list[dict[str, Any]], load_run, load
         "profile": {
             "name": name, "group": group, "title": info.get("title") or "", "pair": info.get("pair") or "",
             "timeframe": info.get("timeframe") or "", "created": info.get("created") or "",
-            "claimed": title_metrics(info.get("title") or "") if group == "smernica" else {},
+            "claimed": {},          # čísla smernice V1 z názvu profilu (rok A) sa neukazujú (§13)
             "params": profile_params(key, name),
         } if info else None,
         "analytika": {**analytika, "matches_profile": bool(name) and analytika.get("profile") == name.lower()},

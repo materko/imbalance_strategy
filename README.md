@@ -69,8 +69,8 @@ spustenie postaví prostredie (~10 min) a otvorí prehliadač na http://127.0.0.
 ./webapp.sh         # macOS / Linux
 ```
 
-Prvá karta **Stratégie** je katalóg: každá stratégia s profilmi (prešli smernicou / repozitár /
-vlastné) a najlepším behom z histórie. Vo webapp vyberieš stratégiu (podľa trhu a typu), nastavíš parametre, pár a obdobie,
+Prvá karta **Stratégie** je katalóg: každá stratégia s profilmi (repozitár / vlastné), stavom zo smernice
+(register, §13) a najlepším behom z histórie. Vo webapp vyberieš stratégiu (podľa trhu a typu), nastavíš parametre, pár a obdobie,
 spustíš backtest a vidíš výsledky, graf výnosnosti, graf páru so všetkým, čo engine
 nakreslil, a zoznam obchodov. Ďalej sweep, hyperopt, analytika, diverzifikácia (aj živých behov),
 karta **Hub** (výpočty na iných strojoch) a **Live** (bežiace stratégie v NT8 / MT5).

@@ -59,6 +59,20 @@ def years_positive_ok(years: Mapping[str, Mapping[str, Any]] | None, share: floa
     return good >= need
 
 
+def years_summary(years: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any] | None:
+    """Roky L pre prehľad (karta Stratégie): rokov s PF > 1 a koľko treba, priemer obchodov za rok a najmenší rok
+    (neúplný rok pomerne), výsledok oboch pravidiel. Bez rokov None."""
+    if not years:
+        return None
+    span = sum(_weight(y) for y in years.values())
+    per = [int(y.get("trades") or 0) / _weight(y) for y in years.values() if _weight(y) > 0]
+    return {"n": len(years), "positive": sum(1 for y in years.values() if y.get("pf") is not None and float(y["pf"]) > 1.0),
+            "need": math.ceil(L_YEARS_POSITIVE * len(years) - 1e-9),
+            "mean": round(sum(int(y.get("trades") or 0) for y in years.values()) / span, 1) if span > 0 else None,
+            "min_year": round(min(per), 1) if per else None,
+            "positive_ok": years_positive_ok(years), "trades_ok": years_ok(years)}
+
+
 def bhy_t_req(m: int, others_t: Sequence[float] = (), *, alpha: float = ALPHA) -> dict[str, Any]:
     """Prah t pre hypotézu na trezore s `m` hypotézami (vrátane nej). `others_t` = t iných hypotéz, ktoré trezor
     otvorili a majú výsledok; ostatných m − 1 − len(others_t) má p = 1.
