@@ -1,0 +1,37 @@
+{
+  "source": "SMERNICA V2 krok 10 – rozšírenie o ibsnet (kópia multicharts_mnq_3m s _instrument mnq_databento, MNQ Databento) a ibsfvg (5× LEN_*, MNQ), súhlas používateľa 5. 12. 2026; profily ibsfvg boli ladené na roku A 20250904-20260904 (rok A je pre ne in-sample, nie negatívna kontrola)",
+  "profiles": [
+    {
+      "key": "ibsnet",
+      "profile": "docs/profily_archiv/ibs/ibs_mnq_databento_3m.json",
+      "sha256": "b516e36bc018376f764a8317c116113c4b42af63800dd1451152b28174637156",
+      "origin": "tradebot/strategies/ibs/configs/multicharts_mnq_3m.json",
+      "origin_sha256": "a3761477db152daee486cff68bf53f30e8a878373f763183ea03c9993a9e49c6"
+    },
+    {
+      "key": "ibsfvg",
+      "profile": "tester/tests/fixtures/profiles/_tester/LEN_FVG_WR81_ibsfvg.json",
+      "sha256": "f8cbdc83dad70dffea36d3789b4e5ec5206a8554c13fe4244679f70443e33bf5"
+    },
+    {
+      "key": "ibsfvg",
+      "profile": "tester/tests/fixtures/profiles/_tester/LEN_FVG_WR82_ibsfvg.json",
+      "sha256": "2bb7f25cbedfca68886ecc1ff90886240d07c8de2b448d76731ba3ba0e6ce773"
+    },
+    {
+      "key": "ibsfvg",
+      "profile": "tester/tests/fixtures/profiles/_tester/LEN_IFVG_WR80_ibsfvg.json",
+      "sha256": "4f3e18ef0abb003201631326156c11f6698600ae79fd30a22a7f68047009ca52"
+    },
+    {
+      "key": "ibsfvg",
+      "profile": "tester/tests/fixtures/profiles/_tester/LEN_IFVG_WR82_ibsfvg.json",
+      "sha256": "efa6008588054f5c22f8d4c9f98b54c0b370b7a93e35aaa20efb08faac80485f"
+    },
+    {
+      "key": "ibsfvg",
+      "profile": "tester/tests/fixtures/profiles/_tester/LEN_IFVG_WR85_ibsfvg.json",
+      "sha256": "2310d6495a95558c052d3460cd696bcf3c124ddfeb616bbe93dc71557bc33653"
+    }
+  ]
+}
