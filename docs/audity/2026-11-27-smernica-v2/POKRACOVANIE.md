@@ -55,6 +55,15 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    zámok `c56d407d9`, výsledok `727763622`, beh `20261205-023215-a985ac`): PF 1,103, 476 obch, t 0,72 < 2,0 →
    `noa-clanok` ❌**, ladená NOA ostáva legacy (krok 10). Zámok je spotrebovaný, T6 s kľúčom `noanet` sa už nepúšťa. Ďalšia v poradí
    je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
+   *5. 12. 2026 — rozhodnutia používateľa:* **(1)** „legacy“ (§2, ladenie zakázané) = **len profily, ktoré boli vo
+   webapp k 26. 11. 2026** (`39bdf1379:tester/webapp_vyber.json`); ostatné rodiny smú ísť ako nová hypotéza s ladením
+   (krok 3a, N z histórie rodiny). **(2)** Nové hypotézy: ES — `structure`, `vwapop`, `breakout`, `nb`; MNQ —
+   `fvgpolarity`, `vwapdrift` (na MNQ realistický strop 🟡 pri k ≈ 165, dáta NQ 2010+ nemáme; výsledky sa vo webapp
+   a na stránke zobrazia s poznámkou „chýbajú dáta: trezor MNQ je vyčerpaný (k≈160), dáta NQ 2010+ nemáme — najviac
+   🟡“). **SPRÁVY-jadro ide na MGC** (`mgc-spravy-jadro`, nie ES): L MGC je pokrytá kalendárom od 2021, trezor B MGC
+   je otvorený SPRÁVAMI → najviac 🟡, dôkaz len z C, 8c chýba SI; poznámka „chýbajú dáta: trezor MGC otvorený
+   SPRÁVAMI, najviac 🟡“. Hlavičky `tester/register/{es-structure,es-vwapop,es-breakout,es-nb,mnq-fvgpolarity,
+   mnq-vwapdrift,mgc-spravy-jadro}.md` (B `80_B`), čakajú na kontrolu C a schválenie; necommitnuté.
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
 1. ✅ *30. 11. 2026:* `python -m tester.register k0 --write` je prepočítané a commitnuté. k sa nezmenilo na žiadnom trhu
