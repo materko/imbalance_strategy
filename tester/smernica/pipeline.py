@@ -8,6 +8,8 @@
 - V hube je `executor` výpočet na agentovi (`tester.smernica.driver.HubExecutor`); lokálne je to podproces.
 - Verdikt kroku je vždy z registra; automat stav nemení sám a ✅ nepodpisuje.
 - Pred každým krokom automat overí v registri, či je krok hotový — po reštarte hubu pokračuje tam, kde skončil.
+- Odchýlky z „## Odchýlky od ZAKLADu“ (96_A N1) dá automat do profilu východiska `<work>/<hypotéza>/vychodisko.json`
+  (ZAKLAD + odchýlky); kroky 3, 4, 6 a kandidát idú z neho, pôvodný ZAKLAD len krok 1 a prepočet 8c.
 - Stav kroku a medzivýsledky (víťaz hľadania, profil kandidáta, WF) sú v `<work>/<hypotéza>/state.json`.
 - Po každom kroku automat commitne register (`committer`; v hube commit a push z klonu registra hubu).
 """
@@ -71,6 +73,18 @@ class Spec:
     rr: tuple[tuple[str, str], ...]
     seed: int
     krok10: bool = False
+    #: odchýlky od ZAKLADu `{pole: {value, why, price}}` (prázdne = východisko je ZAKLAD)
+    deviations: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def start_profile(self) -> dict[str, Any]:
+        """Profil východiska: ZAKLAD + odchýlky (deterministický obsah, komentár s hashom ZAKLADu)."""
+        raw = self.base.read_bytes()
+        prof = json.loads(raw.decode("utf-8"))
+        prof.update({k: d["value"] for k, d in self.deviations.items()})
+        prof["_comment"] = (f"východisko automatu smernice {self.hypothesis}: {_rel(self.base)} (sha256 "
+                            f"{hashlib.sha256(raw).hexdigest()[:16]}) + odchýlky "
+                            + ", ".join(f"{k}={d['value']}" for k, d in sorted(self.deviations.items())))
+        return prof
 
 
 def _num_text(v: float) -> str:
@@ -152,17 +166,34 @@ def spec_of(hypothesis: str, root: Path | None = None) -> Spec:
     if rg.header_requires_rr(hypothesis, root) and not rr:
         raise ValueError(f"hlavička {hypothesis}: väzba RR bez párov tp…/sl… v „## Mriežka“")
     param_specs(grid, ties)                                  # kontrola rozsahov hneď pri zadaní
+    deviations = rg.header_deviations(hypothesis, root)
+    if deviations:
+        from tradebot.core import load_profile
+
+        try:
+            fields = load_profile(base, strategy=key)[0].to_dict()
+        except Exception as e:                                         # noqa: BLE001 — chyba profilu = chyba zadania
+            raise ValueError(f"hlavička {hypothesis}: ZAKLAD {base.name} sa nenačíta ({e})") from None
+        cudzie = sorted(k for k in deviations if k not in fields)
+        if cudzie:
+            raise ValueError(f"hlavička {hypothesis}: odchýlky {', '.join(cudzie)} nie sú polia configu {key}")
     return Spec(hypothesis=hypothesis, key=key, market=market, pair=PAIR_OF[market], timeframe=str(tf), base=base,
                 grid=grid, ties=ties, rr=rr, seed=seed_of(hypothesis),
-                krok10=rg.header_krok10(hypothesis, root) is not None)
+                krok10=rg.header_krok10(hypothesis, root) is not None, deviations=deviations)
 
 
-def scale_profile(params: dict[str, Any], home_base: dict[str, Any], other_base: dict[str, Any]) -> dict[str, Any]:
+def scale_profile(params: dict[str, Any], home_base: dict[str, Any], other_base: dict[str, Any],
+                  keep: Sequence[str] = ()) -> dict[str, Any]:
     """Profil kandidáta pre iný trh (8c): pole, ktoré ZAKLAD prepočítal (číslo sa medzi ZAKLAD_<domov> a
-    ZAKLAD_<iný> líši), sa vynásobí tým istým pomerom; ostatné polia ostávajú. Celé číslo ostáva celé (aspoň 1)."""
+    ZAKLAD_<iný> líši), sa vynásobí tým istým pomerom; ostatné polia ostávajú. Celé číslo ostáva celé (aspoň 1).
+    `keep` = odchýlky hlavičky, ktoré nie sú cenové ani voľné pole mriežky (napr. `riskDollar`): ich hodnota ide
+    na iný trh bez prepočtu."""
     out = dict(other_base)
     for k, v in params.items():
         if k.startswith("_"):
+            continue
+        if k in keep:
+            out[k] = v
             continue
         h, o = home_base.get(k), other_base.get(k)
         num = (int, float)
@@ -327,6 +358,7 @@ class Pipeline:
         self._store = store
         self.state = State.load(hypothesis, work)
         self.spec = spec_of(hypothesis, root)
+        self.start = self._write_start()
 
     # -- pomocné ------------------------------------------------------------- #
 
@@ -350,6 +382,20 @@ class Pipeline:
             raise StepError(f"{step}: príkaz skončil s kódom {code}: {tail[0][:300]}")
         return out
 
+    def _write_start(self) -> Path:
+        """Profil východiska (96_A N1): bez odchýlok ZAKLAD z hlavičky, inak `<work>/<hypotéza>/vychodisko.json`."""
+        s = self.spec
+        if not s.deviations:
+            return s.base
+        path = self.state.dir / "vychodisko.json"
+        text = json.dumps(s.start_profile(), ensure_ascii=False, indent=1, sort_keys=True)
+        if not path.exists() or path.read_text(encoding="utf-8") != text:
+            from tradebot.core.atomic import write_text_atomic
+
+            path.parent.mkdir(parents=True, exist_ok=True)
+            write_text_atomic(path, text)
+        return path
+
     def _remote(self, plan_total: int | None = None) -> list[str]:
         if not self.remote:
             return []
@@ -372,8 +418,8 @@ class Pipeline:
 
     def _robust_event(self, profile: Path) -> dict[str, Any] | None:
         """Posledná úplná udalosť `robust` profilu (nie čiastočná z plató). Profil sa porovná podľa mena súboru:
-        agent ho má pod inou cestou (`{in}/kandidat.json`, relatívna cesta v repozitári) a hypotéza má len ZAKLAD
-        a kandidáta."""
+        agent ho má pod inou cestou (`{in}/kandidat.json`, relatívna cesta v repozitári) a hypotéza má len východisko
+        (ZAKLAD, alebo `vychodisko.json` pri odchýlkach — starý záznam ZAKLADu sa potom nepoužije) a kandidáta."""
         want = Path(profile).name
         for e in reversed(self._events("robust")):
             if e.get("partial") or e.get("pf") is None:
@@ -411,11 +457,11 @@ class Pipeline:
     def krok3(self) -> tuple[str, str]:
         """Krok 3: ZAKLAD na L pri fill v2 (`tester.robust` zapíše udalosť `robust`)."""
         s = self.spec
-        ev = self._robust_event(s.base)
+        ev = self._robust_event(self.start)
         if ev is None:
-            self._exec("krok3", ["tester.robust", "--hypothesis", s.hypothesis, *self._common(s.base)[:4],
+            self._exec("krok3", ["tester.robust", "--hypothesis", s.hypothesis, *self._common(self.start)[:4],
                                  "--pair", s.pair, "--timeframe", s.timeframe, *self._remote(1)], ok_codes=(0, 1))
-            ev = self._robust_event(s.base)
+            ev = self._robust_event(self.start)
             if ev is None:
                 raise StepError("krok 3: tester.robust nezapísal udalosť robust")
         pf, n = ev.get("step3_pf", ev.get("pf")), ev.get("step3_trades", ev.get("trades"))
@@ -461,7 +507,7 @@ class Pipeline:
         for tf in tfs:
             if tf in runs:
                 continue
-            argv = ["tester.webapp.cli", "hyperopt", "--hypothesis", s.hypothesis, *self._common(s.base),
+            argv = ["tester.webapp.cli", "hyperopt", "--hypothesis", s.hypothesis, *self._common(self.start),
                     "--timeframe", tf, "--engine", "multicharts", "--windows", "ref", "--select", "plateau",
                     "--goal", "break_even", "--epochs", str(epochs), "--seed", str(s.seed),
                     *self._note("krok4")]
@@ -487,7 +533,7 @@ class Pipeline:
         if best is None:
             return "stop", "krok 4: hľadanie nemá víťaza s obchodmi (nič neprejde, ⏳)"
         pf, tf, run_id, rec = best
-        prof = json.loads(s.base.read_text(encoding="utf-8"))
+        prof = json.loads(self.start.read_text(encoding="utf-8"))
         prof.update({k: v for k, v in (rec.get("params") or {}).items() if not str(k).startswith("_")})
         prof["_timeframe"] = tf
         prof["_comment"] = f"kandidát automatu smernice {s.hypothesis} (víťaz {run_id}, {rules.RULES_VERSION})"
@@ -525,7 +571,7 @@ class Pipeline:
         hotove = self._events("wf_result")
         if not hotove:
             argv = ["tester.walkforward", "--hypothesis", s.hypothesis, "--strategy", s.key,
-                    "--instrument", instrument_for_pair(s.pair), "--profile", str(s.base),
+                    "--instrument", instrument_for_pair(s.pair), "--profile", str(self.start),
                     "--timeframe", self.state.data["winner"]["tf"], "--goal", "break_even",
                     "--seed", str(s.seed), "--out", str(wf_out)]
             for name, spec in param_specs(s.grid, s.ties).items():
@@ -601,7 +647,8 @@ class Pipeline:
                 continue
             zaklad = s.base.with_name(f"ZAKLAD_{other}.json")
             other_base = json.loads(zaklad.read_text(encoding="utf-8")) if zaklad.exists() else home
-            prof = scale_profile(kand, home, other_base)
+            keep = [k for k, d in s.deviations.items() if not d["price"] and k not in s.grid]
+            prof = scale_profile(kand, home, other_base, keep)
             path = self.state.dir / f"kandidat_{other}.json"
             path.write_text(json.dumps(prof, ensure_ascii=False, indent=1, sort_keys=True), encoding="utf-8")
             self._exec("krok8c", ["tester.webapp.cli", "run", "--hypothesis", s.hypothesis, "--other-market",

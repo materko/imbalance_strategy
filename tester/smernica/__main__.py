@@ -67,7 +67,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if a.cmd == "plan":
         s = spec_of(a.hypothesis)
         print(json.dumps({"key": s.key, "market": s.market, "pair": s.pair, "timeframe": s.timeframe,
-                          "base": str(s.base), "params": param_specs(s.grid, s.ties), "ties": s.ties, "rr": s.rr,
+                          "base": str(s.base),
+                          "deviations": {k: d["value"] for k, d in s.deviations.items()},
+                          "start": ({k: v for k, v in s.start_profile().items() if k != "_comment"}
+                                    if s.deviations else "ZAKLAD (bez odchýlok)"),
+                          "params": param_specs(s.grid, s.ties), "ties": s.ties, "rr": s.rr,
                           "seed": s.seed, "steps": STEPS}, ensure_ascii=False, indent=1, default=str))
         return 0
     if a.cmd == "state":

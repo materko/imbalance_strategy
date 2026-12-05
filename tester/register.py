@@ -60,6 +60,7 @@ __all__ = [
     "k_eff_of", "vault_t_req", "compute_k_eff", "k_eff_series_path",
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
+    "DEVIATIONS_SECTION", "header_deviations", "deviations_of_text", "header_start",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
     "PUBLISHED_SECTION", "PUBLISHED_LIMITS", "norm_market", "header_market_set", "check_other_market", "header_published", "published_n_of", "open_published", "record_published", "published_lock", "published_lock_committed", "token_spent",
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
@@ -492,7 +493,80 @@ def header_problems(text: str) -> list[str]:
         _published_of_text(text)
     except RegisterError as e:
         problems.append(str(e))
+    try:
+        dev = deviations_of_text(text)
+    except RegisterError as e:
+        problems.append(str(e))
+    else:
+        grid = _grid_of_text(s.get("Mriežka", ""))
+        for name, d in dev.items():
+            if name in grid and not _grid_has(grid[name], d["value"]):
+                problems.append(f"„## {DEVIATIONS_SECTION}“: {name} = {d['value']} je aj voľné pole „## Mriežka“ — "
+                                "odchýlka je jej stred, musí byť v rozsahu a na kroku mriežky")
     return problems
+
+
+#: Strojovo čitateľné odchýlky profilu východiska od ZAKLADu (96_A N1): riadky „`pole` = hodnota — dôvod“.
+#: Automat smernice z nich vyrobí profil východiska (ZAKLAD + odchýlky) pre kroky 3, 4, 6 a kandidáta.
+#: Odchýlka s „[cena]“ v dôvode je cenové pole — v 8c sa prepočíta pomerom ZAKLAD_<trh> ako ostatné body.
+DEVIATIONS_SECTION = "Odchýlky od ZAKLADu"
+_DEV_LINE = re.compile(r"^\s*(?:[-*]|\d+\.)\s+`([A-Za-z_][A-Za-z0-9_]*)`\s*=\s*(.+?)(?:\s+[—–]\s+(.*))?\s*$")
+
+
+def _dev_value(raw: str) -> Any:
+    t = raw.strip().strip("`").strip()
+    if t.lower() in ("true", "false"):
+        return t.lower() == "true"
+    if re.fullmatch(_NUM, t):
+        x = _num(t)
+        return int(x) if re.fullmatch(r"-?\d+", t) else x
+    if len(t) >= 2 and t[0] == t[-1] and t[0] in "\"'":
+        t = t[1:-1]
+    return t
+
+
+def deviations_of_text(text: str) -> dict[str, dict[str, Any]]:
+    """„## Odchýlky od ZAKLADu“: `{pole: {value, why, price}}`; bez časti prázdne (správanie ako pred 96_A)."""
+    body = _sections(text).get(DEVIATIONS_SECTION)
+    if body is None:
+        return {}
+    out: dict[str, dict[str, Any]] = {}
+    for line in body.splitlines():
+        if not re.match(r"^\s*(?:[-*]|\d+\.)\s", line):                  # odrážka = odchýlka, ostatné je výklad
+            continue
+        m = _DEV_LINE.match(line)
+        if not m:
+            raise RegisterError(f"„## {DEVIATIONS_SECTION}“: riadok {line.strip()[:60]!r} nie je „`pole` = hodnota — dôvod“")
+        name, why = m.group(1), (m.group(3) or "").strip()
+        if name in out:
+            raise RegisterError(f"„## {DEVIATIONS_SECTION}“: {name} je dvakrát")
+        if not why:
+            raise RegisterError(f"„## {DEVIATIONS_SECTION}“: {name} nemá dôvod (… — dôvod)")
+        out[name] = {"value": _dev_value(m.group(2)), "why": why, "price": "[cena]" in why}
+    if not out:
+        raise RegisterError(f"„## {DEVIATIONS_SECTION}“ je prázdna (bez odchýlok časť vynechaj)")
+    return out
+
+
+def header_deviations(hypothesis: str, root: Path | None = None) -> dict[str, dict[str, Any]]:
+    return deviations_of_text(header_path(hypothesis, root).read_text(encoding="utf-8"))
+
+
+def header_start(hypothesis: str, root: Path | None = None) -> dict[str, Any] | None:
+    """Profil východiska = ZAKLAD z „## Východisko“ + odchýlky; bez odchýlok None (východisko je ZAKLAD)."""
+    dev = header_deviations(hypothesis, root)
+    base = header_base(hypothesis, root)
+    if not dev or base is None or not base.exists():
+        return None
+    prof = json.loads(base.read_text(encoding="utf-8"))
+    prof.update({k: d["value"] for k, d in dev.items()})
+    return prof
+
+
+def _same_profile(a: dict[str, Any], b: dict[str, Any]) -> bool:
+    """Rovnaký profil bez ohľadu na komentár a titulok (agent dostane profil východiska ako súbor `{in}/…`)."""
+    skip = ("_comment", "_title")
+    return ({k: v for k, v in a.items() if k not in skip} == {k: v for k, v in b.items() if k not in skip})
 
 
 def _markets_in(text: str) -> list[str]:
@@ -568,7 +642,26 @@ def _num(x: str) -> float:
 def header_grid(hypothesis: str, root: Path | None = None) -> dict[str, dict[str, Any]]:
     """Voľné polia z „## Mriežka“ (číslované položky): `{pole: {choices} | {low, high, step, unit} | {}, text}`.
     Text položky ostáva v `text` (väzby „= `x`“ / „spolu so `x`“ si číta `check_hyperopt`)."""
-    body = _sections(header_path(hypothesis, root).read_text(encoding="utf-8")).get("Mriežka", "")
+    return _grid_of_text(_sections(header_path(hypothesis, root).read_text(encoding="utf-8")).get("Mriežka", ""))
+
+
+def _grid_has(item: dict[str, Any], value: Any) -> bool:
+    """Hodnota je v položke mriežky (zoznam, alebo rozsah na kroku)."""
+    if item.get("choices"):
+        return _in_grid(value, item["choices"])
+    if item.get("low") is None:
+        return True
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        return False
+    if not item["low"] - 1e-9 <= v <= item["high"] + 1e-9:
+        return False
+    st = item.get("step")
+    return not st or abs((v - item["low"]) / st - round((v - item["low"]) / st)) < 1e-6
+
+
+def _grid_of_text(body: str) -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for line in body.splitlines():
         m = _GRID_ITEM.match(line)
@@ -638,7 +731,17 @@ def check_hyperopt(hypothesis: str, *, strategy: str, pair: str | None, timefram
     base = header_base(hypothesis, root)
     if base is None:
         raise RegisterError(f"hypotéza {hypothesis}: „## Východisko“ nemá profil (.json)")
-    if profile is None or Path(profile).resolve() != base.resolve():
+    start = header_start(hypothesis, root)
+    if start is not None:
+        # 96_A N1: východisko = ZAKLAD + „## Odchýlky od ZAKLADu“ (súbor automatu, aj `{in}/…` na agentovi)
+        try:
+            got = json.loads(Path(profile).read_text(encoding="utf-8")) if profile is not None else None
+        except (OSError, ValueError):
+            got = None
+        if got is None or not _same_profile(got, start):
+            raise RegisterError(f"hypotéza {hypothesis}: východisko je {base.relative_to(REPO)} + „## "
+                                f"{DEVIATIONS_SECTION}“ (profil automatu vychodisko.json), nie {profile}")
+    elif profile is None or Path(profile).resolve() != base.resolve():
         raise RegisterError(f"hypotéza {hypothesis}: východisko je {base.relative_to(REPO)} (--profile), nie {profile}")
     if f"/strategies/{strategy}/" not in str(base).replace("\\", "/"):
         raise RegisterError(f"hypotéza {hypothesis}: východisko {base.name} nie je profil stratégie {strategy}")

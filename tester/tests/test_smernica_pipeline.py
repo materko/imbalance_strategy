@@ -215,3 +215,55 @@ def test_k_eff_serie_pokracuju_po_pade(tmp_path: Path):
     assert json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))["ibsentryesnet"]["2020-01"] == 10.0
     argv = calls[0][1:]
     assert argv[argv.index("--pair") + 1] == "ES/USD" and argv[argv.index("--timerange") + 1] == rg.l_timerange("ES")
+
+
+def _s_odchylkami(reg: Path, riadky: str) -> None:
+    p = reg / f"{HYP}.md"
+    p.write_text(p.read_text(encoding="utf-8") + f"\n## {rg.DEVIATIONS_SECTION}\n{riadky}\n", encoding="utf-8")
+
+
+def test_odchylky_idu_do_vychodiska_krokov_3_4_6_a_kandidata(reg: Path, tmp_path: Path, monkeypatch):
+    """96_A N1: odchýlky z hlavičky dostanú robust (krok 3), hyperopt (krok 4), WF (krok 6) aj kandidát."""
+    # starý záznam kroku 3 na holom ZAKLADe (bez odchýlok) sa nesmie použiť
+    rg.append_event(HYP, "robust", {"profile": str(pp.spec_of(HYP).base), "pf": 0.0, "step3_pf": 0.0,
+                                    "trades": 0, "config_id": "stary"}, reg)
+    _s_odchylkami(reg, "- `riskDollar` = 500 — rozhodnutie používateľa 5. 12. 2026: 500 $ na obchod\n"
+                       "- `closeAtSessionEnd` = false — §0")
+    s = pp.spec_of(HYP, reg)
+    assert {k: d["value"] for k, d in s.deviations.items()} == {"riskDollar": 500, "closeAtSessionEnd": False}
+    t = FakeTester(reg, FakeStore())
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.step == "krok9"
+    start = tmp_path / "work" / HYP / "vychodisko.json"
+    prof = json.loads(start.read_text(encoding="utf-8"))
+    assert prof["riskDollar"] == 500 and prof["closeAtSessionEnd"] is False
+    assert prof["_strategy"] == "vwapdrift" and prof["_timeframe"] == "5m"
+    for cmd in ("tester.robust", "hyperopt", "tester.walkforward"):
+        calls = [c for c in t.calls if cmd in c[:2]]
+        assert calls and all(c[c.index("--profile") + 1] == str(start) for c in calls), cmd
+    kand = json.loads((tmp_path / "work" / HYP / "kandidat.json").read_text(encoding="utf-8"))
+    assert kand["riskDollar"] == 500 and kand["closeAtSessionEnd"] is False and kand["slPointsLong"] == 70
+    # check_hyperopt prijme profil východiska podľa obsahu (agent ho má ako {in}/…), holý ZAKLAD už nie
+    kw = dict(strategy="vwapdrift", pair="MNQ/USD", timeframe="5m", knobs={}, ties={}, rr=[("tpPointsLong", "slPointsLong")],
+              epochs=1, root=reg, committed=lambda *a, **k: True)
+    kopia = tmp_path / "in" / "vychodisko.json"
+    kopia.parent.mkdir()
+    shutil.copy(start, kopia)
+    assert rg.check_hyperopt(HYP, profile=kopia, **kw) > 0
+    with pytest.raises(rg.RegisterError):
+        rg.check_hyperopt(HYP, profile=s.base, **kw)
+
+
+def test_odchylky_bez_casti_ako_predtym_a_zle_riadky(reg: Path):
+    s = pp.spec_of(HYP, reg)
+    assert s.deviations == {} and pp.Pipeline(HYP, executor=None, committer=None, root=reg,
+                                              work=reg.parent / "w").start == s.base
+    _s_odchylkami(reg, "- `slPointsLong` = 55 — mimo mriežky 60–100")
+    assert any("Odchýlky" in x for x in rg.header_problems((reg / f"{HYP}.md").read_text(encoding="utf-8")))
+
+
+def test_prepocet_8c_necha_odchylky_okrem_cenovych():
+    home = {"slPoints": 80, "riskDollar": 100}
+    other = {"slPoints": 20, "riskDollar": 500}
+    out = pp.scale_profile({"slPoints": 70, "riskDollar": 500}, home, other, keep=["riskDollar"])
+    assert out == {"slPoints": 18, "riskDollar": 500}

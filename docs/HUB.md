@@ -230,6 +230,10 @@ hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hub
   8b (trezor B) → stav. Každý krok volá existujúci príkaz testera.
 - Zadanie je hlavička hypotézy (`tester/register/<hypotéza>.md`), schválená používateľom. Kľúč, trh, TF, mriežka,
   väzby, RR a základný profil sú z nej. `python -m tester.smernica plan <hypotéza>` zadanie vypíše a nič nespustí.
+- Časť hlavičky `## Odchýlky od ZAKLADu` (riadky `` - `pole` = hodnota — dôvod ``) automat pridá k ZAKLADu do profilu
+  východiska `smernica/work/<hypotéza>/vychodisko.json`; z neho idú kroky 3, 4, 6 a kandidát, pôvodný ZAKLAD len
+  krok 1 a prepočet 8c (odchýlka ide na iný trh bez prepočtu, okrem poľa s „[cena]“ v dôvode). Hlavička bez tejto
+  časti beží zo ZAKLADu ako predtým.
 - Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`, alebo webapp na
   karte Hub tlačidlom **Zadať do automatu** (len hypotéza s hotovou a commitnutou hlavičkou v registri klonu).
 - Automat beží v procese hubu (`python -m tester.hub serve` ho spustí). Nič iné netreba spúšťať.
