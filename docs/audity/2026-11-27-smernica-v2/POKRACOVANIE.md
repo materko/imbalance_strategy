@@ -51,8 +51,9 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC.
    *5. 12. 2026 (Windows notebook):* `tester.robust` (cez hub) zapísal kroky 3, 7 a 9 (PF 1,20 na L MNQ, 762 obch,
    odolnosť prešla, DSR 0,816), pevný WF krok 6 (PF OOS 1,25, WFE 1,78, 4/4, Sortino 1,95, zámok WF v `vaults.json`)
-   a 8c na L ES (PF 1,006 ≥ 0,95) — commity `8965922db`, `8c2f030f8`. Stav: **⏳ brány prešli, čaká T6** (bod 5 postupu
-   hlavičky: dva kroky s commitom `vaults.json` medzi nimi; raz, spúšťa sa so súhlasom používateľa). Ďalšia v poradí
+   a 8c na L ES (PF 1,006 ≥ 0,95) — commity `8965922db`, `8c2f030f8`. **T6 (5. 12., so súhlasom používateľa,
+   zámok `c56d407d9`, výsledok `727763622`, beh `20261205-023215-a985ac`): PF 1,103, 476 obch, t 0,72 < 2,0 →
+   `noa-clanok` ❌**, ladená NOA ostáva legacy (krok 10). Zámok je spotrebovaný, T6 s kľúčom `noanet` sa už nepúšťa. Ďalšia v poradí
    je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
