@@ -1018,8 +1018,9 @@
       },
       "market": "MNQ",
       "n": 3,
+      "run": "20261205-023215-a985ac",
       "run_token": "86447106e28443c6a40042bfea2a266d",
-      "run_token_used": null,
+      "run_token_used": "2026-12-05T02:32:15+00:00",
       "timerange": "20240601-20260904",
       "zones": [
         "B",
