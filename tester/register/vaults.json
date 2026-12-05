@@ -794,7 +794,25 @@
             "prieskum nocpon"
           ]
         }
-      }
+      },
+      "peeks": [
+        {
+          "date": "2026-12-05",
+          "hypothesis": "noa-clanok",
+          "id": "1b4d1b624439",
+          "keys": [
+            "noanet"
+          ],
+          "note": "publikovaná hypotéza noa-clanok (§7 T6)",
+          "pair": null,
+          "timerange": "20240601-20260904",
+          "used": "2026-12-05",
+          "zones": [
+            "B",
+            "A"
+          ]
+        }
+      ]
     },
     "MYM": {
       "A": [
@@ -983,6 +1001,30 @@
           ]
         }
       }
+    }
+  },
+  "published": {
+    "noa-clanok": {
+      "config_id": "b6e65025559477be",
+      "date": "2026-12-05",
+      "header_git": "1a9a4848437517b94b8a9300ab2b2fe2f6e4f936",
+      "keys": [
+        "noanet"
+      ],
+      "limits": {
+        "published_pf_min": 1.1,
+        "published_t_min": 2.0,
+        "published_trades_min": 200.0
+      },
+      "market": "MNQ",
+      "n": 3,
+      "run_token": "86447106e28443c6a40042bfea2a266d",
+      "run_token_used": null,
+      "timerange": "20240601-20260904",
+      "zones": [
+        "B",
+        "A"
+      ]
     }
   },
   "version": 1,
