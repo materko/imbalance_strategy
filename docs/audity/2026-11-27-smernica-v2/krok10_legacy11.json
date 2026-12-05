@@ -1,0 +1,477 @@
+{
+  "source": "SMERNICA V2 krok 10 – 10 legacy rodín (crt, flashorb, ibsentry, ivb, m2, nqprec, nyva, sweepengulf, tks, vwaporb), všetky profily vo webapp k 26. 11. 2026 (39bdf1379:tester/webapp_vyber.json, hore aj dole; pôvod 4929f9510^:tester/profiles); profil pri Python aj …net kľúči len raz s kľúčom …net, IBS EZ MYM s ibsentrymymnet ako T1; MTK ORB (mtkorbnet ×3) patrí pod legacy-orb15 a je vylúčené (1m graf, ⏳ C), v zozname len na výpis; RR pod 0,5 aj z tp/sl × ATR sa nespúšťa; rozhodnutie používateľa 5. 12. 2026 (legacy sa neladia, len krok 10); verdikt ❌ zo §7 ostáva, krok 10 len informácia (--include-closed)",
+  "profiles": [
+    {
+      "key": "ibsentrynet",
+      "name": "SMERNICE_CS_IBS_Entry_Zone_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_IBS_Entry_Zone_1.json",
+      "sha256": "be3051ba562960ab66388e5096d64ac2e8da2a1a7ddbbfe39ec580928d39efd5",
+      "origin": "tester/profiles/SMERNICE_CS_IBS_Entry_Zone_1.json",
+      "origin_sha256": "7e884228996685a95ced8c8c3077bc7bfe44a4f91c8d134ee9891eee8853798a"
+    },
+    {
+      "key": "ibsentrynet",
+      "name": "SMERNICE_CS_IBS_Entry_Zone_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_IBS_Entry_Zone_2.json",
+      "sha256": "7c06de725b1423971ffccfbacd99be0117ac431446527bec129d3c862ff3e598",
+      "origin": "tester/profiles/SMERNICE_CS_IBS_Entry_Zone_2.json",
+      "origin_sha256": "0df9a41165c35df2ffb9a8def3594cf18f94c328537116c20bb3b547785f0c5d"
+    },
+    {
+      "key": "ibsentrynet",
+      "name": "SMERNICE_CS_IBS_Entry_Zone_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_IBS_Entry_Zone_3.json",
+      "sha256": "abb80f47582741d5bd60da9ca3cecfafae4335e1eb672a70f29c5911e58c2786",
+      "origin": "tester/profiles/SMERNICE_CS_IBS_Entry_Zone_3.json",
+      "origin_sha256": "d5e1cf7125b1ba8cd79f5f5db32facf0bd9ccf09ea4c73b0e2606b01d2467ca7"
+    },
+    {
+      "key": "ibsentryneteod",
+      "name": "SMERNICE_CS_EOD_IBS_Entry_Zone_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_IBS_Entry_Zone_1.json",
+      "sha256": "3abc5949928fb9f5d96bf9fe39382dbafe555088019c73b19bb2920659f69875",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_IBS_Entry_Zone_1.json",
+      "origin_sha256": "258ad10429415ff321e6256810ff0411a4a5216d21087eb4531ee2c7400490fa"
+    },
+    {
+      "key": "ibsentryneteod",
+      "name": "SMERNICE_CS_EOD_IBS_Entry_Zone_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_IBS_Entry_Zone_2.json",
+      "sha256": "c9b56680438593454fd605809dc657fe38631d8625d6d02072b602af27b725c2",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_IBS_Entry_Zone_2.json",
+      "origin_sha256": "b7a789ce7ff053ece04b688358b4e3de292a147e00d7fbb7854913071ff18dd6"
+    },
+    {
+      "key": "ibsentryneteod",
+      "name": "SMERNICE_CS_EOD_IBS_Entry_Zone_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_IBS_Entry_Zone_3.json",
+      "sha256": "f332619c9a4250ca392cc3027117f9c6407b76517ab5af07fd9c6b041696aaa8",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_IBS_Entry_Zone_3.json",
+      "origin_sha256": "6453742ec5742b68a2d2cd3fd4f6740a7512711c087a4230074cefdc6daac90f"
+    },
+    {
+      "key": "tksnet",
+      "name": "SMERNICE_CS_TKS_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_TKS_1.json",
+      "sha256": "1b30ae534a9fca2f159ad1fd12fcf456443a4e836120541113b51521a9a28544",
+      "origin": "tester/profiles/SMERNICE_CS_TKS_1.json",
+      "origin_sha256": "ad4fe4ea416a66c3911bbbce49d07b5d022a98b7f6f4909afdde4bc4631d99f9"
+    },
+    {
+      "key": "tksnet",
+      "name": "SMERNICE_CS_TKS_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_TKS_2.json",
+      "sha256": "1e59ef0de025119e02620f1dc296bda01047b8c87166a53753ecc0cd83cdffd9",
+      "origin": "tester/profiles/SMERNICE_CS_TKS_2.json",
+      "origin_sha256": "bae83212acce55b1b19202553d50da9062c6e655f66ba4765226814a1148637a"
+    },
+    {
+      "key": "tksnet",
+      "name": "SMERNICE_CS_TKS_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_TKS_3.json",
+      "sha256": "fb613af3cc79e3eaf0fe87d2211c48b0e86d28dae240a1a98e8bfbd41c745cc0",
+      "origin": "tester/profiles/SMERNICE_CS_TKS_3.json",
+      "origin_sha256": "52d6a9ab84c1e561668a9e52aab48d3e0f5a7f9baabb833bb22205b37a3336fd"
+    },
+    {
+      "key": "tksneteod",
+      "name": "SMERNICE_CS_EOD_TKS_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_TKS_1.json",
+      "sha256": "ffc15c459b3f20e7c26472e23b63e163318da5853fc34977a8aa43aec6815164",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_TKS_1.json",
+      "origin_sha256": "5b753bddba744105fe66972325bb314c1c0f2e807b564832c6265c42161696a2"
+    },
+    {
+      "key": "tksneteod",
+      "name": "SMERNICE_CS_EOD_TKS_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_TKS_2.json",
+      "sha256": "df58a53bfbd943bd906ee17ecd4ccf7490b31ddd3835bf3ef6e1166bdbbe460f",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_TKS_2.json",
+      "origin_sha256": "0237217e10a5ed4589561f892ad904932fbbdacb8cf06893dab2bb1bd7931b6f"
+    },
+    {
+      "key": "tksneteod",
+      "name": "SMERNICE_CS_EOD_TKS_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_TKS_3.json",
+      "sha256": "2899b3b3a50fe1dc67813ca3661e615a963f1ffec40e2f070e097a7e8db60c8a",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_TKS_3.json",
+      "origin_sha256": "b7177a6323a1423e0d4300298808d53d774bc922c8de022b8b2d3b0d39a614cb"
+    },
+    {
+      "key": "vwaporbnet",
+      "name": "SMERNICE_CS_VWAP_ORB_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_VWAP_ORB_1.json",
+      "sha256": "d4be44dd936f0b22ce7bc7788e0e4a5667f5e780fefffc25f3da65487e36e32c",
+      "origin": "tester/profiles/SMERNICE_CS_VWAP_ORB_1.json",
+      "origin_sha256": "d48db291a01836ae801804854d3ae8befa8109051d2d5b5f7cefce6422267a6c"
+    },
+    {
+      "key": "vwaporbnet",
+      "name": "SMERNICE_CS_VWAP_ORB_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_VWAP_ORB_2.json",
+      "sha256": "6b63d817af1e17fe26128b60bf17ad36226fc1a99f4403ccd2e0ec9d10cc18a9",
+      "origin": "tester/profiles/SMERNICE_CS_VWAP_ORB_2.json",
+      "origin_sha256": "c4fd1e621f5781cbb2851ffab4ba4b6c0aae60dc41d539a5d6f087253ab8abb0"
+    },
+    {
+      "key": "vwaporbnet",
+      "name": "SMERNICE_CS_VWAP_ORB_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_VWAP_ORB_3.json",
+      "sha256": "8420a984c31f1ef2ce9061f565eb2574d839d6e9a752c1a7ca8853fd4aae1a6e",
+      "origin": "tester/profiles/SMERNICE_CS_VWAP_ORB_3.json",
+      "origin_sha256": "16e178e55038bab26637679d62c6588ce7ed48e4680a85de4b234c3fca02f025"
+    },
+    {
+      "key": "vwaporbneteod",
+      "name": "SMERNICE_CS_EOD_VWAP_ORB_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_VWAP_ORB_1.json",
+      "sha256": "014181543bdc937d763b58a70ee25306aadf96dfc1db1d219a40df13ecbcb4fd",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_VWAP_ORB_1.json",
+      "origin_sha256": "aec5d6d970d6f8da7212cf25e74badcb6232a6d5ea468efe1b3296526eb6eec6"
+    },
+    {
+      "key": "vwaporbneteod",
+      "name": "SMERNICE_CS_EOD_VWAP_ORB_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_VWAP_ORB_2.json",
+      "sha256": "e2aeec7e0d45a288ec37107493579edc21cd0f43db2b233a5f0559630d3826ef",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_VWAP_ORB_2.json",
+      "origin_sha256": "382294de5fdab915c391718bc7c4fa419dc55455ea9230a06884595c5c3cbd05"
+    },
+    {
+      "key": "vwaporbneteod",
+      "name": "SMERNICE_CS_EOD_VWAP_ORB_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/SMERNICE_CS_EOD_VWAP_ORB_3.json",
+      "sha256": "888adcf782800cb768d4ead49f9d023135f2eedc7a37816178316fb9d4f220cb",
+      "origin": "tester/profiles/SMERNICE_CS_EOD_VWAP_ORB_3.json",
+      "origin_sha256": "d4e5512329a773c5479633dc5527f80e68fa7ac42d7276b6d61937820426487a"
+    },
+    {
+      "key": "ibsentryesnet",
+      "name": "PRESIEL_SMERNICAMI_IBS_EZ_ES_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_EZ_ES_1.json",
+      "sha256": "9fa010a5a174122296a923cebde8ecb7e973b540f4d8cd02afcc344b70a7fa0e",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_EZ_ES_1.json",
+      "origin_sha256": "331e74b32129dc65dab90e8dbfe6b806d331cf6da1462a16f7c08e8ee7eb58e2"
+    },
+    {
+      "key": "nyvaesnet",
+      "name": "PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1.json",
+      "sha256": "bbaa094e01e292cc404e7b47c1835d8aaae539d9ff4bf45634cb471ad544e9a3",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1.json",
+      "origin_sha256": "d9a2abb4104be3ccedb762d40d98267de8b990505e79b2c18a2174ad9cd5725b"
+    },
+    {
+      "key": "nyvaesnet",
+      "name": "PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_2.json",
+      "sha256": "04b86997298d34db0329e5ed03bb174d9c30eee70a023f869528372904c7a8bb",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_2.json",
+      "origin_sha256": "10d81247472cc1baeafe04c0726a93e2b2c788689021674d931afb54ca58f9cd"
+    },
+    {
+      "key": "nyvaesnet",
+      "name": "PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_3.json",
+      "sha256": "b340adf077a00ab5b25c60a25e32c93a17983df5e3b8b3056624053a068ccba7",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_3.json",
+      "origin_sha256": "e8866583cc3390a544add74e2a1cebe87c528f4dcd100ec7f0bfe11ef3a75027"
+    },
+    {
+      "key": "mtkorbnet",
+      "name": "PRESIEL_SMERNICAMI_MTK_ORB_MGC_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_MTK_ORB_MGC_1.json",
+      "sha256": "b31607d47a8f54f8998c7d0c1bc01af709dcb3b3e8afafae8a4e7d1f9f11c335",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_MTK_ORB_MGC_1.json",
+      "origin_sha256": "03fc29a57b9d4adcab5e813d561a1795b2bd322739e9b1f3a8ad2192a6fc5b72"
+    },
+    {
+      "key": "mtkorbnet",
+      "name": "PRESIEL_SMERNICAMI_MTK_ORB_MGC_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_MTK_ORB_MGC_2.json",
+      "sha256": "3e71bd7a0ef4dad458a79c819b33328cba5fe833f3c43a9e6302b1ba350de11c",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_MTK_ORB_MGC_2.json",
+      "origin_sha256": "dad7350776e93372dc07e206090e0609b7116c30a96cce0399384c5431b05d15"
+    },
+    {
+      "key": "mtkorbnet",
+      "name": "PRESIEL_SMERNICAMI_MTK_ORB_MGC_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_MTK_ORB_MGC_3.json",
+      "sha256": "8f86a7d89e72f389b3e9900f8a4511db90647bf38b9d13f87979fb4a28bcb7fb",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_MTK_ORB_MGC_3.json",
+      "origin_sha256": "eb46c7808304df2570e48c6f473b90c6741bc3f3b7b1f70ca17af91e2b2b0a33"
+    },
+    {
+      "key": "crt",
+      "name": "PRESIEL_SMERNICAMI_CRT_TBS_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_CRT_TBS_1.json",
+      "sha256": "8d5c5d5497f06755617bee575f99ecc716582662848e035de450a8348176179a",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_CRT_TBS_1.json",
+      "origin_sha256": "62c3de535d73a1742b5e513ac2ea0852c128f6f21ee3c865927f57151aede0c4"
+    },
+    {
+      "key": "flashorb",
+      "name": "PRESIEL_SMERNICAMI_FLASH_ORB_MNQ_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_FLASH_ORB_MNQ_1.json",
+      "sha256": "963a556abd5f33b0427705f7145b3b23f3bbc42d4951b80a341911250f4e64f5",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_FLASH_ORB_MNQ_1.json",
+      "origin_sha256": "1fd7eac7e837297e0a570f40a3c560534e3064f54bd2ca25b47d375f31585950"
+    },
+    {
+      "key": "ivb",
+      "name": "PRESIEL_SMERNICAMI_IVB_MNQ_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_MNQ_1.json",
+      "sha256": "621dd210f049029a0aba82699ec63ca9185e2f5dd59f32e7eda6cbea1dd01c78",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_MNQ_1.json",
+      "origin_sha256": "bcf21d7027abba8b1e68ebcc370655166b0d7a0834c4309d4d69be826e816812"
+    },
+    {
+      "key": "ivb",
+      "name": "PRESIEL_SMERNICAMI_IVB_MNQ_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_MNQ_2.json",
+      "sha256": "ac7c7d670df86a32e54a10718c954d0a9890783a20cf1fa03ec5e59f49d39f82",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_MNQ_2.json",
+      "origin_sha256": "e606bcb82c996855446981b6eafefd15e0192bc7c0c83af92193c819b62be167"
+    },
+    {
+      "key": "ivb",
+      "name": "PRESIEL_SMERNICAMI_IVB_MNQ_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_MNQ_3.json",
+      "sha256": "f79587528ae8c201a419153c3f0ec4a8f37bf2b9dd8a9e688c254b1adfb964ab",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_MNQ_3.json",
+      "origin_sha256": "87688270be09d6e3d9587713fc1563512c51bb7c7cce527dc948d4d93e3c366c"
+    },
+    {
+      "key": "ivbes",
+      "name": "PRESIEL_SMERNICAMI_IVB_ES_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_ES_1.json",
+      "sha256": "9a1e616ef4e5f9b1d2a36a3fc1146228dffe0c2c280c907e3a70fde47da8e73a",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_ES_1.json",
+      "origin_sha256": "3b1db0b47c8e11146e757a1b9175a2cf9354f74981d62f5010e7c3720ad5a41b"
+    },
+    {
+      "key": "ivbes",
+      "name": "PRESIEL_SMERNICAMI_IVB_ES_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_ES_2.json",
+      "sha256": "6aebadec4740942dad30abbe30ef3d31b4881066b4cc343d8cce3a7f55bdc9d3",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_ES_2.json",
+      "origin_sha256": "769e7c1a4c63bcdf9bcf7ffd19a360990e35fbbed0e7876f8481f2b0be38b1f4"
+    },
+    {
+      "key": "ivbes",
+      "name": "PRESIEL_SMERNICAMI_IVB_ES_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_ES_3.json",
+      "sha256": "7acd1e7d5dc043c7cd7e03807d9d2b867dd7d3a0a0e0d6c5d4aaf24cb80a2274",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_ES_3.json",
+      "origin_sha256": "456f2e7fc63f424f69160ec5bd70cdec6896a6f8ea2fda6cfbcc2a578f75004f"
+    },
+    {
+      "key": "ivbmgc",
+      "name": "PRESIEL_SMERNICAMI_IVB_MGC_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_MGC_1.json",
+      "sha256": "c54b274888639ac7cdd944527d91de55969bb52a824efdc66b35396299ac3e56",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_MGC_1.json",
+      "origin_sha256": "a9610bcd8c4f9fdc600964ec44ba7c134ed2318d9e8a12a7ed473f82e91c56aa"
+    },
+    {
+      "key": "ivbmgc",
+      "name": "PRESIEL_SMERNICAMI_IVB_MGC_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IVB_MGC_2.json",
+      "sha256": "38fafb767a2526191917e47043796ad04d8535760df8bc40b6c96442d73d83cb",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IVB_MGC_2.json",
+      "origin_sha256": "e1c829340de087b689bf8710d3927b96395fcefe549bb1970ded4777a447fa7d"
+    },
+    {
+      "key": "m2mnq",
+      "name": "PRESIEL_SMERNICAMI_M2_MNQ_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_M2_MNQ_1.json",
+      "sha256": "ad395029ad8c3075ffbf17f354b77009246ba52315fb7b61db8a1bc5ba013cc4",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_M2_MNQ_1.json",
+      "origin_sha256": "f90850d97be6d17b30be54d18dad5904b0be564c31ab4949dffa6a3846244a05"
+    },
+    {
+      "key": "m2mnq",
+      "name": "PRESIEL_SMERNICAMI_M2_MNQ_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_M2_MNQ_2.json",
+      "sha256": "fcf0936f085071a5493608604fe7f6d4847aeb5bb858b5763929f4b4b78d6d61",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_M2_MNQ_2.json",
+      "origin_sha256": "e2f8ba3e211e5d87b519a7de1adcd1dbf48b7493752ffe04d7947a6f753bb46e"
+    },
+    {
+      "key": "m2mnq",
+      "name": "PRESIEL_SMERNICAMI_M2_MNQ_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_M2_MNQ_3.json",
+      "sha256": "f5e2efa69a2d3a42755cc1a4520f43feb77359ebfb11e6cdcc40969db07bbee8",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_M2_MNQ_3.json",
+      "origin_sha256": "68ddead81777ac23a554407fcf8347c0c6aa362990b45624af7a17bc8b7e97fb"
+    },
+    {
+      "key": "nqprecmgc",
+      "name": "PRESIEL_SMERNICAMI_NQ_PRECISION_MGC_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_NQ_PRECISION_MGC_1.json",
+      "sha256": "63dec3c29cd4ff1287b13434be4301e3d30ebc383cf43e92dd35dde137aebfff",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_NQ_PRECISION_MGC_1.json",
+      "origin_sha256": "5507066122e99338fbe784e569690dea78aca4e12f9311caed667797c748afb3"
+    },
+    {
+      "key": "sweepengulf",
+      "name": "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_1.json",
+      "sha256": "b6cebb1a0545a5970d7f1ddca292639a1fe098f79533fba14b705ec31f384eed",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_1.json",
+      "origin_sha256": "4491064c72a8a35e4db1111143fec8e501e00f3b3e0c1a7ca9efe43cc8926689"
+    },
+    {
+      "key": "sweepengulf",
+      "name": "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_2.json",
+      "sha256": "e0e1a0a5639029b75e4790ef84206628cf09c0ae2b97fc7028b77a26e70264db",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_2.json",
+      "origin_sha256": "e6aa805f35e73c9e526031ea064584636437ec7e1f11418d4f721ed2855f0585"
+    },
+    {
+      "key": "ibsentry",
+      "name": "PRESIEL_SMERNICAMI_IBS_Entry_Zone_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_Entry_Zone_1.json",
+      "sha256": "55a6b70a982061dc9a31620b8edb09f1ee87b344d5d30f2c39f1da15fbd3a5f6",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_Entry_Zone_1.json",
+      "origin_sha256": "bdecf0eb0229dad8a55e8e51d6ce1a49677c625505cb684d506c1ebd84dee584"
+    },
+    {
+      "key": "ibsentry",
+      "name": "PRESIEL_SMERNICAMI_IBS_Entry_Zone_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_Entry_Zone_2.json",
+      "sha256": "c3ed742effb1f882c9c50ce07f6114340bc0dc99a05242e3bd5bf97437696a1e",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_Entry_Zone_2.json",
+      "origin_sha256": "7587199a0f47fc31ce2e387ea3bd88857dd57ed5f32ae8d4224ebb441d151d46"
+    },
+    {
+      "key": "ibsentry",
+      "name": "PRESIEL_SMERNICAMI_IBS_Entry_Zone_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_Entry_Zone_3.json",
+      "sha256": "badd9938cd6d1ab7f527fd3decdbfb0b286468f0d1c34716b1c60823ef881fb1",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_Entry_Zone_3.json",
+      "origin_sha256": "0b9416b90e78b4a57d0ffe11b914c245ec2374490ee2b10260312444936fb310"
+    },
+    {
+      "key": "vwaporb",
+      "name": "PRESIEL_SMERNICAMI_VWAP_ORB_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_VWAP_ORB_1.json",
+      "sha256": "3de760ff2f0465c0d9f96f6c3185a26a54e62f10d4d2e12ca7db832ad2a372ef",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_VWAP_ORB_1.json",
+      "origin_sha256": "bd344c980815eca3d56e55cc16232e6f6dfcba017ee7224f91e4c477f6ab54a3"
+    },
+    {
+      "key": "vwaporb",
+      "name": "PRESIEL_SMERNICAMI_VWAP_ORB_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_VWAP_ORB_2.json",
+      "sha256": "3a71ad16697fdbf9655f78bb3fd33e57e1f0c9c821cd65658a2135a32cc1df4c",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_VWAP_ORB_2.json",
+      "origin_sha256": "808d302e2339e92b26344ce4d108858e356ab65764e648226a28e3c2764283ee"
+    },
+    {
+      "key": "vwaporb",
+      "name": "PRESIEL_SMERNICAMI_VWAP_ORB_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_VWAP_ORB_3.json",
+      "sha256": "44b03da6ed15fbe795b2e3af4772120f235fdbc8f4162480fb9091d8264bb3ba",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_VWAP_ORB_3.json",
+      "origin_sha256": "3255b760fa250f8055ba682163b86d149a5b3f8ff1949f3c2b5f0a28e65622a3"
+    },
+    {
+      "key": "tks",
+      "name": "PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_1.json",
+      "sha256": "b67501c0e15a5e3425bbda884b40de30bf3a3fd7cfc7975f3e1a24e7d722c8a8",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_1.json",
+      "origin_sha256": "d31a77a90b0de26aa7a66cf939868e4eee836a1e7d4c38c84d6c910a728a14b4"
+    },
+    {
+      "key": "tks",
+      "name": "PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_2.json",
+      "sha256": "f522ee74e8bc55b3eb865d2cb5e2a860827552abc99d15af4dcde2b559e23195",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_2.json",
+      "origin_sha256": "0d0c37b7fc6d8615b3c353d998932e031957cf5185484c95b49bc174aeff0ff3"
+    },
+    {
+      "key": "tks",
+      "name": "PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_3.json",
+      "sha256": "add4cad6d848cacf5b9f74548eee353e2b83d6772480b43cd0f215eb1e6224bd",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_TKS_1_0_NQ_Kompas_3.json",
+      "origin_sha256": "78071965274c760b73c173615840c3e33b4b2dc3b809a4467e0333280eb95510"
+    },
+    {
+      "key": "ibsentrymymnet",
+      "name": "PRESIEL_SMERNICAMI_IBS_EZ_MYM_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_EZ_MYM_1.json",
+      "sha256": "baff87be1c078156a2871d2232700c08a8d4339be93c946ecffb2c46233e3346",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_EZ_MYM_1.json",
+      "origin_sha256": "4f302d75b3d7f51b2688e3b9ef005ae2abb6516ec226716b5c66b9576be8c574"
+    },
+    {
+      "key": "ibsentrymymnet",
+      "name": "PRESIEL_SMERNICAMI_IBS_EZ_MYM_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_EZ_MYM_2.json",
+      "sha256": "2bb163d46215083376cabfe5b9553aa0daf897056544fd9fabb9cdeeb8dd6f08",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_EZ_MYM_2.json",
+      "origin_sha256": "d29d11b899f8c1d4771e9150c7ac8a3c77553319cc4531214770109010865df8"
+    },
+    {
+      "key": "ibsentrymymnet",
+      "name": "PRESIEL_SMERNICAMI_IBS_EZ_MYM_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_IBS_EZ_MYM_3.json",
+      "sha256": "b83a2f62b0b08a521e55dc56a5f00234ac1ce10fc8ad614778609f8281342fc8",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_IBS_EZ_MYM_3.json",
+      "origin_sha256": "0a9821ec34fb4b77ac71c975e1f07a7e92cf3f363316ea7aa92e679b86d97c9d"
+    },
+    {
+      "key": "flashorbbtc",
+      "name": "PRESIEL_SMERNICAMI_FLASH_ORB_BTC_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_1.json",
+      "sha256": "f5426d7dd1e89c458b98acf1a6e5b1c1ebb974b00b2c1a81b0e7342097698611",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_1.json",
+      "origin_sha256": "a3dfe7ba3ccd4bb7b0bb19ef154d68c8ff6b8cb1656ca99da962f6708a69da99"
+    },
+    {
+      "key": "flashorbbtc",
+      "name": "PRESIEL_SMERNICAMI_FLASH_ORB_BTC_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_2.json",
+      "sha256": "198ed303639e07166d3c82ec81c2d774975f78468f2d82e669ee06b05724ba57",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_2.json",
+      "origin_sha256": "efacbb9a50cb536b54dcd45466ce216b8dcc06e7218f83b6787d406ca31c94dd"
+    },
+    {
+      "key": "flashorbbtc",
+      "name": "PRESIEL_SMERNICAMI_FLASH_ORB_BTC_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_3.json",
+      "sha256": "55a282b91447aa36acfb73220f7cfbf04e4c7c7cf04fe71d958fe8d5489324fd",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_FLASH_ORB_BTC_3.json",
+      "origin_sha256": "a13402d0b0c8061ef4d0746d415190a11f8e2c1065d97f286db351cfbbc5c3de"
+    },
+    {
+      "key": "sweepengulfbtc",
+      "name": "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_1",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_1.json",
+      "sha256": "0c3eb4339e17e3345023c64cdb6f3fbf82df579898f792243fb6f8970a713fe1",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_1.json",
+      "origin_sha256": "1b01be0e05fcd0293be1b951026d1a7f4e8df44f425d1b97e1536f989766022e"
+    },
+    {
+      "key": "sweepengulfbtc",
+      "name": "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_2",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_2.json",
+      "sha256": "2e26920a6bf54cc749ea63baa1d6b884190ce77c3d6d32f226d0f22b3d5faa9d",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_2.json",
+      "origin_sha256": "2b7a942c582bcbf90e8a20efe452cedd2137fe80f458b80314a1320259fa609b"
+    },
+    {
+      "key": "sweepengulfbtc",
+      "name": "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_3",
+      "profile": "tester/tests/fixtures/profiles/_tester/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_3.json",
+      "sha256": "eb1dc18aeb6fe8b6fb61c2ef167f7555290a72aaeff57d86d7c61429d3799176",
+      "origin": "tester/profiles/PRESIEL_SMERNICAMI_SWEEPING_ENGULF_BTC_3.json",
+      "origin_sha256": "af56f1a25d2e1973c17519aca1e93e18cc52da9d10388dc3da69abaf12f12b82"
+    }
+  ]
+}

@@ -44,6 +44,9 @@ __all__ = ["Job", "SMERNICA_7", "FEW_TRADES_EXCEPTIONS", "T1", "T4B", "t1", "t4b
 #: RR mimo tohto rozsahu sa označí; pod dolnou hranicou sa beh nespustí (RR nikdy pod 0,5, §9 bod 6)
 RR_MIN, RR_MAX = 0.5, 2.0
 RR_FIELDS = ("rrRatio", "rr", "riskReward")
+#: RR ako podiel cieľa a stopu (oba × ATR): dvojice (cieľ, stop), ktoré majú configy stratégií (ivb*, nqprec*; 94_A A1).
+#: Berú sa z načítaného configu (s defaultmi stratégie), nie z holého profilu.
+RR_PAIRS = (("tpAtrMult", "slAtrMult"), ("atrTpMult", "atrSlMult"))
 
 #: krok 1 (1b, 1c, parita): týždne na konci L — krátke okno vnútri L, nikdy trezor ani rok A (66_A A5)
 STEP1_WEEKS = 8
@@ -244,6 +247,14 @@ def plan_one(item: dict[str, Any], *, root: Path | None = None, include_closed: 
         cfg, _ = load_profile(str(path), strategy=key, engine=engines.MULTICHARTS)
         job.params = cfg.to_dict()
         job.config_id = config_of(key, job.pair, job.tf, job.params)
+        for tp_f, sl_f in RR_PAIRS:
+            tp, sl = job.params.get(tp_f), job.params.get(sl_f)
+            if isinstance(tp, (int, float)) and isinstance(sl, (int, float)) and sl > 0:
+                v = tp / sl
+                if v < RR_MIN - 1e-12:
+                    job.skip.append(f"{tp_f}/{sl_f} {tp:g}/{sl:g} = RR {v:.3g} < {RR_MIN:g} (RR nikdy pod 0,5)")
+                elif v > RR_MAX + 1e-12:
+                    job.flags.append(f"{tp_f}/{sl_f} = RR {v:.3g} mimo {RR_MIN:g}–{RR_MAX:g} (testuje sa tak, ako je)")
     except Exception as e:  # noqa: BLE001 — zlý profil nesmie zhodiť plán
         job.skip.append(f"profil sa nedá načítať: {type(e).__name__}: {e}")
         return job

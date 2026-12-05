@@ -189,6 +189,24 @@ def test_plan_profilov(tmp_path):
     assert "kalendár" in " ".join(lg.plan([{"key": "spravyeurnet", "profile": eur}], root=tmp_path)[0].skip)
 
 
+def test_rr_z_dvojice_tp_sl(tmp_path):
+    """94_A A1: RR = tpAtrMult/slAtrMult (IVB) a atrTpMult/atrSlMult (NQ Precision); pod 0,5 sa nespúšťa."""
+    def prof(name, inst, **data):
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps({"_instrument": inst, "_timeframe": "5m", **data}), encoding="utf-8")
+        return str(p)
+
+    jobs = lg.plan([{"key": "ivb", "profile": prof("IVB_LO", "mnq_databento", tpAtrMult=0.5, slAtrMult=4.0)},
+                    {"key": "ivb", "profile": prof("IVB_OK", "mnq_databento", tpAtrMult=2.0, slAtrMult=4.0)},
+                    {"key": "nqprecmgc", "profile": prof("NQP_LO", "mgc_databento", atrTpMult=0.3, atrSlMult=2.2)},
+                    {"key": "nqprecmgc", "profile": prof("NQP_OK", "mgc_databento", atrTpMult=1.0, atrSlMult=1.0)}],
+                   root=tmp_path)
+    assert not jobs[0].runnable and "RR 0.125 < 0.5" in " ".join(jobs[0].skip)
+    assert jobs[1].runnable, jobs[1].skip
+    assert not jobs[2].runnable and "atrTpMult/atrSlMult" in " ".join(jobs[2].skip)
+    assert jobs[3].runnable, jobs[3].skip
+
+
 def test_zoznam_profilov(tmp_path):
     f = tmp_path / "z.json"
     f.write_text(json.dumps({"source": "git 4929f9510^", "profiles": [
