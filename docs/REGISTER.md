@@ -22,6 +22,7 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | `checkup`, analytika a hyperopt bez prepínača počítajú na **L po rokoch** (`l_windows`); CFD a iné nástroje toho istého podkladu majú L svojho trhu, ETH L BTC | `hyperopt.windows_for`; trh mimo §1 (akcie, iné komodity) má referenčné okná **bez roka A** |
 | obyčajný beh (`cli run`, webapp, hub) na trezor B, rok A alebo C sa odmietne; `--hypothesis … --vault`, `--hypothesis … --year-a` alebo výslovné `--peek` (webapp sa opýta), ktoré sa zapíše ako spálenie (+1 do k za kľúč) | `guard_run` / `check_run_request`: `cli run`, `/api/runs`, `/api/hub/runs`, hub `/api/jobs` (overuje sám, `register_info` neberie na slovo); hľadanie `search_problem`: mriežka webapp, natívne `/api/native/backtests`, analytika (`/api/analytics/prepare`, `fill-windows`) |
 | hlavička hotová a commitnutá | `require_header` pri každom pokuse a otvorení trezoru |
+| `cli hyperopt --hypothesis`: trh z „## Trhy“, profil z „## Východisko“ (bez `--set`), TF a `--param` len z „## Mriežka“ v jej rozsahoch a kroku, väzby hlavičky cez `--tie CIEL=ZDROJ` a `--rr TP/SL` (mimo 0,5–2,0 sa konfigurácia nespustí ani nezapíše), ≤ 5 voľných polí, `--epochs` + susedia `--select plateau` ≤ zvyšok z 300, `--windows ref` (L po rokoch); bez `--seeds`, `--continue` a WF; stratégia bez C# jadra ide Python emulátorom | `register.check_hyperopt` pred štartom (lokálne aj `--remote`); hub overí okná L sám (`_period_check`); epochy (`hyperopt`) a susedia plató (`plateau`) s mesačným PnL zapíše `register.record_hyperopt` len zadávateľ, idempotentne podľa (beh, epocha, zdroj) |
 | ≤ 300 konfigurácií na hypotézu (všetky kópie a trhy, aj plató; WF, štúdia a legacy sa nerátajú) | `append` |
 | ≤ 5 voľných parametrov vrátane TF (bez `## Pevné parametre` z hlavičky) | `append` |
 | ≤ 10 nových hypotéz za štvrťrok na jeden trezor | `append` (prvý pokus hypotézy) |
@@ -70,6 +71,9 @@ python -m tester.webapp.cli run --hypothesis orb-pondelok --profile ZAKLAD_MNQ -
 python -m tester.register status orb-pondelok       # N, N_eff, rozpočet, voľné parametre, trezory
 python -m tester.register legacy ibsentry --keys ibsentry,ibsentrynet,ibsentryneteod --n 20710   # odhad N legacy
 python -m tester.robust --hypothesis orb-pondelok …  # DSR s N z registra namiesto ručného --trials
+python -m tester.webapp.cli hyperopt --hypothesis orb-pondelok --strategy orb --profile tradebot/strategies/orb/configs/ZAKLAD_MNQ.json \
+    --pair MNQ/USD --timeframe 5m --timerange 20190505-20221001 --windows ref --select plateau --epochs 150 \
+    --param rr=1:2:0.25 [--tie b=a] [--rr tp/sl] --remote --plan-total 3 --note "…"   # epochy do registra (zdroj hyperopt)
 python -m tester.webapp.cli plateau <hyperopt_id> --v2 --hypothesis orb-pondelok   # plató V2 do registra
 python -m tester.register regime MNQ                # iný režim -> riadok do hlavičky „## Iný režim“ (pred otvorením)
 python -m tester.webapp.cli run --hypothesis orb-pondelok --vault B --profile … --strategy orb --keys orb,orbnet --note "trezor"

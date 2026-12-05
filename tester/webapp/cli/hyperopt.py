@@ -44,12 +44,16 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
             f"mala: jeden kontrakt ~{cislo(nominal)}, kazdy vstup by bol odmietnuty a vsetky "
             f"epochy by mali nula obchodov. Pridaj --wallet {nominal * 2:.0f} "
             f"(break-even od penazenky nezavisi).")
+    hyp = getattr(args, "hypothesis", None)
     if natively:
         from tradebot.strategies import get_spec
 
         if getattr(get_spec(args.strategy).engine_factory, "csharp_key", None) is None:
-            raise SystemExit(f"hyperopt na emulatore MultiCharts vie len strategia s C# jadrom (natívne); "
-                             f"{args.strategy} lad cez Freqtrade (--engine freqtrade)")
+            if args.walk_forward:
+                raise SystemExit(f"walk-forward na emulatore MultiCharts vie len strategia s C# jadrom; "
+                                 f"{args.strategy} lad cez Freqtrade (--engine freqtrade)")
+            print(f"  {args.strategy} nema C# jadro: epochy pocita Python emulator (pomalsie, tie iste obchody "
+                  "ako beh do historie)", file=sys.stderr)
     elif settings.get("engine") != engines.FREQTRADE:
         raise SystemExit(f"hyperopt nevie engine {settings.get('engine')!r}")
 
@@ -72,12 +76,16 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
         raise SystemExit("hyperopt potrebuje aspoň jeden --param (alebo --suggested pre "
                          "priestor, ktorý stratégia odporúča)")
     warn_parity(space, args.strategy)
+    ties, rr = _ties_rr(args, params, space)
 
     try:
         plan = ho.build_plan(space, strategy=args.strategy, goal=args.goal, max_dd=args.max_dd,
-                             min_trades=args.min_trades, note=args.note or "")
+                             min_trades=args.min_trades, note=args.note or "",
+                             meta={k: v for k, v in (("ties", ties), ("rr", rr)) if v})
     except ValueError as exc:
         raise SystemExit(str(exc))
+    if hyp:
+        _check_hypothesis(args, hyp, settings, plan, ties, rr, natively)
 
     znalosti = ho.knowledge_note(args.strategy)
     if znalosti:
@@ -89,6 +97,12 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
     zadanie = {"knobs": dict(space), "goal": args.goal, "max_dd": args.max_dd,
                "min_trades": args.min_trades, "epochs": int(args.epochs), "seed": args.seed,
                "verify": not args.no_verify}
+    if ties:
+        zadanie["ties"] = ties
+    if rr:
+        zadanie["rr"] = rr
+    if hyp:
+        zadanie["hypothesis"] = hyp
     if args.jobs:
         zadanie["jobs"] = int(args.jobs)
     # Rozšírenia vedia oba enginy; na emulatore MultiCharts epochy pocita C# (tester.native_hyperopt)
@@ -141,7 +155,7 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
             raise SystemExit(f"hyperopt skoncil: {rec.get('error') or rec.get('status')}")
         det = ho.detail(rec, store.extra(run_id, "epochs.json") or [],
                         store.tagged("hyperopt_run", run_id), store.log(run_id) or "")
-    elif server_alive(args.url):
+    elif server_alive(args.url) and not hyp:
         telo = {"params": params, "space": space, "goal": args.goal, "max_dd": args.max_dd,
                 "min_trades": args.min_trades, "epochs": int(args.epochs), "seed": args.seed,
                 "verify": not args.no_verify, "note": args.note or "", "user": user or None,
@@ -197,6 +211,8 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
 
     if det.get("status") != "done":
         raise SystemExit(f"hyperopt skoncil: {det.get('error') or det.get('status')}")
+    if hyp:
+        _record(hyp, store, run_id)
     print()
     _print_hyperopt(det, plan)
     if det.get("zero_trades"):
@@ -214,6 +230,88 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
     print(f"\ncele porovnanie: python -m tester.webapp.cli hyperopts {run_id}")
     print(f"okolie vitaza:   python -m tester.webapp.cli plateau {run_id}")
     return 0
+
+
+def _ties_rr(args: argparse.Namespace, params: dict, space: dict) -> tuple[dict[str, str], list[list[str]]]:
+    """`--tie CIEL=ZDROJ` a `--rr TP/SL` -> väzby plánu (`plan.meta`)."""
+    ties: dict[str, str] = {}
+    for item in getattr(args, "tie", None) or []:
+        ciel, _, zdroj = item.partition("=")
+        ciel, zdroj = ciel.strip(), zdroj.strip()
+        if not ciel or not zdroj or ciel == zdroj:
+            raise SystemExit(f"--tie chce CIEL=ZDROJ, dostal {item!r}")
+        if ciel not in params or zdroj not in params:
+            raise SystemExit(f"--tie {item}: neznámy parameter")
+        if ciel in space:
+            raise SystemExit(f"--tie {item}: {ciel} je viazané, neladí sa (bez --param {ciel})")
+        if zdroj not in space:
+            raise SystemExit(f"--tie {item}: zdroj {zdroj} musí byť ladený (--param {zdroj}=…)")
+        ties[ciel] = zdroj
+    rr: list[list[str]] = []
+    for item in getattr(args, "rr", None) or []:
+        tp, _, sl = item.partition("/")
+        tp, sl = tp.strip(), sl.strip()
+        if tp not in params or sl not in params:
+            raise SystemExit(f"--rr chce TP/SL (parametre stratégie), dostal {item!r}")
+        rr.append([tp, sl])
+    return ties, rr
+
+
+def _check_hypothesis(args: argparse.Namespace, hyp: str, settings: dict, plan: Any, ties: dict, rr: list,
+                      natively: bool) -> None:
+    """Brány `--hypothesis` pred štartom (83_B, SMERNICA V2 §2): register rozhoduje o hlavičke, trhu, mriežke,
+    väzbách a rozpočte; okná len L (`--windows ref`), východisko = profil hlavičky, bez --set, --seeds a WF."""
+    from pathlib import Path
+
+    from tradebot.core.config import profile_path
+
+    from ... import register as rg
+    from ...native_hyperopt import PLATEAU_TOP
+
+    if not natively:
+        raise SystemExit("--hypothesis: hyperopt hypotézy ide na emulátore MultiCharts (fill v2, okná L)")
+    if args.seeds:
+        raise SystemExit("--seeds s --hypothesis nie: každý seed je ďalších --epochs pokusov z rozpočtu; "
+                         "pusti jeden hyperopt s --seed")
+    if args.walk_forward:
+        raise SystemExit("--hypothesis: walk-forward V2 je `python -m tester.walkforward --hypothesis …` (krok 6)")
+    if getattr(args, "continue_from", None):
+        raise SystemExit("--hypothesis s --continue nie: vložené epochy by sa do registra zapísali druhý raz")
+    if args.suggested or args.set:
+        raise SystemExit("--hypothesis: priestor je len z „## Mriežka“ (--param) a východisko z hlavičky (bez --set)")
+    if (args.windows or "").strip() not in ("ref", "L"):
+        raise SystemExit("--hypothesis: okná len L trhu po rokoch — --windows ref (zoznam okien sa nepripúšťa)")
+    if getattr(args, "fill", None) == "v1":
+        raise SystemExit("--hypothesis: fill v2 (v1 len pre golden testy)")
+    prof = args.profile
+    cesta = None
+    if prof:
+        cesta = Path(prof) if Path(prof).exists() else profile_path(args.strategy, str(prof).split("/")[-1])
+    extra = PLATEAU_TOP * 2 * len(plan.knobs) if args.select == "plateau" else 0
+    try:
+        zvysok = rg.check_hyperopt(hyp, strategy=args.strategy, pair=settings.get("pair"),
+                                   timeframe=settings.get("timeframe"), profile=cesta,
+                                   knobs=plan.to_dict()["knobs"], ties=ties, rr=rr, epochs=int(args.epochs),
+                                   extra=extra)
+    except rg.RegisterError as exc:
+        raise SystemExit(str(exc))
+    print(f"  hypoteza {hyp}: zvysok rozpoctu {zvysok}, toto hladanie najviac {int(args.epochs) + extra}"
+          + (f" (vratane {extra} susedov plato)" if extra else ""), flush=True)
+
+
+def _record(hyp: str, store: Any, run_id: str) -> None:
+    """Epochy (a susedia plató) hotového hyperoptu do registra — len u zadávateľa, idempotentne."""
+    from ... import register as rg
+
+    rec = store.get(run_id) or {}
+    epochs = store.extra(run_id, "epochs.json") or []
+    if epochs and all(e.get("monthly") is None for e in epochs if not e.get("skipped")):
+        print("POZOR: epochy nemaju mesacne vysledky (stary agent?) — N_eff a PBO z nich nepojdu", file=sys.stderr)
+    try:
+        n = rg.record_hyperopt(hyp, rec, epochs, store.extra(run_id, "neighbours.json") or [])
+    except rg.RegisterError as exc:
+        raise SystemExit(f"register {hyp}: {exc}")
+    print(f"  register {hyp}: zapisanych {n} pokusov z {run_id}", flush=True)
 
 
 def _hyperopt_seeds(args: argparse.Namespace, params: dict, settings: dict, zadanie: dict,

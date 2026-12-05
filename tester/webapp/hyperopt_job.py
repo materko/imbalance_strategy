@@ -55,7 +55,9 @@ class HyperoptJobMixin:
         plan = ho.build_plan(zadanie["knobs"], strategy=settings.get("strategy") or DEFAULT_STRATEGY,
                              goal=zadanie.get("goal") or "break_even",
                              max_dd=zadanie.get("max_dd"), min_trades=zadanie.get("min_trades"),
-                             note=job.note)
+                             note=job.note,
+                             # väzby hypotézy (cli hyperopt --tie / --rr, 83_B): cieľ = zdroj, TP/SL v 0,5–2,0
+                             meta={k: zadanie[k] for k in ("ties", "rr") if zadanie.get(k)})
         # Na emulatore MultiCharts nebezi Freqtrade vobec - epochy pocita C# (tester.native_hyperopt)
         if settings.get("engine") == engines.MULTICHARTS:
             self._run_native_hyperopt(job, instrument, profile, t0, plan)
@@ -394,10 +396,11 @@ class HyperoptJobMixin:
                 _log(f"POZOR: hyperopt {zadanie['continue_from']} nemá uložené epochy - hľadá sa odznova")
         hladanie = wf = None
         try:
-            runner = nh.NativeRunner(plan.strategy, INSTRUMENTS[instrument],
-                                     timeframe_minutes(settings.get("timeframe") or "3m"), fee,
-                                     int(zadanie.get("jobs") or 0), fill=settings.get("fill") or "default",
-                                     skip_roll=settings.get("skip_roll") or "auto")
+            # walk-forward len C# (NativeRunner odmietne stratégiu bez jadra); hľadanie aj Python emulátorom
+            runner = (nh.NativeRunner if walk else nh.make_runner)(
+                plan.strategy, INSTRUMENTS[instrument], timeframe_minutes(settings.get("timeframe") or "3m"), fee,
+                int(zadanie.get("jobs") or 0), fill=settings.get("fill") or "default",
+                skip_roll=settings.get("skip_roll") or "auto")
             _log(f"plnenie fill {runner.fill_mode}, skip-roll {settings.get('skip_roll') or 'auto'}")
             spolocne = dict(sampler=sampler, seed=zadanie.get("seed"), wallet=wallet, log=_log,
                             aggregate_how=zadanie.get("aggregate") or "min", select=zadanie.get("select") or "best",
@@ -454,6 +457,9 @@ class HyperoptJobMixin:
         }}
         self._persist(job, None, duration)
         self.store.save_extra(job.id, "epochs.json", [e.to_dict() for e in epochs])
+        if hladanie.neighbours:
+            # susedia výberu podľa okolia (konfigurácie, ktoré sa naozaj počítali) — register hypotézy, zdroj plateau
+            self.store.save_extra(job.id, "neighbours.json", [e.to_dict() for e in hladanie.neighbours])
         if vitaz is None or not zadanie.get("verify", True):
             return
         self._verify_winner(job, plan, vitaz)

@@ -556,6 +556,154 @@ def header_fixed(hypothesis: str, root: Path | None = None) -> set[str]:
     return set(re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", body))
 
 
+_GRID_ITEM = re.compile(r"^\s*\d+\.\s+`([A-Za-z_][A-Za-z0-9_]*)`(.*)$")
+_NUM = r"-?\d+(?:[.,]\d+)?"
+
+
+def _num(x: str) -> float:
+    return float(x.replace(",", "."))
+
+
+def header_grid(hypothesis: str, root: Path | None = None) -> dict[str, dict[str, Any]]:
+    """Voľné polia z „## Mriežka“ (číslované položky): `{pole: {choices} | {low, high, step, unit} | {}, text}`.
+    Text položky ostáva v `text` (väzby „= `x`“ / „spolu so `x`“ si číta `check_hyperopt`)."""
+    body = _sections(header_path(hypothesis, root).read_text(encoding="utf-8")).get("Mriežka", "")
+    out: dict[str, dict[str, Any]] = {}
+    for line in body.splitlines():
+        m = _GRID_ITEM.match(line)
+        if not m:
+            continue
+        name, rest = m.group(1), m.group(2)
+        item: dict[str, Any] = {"text": rest}
+        if (c := re.match(r"^\s*\{([^}]*)\}", rest)):
+            item["choices"] = [x.replace("*", "").strip() for x in c.group(1).split(",") if x.strip()]
+        elif (r := re.match(rf"^\s*({_NUM})\s*[–-]\s*({_NUM})\s*([a-z]+)?", rest)):
+            item.update(low=_num(r.group(1)), high=_num(r.group(2)),
+                        unit=r.group(3) if r.group(3) in ("abs", "atr", "ticks", "pct") else None)
+            k = re.search(rf"krok\s+({_NUM})", rest)
+            item["step"] = _num(k.group(1)) if k else None
+        out[name] = item
+    return out
+
+
+def header_ties(hypothesis: str, root: Path | None = None) -> set[frozenset[str]]:
+    """Väzby polí z „## Mriežka“: položka `x` = `y` alebo `x` … spolu so `y` (ladia sa ako jeden parameter)."""
+    grid = header_grid(hypothesis, root)
+    out: set[frozenset[str]] = set()
+    for name, item in grid.items():
+        t = item["text"]
+        for other in re.findall(r"`([A-Za-z_][A-Za-z0-9_]*)`", t):
+            if other != name and other in grid and (re.match(r"^\s*=", t) or "spolu" in t):
+                out.add(frozenset((name, other)))
+    return out
+
+
+def header_requires_rr(hypothesis: str, root: Path | None = None) -> bool:
+    body = _sections(header_path(hypothesis, root).read_text(encoding="utf-8")).get("Mriežka", "")
+    return bool(re.search(r"väzba\s+RR", body, re.I))
+
+
+def header_base(hypothesis: str, root: Path | None = None) -> Path | None:
+    """Profil východiska z „## Východisko“ (prvá cesta k `.json` v spätných úvodzovkách)."""
+    sec = _sections(header_path(hypothesis, root).read_text(encoding="utf-8"))
+    body = next((v for k, v in sec.items() if k.startswith("Východisko")), "")
+    m = re.search(r"`([^`]+\.json)`", body)
+    return (REPO / m.group(1)) if m else None
+
+
+def _in_grid(value: Any, choices: Sequence[str]) -> bool:
+    for c in choices:
+        if str(value).lower() == c.lower():
+            return True
+        try:
+            if abs(float(value) - _num(c)) < 1e-9:
+                return True
+        except (TypeError, ValueError):
+            pass
+    return False
+
+
+def check_hyperopt(hypothesis: str, *, strategy: str, pair: str | None, timeframe: str | None, profile: Path | None,
+                   knobs: dict[str, dict[str, Any]], ties: dict[str, str], rr: Sequence[Sequence[str]],
+                   epochs: int, extra: int = 0, root: Path | None = None, committed=None) -> int:
+    """Smie `cli hyperopt --hypothesis` štartovať (83_B)? Hlavička commitnutá, trh behu v hlavičke, východisko
+    = profil z „## Východisko“, TF a ladené polia z „## Mriežka“ v jej rozsahoch, väzby hlavičky dodržané, ≤ 5 voľných
+    polí a `epochs + extra` (susedia výberu podľa okolia) ≤ zvyšok rozpočtu. `knobs` = `Plan.to_dict()["knobs"]`.
+    Vráti zvyšok rozpočtu; inak RegisterError."""
+    require_header(hypothesis, root, committed=committed or _committed)
+    m = market_of(pair)
+    if m is None or m not in header_market_set(hypothesis, root):
+        raise RegisterError(f"hypotéza {hypothesis}: trh páru {pair} ({m or 'mimo §1'}) nie je v „## Trhy“ hlavičky")
+    base = header_base(hypothesis, root)
+    if base is None:
+        raise RegisterError(f"hypotéza {hypothesis}: „## Východisko“ nemá profil (.json)")
+    if profile is None or Path(profile).resolve() != base.resolve():
+        raise RegisterError(f"hypotéza {hypothesis}: východisko je {base.relative_to(REPO)} (--profile), nie {profile}")
+    if f"/strategies/{strategy}/" not in str(base).replace("\\", "/"):
+        raise RegisterError(f"hypotéza {hypothesis}: východisko {base.name} nie je profil stratégie {strategy}")
+    grid = header_grid(hypothesis, root)
+    if "timeframe" in grid and grid["timeframe"].get("choices") and not _in_grid(timeframe, grid["timeframe"]["choices"]):
+        raise RegisterError(f"hypotéza {hypothesis}: TF {timeframe} nie je v „## Mriežka“ ({', '.join(grid['timeframe']['choices'])})")
+    for name, k in knobs.items():
+        h = grid.get(name)
+        if h is None:
+            raise RegisterError(f"hypotéza {hypothesis}: {name} nie je voľné pole „## Mriežka“ ({', '.join(grid)})")
+        if name in ties:
+            raise RegisterError(f"hypotéza {hypothesis}: {name} je viazané (--tie), neladí sa")
+        if k.get("choices") is not None:
+            if not h.get("choices") and h.get("low") is None:
+                raise RegisterError(f"hypotéza {hypothesis}: {name} nemá v hlavičke rozsah")
+            for v in k["choices"]:
+                ok = _in_grid(v, h["choices"]) if h.get("choices") else (
+                    h["low"] - 1e-9 <= float(v) <= h["high"] + 1e-9
+                    and (not h.get("step") or abs((float(v) - h["low"]) / h["step"] - round((float(v) - h["low"]) / h["step"])) < 1e-6))
+                if not ok:
+                    raise RegisterError(f"hypotéza {hypothesis}: {name}={v} je mimo „## Mriežka“")
+        else:
+            if h.get("low") is None:
+                raise RegisterError(f"hypotéza {hypothesis}: {name} má v hlavičke zoznam ({', '.join(h.get('choices') or [])}), "
+                                    "zadaj ho zoznamom a,b,c")
+            lo, hi, st = float(k["low"]), float(k["high"]), float(k.get("step") or 0)
+            if lo < h["low"] - 1e-9 or hi > h["high"] + 1e-9:
+                raise RegisterError(f"hypotéza {hypothesis}: {name} {lo:g}–{hi:g} je mimo „## Mriežka“ {h['low']:g}–{h['high']:g}")
+            if h.get("step"):
+                def _grid_ok(x: float) -> bool:
+                    q = x / h["step"]
+                    return abs(q - round(q)) < 1e-6
+                if st <= 0 or not _grid_ok(st) or not _grid_ok(lo - h["low"]):
+                    raise RegisterError(f"hypotéza {hypothesis}: {name} krok {st:g} od {lo:g} nesedí s krokom hlavičky {h['step']:g}")
+        if h.get("unit") and k.get("unit") and k["unit"] != h["unit"]:
+            raise RegisterError(f"hypotéza {hypothesis}: {name} v jednotke {k['unit']}, hlavička {h['unit']}")
+    hviazby = header_ties(hypothesis, root)
+    for ciel, zdroj in ties.items():
+        if frozenset((ciel, zdroj)) not in hviazby:
+            raise RegisterError(f"hypotéza {hypothesis}: väzbu {ciel}={zdroj} hlavička nemá")
+        if zdroj not in knobs:
+            raise RegisterError(f"hypotéza {hypothesis}: --tie {ciel}={zdroj} potrebuje --param {zdroj}")
+    for pair_ in hviazby:
+        a, b = sorted(pair_)
+        if (a in knobs or b in knobs) and ties.get(a) != b and ties.get(b) != a:
+            raise RegisterError(f"hypotéza {hypothesis}: hlavička viaže {a} a {b} — pridaj --tie {b}={a} (alebo naopak)")
+    if header_requires_rr(hypothesis, root) and not rr:
+        raise RegisterError(f"hypotéza {hypothesis}: „## Mriežka“ má väzbu RR — pridaj --rr TP/SL")
+    for pr in rr:
+        for f in pr:
+            if f not in grid:
+                raise RegisterError(f"hypotéza {hypothesis}: --rr pole {f} nie je v „## Mriežka“")
+    rows = attempts(hypothesis, root)
+    volne = set(free_params(rows, header_fixed(hypothesis, root))) | set(knobs) | set(ties)
+    tfs = {str(r.get("tf")) for r in rows if r.get("source") in BUDGET_SOURCES}
+    if tfs and str(timeframe) not in tfs:
+        volne.add("timeframe")
+    if len(volne) > MAX_FREE_PARAMS:
+        raise RegisterError(f"hypotéza {hypothesis}: {len(volne)} voľných polí ({', '.join(sorted(volne))}), najviac {MAX_FREE_PARAMS}")
+    zvysok = BUDGET - len(_configs(rows, BUDGET_SOURCES))
+    if epochs + extra > zvysok:
+        raise RegisterError(f"hypotéza {hypothesis}: {epochs} epoch" + (f" + {extra} susedov plató" if extra else "")
+                            + f" je nad zvyšok rozpočtu {zvysok} (z {BUDGET})")
+    return zvysok
+
+
 _NONE = re.compile(r"^\s*(žiadn[ayo]|nie|none|-|—)\b", re.I)
 
 
@@ -1201,6 +1349,53 @@ def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, co
     with p.open("a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps(row, ensure_ascii=False, sort_keys=True, default=str) + "\n")
     return row
+
+
+def record_hyperopt(hypothesis: str, rec: dict[str, Any], epochs: Iterable[dict[str, Any]],
+                    neighbours: Iterable[dict[str, Any]] = (), root: Path | None = None, *,
+                    committed=None) -> int:
+    """Epochy hyperoptu (`epochs.json`) do registra so zdrojom `hyperopt`, susedov výberu podľa okolia
+    (`neighbours.json`) so zdrojom `plateau`. Nespustené (`skipped`) sa nezapisujú. Idempotentne: riadok s tým istým
+    `run`, `epoch` a zdrojom sa druhý raz nezapíše (opakované stiahnutie z hubu). Vráti počet zapísaných riadkov."""
+    from tradebot.adapters.freqtrade.hyperplan import Plan
+
+    s = rec.get("settings") or {}
+    z = s.get("hyperopt") or {}
+    plan = Plan.from_dict({"strategy": s.get("strategy"), "knobs": _knobs_of(z.get("knobs") or {}, s.get("strategy")),
+                           "meta": {k: z[k] for k in ("ties", "rr") if z.get(k)}})
+    from .hyperopt import overrides
+
+    run_id = rec.get("id")
+    pair = s.get("pair")
+    market = market_of(pair) or pair
+    tr = l_timerange(market) if market in MARKETS else s.get("timerange")
+    mam = {(r.get("run"), r.get("epoch"), r.get("source")) for r in attempts(hypothesis, root)}
+    n = 0
+    for src, rows in (("hyperopt", epochs), ("plateau", neighbours)):
+        for i, e in enumerate(rows):
+            if e.get("skipped"):
+                continue
+            ep = e.get("epoch") if src == "hyperopt" else f"n{i + 1}"
+            if (run_id, ep, src) in mam:
+                continue
+            row = {"key": s.get("strategy"), "pair": pair, "market": market, "tf": s.get("timeframe"),
+                   # normalizované cez config (veľkosť `{"value", "unit"}` -> číslo), ako parametre behu histórie
+                   "params": _norm_params(s.get("strategy"), {**(rec.get("params") or {}),
+                                                              **overrides(plan, e.get("params") or {})}),
+                   "timerange": tr, "source": src, "run": run_id, "epoch": ep, "pf": e.get("profit_factor"),
+                   "trades": e.get("trades"), "monthly": e.get("monthly") or [],
+                   "fill": s.get("fill") or "v2", "skip_roll": s.get("skip_roll") or "auto"}
+            append(hypothesis, row, root, committed=committed or _committed)
+            mam.add((run_id, ep, src))
+            n += 1
+    return n
+
+
+def _knobs_of(knobs: dict[str, Any], strategy: str | None) -> dict[str, Any]:
+    """`settings.hyperopt.knobs` (text `od:do:krok` z CLI alebo dict z plánu) na tvar `Plan.from_dict`."""
+    from . import sweep as sweep_mod
+
+    return {k: (sweep_mod.to_knob(v) if isinstance(v, str) else v) for k, v in knobs.items()}
 
 
 def monthly_pnl(trades: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:

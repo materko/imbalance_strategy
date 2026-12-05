@@ -232,6 +232,14 @@ def _period_check(kind: str, payload: dict[str, Any], submitter: str, root) -> N
         okna = list((s.get("hyperopt") or {}).get("windows") or []) or ([tr] if tr else [])
         if (problem := ho.search_problem(None, okna, pair)):
             raise HTTPException(422, problem)
+        z = s.get("hyperopt") or {}
+        if z.get("hypothesis"):
+            # 83_B: hyperopt hypotézy len na oknách L trhu §1 po rokoch, bez seedov a WF; register zapisuje zadávateľ
+            trh = rg.market_of(pair)
+            if trh is None or sorted(z.get("windows") or []) != sorted(rg.l_windows(trh)):
+                raise HTTPException(422, f"hyperopt hypotézy {z['hypothesis']} len na oknách L trhu po rokoch (--windows ref)")
+            if z.get("mode") == "walkforward" or int(z.get("epochs") or 0) > rg.BUDGET:
+                raise HTTPException(422, f"hyperopt hypotézy {z['hypothesis']}: walk-forward ani nad {rg.BUDGET} epoch nie")
         return
     if not tr:
         return

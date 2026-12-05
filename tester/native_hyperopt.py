@@ -59,8 +59,8 @@ from tradebot.core.types import INSTRUMENTS
 from tradebot.strategies import get_spec
 
 from . import engines
-from .hyperopt import REFERENCE_WINDOWS, Epoch, build_plan, edge_of, eta, overrides, table, verdict
-from .native import NativeRunner, summary_of, window_days, window_ms
+from .hyperopt import REFERENCE_WINDOWS, Epoch, build_plan, edge_of, eta, overrides, rr_problem, table, verdict
+from .native import NativeRunner, _trades, csharp_key, summary_of, window_days, window_ms
 from .sweep import PF_CAP
 
 __all__ = ["SAMPLERS", "AGGREGATES", "OBJECTIVES", "SELECTS", "NativeRunner", "Search", "WalkForward",
@@ -207,10 +207,121 @@ def _suggest(trial: Any, plan: Plan) -> dict[str, Any]:
 
 
 def config_json(base: dict[str, Any], cfg_cls: type, plan: Plan, params: dict[str, Any]) -> str:
-    """Config epochy: profil + hodnoty plánu + väzby stratégie (`constrain`) — ako `hyperplan.apply`."""
+    """Config epochy: profil + hodnoty plánu + väzby stratégie (`constrain`) — ako `hyperplan.apply`.
+    Väzba RR hypotézy (`plan.meta["rr"]`) mimo 0,5–2,0 = ValueError: konfigurácia sa nespustí."""
     cfg = cfg_cls.from_dict({**base, **overrides(plan, params)})
     knowledge(get_spec(plan.strategy)).constrain(cfg)
-    return json.dumps(cfg.to_dict())
+    d = cfg.to_dict()
+    if (problem := rr_problem(plan, d)):
+        raise ValueError(problem)
+    return json.dumps(d)
+
+
+# --------------------------------------------------------------------------- #
+# Python emulátor (stratégia bez C# jadra)
+# --------------------------------------------------------------------------- #
+
+_M1_CACHE: dict[str, Any] = {}
+
+
+def _py_task(task: tuple[str, str, str, int, float, str | None, str, str]) -> dict[str, Any]:
+    """Jeden beh Python emulátora v pracovnom procese -> `{"rows": [...]}` (riadky ako `trades.json`) alebo `error`."""
+    strategy, inst_key, cfg_json, tf, fee, fill_mode, skip_roll, window = task
+    try:
+        import pandas as pd
+
+        from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades
+        from tradebot.core.fill import resolve as fill_resolve
+
+        inst = INSTRUMENTS[inst_key]
+        path = str(engines.one_minute_file(inst))
+        if path not in _M1_CACHE:
+            _M1_CACHE.clear()
+            _M1_CACHE[path] = pd.read_feather(path)
+        cfg = get_spec(strategy).config_cls.from_dict(json.loads(cfg_json))
+        od, do = window_ms(window)
+        fill, _ = fill_resolve(fill_mode, inst_key)
+        res, _r = emulate(cfg, inst, _M1_CACHE[path], tf, from_ms=None if od < 0 else od, to_ms=None if do < 0 else do,
+                          fee=fee, fill=fill, skip_roll=skip_roll)
+        return {"rows": rows_from_trades(res.trades, inst, fee)}
+    except Exception as exc:  # noqa: BLE001 - jeden beh nesmie zhodiť dávku
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+class PythonRunner:
+    """Rozhranie `NativeRunner` (`run_many`) pre stratégiu bez C# jadra: Python emulátor MultiCharts (ten istý
+    `emulate` ako beh do histórie) v pracovných procesoch. Pomalší než C#, ale tie isté obchody ako obyčajný beh."""
+
+    def __init__(self, strategy: str, inst: Any, timeframe: int, fee: float, threads: int = 0, *,
+                 fill: str | None = "default", skip_roll: str | None = "auto") -> None:
+        import os
+
+        from .native import _inst_key
+
+        self.spec = get_spec(strategy)
+        self.strategy = strategy
+        self.inst = inst
+        self.inst_key = _inst_key(inst)
+        self.timeframe = int(timeframe)
+        self.fee = float(fee)
+        self.workers = int(threads) if threads and int(threads) > 0 else max(1, (os.cpu_count() or 2) - 1)
+        self.fill_arg = None if fill in (None, "default") else fill
+        from tradebot.core.fill import resolve as fill_resolve
+
+        self.fill_mode = fill_resolve(self.fill_arg, self.inst_key)[1]
+        self.skip_roll = skip_roll or "auto"
+        if not engines.one_minute_file(inst).exists():
+            raise FileNotFoundError(f"chýbajú 1m dáta {engines.one_minute_file(inst)}")
+
+    def run_many(self, tasks: list[tuple[str, str]]) -> list[dict[str, Any]]:
+        if not tasks:
+            return []
+        args = [(self.strategy, self.inst_key, c, self.timeframe, self.fee, self.fill_arg, self.skip_roll, w)
+                for c, w in tasks]
+        if self.workers <= 1 or len(args) == 1:
+            return [_py_task(a) for a in args]
+        from concurrent.futures import ProcessPoolExecutor
+
+        with ProcessPoolExecutor(max_workers=min(self.workers, len(args))) as ex:
+            return list(ex.map(_py_task, args))
+
+
+def make_runner(strategy: str, inst: Any, timeframe: int, fee: float, threads: int = 0, *,
+                fill: str | None = "default", skip_roll: str | None = "auto") -> Any:
+    """C# jadro, keď ho stratégia má (`NativeRunner`), inak Python emulátor (`PythonRunner`)."""
+    if csharp_key(strategy) is not None:
+        return NativeRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll)
+    return PythonRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll)
+
+
+def _rows(runner: Any, res: dict[str, Any]) -> list[dict[str, Any]] | None:
+    """Riadky obchodov výsledku behu (C# aj Python emulátor), None pri chybe."""
+    if "error" in res:
+        return None
+    if "rows" in res:
+        return res["rows"]
+    from tradebot.adapters.multicharts.emulator import rows_from_trades
+
+    return rows_from_trades(_trades(res), runner.inst, runner.fee)
+
+
+def run_summary(runner: Any, res: dict[str, Any], wallet: float) -> dict[str, Any] | None:
+    if "rows" not in res:
+        return summary_of(res, runner.inst, runner.fee, wallet)
+    from tradebot.core.money import summary_money
+
+    return summary_money(res["rows"], wallet)
+
+
+def merge_monthly(series: Iterable[list[dict[str, Any]] | None]) -> list[dict[str, Any]] | None:
+    """Mesačný PnL z viacerých okien sčítaný (okná L sa neprekrývajú); None, keď niektoré okno chýba."""
+    out: dict[str, float] = {}
+    for s in series:
+        if s is None:
+            return None
+        for m in s:
+            out[m["month"]] = out.get(m["month"], 0.0) + float(m["pnl"])
+    return [{"month": k, "pnl": round(v, 2)} for k, v in sorted(out.items())]
 
 
 def space_text(plan: Plan) -> dict[str, str]:
@@ -264,6 +375,8 @@ class Search:
     pareto: list[int] = field(default_factory=list)
     #: výber podľa okolia: kandidáti, ich okolie a vybraná epocha
     plateau: dict[str, Any] | None = None
+    #: susedia z výberu podľa okolia ako epochy (číslo 0) — do registra hypotézy so zdrojom plateau
+    neighbours: list[Epoch] = field(default_factory=list)
 
 
 class _Evaluator:
@@ -274,16 +387,27 @@ class _Evaluator:
         self.wallet = wallet
         self.log = log
         self.seen: dict[tuple[str, str], dict[str, Any] | None] = {}
+        #: mesačný PnL (config, okno) — pre register hypotézy (N_eff, PBO)
+        self.months: dict[tuple[str, str], list[dict[str, Any]] | None] = {}
 
     def run(self, configs: Iterable[str], windows: Sequence[str]) -> None:
+        from .register import monthly_pnl
+
         nove = list(dict.fromkeys((c, w) for c in configs for w in windows if (c, w) not in self.seen))
         for (c, w), res in zip(nove, self.runner.run_many(nove) if nove else []):
             if "error" in res:
-                self.log(f"  beh spadol v C#: {res['error']}")
-            self.seen[(c, w)] = summary_of(res, self.runner.inst, self.runner.fee, self.wallet)
+                self.log(f"  beh spadol: {res['error']}")
+            self.seen[(c, w)] = run_summary(self.runner, res, self.wallet)
+            rows = _rows(self.runner, res)
+            self.months[(c, w)] = None if rows is None else monthly_pnl(rows)
 
     def summaries(self, config: str | None, windows: Sequence[str]) -> dict[str, dict[str, Any] | None]:
         return {w: (self.seen.get((config, w)) if config is not None else None) for w in windows}
+
+    def monthly(self, config: str | None, windows: Sequence[str]) -> list[dict[str, Any]] | None:
+        if config is None:
+            return None
+        return merge_monthly(self.months.get((config, w)) for w in windows)
 
 
 def _epoch(number: int, params: dict[str, Any], per_window: dict[str, dict[str, Any] | None], plan: Plan,
@@ -394,6 +518,7 @@ def run_search(runner: NativeRunner, plan: Plan, profile: str | None, timerange:
         ev.run([c for c in configs if c is not None], okna)
         for trial, p, c in zip(trials, params, configs):
             e = _epoch(len(found) + 1, p, ev.summaries(c, okna), plan, aggregate_how, ciele, fold)
+            e = replace(e, monthly=ev.monthly(c, okna), skipped=c is None)
             study.tell(trial, e.values if multi else e.loss)
             by_trial[trial.number] = len(found)
             found.append(e)
@@ -417,14 +542,17 @@ def run_search(runner: NativeRunner, plan: Plan, profile: str | None, timerange:
         pareto = sorted(found[by_trial[t.number]].number for t in study.best_trials if t.number in by_trial)
         found = [replace(e, pareto=e.number in pareto) for e in found]
     plateau_info = None
+    susedia: list[Epoch] = []
     vitaz = min((e for e in found if e.usable), key=lambda e: e.loss, default=None)
     if vitaz is not None and select == "plateau":
-        vitaz, plateau_info = _plateau_select(found, plan, base, type(cfg), okna, aggregate_how, ciele, ev, log)
+        vitaz, plateau_info = _plateau_select(found, plan, base, type(cfg), okna, aggregate_how, ciele, ev, log,
+                                              susedia)
     if vitaz is not None:
         found = [replace(e, is_best=e.number == vitaz.number) for e in found]
         vitaz = next(e for e in found if e.is_best)
     return Search(plan=plan, epochs=found, best=vitaz, seconds=time.perf_counter() - t0, distinct=len(ev.seen),
-                  windows=okna, aggregate=aggregate_how, objectives=ciele, pareto=pareto, plateau=plateau_info)
+                  windows=okna, aggregate=aggregate_how, objectives=ciele, pareto=pareto, plateau=plateau_info,
+                  neighbours=susedia)
 
 
 def _epoch_from_dict(row: dict[str, Any]) -> Epoch:
@@ -435,7 +563,7 @@ def _epoch_from_dict(row: dict[str, Any]) -> Epoch:
 
 def _plateau_select(found: list[Epoch], plan: Plan, base: dict[str, Any], cfg_cls: type, okna: Sequence[str],
                     how: str, ciele: Sequence[str], ev: _Evaluator,
-                    log: Callable[[str], None]) -> tuple[Epoch, dict[str, Any]]:
+                    log: Callable[[str], None], out: list[Epoch] | None = None) -> tuple[Epoch, dict[str, Any]]:
     """Z `PLATEAU_TOP` najlepších rôznych epoch tá, ktorej okolie (±1 krok na každom parametri) drží najlepšie.
 
     Okolie je to isté ako v teste plató (`tester.plateau.neighbours`): mení sa vždy jeden parameter.
@@ -450,8 +578,12 @@ def _plateau_select(found: list[Epoch], plan: Plan, base: dict[str, Any], cfg_cl
             except (ValueError, TypeError):
                 b["config"] = None
     ev.run([b["config"] for _e, body in okolia for b in body if b["config"] is not None], okna)
-    scored = [(e, e.loss, [(b, _epoch(0, b["params"], ev.summaries(b["config"], okna), plan, how, ciele).loss)
-                           for b in body]) for e, body in okolia]
+    susedia = {id(b): replace(_epoch(0, b["params"], ev.summaries(b["config"], okna), plan, how, ciele),
+                              monthly=ev.monthly(b["config"], okna), skipped=b["config"] is None)
+               for _e, body in okolia for b in body}
+    if out is not None:
+        out.extend(susedia.values())
+    scored = [(e, e.loss, [(b, susedia[id(b)].loss) for b in body]) for e, body in okolia]
     info = plateau_choice(scored)
     log(f"  vyber podla okolia: epocha {info['chosen']} (najlepsia epocha {info['best_epoch']})")
     return next(e for e in found if e.number == info["chosen"]), info
@@ -610,7 +742,7 @@ def verify(runner: NativeRunner, plan: Plan, profile: str | None, params: dict[s
     okna = list(windows) + [w for w in ladene if w not in windows]
     out = []
     for okno, res in zip(okna, runner.run_many([(cj, w) for w in okna])):
-        s = summary_of(res, runner.inst, runner.fee, wallet)
+        s = run_summary(runner, res, wallet)
         out.append({"status": "done" if s is not None else "failed", "result": s or {},
                     "settings": {"timerange": okno, "fee": runner.fee,
                                                        "fill": getattr(runner, "fill_mode", "v1")}, "tuned": okno in ladene})

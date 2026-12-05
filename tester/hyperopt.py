@@ -272,6 +272,10 @@ class Epoch:
     pareto: bool = False
     #: walk-forward: poradie foldu (0 = prvé ladené okno)
     fold: int | None = None
+    #: mesačný PnL epochy zo všetkých okien (`[{month, pnl}]`) — pre N_eff a PBO registra hypotézy
+    monthly: list[dict[str, Any]] | None = None
+    #: konfigurácia sa nespustila (väzba RR, config ju odmietol) — do registra ani rozpočtu nejde
+    skipped: bool = False
 
     @property
     def usable(self) -> bool:
@@ -286,7 +290,9 @@ class Epoch:
                 **({"windows": self.windows} if self.windows else {}),
                 **({"values": self.values} if self.values else {}),
                 **({"pareto": True} if self.pareto else {}),
-                **({"fold": self.fold} if self.fold is not None else {})}
+                **({"fold": self.fold} if self.fold is not None else {}),
+                **({"monthly": self.monthly} if self.monthly is not None else {}),
+                **({"skipped": True} if self.skipped else {})}
 
 
 def _metric(m: dict[str, Any], key: str, factor: float = 1.0) -> float | None:
@@ -334,6 +340,7 @@ def epochs_from_dicts(rows: Iterable[dict[str, Any]]) -> list[Epoch]:
             max_drawdown_pct=row.get("max_drawdown_pct"), profit_factor=row.get("profit_factor"),
             is_best=bool(row.get("is_best")), windows=row.get("windows"), values=row.get("values"),
             pareto=bool(row.get("pareto")), fold=row.get("fold"),
+            monthly=row.get("monthly"), skipped=bool(row.get("skipped")),
         ))
     return out
 
@@ -400,7 +407,37 @@ def overrides(plan: Plan, params: dict[str, Any]) -> dict[str, Any]:
             out[knob.name] = float(hodnota)
         else:
             out[knob.name] = hodnota
+    # väzby (`plan.meta["ties"]`, cieľ -> zdroj): cieľ sa neladí, má hodnotu zdroja (hlavička hypotézy, 83_B)
+    for ciel, zdroj in ((plan.meta or {}).get("ties") or {}).items():
+        if zdroj in out:
+            out[ciel] = out[zdroj]
     return out
+
+
+#: väzba RR hypotézy (predvoľby používateľa): TP / SL v tomto rozsahu, inak sa konfigurácia nespustí
+RR_MIN, RR_MAX = 0.5, 2.0
+
+
+def _size(v: Any) -> tuple[float | None, str | None]:
+    if isinstance(v, dict):
+        return (None if v.get("value") is None else float(v["value"])), v.get("unit")
+    try:
+        return float(v), None
+    except (TypeError, ValueError):
+        return None, None
+
+
+def rr_problem(plan: Plan, cfg: dict[str, Any]) -> str | None:
+    """Prečo config porušuje väzbu RR (`plan.meta["rr"]` = `[[tp, sl], …]`), inak None."""
+    for tp, sl in (plan.meta or {}).get("rr") or ():
+        (a, ua), (b, ub) = _size(cfg.get(tp)), _size(cfg.get(sl))
+        if a is None or b is None or b <= 0:
+            return f"väzba RR {tp}/{sl}: chýba hodnota"
+        if ua != ub:
+            return f"väzba RR {tp}/{sl}: rôzne jednotky {ua} a {ub}"
+        if not (RR_MIN - 1e-9 <= a / b <= RR_MAX + 1e-9):
+            return f"väzba RR {tp}/{sl} = {a:g}/{b:g} = {a / b:.2f} mimo {RR_MIN}–{RR_MAX}"
+    return None
 
 
 # --------------------------------------------------------------------------- #

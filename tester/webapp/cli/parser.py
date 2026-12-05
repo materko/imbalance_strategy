@@ -309,6 +309,13 @@ def build_parser(description: str) -> argparse.ArgumentParser:
                    help="pokračovať v hyperopte z histórie (natívne sa epochy vložia do hľadania, Freqtrade ich zlúči)")
     p.add_argument("--no-verify", action="store_true",
                    help="nespúšťať víťaza na ďalších referenčných oknách (do záverov to nepatrí)")
+    p.add_argument("--hypothesis", help="hypotéza registra: pred štartom hlavička, trh, „## Mriežka“, rozpočet a okná L; "
+                                        "po dobehnutí každá epocha do registra (zdroj hyperopt, susedia plató zdroj plateau)")
+    p.add_argument("--tie", action="append", metavar="CIEL=ZDROJ",
+                   help="väzba z hlavičky: CIEL sa neladí, má vždy hodnotu ZDROJ (napr. swingRight=swingLeft); opakovateľné")
+    p.add_argument("--rr", action="append", metavar="TP/SL",
+                   help="väzba RR: konfigurácia s TP/SL mimo 0,5–2,0 sa nespustí a nezapočíta "
+                        "(napr. tpPointsLong/slPointsLong); opakovateľné")
     _run_args(p)
     p.set_defaults(func=cmd_hyperopt)
 
