@@ -494,7 +494,6 @@ Zaradenie je v `tester/webapp/static/js/settings.js`, tabuľka `STRATEGIA_TRH_TY
 * **každá nová stratégia** dostane riadok `kľúč: [trh, typ]` — trh = na čo je ladená (NQ / MNQ → NASDAQ, GC / MGC →
   ZLATO, ES / MES → S&P 500, 6E / EURUSD → EURUSD), typ podľa logiky: **trendová** (prieraz, pokračovanie trendu, momentum dňa),
   **skalpovacia** (malý cieľ, obchod na minúty), **rangeová** (návrat do rozsahu, otočka po výbere likvidity, férová cena);
-  kým žiadne jej nastavenie neprejde smernicou, je aj v `NOVE_STRATEGIE` (štítok „nová“);
 * **prepis do C# jadra** (`s.csharp`, aj EOD kópia) sa zaradí sám do **LIVE** trhu svojej predlohy — LIVE sú stratégie
   nachystané na NinjaTrader a MT5. Nový trh (napr. DOW) = položka v `TRHY`.
 

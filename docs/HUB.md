@@ -228,8 +228,9 @@ seed. Kód je v [`tester/smernica/`](../tester/smernica/): `rules.py` (pravidlá
   8b (trezor B) → stav. Každý krok volá existujúci príkaz testera; výpočty idú na hub (`--remote`).
 - Zadanie je hlavička hypotézy (`tester/register/<hypotéza>.md`), schválená používateľom. Kľúč, trh, TF, mriežka,
   väzby, RR a základný profil sú z nej. `python -m tester.smernica plan <hypotéza>` zadanie vypíše a nič nespustí.
-- Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`. Hub stratégiu
-  menom nepozná a hlavičku nečíta; drží len meno hypotézy a text.
+- Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`, alebo vo webapp
+  na karte Hub tlačidlom **Zadať do automatu** (len hypotéza s hotovou a commitnutou hlavičkou v registri klonu).
+  Hub stratégiu menom nepozná a hlavičku nečíta; drží len meno hypotézy a text.
 - Služba `python -m tester.smernica serve` beží vo vlastnom klone na hostiteľovi hubu s `tester/agent.json` (agent bez
   výpočtov). Úlohu si vezme cez `claim`, zapíše hlavičku do registra a commitne ju pred prvým behom.
 - Služba každé kolo spraví `git pull`. Nový kód mimo registra a dokumentov ju spustí znova; pokračuje na tej istej
@@ -666,8 +667,8 @@ spustí — bez reštartu webapp (to isté ako `python -m tester.hub setup`). **
 agenta odhlási a nastavenie zmaže. Pod tým je stav tohto agenta (online,
 commit, prepínač **prijímať výpočty**, ktorý platí hneď a zapíše sa do configu), tabuľku
 agentov (kto je online, koľko má voľné, kedy sa uvoľní, či má kód a pluginy z posledného `main` —
-„Pluginy agenta“, „Sú pluginy najnovšie?“), **Automat smernice** (hypotézy, krok, postup, zvyšok,
-výsledok, zrušenie; „Automat smernice“ vyššie) a výpočty na hube s postupom,
+„Pluginy agenta“, „Sú pluginy najnovšie?“), **Automat smernice** (zadanie hypotézy z registra, hypotézy, krok, postup,
+zvyšok, výsledok, zrušenie; „Automat smernice“ vyššie) a výpočty na hube s postupom,
 zvyškom a tlačidlom na zrušenie. Pri **Spustiť backtest** a pri hyperopte v „Hľadať
 parametre" je prepínač **na hube** (s frontou a stropom čakania) — zadanie je to isté ako
 lokálne, len ho spočíta voľný agent a výsledok sa objaví v histórii, keď si ho agent

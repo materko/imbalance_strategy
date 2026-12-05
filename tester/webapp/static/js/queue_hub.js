@@ -483,7 +483,28 @@ const SMERNICA_KROK = {
   krok8c: "8c · iný trh", krok8b: "8b · trezor B", stav: "stav",
 };
 
+/** Výber hypotéz na zadanie (register tohto klonu); načíta sa raz za načítanie stránky. */
+async function loadHubSmernicaHypotheses() {
+  let hyps = [];
+  try { hyps = await api("/api/hub/smernica/hypotheses"); } catch (e) { /* bez hubu ostane prázdny */ }
+  const sel = $("#hub-smernica-hyp"), keep = sel.value;
+  sel.innerHTML = hyps.map(h => `<option value="${esc(h.hypothesis)}"${h.problem ? " disabled" : ""} title="${esc(h.problem || "")}">`
+    + `${esc(h.hypothesis)} — ${esc(h.key)} ${esc(h.market)} ${esc(h.timeframe)}${h.problem ? " (hlavička nie je hotová alebo commitnutá)" : ""}</option>`).join("")
+    || '<option value="">žiadna hypotéza s mriežkou v registri</option>';
+  if (keep) sel.value = keep;
+  $("#hub-smernica-submit").onclick = async () => {
+    const hyp = sel.value;
+    if (!hyp) return;
+    if (!confirm(`Zadať hypotézu „${hyp}" automatu smernice na hube?\n\nHub ju posunie krokmi smernice (hyperopt, `
+                 + "walk-forward, rok A, iný trh a raz trezor B), výpočty rozdá agentom a commitne register.")) return;
+    await hubAkcia(() => api("/api/hub/smernica", { method: "POST",
+      body: JSON.stringify({ hypothesis: hyp, note: $("#hub-smernica-note").value }) }));
+    $("#hub-smernica-note").value = "";
+  };
+}
+
 async function renderHubSmernica() {
+  if (!state.hubHypLoaded) { state.hubHypLoaded = true; loadHubSmernicaHypotheses(); }
   let tasks;
   try { tasks = await api("/api/hub/smernica"); } catch (e) { tasks = []; }
   const zive = new Set(["queued", "running"]);

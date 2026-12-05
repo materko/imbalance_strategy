@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import threading
 import time
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -354,6 +355,49 @@ def build(ctx: AppContext) -> APIRouter:
             except Exception:  # noqa: BLE001 - hlavička ešte nie je v klone (pull) alebo je zlá
                 t["key"] = None
         return tasks
+
+    @router.get("/api/hub/smernica/hypotheses")
+    def hub_smernica_hypotheses():
+        """Hypotézy z registra tohto klonu, ktoré automat vie spustiť (hlavička s mriežkou, `spec_of`)."""
+        from ... import register as rg
+        from ...smernica.pipeline import spec_of
+        from tradebot.core.paths import REGISTER_DIR
+
+        out = []
+        for p in sorted(Path(REGISTER_DIR).glob("*.md")):
+            try:
+                s = spec_of(p.stem)
+            except Exception:  # noqa: BLE001 - legacy hlavička bez mriežky, šablóna, chyba v hlavičke
+                continue
+            try:
+                rg.require_header(p.stem)
+                problem = None
+            except rg.RegisterError as exc:
+                problem = str(exc)
+            out.append({"hypothesis": p.stem, "key": s.key, "market": s.market, "timeframe": s.timeframe,
+                        "problem": problem})
+        return out
+
+    @router.post("/api/hub/smernica")
+    def hub_smernica_submit(req: dict[str, Any]):
+        """Zadá hypotézu automatu na hube: hlavička musí byť hotová a commitnutá (schválená pred prvým behom)."""
+        from ... import register as rg
+        from ...hub.client import HubError
+        from ...smernica.pipeline import spec_of
+
+        hyp = str(req.get("hypothesis") or "")
+        try:
+            path = rg.require_header(hyp)
+            spec_of(hyp)
+        except (rg.RegisterError, ValueError, KeyError) as exc:
+            raise HTTPException(422, str(exc))
+        cfg, client = _hub_client()
+        try:
+            return client.http.post("/api/smernica", {"hypothesis": hyp, "submitter": cfg.name,
+                                                      "header": path.read_text(encoding="utf-8"),
+                                                      "note": str(req.get("note") or "")})
+        except HubError as exc:
+            raise HTTPException(exc.status if exc.status in (401, 403, 409, 413, 422) else 502, str(exc))
 
     @router.post("/api/hub/smernica/{task_id}/cancel")
     def hub_smernica_cancel(task_id: str):

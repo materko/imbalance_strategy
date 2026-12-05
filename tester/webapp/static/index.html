@@ -497,7 +497,13 @@
   </div>
   <div class="card">
     <h2>Automat smernice <span id="hub-smernica-count" class="chip"></span></h2>
-    <div class="muted small">hypotézy v krokoch SMERNICE V2 a §13 — zadanie <code>python -m tester.smernica submit</code>, docs/HUB.md</div>
+    <div class="muted small">hypotézy v krokoch SMERNICE V2 a §13 (docs/HUB.md, „Automat smernice“); zadať sa dá
+      hypotéza s hotovou a commitnutou hlavičkou v <code>tester/register/</code></div>
+    <div class="row" style="gap:8px;align-items:center;margin:8px 0">
+      <select id="hub-smernica-hyp" aria-label="hypotéza"></select>
+      <input id="hub-smernica-note" type="text" placeholder="poznámka (nepovinná)" style="flex:1;min-width:160px">
+      <button type="button" class="primary small" id="hub-smernica-submit">Zadať do automatu</button>
+    </div>
     <div class="scroll"><table id="hub-smernica" class="runs"><thead><tr>
       <th>hypotéza</th><th>stav</th><th>krok</th><th class="num">postup</th><th>zostáva</th><th>zadal</th>
       <th>zadané</th><th>výsledok</th><th></th></tr></thead><tbody></tbody></table></div>

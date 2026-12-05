@@ -226,3 +226,39 @@ def test_webapp_karta_hub_cita_ulohy_smernice(monkeypatch, tmp_path: Path):
     assert c.post("/api/hub/smernica/t1/cancel").json()["path"] == "/api/smernica/t1/cancel"
     stary["hub"] = True
     assert c.get("/api/hub/smernica").json() == []
+
+
+def test_webapp_zada_hypotezu_z_registra(monkeypatch, tmp_path: Path):
+    """Webapp zadá hypotézu s hotovou a commitnutou hlavičkou; text hlavičky ide z registra klonu, nie z formulára."""
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from tester.hub import client as client_mod, config as hub_config
+    from tester.hub.config import AgentConfig
+    from tester.webapp.app import create_app
+    from tester.webapp.runner import BacktestRunner
+    from tester.webapp.store import RunStore
+
+    posts: list[tuple[str, dict]] = []
+
+    class Http:
+        def post(self, path, body=None):
+            posts.append((path, body))
+            return {"id": "t1", "status": "queued"}
+
+    class Client:
+        name = "lap"
+        http = Http()
+
+    monkeypatch.setattr(hub_config, "load", lambda path=None: AgentConfig(name="lap", hub_url="http://hub", token="t"))
+    monkeypatch.setattr(client_mod.HubClient, "from_config", classmethod(lambda cls, cfg: Client()))
+    store = RunStore(tmp_path)
+    c = TestClient(create_app(store, BacktestRunner(store, command_builder=lambda *a: ["python", "-c", ""])))
+    hyps = {h["hypothesis"]: h for h in c.get("/api/hub/smernica/hypotheses").json()}
+    assert hyps["mnq-vwapdrift"]["key"] == "vwapdrift" and hyps["mnq-vwapdrift"]["market"] == "MNQ"
+    r = c.post("/api/hub/smernica", json={"hypothesis": "mnq-vwapdrift", "note": "skúška"})
+    assert r.status_code == 200, r.text
+    path, body = posts[-1]
+    assert path == "/api/smernica" and body["submitter"] == "lap" and body["note"] == "skúška"
+    assert body["header"] == rg.header_path("mnq-vwapdrift").read_text(encoding="utf-8")
+    assert c.post("/api/hub/smernica", json={"hypothesis": "neexistuje-xyz"}).status_code == 422

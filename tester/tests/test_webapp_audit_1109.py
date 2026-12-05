@@ -207,7 +207,8 @@ def test_predlohu_portu_hovori_spec_nie_meno_kluca():
 def test_kazda_python_strategia_ma_vo_webapp_trh_a_typ():
     """`demo_breakout` bola jediná stratégia bez riadku v `STRATEGIA_TRH_TYP` — končila v OSTATNÉ."""
     js = (JS_DIR / "settings.js").read_text(encoding="utf-8")
-    blok = js[js.index("const STRATEGIA_TRH_TYP = {"):js.index("const NOVE_STRATEGIE")]
+    start = js.index("const STRATEGIA_TRH_TYP = {")
+    blok = js[start:js.index("\n};", start)]
     zaradene = set(re.findall(r"(\w+): \[\"", blok))
     chyba = sorted(k for k, s in STRATEGIES.items() if s.csharp_dir is None and k not in zaradene)
     assert not chyba, f"bez trhu a typu v settings.js: {chyba}"

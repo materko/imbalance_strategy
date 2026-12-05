@@ -573,21 +573,11 @@ const STRATEGIA_TRH_TYP = {
   // EURUSD (6E, 15. 11. 2026: ladenie 2016–2021/9 + smernica po BTC, päť referenčných okien ako čisté overenie)
   asiasweepeur: ["EURUSD", "RANGEOVÉ"], mtkzoneeur: ["EURUSD", "SKALPOVACIE"], lliqeur: ["EURUSD", "RANGEOVÉ"], silverbulleteur: ["EURUSD", "SKALPOVACIE"], wpreur: ["EURUSD", "RANGEOVÉ"], ibsentryeur: ["EURUSD", "SKALPOVACIE"], sweepengulfeur: ["EURUSD", "RANGEOVÉ"],
 };
-/** Práve pridané stratégie — štítok „nová“, kým žiadne ich nastavenie neprejde smernicou. */
-const NOVE_STRATEGIE = new Set(["sweepfvg", "sweepengulf", "varev", "noa", "silverbullet", "tks", "nocpon", "nyvaes", "ibsentrymgc", "ibsentryes", "sdeur", "sdeurnet", "nb", "m2", "m2mnq", "m2mgc", "m2eur", "spravy", "ivb", "orb15", "orb15es", "orb15mgc", "flashorb", "flashorbes", "flashorbmgc", "sigma", "sigmaes", "sigmamgc", "nqprec", "nqpreces", "nqprecmgc", "lliq", "lliqes", "lliqmgc", "tmr", "tmres", "tmrmgc", "wpr", "wpres", "wprmgc", "ivbes", "ivbmgc", "noaes", "noamgc", "mtkorb", "ibsentrymym", "noamym", "wprmym", "sweepengulfmym", "tmrmym", "lliqmym", "sigmamym", "nocponmym", "noabtc", "dailyopenbtc", "onbiasorbbtc", "flashorbbtc", "silverbulletbtc", "rangebtc", "tmrbtc", "sweepengulfbtc", "asiasweepeur", "mtkzoneeur", "lliqeur", "silverbulleteur", "wpreur", "ibsentryeur", "sweepengulfeur", "tkses", "tksmgc", "tksmym", "tksbtc", "tkseur", "spravyeur", "mtkemas", "mtkemasmgc", "mtkemases", "mtkemasmym", "mtkemasbtc"]);
-/** Značky auditu pri názve stratégie (tester/audit.json): trieda A / B / C a Sortino (S zelené = prešiel, červené = nie).
- *  Kľúč C# portu (`ibsentrynet`) berie audit predlohy. */
+/** Záznam starého auditu stratégie (tester/audit.json); webapp z neho berie len príznak C# jadra. Kľúč C# portu
+ *  (`ibsentrynet`) berie audit predlohy. */
 function auditOf(k) {
   const a = (state.meta && state.meta.audit && state.meta.audit.strategies) || {};
   return a[k] || a[baseStrategyKey(k)] || null;
-}
-function auditBadges(k) {
-  const a = auditOf(k);
-  if (!a) return "";
-  const rules = (state.meta.audit.rules || {})[a.cls] || "";
-  // starý audit (smernica V1: trieda podľa roka A, Sortino z ladenia) — len informácia, do poradia nejde (U10.5);
-  // Sortino z neho sa neukazuje (V2 ho počíta len z WF OOS a trezorov)
-  return `<span class="au-mark cls-${esc(a.cls)}" title="STARÝ audit ${esc(state.meta.audit.date || "")} (smernica V1, len informácia, do poradia nejde): trieda ${esc(a.cls)} — ${esc(rules)}">${esc(a.cls)}<small>V1</small></span>`;
 }
 /** Kľúč predlohy C# portu: `ibsentryneteod` → `ibsentry`, `tksnet` → `tks`, `ibsnet` → `ibs`. Povie ho server
  *  (`base_key` zo `StrategySpec`), z mena kľúča sa neháda (audit M-WEB-10); čo nie je prepis, je samo sebe predlohou. */
@@ -625,9 +615,9 @@ function renderStrategyPicker() {
   const subOf = (f, k) => (f && f.sub || []).find(x => x.match(k));
   const subId = (f, x) => f.name + "/" + x.name;
   pickerInit = true;                        // na začiatku sú všetky priečinky zatvorené: vidno NASDAQ, ZLATO, S&P 500, DOW, BTC, EURUSD
-  const badges = s => (inSmernice(s.key) ? ' <span class="spicker-badge ok" title="má nastavenia, ktoré prešli smernicou">✓ smernica</span>' : "")
-    + (NOVE_STRATEGIE.has(s.key) && !inSmernice(s.key) ? ' <span class="spicker-badge new">nová</span>' : "");
-  const item = (s, depth) => `<button type="button" class="spicker-item${depth ? " sub" : ""}${s.key === sel.value ? " sel" : ""}"${depth > 1 ? ' style="padding-left:44px"' : ""} data-key="${esc(s.key)}">${auditBadges(s.key)}${esc(s.title || s.key)}${badges(s)}</button>`;
+  // značka auditu V1 a štítok „nová“ sú zrušené (§13, 5. 12. 2026)
+  const badges = s => (inSmernice(s.key) ? ' <span class="spicker-badge ok" title="má nastavenia, ktoré prešli smernicou">✓ smernica</span>' : "");
+  const item = (s, depth) => `<button type="button" class="spicker-item${depth ? " sub" : ""}${s.key === sel.value ? " sel" : ""}"${depth > 1 ? ' style="padding-left:44px"' : ""} data-key="${esc(s.key)}">${esc(s.title || s.key)}${badges(s)}</button>`;
   const folderBtn = (id, name, members, depth, cls) => {
     const open = pickerOpenFolders.has(id), active = members.some(x => x.key === sel.value);
     return `<button type="button" class="spicker-folder${cls ? " " + cls : ""}${active ? " active" : ""}"${depth ? ' style="padding-left:24px"' : ""} data-folder="${esc(id)}">`
