@@ -4,6 +4,9 @@
 opravy Z1–Z10 zapracované. **Schválil a podpísal používateľ 27. 11. 2026 — platí od tohto dňa.** Nahrádza `SMERNICA_TESTOVANIA.md` (iCloud aj `docs/`), `SMERNICA_TREND_CFD.md` aj „krok 12
 starých rokov“. Podklady sú v `.nightsearch/kritika/01–25`. Otvorené otázky pre používateľa sú v §9.*
 
+*Zmeny po podpise (nový datovaný zápis, podpísaný text vyššie sa neprepisuje): **4. 12. 2026 — §12** (trezor C zo
+sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty, „nič neprejde“, nezávislosť C).*
+
 ## ⛔ Čo nám chýba, aby smernica vôbec fungovala (stav 27. 11. 2026)
 | chýba | dôsledok | kto |
 |---|---|---|
@@ -630,3 +633,47 @@ od zadania (`ZADANIE_IT.md`) odchyľuje. Podrobne `.nightsearch/kritika/37_B3_re
 - **Denný stop v portfóliu (krok 11):** `tester.account_risk` počíta navyše **len informačne** „ako by to šlo
   s denným stopom −4 % od 00:00 Praha“ (z uzavretých obchodov; otvorené pri stope: strata ostane, zisk sa zahodí;
   vstupy po stope sa zahodia). Do brán, stavu, poradia ani registra nevstupuje (používateľ 29. 11. 2026).
+
+---
+
+## 12. Zmeny zo 4. 12. 2026 (súhlas používateľa 4. 12. 2026, podklady `69_A`, `75_B`)
+
+Platia pre trezory a kontroly otvorené **po** tomto zápise. Text 27. 11. 2026 ostáva; kde sa líši, platí tento zápis.
+
+1. **Trezor C aj zo sviečok NinjaTradera (2A).** Odrážka §1 „C dopĺňať z rovnakého zdroja ako L“ sa rozširuje: C
+   futures sa smie dopĺňať 1m sviečkami NinjaTradera (`data/live/candles/ninjatrader/<sym>/1m-*.feather`) **len pre
+   symbol, ktorý prešiel kontrolou proti Databentu** a len za ten istý kontrakt (MNQ za MNQ; MES za ES až po vlastnej
+   kontrole MES↔ES, objem sa tam neporovnáva). Databento má prednosť všade, kde je. Sviečky MT5 (CFD) sa na trezor
+   nepoužívajú. `c_from` = **2026-11-27 pre všetky trhy** (`tester/register/vaults.json`).
+   - **Kontrola zdroja C** (`python -m tester.c_source check <TRH>`): po seansách CME (18:00–17:00 New York) na celom
+     prekryve; tolerancie `tester.c_source.TOLERANCES` verzie `v1` sú commitnuté **pred prvou kontrolou** a po
+     pohľade na výsledok sa nemenia (posun 0: zhoda close ≥ 97 % a > 10× ako pri ±1 min; |medián Δclose| ≤ 0,5 ticku;
+     O/C ≥ 98 %, H/L ≥ 99 % na tick; minúty > 4 ticky ≤ 0,3 %; žiadna > 0,5 % ceny bez zhody objemu; H/L seansy
+     ≤ 2 ticky; pokrytie jadra 9:30–16:00 NY ≥ 99 % a seansy ≥ 95 %; objem medián 0,95–1,05 a ≥ 99 % minút ±10 %).
+     Symbol prejde pri ≥ 10 seansách prekryvu a ≥ 90 % prejdených. Správa ide do `tester/register/c_source/` a zdroj do
+     `vaults.json` (`c_sources`). Neprejde → NT sa pre ten trh na C nepoužije; nová kontrola len na novom prekryve.
+   - **Čistenie NT:** bez prvej a poslednej minúty súvislého úseku (čiastočný bar) a bez skoku s návratom > 0,5 %;
+     pri dvoch zápisoch tej istej minúty vyhrá bar s väčším objemom (`tester.livedata`).
+   - **Diera** = seansa C s pokrytím jadra < 99 % alebo seansy < 95 %: v ten deň žiadny vstup, pri stratégiách
+     s `prior_session` ani nasledujúcu seansu. **> 10 % seáns C v dierach → trezor C najviac ⏳.**
+   - Stav k 4. 12. 2026: prekryv NT × Databento má len MNQ (2026-10-22 – 2026-11-09); MES↔ES a MGC prekryv nemajú
+     (bez nového Databenta sa neoverujú, nesťahuje sa). Po 2026-11-27 NT sviečky zatiaľ nie sú (posledná MNQ
+     2026-11-19 07:01, hub nič mimo gitu neponúka) — C z NT je dnes prázdne. MYM, 6E, BTC zdroj NT nemajú.
+2. **Zoznam kľúčov pre trezor C (najviac 10 na trh).** Trezor C smie otvoriť len kľúč z vopred **commitnutého**
+   zoznamu trhu (`vaults.json` `c_list`, `python -m tester.register c-list <TRH> <kľúče>`); zoznam schvaľuje používateľ.
+   **k trezoru C = dĺžka zoznamu** (+ výslovné pozretia). Po prvom otvorení C sa zoznam nemení. Hypotéza, ktorá chce
+   C, má v hlavičke `## Trezor C` s `c_eval: RRRR-MM-DD` (dátum vyhodnotenia, napr. c_from + 2 roky pre legacy):
+   C sa otvorí až v ten deň a okno C končí ním (C sa otvára raz). Pozretie skôr = `--peek` (spálenie).
+3. **Rolovanie:** `skipRoll` (bez vstupov v deň rolovania, §1) stačí; skoky pri rolovaní sa zo série neodhadujú.
+4. **Sklz z vlastných fillov:** do `fill_v2.json` sa berie **p75** (nie medián) po type príkazu (stop / market / čas),
+   len pri **≥ 30 filloch** na typ a nástroj; pod 30 platí odhad. p75 > 1,5× tabuľky pri n ≥ 30 → prepočet krokov.
+5. **Krok 11 aj pre vlastné účty:** pravidlá vlastného (nie prop) účtu zadáva používateľ do registra (denný stop −4 %
+   platí, celkový limit voliteľný, DD statický od vkladu); MC kroku 11 beží s nimi.
+6. **„Nič neprejde“ je platný výsledok** a zapíše sa do registra (`verdict`). Prahy, k a dĺžky trezorov sa po otvorení
+   trezoru nemenia; zmena len novým datovaným zápisom pre trezory otvorené po ňom.
+7. **Nezávislosť kontroly C:** C dostáva **diff, smernicu a testy**, nie texty A a B; námietky A porovná až po vlastnom
+   náleze a každá kontrola obsahuje aspoň jeden vlastný spustiteľný dôkaz (test alebo dotaz).
+8. **Prísnosť (bod 3, informácia):** potrebný PF podľa počtu obchodov a k je v
+   [docs/merania/2026-12-04-trezor-potrebny-pf.md](merania/2026-12-04-trezor-potrebny-pf.md); falošné ✅ na nulovej
+   výhode a syntetickú cestu so zasadenou výhodou stráži `tester/tests/test_vault_power.py`.
+

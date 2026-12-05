@@ -188,12 +188,13 @@ def evaluate(rows: Sequence[dict[str, Any]], *, k: int, market: str | None = Non
              few_trades: bool = False, year_a_pf: float | None = None, related_pf: float | None = None,
              other_pf: float | None = None, mc_paths: int = 10_000, timerange: str | None = None,
              regime_ok: bool | None = True, limits: dict[str, float] | None = None,
-             points: bool = False) -> dict[str, Any]:
+             points: bool = False, holes_share: float | None = None) -> dict[str, Any]:
     """Stav trezoru 8b (a 8c, rok A, MC) z obchodov behu na trezore.
 
     `timerange` = obdobie trezoru: mesačné t a „60 % rokov v pluse“ idú cez všetky jeho kalendárne mesiace
     (prázdny = 0, neúplný rok pomerne). `regime_ok` = iný režim zmeraný a splnený (False/None -> najviac ⏳).
-    `points` = 8c s bodovými prahmi (-> najviac ⏳)."""
+    `points` = 8c s bodovými prahmi (-> najviac ⏳). `holes_share` = podiel seáns trezoru C v dierach zdroja
+    (`tester.c_source`, 2A): > 10 % -> najviac ⏳."""
     from .register import t_req
 
     if not k or int(k) < 1:
@@ -263,7 +264,10 @@ def evaluate(rows: Sequence[dict[str, Any]], *, k: int, market: str | None = Non
     if status in ("✅", "🟡") and points:
         status = "⏳"
         reasons.append("8c s bodovými prahmi — najviac ⏳ (prahy len v ATR alebo %)")
-    return {"status": status, "reasons": reasons, "trades": n, "trades_r": len(rs), "no_sl": no_sl, "pf": pf,
+    if status in ("✅", "🟡") and holes_share is not None and holes_share > 0.10:
+        status = "⏳"
+        reasons.append(f"diery v dátach C {holes_share * 100:.0f} % seáns > 10 % — najviac ⏳ (2A)")
+    return {"status": status, "reasons": reasons, "trades": n, "holes_share": holes_share, "trades_r": len(rs), "no_sl": no_sl, "pf": pf,
             "t": st["t"], "t_req": req, "k": int(k),
             "t_detail": st, "years": {y: round(d["pf"], 3) if math.isfinite(d["pf"]) else None for y, d in years.items()},
             "years_positive": share, "worst_year_pf": worst, "skew_r": st.get("skew"), "mc": mc,

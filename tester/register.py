@@ -65,6 +65,7 @@ __all__ = [
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
     "KROK10_SECTION", "header_krok10", "check_krok10", "VERDICTS", "family_root",
+    "C_FROM", "C_LIST_MAX", "c_list", "set_c_list", "header_c_eval", "C_SECTION",
 ]
 
 
@@ -1269,12 +1270,60 @@ def save_vaults(data: dict[str, Any], root: Path | None = None) -> Path:
     return p
 
 
+#: Začiatok trezoru C všetkých trhov (rozhodnutie 2A, 4. 12. 2026): nové dáta od 27. 11. 2026.
+C_FROM = "2026-11-27"
+#: Najviac kľúčov na trh, ktoré smú otvoriť trezor C (vopred commitnutý zoznam, 69_A A9, rozhodnutie 4. 12. 2026).
+C_LIST_MAX = 10
+#: Časť hlavičky s dátumom vyhodnotenia C (`c_eval: YYYY-MM-DD`) — C sa otvára raz, preto až po ňom (69_A A3).
+C_SECTION = "Trezor C"
+_C_EVAL = re.compile(r"c_eval`?\s*[:=]\s*`?(\d{4}-\d{2}-\d{2})")
+
+
+def c_list(market: str, data: dict[str, Any] | None = None) -> list[str] | None:
+    """Vopred commitnutý zoznam kľúčov, ktoré smú otvoriť trezor C trhu (`vaults.json` `markets.<M>.c_list.keys`),
+    alebo None (zoznam nie je)."""
+    m = (((data if data is not None else load_vaults()).get("markets") or {}).get(market) or {})
+    cl = m.get("c_list")
+    return list(cl.get("keys") or []) if isinstance(cl, dict) else None
+
+
+def set_c_list(market: str, keys: Sequence[str], root: Path | None = None, *, note: str = "",
+               today: date | None = None) -> dict[str, Any]:
+    """Zapíše zoznam kľúčov pre trezor C (≤ `C_LIST_MAX`). Zoznam sa smie zapísať len kým C trhu nikto neotvoril;
+    platí až po commite (otvorenie C ho číta z HEAD). Zoznam schvaľuje používateľ."""
+    if market not in MARKETS:
+        raise RegisterError(f"trh {market} nemá v §1 trezor")
+    ks = sorted({k for k in keys if k})
+    if not ks or len(ks) > C_LIST_MAX:
+        raise RegisterError(f"zoznam pre C {market} má mať 1–{C_LIST_MAX} kľúčov, nie {len(ks)}")
+    data = load_vaults(root)
+    m = data.setdefault("markets", {}).setdefault(market, {})
+    if any(o.get("vault") == "C" for o in m.get("opened") or []):
+        raise RegisterError(f"trezor {market} C už niekto otvoril — zoznam sa nemení (nová verzia = nové k)")
+    m["c_list"] = {"keys": ks, "date": (today or date.today()).isoformat(), "note": note[:200]}
+    save_vaults(data, root)
+    return m["c_list"]
+
+
+def header_c_eval(hypothesis: str, root: Path | None = None) -> date | None:
+    """Dátum vyhodnotenia trezoru C z hlavičky (`## Trezor C`, `c_eval: YYYY-MM-DD`), alebo None."""
+    p = header_path(hypothesis, root)
+    if not p.exists():
+        return None
+    m = _C_EVAL.search(_sections(p.read_text(encoding="utf-8")).get(C_SECTION) or "")
+    return date.fromisoformat(m.group(1)) if m else None
+
+
 def k_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> int | None:
     """k trezoru = počiatočné k + každý kľúč každej hypotézy, ktorá ho otvorila, + každý kľúč výslovného pozretia
     (`--peek`), ktoré na trezor siahlo. None = k0 ešte nie je spočítané."""
     data = data if data is not None else load_vaults()
     m = (data.get("markets") or {}).get(market) or {}
     k0 = (m.get("k0") or {}).get(vault) if isinstance(m.get("k0"), dict) else None
+    if vault == "C" and m.get("c_from") and isinstance(m.get("c_list"), dict):
+        # C s vopred commitnutým zoznamom (69_A A9): k = dĺžka zoznamu (každý kľúč zoznamu je hypotéza na C) + pozretia
+        peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if "C" in (x.get("zones") or []))
+        return len(m["c_list"].get("keys") or []) + peeks
     if k0 is None and vault == "C" and m.get("c_from"):
         k0 = {"k": 0}            # C = nové dáta od commitu hraníc: pred prvým otvorením ich nevidel nikto
     if k0 is None:
@@ -1363,6 +1412,28 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
     m = data.setdefault("markets", {}).setdefault(market, {})
     if vault == "C" and not m.get("c_from"):
         raise RegisterError(f"trezor {market} C: hranica C (`c_from`) nie je commitnutá vo vaults.json")
+    c_eval = None
+    if vault == "C":
+        # 69_A A9: len kľúče z vopred commitnutého zoznamu (HEAD), k = dĺžka zoznamu
+        zoznam = c_list(market, head_vaults(root) or {})
+        if zoznam is None:
+            raise RegisterError(f"trezor {market} C: zoznam kľúčov pre C nie je commitnutý (schvaľuje používateľ)")
+        mimo = sorted(set(keys) - set(zoznam))
+        if mimo:
+            raise RegisterError(f"trezor {market} C: kľúče {', '.join(mimo)} nie sú v commitnutom zozname pre C")
+        # 2A: zdroj dát C — Databento alebo NT s prejdenou kontrolou; MT5 (CFD) nikdy
+        src = m.get("c_sources") or {}
+        if any(x not in ("databento", "ninjatrader") for x in src):
+            raise RegisterError(f"trezor {market} C: zdroj {', '.join(src)} nie je povolený (MT5 / CFD na trezor nejde)")
+        if not any((v or {}).get("validated") for v in src.values()):
+            raise RegisterError(f"trezor {market} C: zdroj dát C nie je overený (python -m tester.c_source check {market})")
+        # 69_A A3: C sa otvára raz — až po dátume vyhodnotenia z hlavičky, okno C končí ním
+        c_eval = header_c_eval(hypothesis, root)
+        if c_eval is None:
+            raise RegisterError(f"hypotéza {hypothesis}: hlavička nemá „## {C_SECTION}“ s `c_eval: YYYY-MM-DD`")
+        if (today or date.today()) < c_eval:
+            raise RegisterError(f"hypotéza {hypothesis}: trezor C sa otvára až {c_eval.isoformat()} (c_eval z hlavičky); "
+                                "pozretie skôr = --peek (spálenie)")
     if k_of(market, vault, data) is None:
         raise RegisterError(f"trezor {market} {vault}: počiatočné k nie je spočítané (python -m tester.register k0 --write)")
     if not k0_committed(market, vault, root):
@@ -1380,6 +1451,8 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
     flags = header_flags(hypothesis, root)
     reg = flags["regime"].get(market)
     tr = vault_timerange(market, vault, data)
+    if c_eval is not None:
+        tr = f"{tr.split('-')[0]}-{_ymd(c_eval + timedelta(days=1))}"
     m.setdefault("opened", []).append({
         "hypothesis": hypothesis, "vault": vault, "keys": sorted(set(keys)), "date": (today or date.today()).isoformat(),
         "timerange": tr, "regime_measured": reg is not None, "regime_other": bool(reg and reg["other"]),
@@ -2210,6 +2283,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--state-dir", default=str(LEGACY_STATE_DIR),
                    help="adresár s gl_state.json, hyper_state.json, wr_state.json, rr_state.json")
     p.add_argument("--write", action="store_true", help="zapísať riadky legacy do registra (inak len výpis)")
+    p = sub.add_parser("c-list", help="zoznam kľúčov, ktoré smú otvoriť trezor C trhu (≤ 10, schvaľuje používateľ)")
+    p.add_argument("market")
+    p.add_argument("keys", nargs="*", help="kľúče; bez nich len vypíše zoznam")
+    p.add_argument("--note", default="")
     p = sub.add_parser("treq", help="t_req pre k")
     p.add_argument("k", type=int)
     p.add_argument("--economic", action="store_true")
@@ -2222,6 +2299,14 @@ def main(argv: list[str] | None = None) -> int:
         pass
     root = Path(a.root) if a.root else None
     try:
+        if a.cmd == "c-list":
+            if a.keys:
+                cl = set_c_list(a.market, a.keys, root, note=a.note)
+                print(f"zoznam pre C {a.market}: {', '.join(cl['keys'])} (k C = {len(cl['keys'])}) — commitni vaults.json")
+            else:
+                print(f"zoznam pre C {a.market}: {c_list(a.market, load_vaults(root))} (HEAD: "
+                      f"{c_list(a.market, _head_vaults(root) or {})})")
+            return 0
         if a.cmd == "new":
             path = header_path(a.hypothesis, root)
             if path.exists():

@@ -146,19 +146,24 @@ def _write_frame(path: Path, df) -> bool:
 
 
 def _merge_candles(path: Path, rows: list[tuple[int, float, float, float, float, float]]) -> int:
-    """Pridá bary do mesačného súboru; čo už v ňom je, ostáva. Vráti počet nových barov."""
+    """Pridá bary do mesačného súboru. Pri dvoch zápisoch tej istej minúty vyhrá bar s **väčším objemom** (úplný bar
+    prebije čiastočný bar po štarte alebo reconnecte — 69_A, 2A; predtým vyhrával prvý zápis). Vráti počet nových
+    alebo nahradených barov."""
     import pandas as pd
 
     new = pd.DataFrame(rows, columns=["ms", *OHLCV])
-    new = new.drop_duplicates("ms", keep="first")
+    new = new.sort_values("volume", kind="stable").drop_duplicates("ms", keep="last")
     new["date"] = pd.to_datetime(new.pop("ms"), unit="ms", utc=True)
     new = new[["date", *OHLCV]]
     if path.exists():
         old = pd.read_feather(path)
-        fresh = new[~new["date"].isin(old["date"])]
+        vol_old = old.set_index("date")["volume"]
+        known = new["date"].isin(old["date"])
+        better = known & (new["volume"].to_numpy() > new["date"].map(vol_old).fillna(float("inf")).to_numpy())
+        fresh = new[~known | better]
         if fresh.empty:
             return 0
-        df = pd.concat([old, fresh], ignore_index=True)
+        df = pd.concat([old[~old["date"].isin(fresh["date"])], fresh], ignore_index=True)
     else:
         fresh, df = new, new
     df = df.sort_values("date", kind="stable").reset_index(drop=True)

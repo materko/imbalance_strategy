@@ -220,6 +220,12 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   - **Rolovanie:** `--skip-roll auto` nechá stratégie, ktoré čítajú predošlú seansu, bez vstupov v deň rolovania
     a 1 seansu po ňom (Python aj C#).
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
+- **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
+  Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč
+  z commitnutého zoznamu (`register c-list`, k C = dĺžka zoznamu) po dátume `c_eval` z hlavičky. `tester.vault_power`
+  počíta potrebný PF podľa obchodov a k ([docs/merania/2026-12-04-trezor-potrebny-pf.md](docs/merania/2026-12-04-trezor-potrebny-pf.md))
+  a falošné ✅ na nulovej výhode; `tester.synth_pipeline` vedie syntetický trh so zasadenou výhodou celou cestou
+  registra v izolovanom registri.
   - **Detektor návratov:** opravený (`tester.rolls_check`: len MGC 1/2011).
   - **Indikátory naprieč dňami na back-adjustovanom rade (U5.2):** ešte nie sú.
 - **Fill v2 v emulátore MultiCharts (V2 U4)** (28.–30. 11.): Python `tradebot.core.fill` aj C# `FillV2`, parita bar
