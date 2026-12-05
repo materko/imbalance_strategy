@@ -1,4 +1,7 @@
-"""Pravidlá SMERNICE V2 so zápisom §13 (5. 12. 2026) — čisté funkcie bez dát a bez registra.
+"""Pravidlá SMERNICE V2 so zápismi §13 a §14 (5. 12. 2026) — čisté funkcie bez dát a bez registra.
+
+- §14: krok 3 (ZAKLAD na L) je len meranie východiska — `step3` a `step3_fail` sú v `INFO`, hypotézu nezastavia;
+  `step3_fail` ostáva v `HARD` len pre legacy krok 10.1 (`overfit.LEGACY_REQUIRED`), ktorý sa nemení.
 
 - Modul drží verziu pravidiel, ktorú nesie každý zápis automatu do registra.
 - `years_ok` a `years_positive_ok` počítajú roky a obchody na L (§13 bod 5).
@@ -17,7 +20,7 @@ __all__ = ["RULES_VERSION", "ALPHA", "RHO", "L_TRADES_MEAN_MIN", "L_TRADES_YEAR_
            "HARD", "INFO", "years_ok", "years_positive_ok", "bhy_t_req", "k_eff", "full_months", "corr"]
 
 #: Verzia pravidiel: mení sa pri každej zmene prahu alebo postupu (nový datovaný zápis smernice).
-RULES_VERSION = "V2-13"
+RULES_VERSION = "V2-14"
 #: Jednostranná hladina na trezore (zodpovedá obojstrannému 0,05).
 ALPHA = 0.025
 #: Hranica korelácie mesačného PnL pre zhluk (N_eff aj k_eff).
@@ -26,10 +29,10 @@ RHO = 0.5
 L_TRADES_MEAN_MIN = 75.0
 L_TRADES_YEAR_MIN = 50.0
 L_YEARS_POSITIVE = 2 / 3
-#: §13 bod 3: brány, ktorých neprejdenie hypotézu uzavrie (❌).
+#: §13 bod 3: brány, ktorých neprejdenie hypotézu uzavrie (❌); `step3_fail` od §14 len pri legacy kroku 10.1.
 HARD = ("walk_forward", "robust", "t2", "step3_fail")
-#: §13 bod 3: brány, ktoré sú len informácia (webapp ich ukazuje, stav nemenia).
-INFO = ("dsr", "pbo", "haircut", "haircut_zero", "breakeven", "nulltest", "sortino")
+#: §13 bod 3 a §14: brány, ktoré sú len informácia (webapp ich ukazuje, stav nemenia); krok 3 od §14.
+INFO = ("dsr", "pbo", "haircut", "haircut_zero", "breakeven", "nulltest", "sortino", "step3", "step3_fail")
 
 
 def _weight(y: Mapping[str, Any]) -> float:

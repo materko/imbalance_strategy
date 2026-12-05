@@ -7,7 +7,8 @@ starých rokov“. Podklady sú v `.nightsearch/kritika/01–25`. Otvorené otá
 *Zmeny po podpise (nový datovaný zápis, podpísaný text vyššie sa neprepisuje): **4. 12. 2026 — §12** (trezor C zo
 sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty, „nič neprejde“, nezávislosť C);
 **5. 12. 2026 — §13** (k_eff, BHY na trezore, rozhodujú trezor a odolnosť, WF negatívny filter, roky a obchody na L,
-automat smernice na hube).*
+automat smernice na hube); **5. 12. 2026 večer — §14** (krok 3 je len meranie východiska, každá hypotéza ide
+do hľadania).*
 
 ## ⛔ Čo nám chýba, aby smernica vôbec fungovala (stav 27. 11. 2026)
 | chýba | dôsledok | kto |
@@ -278,7 +279,8 @@ M = namerané na živých filloch bez duplikátov Demo/Server3, O = voľba alebo
 - **Stav (29. 11. 2026):** fill v2 je naprogramovaný v Python emulátore aj C# jadre (parita Python = C# na všetkých
   C# stratégiách a CFD US100, US500, XAU, US30, EURUSD) a je **predvolený**. BTCUSD CFD je z tabuľky vylúčený (zmluva
   brokera chýba, po U3); nástroj bez parametrov v2 beží na v1 s varovaním a beh to zapíše (`settings.fill`).
-- **Rýchly filter:** konfigurácia s PF < 1,15 na L pri fill v2 ďalej nejde.
+- **Rýchly filter:** konfigurácia s PF < 1,15 na L pri fill v2 ďalej nejde. *(Pre krok 3 bežnej hypotézy zrušené
+  zápisom §14, 5. 12. 2026; platí pre legacy krok 10.1.)*
 
 ---
 
@@ -711,7 +713,8 @@ ostáva; kde sa líši, platí tento zápis.
      hranice zafarbí na červeno; stav nemenia.
    - Kandidát (krok 4) a plató (krok 5) ostávajú pravidlá výberu. Bez kandidáta alebo plató je výsledok ⏳ („nič
      neprejde“), nie ❌.
-   - Krok 3 PF < 1,15 ostáva rýchly filter (⏳).
+   - Krok 3 PF < 1,15 ostáva rýchly filter (⏳). *(Zrušené zápisom §14 pre bežné hypotézy; ostáva len pre legacy
+     krok 10.1.)*
 4. **Walk-forward je negatívny filter pre všetky hypotézy.** Neprejde → ❌. Prejde → bez váhy dôkazu. Musí byť zmeraný,
    inak ⏳. Zámok (raz na hypotézu) ostáva.
 5. **Roky a obchody na L** (krok 3, kandidát krok 4, krok 10):
@@ -729,3 +732,42 @@ ostáva; kde sa líši, platí tento zápis.
    - Register (`tester/register/`) zapisuje a commitne len hub. Zadávateľ dostane výsledok a stav.
    - Smernica v kóde (`tester/smernica/rules.py`) nesie číslo verzie; hub ju berie z `origin/main` (samoaktualizácia
      hubu) a každý zápis do registra nesie verziu pravidiel a commit.
+
+## 14. Zmeny z 5. 12. 2026 večer (súhlas používateľa 5. 12. 2026)
+
+Rozhodnutie používateľa 5. 12. 2026: „áno zníž [rýchly filter] a ja chcem, aby ladením prešli všetky stratégie“.
+Platí pre bežné hypotézy od tohto zápisu (pravidlá `V2-14` v `tester/smernica/rules.py`). Text 27. 11., 4. 12. a §13
+ostáva; kde sa líši, platí tento zápis.
+
+1. **Krok 3 (ZAKLAD na L) je len meranie východiska.** Zapíše PF a obchody na L do registra (udalosť `robust`) ako
+   informáciu. Nezastaví hypotézu a nedá ❌ ani ⏳. Ruší sa:
+   - ❌ pri PF < 0,95 a ≥ 200 obchodoch (§13 bod 3, prvá veta);
+   - ⏳ „rýchly filter“ pri PF < 1,15 (§13 bod 3, posledná odrážka; „Rýchly filter“ v texte 27. 11.);
+   - roky a obchody na L pri kroku 3 (§13 bod 5) sú pri kroku 3 tiež len informácia; pre kandidáta (krok 4) platia ďalej.
+
+   Ostáva: kandidát (krok 4) žiada PF ≥ 1,25 na L a roky L podľa §13 bod 5, walk-forward PF OOS ≥ 1,15 — „rýchly
+   filter“ sa ruší len pre krok 3. **Ani odolnosť východiska nie je brána:** udalosť `robust` kroku 3 nesie aj odolnosť
+   ZAKLADu (fee2, delay, atr); tá je informácia a ❌ nedá. Odolnosť sa meria a rozhoduje na kandidátovi (krok 9).
+   Výnimka: krok 3 **bez obchodov alebo bez PF** nie je meranie (chyba stratégie alebo dát). Automat sa zastaví
+   („meranie neprebehlo“, ⏳, nie ❌) a do hľadania nejde, kým sa chyba neopraví.
+2. **Každá hypotéza ide do kroku 4** (hľadanie v rozpočte z hlavičky), potom krokmi 5 → 6 → 9 → 8a → 8c → 8b ako doteraz.
+3. **Prečo to neoslabuje dôkaz.**
+   - Krok 3 beží na L a nesiaha na trezor B, rok A ani C. Jeho zrušenie ako brány nemení nič, čo trezor chráni.
+   - O stave ďalej rozhodujú: kandidát (krok 4) a plató (krok 5) ako pravidlá výberu (bez nich ⏳), walk-forward ako
+     negatívny filter (❌), odolnosť (krok 9, ❌) a trezory s k_eff a BHY (§13 body 1 a 2).
+   - Kandidát aj tak žiada PF ≥ 1,25 na L a roky L podľa §13 bod 5. Slabé východisko tak bez dobrého hľadania neprejde.
+   - Každý pokus hľadania ide do registra ako doteraz, takže N, N_eff, PBO a haircut rátajú aj hypotézy so slabým
+     východiskom. Cena je čas výpočtov, nie falošný ✅.
+   - 🟡 pred trezorom nie je dôkaz, len „brány na L prešli“. Pri slabom východisku (krok 3 PF < 0,95) to stav povie
+     v dôvode („slabé východisko“). Viac hypotéz dôjde k trezoru, a tak rastie k na trhu (BHY prísnejšie pre všetky).
+4. **Každá bežná hypotéza, ktorú automat zastavil krokom 3 podľa `V2-13`** (❌ aj ⏳; zoznam dáva
+   `python -m tester.smernica tasks`), smie pokračovať krokom 4 **tou istou hypotézou**:
+   - krok 3 nebol pohľad do trezoru a hlavička sa nemení, takže nejde o novú hypotézu;
+   - zápis kroku 3 a stav po ňom v registri ostávajú (história sa neprepisuje); nový stav zapíše automat po ďalších
+     krokoch;
+   - pokračuje sa novým zadaním tej istej hypotézy s tou istou hlavičkou (`python -m tester.smernica submit`); automat
+     starú zastávku kroku 3 prepočíta z udalosti `robust` v registri bez nového behu a ide do kroku 4;
+   - podmienky: hub beží na commite s `V2-14`; zadáva sa presne ten istý súbor hlavičky (inak „nová hypotéza“);
+     `profile` v udalosti `robust` musí sedieť so ZAKLADom hlavičky, inak sa krok 3 spustí znova.
+5. **Legacy krok 10 sa nemení.** Legacy sa neladí, krok 10.1 ostáva s krokom 3 ako povinnou bránou (PF ≥ 1,15 na L,
+   PF < 0,95 pri ≥ 200 obchodoch = ❌).

@@ -167,6 +167,8 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ## Kde sme (2026-12-05)
 
+- **§14 smernice (5. 12. 2026 večer):** krok 3 (ZAKLAD na L) je len meranie východiska — každá bežná hypotéza ide
+  do hľadania (krok 4); rozhodujú kandidát, plató, walk-forward, odolnosť kandidáta a trezory (pravidlá `V2-14`).
 - **§13 smernice (5. 12. 2026):** k_eff a BHY na trezore, rozhodujú trezor a odolnosť (DSR, PBO, haircut,
   break-even, test proti náhode a Sortino sú informácia), walk-forward je negatívny filter, na L stačí ⌈2/3⌉ rokov
   s PF > 1 a priemer ≥ 75 obchodov za rok bez roka pod 50. Pravidlá sú v `tester/smernica/rules.py`.

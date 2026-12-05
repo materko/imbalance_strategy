@@ -35,11 +35,13 @@ class FakeStore:
 class FakeTester:
     """Namiesto príkazov testera zapíše do registra to, čo by zapísali ony. `crash_at` = príkaz, ktorý raz zlyhá."""
 
-    def __init__(self, root: Path, store: FakeStore, *, crash_at: str | None = None, wf_pass: bool = True) -> None:
+    def __init__(self, root: Path, store: FakeStore, *, crash_at: str | None = None, wf_pass: bool = True,
+                 base_pf: float = 1.4) -> None:
         self.root, self.store = root, store
         self.calls: list[list[str]] = []
         self.crash_at = crash_at
         self.wf_pass = wf_pass
+        self.base_pf = base_pf
 
     def __call__(self, argv, log: Path) -> tuple[int, str]:
         argv = list(argv)
@@ -59,8 +61,10 @@ class FakeTester:
         if cmd == "tester.robust":
             prof = opt("--profile")
             kand = "kandidat" in prof
-            rg.append_event(HYP, "robust", {"profile": str(Path(prof).resolve()), "pf": 1.4, "step3_pf": 1.4,
-                                            "trades": 400, "step3_trades": 400,
+            pf3 = 1.4 if kand else self.base_pf
+            n3 = 400 if kand or self.base_pf else 0
+            rg.append_event(HYP, "robust", {"profile": str(Path(prof).resolve()), "pf": pf3, "step3_pf": pf3,
+                                            "trades": n3, "step3_trades": n3,
                                             "config_id": "kand" if kand else "zaklad"}, self.root)
             return 0, "ok"
         if cmd == "hyperopt":
@@ -141,7 +145,41 @@ def test_walk_forward_neprejde_je_koniec(reg: Path, tmp_path: Path, monkeypatch)
     out = _pipeline(reg, tmp_path, t, monkeypatch).run()           # ❌ ostáva, nič sa nespúšťa
     assert out.status == "fail" and len(t.calls) == pred
     st = json.loads((tmp_path / "work" / HYP / "state.json").read_text(encoding="utf-8"))
-    assert st["steps"]["krok6"]["status"] == "fail" and st["rules"] == "V2-13"
+    assert st["steps"]["krok6"]["status"] == "fail" and st["rules"] == "V2-14"
+
+
+@pytest.mark.parametrize("base_pf", [0.80, 1.10])
+def test_krok3_len_meria_vychodisko(reg: Path, tmp_path: Path, monkeypatch, base_pf: float):
+    """§14 (5. 12. 2026): krok 3 pod 0,95 aj pod 1,15 hypotézu nezastaví — ide do kroku 4."""
+    t = FakeTester(reg, FakeStore(), base_pf=base_pf)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.step == "krok9"
+    assert "hyperopt" in [c[1] for c in t.calls if c[0] == "tester.webapp.cli"]
+    st = json.loads((tmp_path / "work" / HYP / "state.json").read_text(encoding="utf-8"))
+    assert st["steps"]["krok3"]["status"] == "done" and "meranie východiska" in st["steps"]["krok3"]["reason"]
+
+
+def test_krok3_bez_obchodov_je_stop_nie_hladanie(reg: Path, tmp_path: Path, monkeypatch):
+    """99_A A3: krok 3 bez obchodov (PF 0, 0 obchodov) = meranie neprebehlo — stop, nie ❌ a nie hľadanie."""
+    t = FakeTester(reg, FakeStore(), base_pf=0.0)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.status == "stop" and out.step == "krok3" and "meranie neprebehlo" in out.reason
+    assert "hyperopt" not in [c[1] for c in t.calls if c[0] == "tester.webapp.cli"]
+
+
+def test_stara_zastavka_kroku3_pokracuje_krokom4(reg: Path, tmp_path: Path, monkeypatch):
+    """Hypotéza zastavená krokom 3 podľa V2-13 pokračuje novým zadaním: zastávka sa prepočíta, robust sa nespúšťa."""
+    t = FakeTester(reg, FakeStore(), base_pf=1.0)
+    p = _pipeline(reg, tmp_path, t, monkeypatch)
+    p.krok1()
+    p.state.mark("krok1", "done", "krok 1 prešiel")
+    p.krok3()                                        # udalosť robust ZAKLADu v registri
+    p.state.mark("krok3", "stop", "krok 3: PF 1.0 < 1,15 na L — rýchly filter, ďalej nejde (⏳)")
+    pred = len(t.calls)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.step == "krok9"
+    assert "tester.robust" not in [c[0] for c in t.calls[pred:pred + 1]]
+    assert t.calls[pred][:2] == ["tester.webapp.cli", "hyperopt"]
 
 
 def test_prepocet_profilu_pre_iny_trh():

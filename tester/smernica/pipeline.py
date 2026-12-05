@@ -460,7 +460,8 @@ class Pipeline:
         return "done", "krok 1 prešiel"
 
     def krok3(self) -> tuple[str, str]:
-        """Krok 3: ZAKLAD na L pri fill v2 (`tester.robust` zapíše udalosť `robust`)."""
+        """Krok 3: ZAKLAD na L pri fill v2 (`tester.robust` zapíše udalosť `robust`). Od §14 (5. 12. 2026) len meranie
+        východiska: zapíše PF a obchody, hypotézu nezastaví ani neuzavrie — každá ide do kroku 4."""
         s = self.spec
         ev = self._robust_event(self.start)
         if ev is None:
@@ -471,11 +472,10 @@ class Pipeline:
                 raise StepError("krok 3: tester.robust nezapísal udalosť robust")
         pf, n = ev.get("step3_pf", ev.get("pf")), ev.get("step3_trades", ev.get("trades"))
         self.state.data["base_config"] = ev.get("config_id")
-        if pf is not None and n is not None and n >= 200 and pf < 0.95:
-            return "fail", f"krok 3: PF {pf:.3f} < 0,95 pri {n} obchodoch (❌)"
-        if pf is None or pf < 1.15:
-            return "stop", f"krok 3: PF {pf} < 1,15 na L — rýchly filter, ďalej nejde (⏳)"
-        return "done", f"krok 3: PF {pf:.3f}, {n} obchodov"
+        if pf is None or not n:
+            # 99_A A3: bez obchodov alebo bez PF meranie neprebehlo (chyba stratégie / dát) — nie výsledok, nie ❌
+            return "stop", f"krok 3: meranie neprebehlo (PF {pf}, {n} obchodov) — chyba stratégie, nie výsledok"
+        return "done", f"krok 3 (meranie východiska, §14): PF {pf:.3f}, {n} obchodov"
 
     def _tfs(self) -> list[str]:
         g = self.spec.grid.get("timeframe") or {}
@@ -719,6 +719,8 @@ class Pipeline:
             if rec and rec.get("status") == "done":
                 done = i + 1
                 continue
+            if rec and rec.get("status") in ("fail", "stop") and name == "krok3":
+                rec = None                # §14: krok 3 už nezastavuje — stará zastávka sa prepočíta z udalosti robust
             if rec and rec.get("status") in ("fail", "stop"):
                 return Outcome(self.hypothesis, rec["status"], name, rec.get("reason", ""),
                                self.state.data.get("verdict"), done)

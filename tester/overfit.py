@@ -13,8 +13,10 @@
 * **DSR** (`tester.robust.deflated_sharpe`) — ≥ 0,95 pri N_eff **a** ≥ 0,50 pri surovom N.
 * **Stav** (`status_of_register`) — **len z registra** (pokusy + udalosti robust, wf_result, vault_result, year_a,
   other_market, signed). Platí §13 smernice (5. 12. 2026):
-  - ❌ hypotéza uzavretá: krok 3 PF < 0,95 pri ≥ 200 obch, walk-forward (negatívny filter), odolnosť, trezory, T2 legacy;
-  - ⏳ chýba meranie alebo slabý výsledok: krok 3 PF < 1,15, nie kandidát, nie plató;
+  - ❌ hypotéza uzavretá: walk-forward (negatívny filter), odolnosť, trezory, T2 legacy, pri legacy kroku 10.1 aj
+    krok 3 PF < 0,95 pri ≥ 200 obch;
+  - ⏳ chýba meranie alebo slabý výsledok: nie kandidát, nie plató (legacy krok 10.1 aj krok 3 PF < 1,15);
+  - krok 3 je pri bežnej hypotéze len meranie východiska (§14, 5. 12. 2026): `step3`, `step3_fail` sú v `INFO`;
   - 🟡 brány prešli (bez trezoru, legacy, štúdia, bez roka A);
   - ✅ len s trezorom ✅, rokom A a podpisom používateľa v registri (`register sign`);
   - ⚠ legacy so zápornou správou;
@@ -307,7 +309,8 @@ INFO = _rules.INFO
 
 
 def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | None]:
-    """(krok 3 prešiel?, krok 3 = ❌?). PF < 0,95 pri ≥ 200 obchodoch -> ❌, PF < 1,15 -> ďalej nejde (⏳)."""
+    """(krok 3 prešiel?, krok 3 = ❌?). Legacy krok 10.1: PF < 0,95 pri ≥ 200 obchodoch -> ❌, PF < 1,15 -> ďalej
+    nejde (⏳). Pri bežnej hypotéze od §14 (5. 12. 2026) len informácia (`INFO`)."""
     if pf is None:
         return None, None
     fail = trades is not None and trades >= 200 and pf < 0.95
@@ -391,6 +394,10 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
                  else [k for k in INFO]),
         "krok10": bool(legacy and krok10),
     }
+    if not legacy and not no_search and candidate is not True and out["robust"] is not None:
+        # §14 (99_A A1): odolnosť sa meria na kandidátovi (krok 9); odolnosť východiska (udalosť robust kroku 3)
+        # alebo inej konfigurácie, ktorá nie je kandidát, je len informácia — ❌ z nej hypotézu neuzavrie
+        out["info"].append("robust")
     keys = ["step3", "step3_fail", "candidate", "plateau", "dsr", "pbo", "walk_forward", "haircut_zero", "haircut",
             "sortino", "breakeven", "nulltest", "robust"]
     k10 = legacy and krok10
@@ -476,7 +483,7 @@ def _status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = N
     if g.get("missing"):
         return "⏳", "chýba: " + ", ".join(g["missing"])
     if g.get("failed"):
-        why = {"haircut": "PF po haircute < 1,10", "step3": "krok 3: PF < 1,15, ďalej nejde",
+        why = {"haircut": "PF po haircute < 1,10", "step3": "krok 3: PF < 1,15, ďalej nejde (legacy)",
                "candidate": "nie je kandidát (krok 4)", "nulltest": "test proti náhode ≤ 95 %",
                "plateau": "nie je plató (krok 5)"}
         return "⏳", "; ".join(why.get(k, k) for k in g["failed"])
@@ -618,6 +625,13 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
            "published_result": ctx.get("published_result"),
            "vault_green": bool(vault and vault.get("status") == "✅"), "signed": ctx["signed"],
            "verdict": ctx.get("verdict"), "step1": ctx.get("step1")}
+    if st == "🟡" and not g["legacy"] and not ctx.get("published") and _vault_status(vault) is None:
+        # §14 (99_A A4): 🟡 pred trezorom nie je dôkaz — slabé východisko (krok 3, prvá úplná udalosť robust) ukáž
+        from .register import _lines
+        base = next((r for r in _lines(hypothesis, root) if r.get("event") == "robust" and not r.get("partial")), {})
+        pf3 = base.get("step3_pf", base.get("pf"))
+        if pf3 is not None and pf3 < 0.95:
+            out["reason"] = f"{why}; slabé východisko (krok 3 PF {pf3:.2f})"
     if record:
         out = {**append_event(hypothesis, "status", out, root)}
     return out

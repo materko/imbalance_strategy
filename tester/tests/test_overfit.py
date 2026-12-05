@@ -156,10 +156,20 @@ def test_brany_a_stavovy_automat_na_hraniciach():
     assert overfit.status(ok, vault="✅", year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
     assert overfit.status(ok, vault={"status": "✅"}, year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
     assert overfit.status(ok, year_a_pf=1.0 - e)[0] == "❌" and overfit.status(ok, vault="❌")[0] == "❌"
-    # §13 bod 3 a 4: ❌ dávajú len krok 3, walk-forward (negatívny filter), odolnosť a trezory
-    for over in ({"walk_forward": {"passed": False}}, {"robust": {"fee2": True, "delay": False, "atr": True}},
-                 {"step3_pf": 0.95 - e, "step3_trades": 200}):
+    # §13 bod 3 a 4, §14: ❌ dávajú len walk-forward (negatívny filter), odolnosť a trezory (krok 3 už nie)
+    for over in ({"walk_forward": {"passed": False}}, {"robust": {"fee2": True, "delay": False, "atr": True}}):
         assert _st(**over)[0] == "❌", over
+    # §14: krok 3 je len meranie východiska — PF < 0,95 pri ≥ 200 obch aj PF < 1,15 sú informácia
+    for over in ({"step3_pf": 0.95 - e, "step3_trades": 200}, {"step3_pf": 1.15 - e}):
+        g = overfit.gates(**{**_OK, **over})
+        assert overfit.status(g)[0] == "🟡" and "step3" in g["info_failed"], over
+    # §14 (99_A A1): odolnosť východiska / nekandidáta je len informácia — ❌ len odolnosť kandidáta (krok 9)
+    zle = {"fee2": False, "delay": False, "atr": False}
+    g = overfit.gates(**{**_OK, "robust": zle, "candidate": False, "step3_pf": 0.6, "step3_trades": 300})
+    assert "robust" in g["info_failed"] and overfit.status(g)[0] == "⏳"
+    g = overfit.gates(**{**_OK, "robust": zle, "candidate": None, "plateau": None})
+    assert overfit.status(g)[0] == "⏳" and "robust" not in g["failed"]
+    assert overfit.status(overfit.gates(**{**_OK, "robust": zle, "candidate": False}, legacy=True))[0] == "❌"
     # §13 bod 3: DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia
     for over, gate in (({"dsr_neff": 0.95 - e}, "dsr"), ({"dsr_n": 0.5 - e}, "dsr"), ({"pbo": 0.2 + e}, "pbo"),
                        ({"sortino_oos": 1.0 - e}, "sortino"), ({"haircut_ratio": 0.0}, "haircut_zero"),
@@ -167,10 +177,8 @@ def test_brany_a_stavovy_automat_na_hraniciach():
                        ({"nulltest": 0.95}, "nulltest")):
         g = overfit.gates(**{**_OK, **over})
         assert overfit.status(g)[0] == "🟡" and gate in g["info_failed"], over
-    # pravidlá výberu a rýchly filter o epsilon zle -> ⏳ (nič neprejde, §13 bod 3)
+    # pravidlá výberu o epsilon zle -> ⏳ (nič neprejde, §13 bod 3)
     assert _st(plateau=False) == ("⏳", "nie je plató (krok 5)")
-    assert _st(step3_pf=1.15 - e)[0] == "⏳"
-    assert _st(step3_pf=0.95 - e, step3_trades=199)[0] == "⏳"                             # pod 200 obch nie ❌
     assert _st(candidate=False)[0] == "⏳"
     assert _st(step3_pf=1.15)[0] == "🟡" and _st(breakeven=0.02)[0] == "🟡"
     # nezmerané -> ⏳ so zoznamom; informácia sa nečaká
@@ -355,7 +363,20 @@ def test_stav_viazany_na_konfiguraciu_a_podmienky_odolnosti(tmp_path):
     sa = overfit.status_of_register("h", reg, config=ca)
     sb = overfit.status_of_register("h", reg, config=cb)
     assert sa["gates"]["plateau"] is True and sb["gates"]["plateau"] is False         # nezliate
-    assert sb["status"] == "❌" and sa["config_id"] == ca
+    assert sb["status"] == "⏳" and sa["config_id"] == ca          # §14: PF 0,5 na L už nie je ❌, nie je plató -> ⏳
+    # 99_A A4: 🟡 pred trezorom pri slabom východisku (prvá úplná udalosť robust = krok 3) to povie v dôvode
+    r2 = tmp_path / "r2"
+    r2.mkdir()
+    (r2 / "h.jsonl").write_text("", encoding="utf-8")
+    overfit.record_robust("h", _rep(pf=0.5), cost=0.01, extra={**extra, "candidate": False}, config=B, fee_mult=2.0,
+                          windows=L, market="MNQ", root=r2)
+    e2 = overfit.record_robust("h", _rep(), cost=0.01, extra=extra, config=A, fee_mult=2.0, windows=L, market="MNQ",
+                               root=r2)
+    rg.append_event("h", "wf_result", {"gates": {"passed": True, "mode": "walkforward_v2", "sortino_oos": 2.0}}, r2)
+    s2 = overfit.status_of_register("h", r2, config=e2["config_id"], record=False)
+    assert s2["status"] == "🟡" and "slabé východisko (krok 3 PF 0.50)" in s2["reason"], s2
+    s0 = overfit.status_of_register("h", r2, config=cb, record=False)
+    assert s0["status"] != "❌"                     # 99_A A1: východisko PF 0,5 ani jeho odolnosť stav neuzavrú
     # trezor (raz na hypotézu) patrí konfigurácii svojho behu: do stavu inej konfigurácie sa nezaráta
     rg.append_event("h", "vault_result", {"market": "MNQ", "vault": "B", "run": "q", "status": "✅", "config_id": ca}, reg)
     assert overfit.status_of_register("h", reg, config=cb, record=False)["vault_green"] is False
