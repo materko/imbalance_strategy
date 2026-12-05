@@ -9,7 +9,7 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 > - Zadanie: `python -m tester.smernica submit <hypotéza> --header tester/register/<hypotéza>.md` alebo webapp Hub →
 >   **Zadať do automatu**. Automat spraví kroky 1, 3, 4, 5, 6, 9, 8a, 8c, 8b a stav, commitne register a pošle výsledok.
 > - Automat beží v procese hubu: hub riadi kroky a drží stav, výpočty počítajú headless agenti
->   ([docs/HUB.md](../../HUB.md), „Automat smernice“). Register commitne a pushne hub deploy kľúčom.
+>   ([docs/HUB.md](../../HUB.md), „Automat smernice“). Kroky pracujú s registrom na disku hubu; do gitu ho pošle jedno vlákno hubu deploy kľúčom.
 > - Tento súbor ďalej platí pre legacy (krok 10), publikované hypotézy (T6) a rozhodnutia používateľa nižšie.
 
 ## 0. Najprv si over stav (Claude to urobí sám)

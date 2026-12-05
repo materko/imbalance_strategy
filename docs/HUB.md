@@ -237,7 +237,8 @@ hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hub
 - Agent zadá hypotézu: `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]`, alebo webapp na
   karte Hub tlačidlom **Zadať do automatu** (len hypotéza s hotovou a commitnutou hlavičkou v registri klonu).
 - Automat beží v procese hubu (`python -m tester.hub serve` ho spustí). Nič iné netreba spúšťať.
-- Hub zapíše hlavičku do svojho klonu registra a commitne ju pred prvým behom. Hlavička, ktorá v registri už je a
+- Hub zapíše hlavičku do svojho registra a „commitne“ ju (snímka, nižšie) pred prvým behom. Hlavička, ktorá v
+  registri už je a
   líši sa, znamená novú hypotézu; úloha skončí ⏳ bez behu.
 - Každý príkaz kroku ide ako výpočet druhu `smernica` na headless agenta (`protocol.KIND_SMERNICA`). Webapp agent,
   MacBook ani obchodný stroj ho nedostanú. Hub sám nič nepočíta, len číta register.
@@ -247,7 +248,13 @@ hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hub
 - Agent spustí príkaz v podprocese `python -m tester.smernica.job` s registrom úlohy (`TRADEBOT_REGISTER`,
   `TRADEBOT_REGISTER_HEAD`) a s históriou úlohy (`TRADEBOT_RUNS`). Register ani história agenta sa nezmenia.
 - Výsledok (register, výstupy, nové behy, kód a výpis príkazu) hub zlúči do svojho registra: riadky `.jsonl` sa len
-  pridajú, `vaults.json` sa zlúči po kľúčoch. Po kroku hub commitne a pushne `tester/register/`.
+  pridajú, `vaults.json` sa zlúči po kľúčoch.
+- Kroky pracujú len s registrom na disku hubu (`hub_data/smernica/repo/tester/register/`) a git nevolajú.
+  „Commitnuté“ pre pravidlá smernice (hlavička, zámok trezoru a roka A) je snímka `hub_data/smernica/head/`.
+- Viac hypotéz beží naraz. Zápisy do registra hubu idú cez jeden zámok, jeden po druhom.
+- Git robí len jedno vlákno hubu, jedna operácia po druhej: commit zápisov automatu, rebase na `origin/main` (ručné
+  zápisy ostatných: k0, k_eff, legacy, T6), push. Kolo ide po každom kroku a raz za 5 minút. Výpadok gitu krok
+  nezastaví; zápis odíde v ďalšom kole.
 - Register hubu je vlastný klon `hub_data/smernica/repo` (sparse na `tester/register/`). Push ide deploy kľúčom z
   `hub_data/smernica/git.json`; bez neho platí nastavenie pluginu livedata (ten istý repozitár a kľúč).
 - Register je pravda. Krok s verdiktom v registri sa po reštarte hubu nespustí znova. Stav krokov a čísla výpočtov

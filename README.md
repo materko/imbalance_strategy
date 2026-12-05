@@ -172,7 +172,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   s PF > 1 a priemer ≥ 75 obchodov za rok bez roka pod 50. Pravidlá sú v `tester/smernica/rules.py`.
 - **Automat smernice v hube (5. 12. 2026):** agent alebo webapp zadá hypotézu (`python -m tester.smernica submit`).
   Hub riadi kroky smernice a drží stav, každý výpočet dá headless agentovi (výpočet `smernica`), výsledky zlúči do
-  registra, commitne ho a pošle výsledok. Po reštarte hubu pokračuje od prvého nehotového kroku
+  registra na disku hubu (do gitu ho pošle jedno vlákno) a pošle výsledok. Po reštarte hubu pokračuje od prvého nehotového kroku
   ([docs/HUB.md](docs/HUB.md), „Automat smernice“).
 
 - **Ďalší krok: spustenie testovania podľa SMERNICE V2** — postup po bodoch v

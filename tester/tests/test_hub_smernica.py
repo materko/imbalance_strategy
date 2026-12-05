@@ -283,9 +283,14 @@ def test_hub_riadi_kroky_agent_pocita_hub_commitne(world, tmp_path: Path):
     header = rg.header_path(HYP).read_text(encoding="utf-8")
     board = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
     t = board.submit(hypothesis=HYP, header=header, submitter="mac")
-    assert _driver(world, board).tick(wait=True) == [t["id"]]
+    d = _driver(world, board)
+    assert d.tick(wait=True) == [t["id"]]
     f = board.get(t["id"])
     assert f["status"] == "stop" and f["step"] == "krok9", f
+    # kroky git nevolali: vzdialený repozitár má len pôvodný commit, register je na disku hubu a v snímke head/
+    assert _git("rev-list", "--count", "main", cwd=world["bare"]).stdout.strip() == "1"
+    assert (world["home"] / "head" / f"{HYP}.md").is_file()
+    assert d.repo().sync()                                   # jedno kolo vlákna gitu: commit, rebase, push
     hub = world["hub"]
     cmds = [j["argv"][1] for j in hub.jobs.values()]
     assert cmds == ["step1", "robust", "hyperopt", "hyperopt", "plateau", "walkforward"]
@@ -295,7 +300,7 @@ def test_hub_riadi_kroky_agent_pocita_hub_commitne(world, tmp_path: Path):
     kinds = [e.get("event") or e.get("kind") for e in map(json.loads, (reg / f"{HYP}.jsonl").read_text(
         encoding="utf-8").splitlines())]
     assert kinds.count("robust") == 2 and "step1" in kinds and "wf_result" in kinds and kinds.count(None) == 2
-    log = _git("log", "--format=%s", "main", cwd=world["bare"]).stdout
+    log = _git("log", "--format=%B", "main", cwd=world["bare"]).stdout
     assert "Pridaj hlavičku hypotézy mnq-vwapdrift" in log and "krok 6" in log
     shown = _git("show", f"main:tester/register/{HYP}.jsonl", cwd=world["bare"]).stdout
     assert "wf_result" in shown and "center_run" in shown
@@ -426,3 +431,46 @@ def test_webapp_zada_hypotezu_z_registra(monkeypatch, tmp_path: Path):
     assert path == "/api/smernica" and body["submitter"] == "lap" and body["note"] == "skúška"
     assert body["header"] == rg.header_path("mnq-vwapdrift").read_text(encoding="utf-8")
     assert c.post("/api/hub/smernica", json={"hypothesis": "neexistuje-xyz"}).status_code == 422
+
+
+def test_viac_hypotez_naraz_git_jedno_po_druhom(world, tmp_path: Path):
+    """Zápisy viacerých hypotéz (vlákna) a vlákno gitu naraz: git sa nezrazí ("cannot lock ref") a nič sa nestratí."""
+    import threading
+
+    repo = RegisterRepo(world["home"] / "repo", str(world["bare"]), head=world["home"] / "head", sync_seconds=0.01)
+    repo.ready()
+    chyby: list[BaseException] = []
+
+    def hypoteza(i: int) -> None:
+        try:
+            for k in range(5):
+                with repo.lock:
+                    with open(repo.register_dir / f"h{i}.jsonl", "a", encoding="utf-8") as f:
+                        f.write(json.dumps({"i": i, "k": k}) + "\n")
+                repo.publish(f"Zapíš krok {k} hypotézy h{i}")
+        except BaseException as exc:  # noqa: BLE001
+            chyby.append(exc)
+
+    repo.start()
+    vlakna = [threading.Thread(target=hypoteza, args=(i,)) for i in range(4)]
+    for v in vlakna:
+        v.start()
+    for v in vlakna:
+        v.join()
+    repo.stop()
+    repo._thread.join(10)
+    repo.sync()                                              # posledné kolo
+    assert chyby == [] and repo.last_error is None
+    for i in range(4):
+        text = _git("show", f"main:tester/register/h{i}.jsonl", cwd=world["bare"]).stdout
+        assert len(text.splitlines()) == 5
+        assert (world["home"] / "head" / f"h{i}.jsonl").read_text(encoding="utf-8") == text
+    # ručný zápis iného stroja (k0) príde do registra hubu v ďalšom kole gitu
+    other = tmp_path / "other"
+    _git("clone", "-q", str(world["bare"]), str(other), cwd=tmp_path)
+    (other / "tester" / "register" / "vaults.json").write_text('{"markets": {"ES": {"k0": 11}}}\n', encoding="utf-8")
+    _git("commit", "-q", "-am", "k0", cwd=other)
+    _git("push", "-q", "origin", "HEAD:main", cwd=other)
+    repo.sync()
+    assert "k0" in (repo.register_dir / "vaults.json").read_text(encoding="utf-8")
+    assert "k0" in (world["home"] / "head" / "vaults.json").read_text(encoding="utf-8")

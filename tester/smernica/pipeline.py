@@ -359,6 +359,10 @@ class Pipeline:
         self.state = State.load(hypothesis, work)
         self.spec = spec_of(hypothesis, root)
         self.start = self._write_start()
+        #: Zámok registra pre čítanie a zápis stavu v tomto procese (v hube zámok registra hubu, inak žiadny).
+        import contextlib
+
+        self.register_lock: Any = contextlib.nullcontext()
 
     # -- pomocné ------------------------------------------------------------- #
 
@@ -436,7 +440,8 @@ class Pipeline:
     def _status(self, config: str | None) -> dict[str, Any]:
         from ..overfit import status_of_register
 
-        return status_of_register(self.hypothesis, self.root, record=False, config=config)
+        with self.register_lock:
+            return status_of_register(self.hypothesis, self.root, record=False, config=config)
 
     # -- kroky ---------------------------------------------------------------- #
 
@@ -698,8 +703,9 @@ class Pipeline:
         """Stav z registra (`status_of_register`), zapíše udalosť `status`. ✅ len s podpisom používateľa."""
         from ..overfit import status_of_register
 
-        st = status_of_register(self.hypothesis, self.root, record=True,
-                                config=self.state.data.get("candidate_config"))
+        with self.register_lock:
+            st = status_of_register(self.hypothesis, self.root, record=True,
+                                    config=self.state.data.get("candidate_config"))
         self.state.data["verdict"] = st.get("status")
         return "done", f"stav {st.get('status')}: {st.get('why') or st.get('reason') or ''}".strip()
 

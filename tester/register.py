@@ -1076,6 +1076,20 @@ Riadok vloží `python -m tester.register regime <TRH>`.
 """
 
 
+#: Registre s commitnutou podobou na disku bez gitu v tomto procese: register automatu smernice v hube → jeho snímka
+#: (`set_head_dir`). Hub tak v kroku nevolá git.
+_HEADS: dict[str, Path] = {}
+
+
+def set_head_dir(root: Path, head: Path | None) -> None:
+    """Commitnutá podoba registra `root` je adresár `head` (None = zase git)."""
+    key = str(Path(root).resolve())
+    if head is None:
+        _HEADS.pop(key, None)
+    else:
+        _HEADS[key] = Path(head)
+
+
 def _head_dir() -> Path | None:
     """Commitnutá podoba registra bez gitu (`TRADEBOT_REGISTER_HEAD`, úloha automatu smernice na agentovi), inak None."""
     from tradebot.core import paths as _paths
@@ -1098,7 +1112,13 @@ def _repo_of(path: Path) -> tuple[Path, str] | None:
 
 
 def _snapshot_rel(path: Path) -> Path | None:
-    """Súbor registra v commitnutej podobe bez gitu (`_head_dir`), alebo None mimo režimu snímky."""
+    """Súbor registra v commitnutej podobe bez gitu (`_head_dir`, `set_head_dir`), alebo None mimo režimu snímky."""
+    resolved = Path(path).resolve()
+    for root, snap in _HEADS.items():
+        try:
+            return Path(snap) / resolved.relative_to(Path(root))
+        except ValueError:
+            continue
     head = _head_dir()
     if head is None:
         return None

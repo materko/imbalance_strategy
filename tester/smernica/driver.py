@@ -4,7 +4,9 @@
 - `SmernicaDriver` vezme úlohu, zapíše a commitne hlavičku a pustí `Pipeline` s registrom hubu.
 - Kód krokov je ten istý `Pipeline`; každý príkaz kroku ide ako výpočet druhu `smernica` na headless agenta
   (`HubExecutor`). Hub sám nič nepočíta, číta len register.
-- Výsledok príkazu (register, výstupy, behy) hub zlúči do svojho registra (`regmerge`) a commitne ho (`hubgit`).
+- Výsledok príkazu (register, výstupy, behy) hub zlúči do svojho registra na disku (`regmerge`).
+- Kroky gitu nevolajú. „Commit“ kroku je snímka registra na disku; do gitu register pošle jedno vlákno (`hubgit`).
+- Viac hypotéz beží naraz; zápisy do registra hubu a git idú cez jeden zámok, jeden po druhom.
 - Stav je na disku hubu: úlohy v `smernica.json`, kroky a čísla výpočtov v `smernica/work/<hypotéza>/state.json`,
   výpočty v `state.json` hubu. Po reštarte hubu automat pokračuje od prvého nehotového kroku a na výpočet, ktorý
   agent ešte počíta, počká.
@@ -134,9 +136,10 @@ class HubExecutor:
     def _bundle(self, inputs: dict[str, bytes], runs: dict[str, dict]) -> tuple[str, bytes]:
         from tradebot.core.atomic import write_bytes_atomic
 
-        register = _files(self.root)
-        head = self.repo.head_files() if self.repo is not None else {k: v for k, v in register.items()
-                                                                       if k != ".ledger.jsonl"}
+        with self._lock():
+            register = _files(self.root)
+            head = self.repo.head_files() if self.repo is not None else {k: v for k, v in register.items()
+                                                                           if k != ".ledger.jsonl"}
         data = build_bundle(register, head, inputs, runs)
         sha = _sha(data)
         path = self.bundles / f"{sha}.zip"
@@ -160,6 +163,12 @@ class HubExecutor:
 
     # -- beh ----------------------------------------------------------------- #
 
+    def _lock(self) -> Any:
+        """Zámok registra hubu: zlúčenie a zadanie výpočtu sa nebijú s inou hypotézou ani s vláknom gitu."""
+        import contextlib
+
+        return getattr(self.repo, "lock", None) or contextlib.nullcontext()
+
     def _records(self) -> list[dict[str, Any]]:
         return self.state.data.setdefault("jobs", [])
 
@@ -179,8 +188,6 @@ class HubExecutor:
             self.state.save()
             rec, job = None, None
         if rec is None:
-            if self.repo is not None:
-                self.repo.refresh()
             sha, _ = self._bundle(inputs, runs)
             est = self._estimate(mapped)
             settings = {"smernica": True, "argv": mapped, "bundle": sha, "hypothesis": self.state.hypothesis,
@@ -231,7 +238,8 @@ class HubExecutor:
         job_id = rec["job"]
         res = read_result(self.hub.result_path(job_id).read_bytes())
         base = read_bundle((self.bundles / f"{rec['bundle']}.zip").read_bytes()).get("register") or {}
-        changed = merge(self.root, base, res["register"])
+        with self._lock():
+            changed = merge(self.root, base, res["register"])
         for name, path in (rec.get("outputs") or {}).items():
             if name in res["out"]:
                 write_bytes_atomic(Path(path), res["out"][name])
@@ -284,12 +292,14 @@ class SmernicaDriver:
             raise RegisterGitError("hub nemá nastavený git registra (hub_data/smernica/git.json alebo config "
                                    "pluginu livedata: remote a deploy kľúč)")
         return RegisterRepo(self.home / "repo", cfg["remote"], branch=cfg["branch"], ssh_key=cfg["ssh_key"],
+                            head=self.home / "head",
                             author=cfg["author"], log=log.info)
 
     def repo(self) -> Any:
-        if self._repo is None:
-            self._repo = self.repo_factory()
-        return self._repo
+        with self._lock:
+            if self._repo is None:
+                self._repo = self.repo_factory()
+            return self._repo
 
     # -- slučka -------------------------------------------------------------- #
 
@@ -299,9 +309,18 @@ class SmernicaDriver:
 
     def stop(self) -> None:
         self._stop.set()
+        if self._repo is not None and hasattr(self._repo, "stop"):
+            self._repo.stop()
 
     def _run_loop(self) -> None:
+        git = None
         while not self._stop.is_set():
+            try:
+                if git is None:
+                    git = self.repo()
+                    git.start()                         # jediné vlákno gitu registra hubu
+            except Exception as exc:  # noqa: BLE001 - bez nastavenia gitu: úloha ukáže chybu, kolo to skúsi znova
+                log.warning("smernica: register hubu: %s", exc)
             try:
                 self.tick()
             except Exception:  # noqa: BLE001 - slučka automatu nesmie spadnúť
@@ -352,8 +371,9 @@ class SmernicaDriver:
         cancelled = (lambda: self.board.get(tid).get("status") != "running")
         try:
             repo = self.repo()
-            repo.sync()
-            why = write_header(task, repo.register_dir, repo.commit)
+            repo.ready()
+            with repo.lock:
+                why = write_header(task, repo.register_dir, repo.publish)
             if why:
                 self.board.finish(tid, status="stop", step="hlavička", reason=why)
                 return
@@ -367,12 +387,13 @@ class SmernicaDriver:
             try:
                 from ..webapp.store import RunStore
 
-                p = self.pipeline_factory(hyp, remote=False, committer=repo.commit, progress=progress,
+                p = self.pipeline_factory(hyp, remote=False, committer=repo.publish, progress=progress,
                                           root=repo.register_dir, work=work,
                                           store=RunStore(work / hyp / "runs"))
             except ValueError as exc:
                 self.board.finish(tid, status="stop", step="hlavička", reason=str(exc))
                 return
+            p.register_lock = repo.lock
             p.executor = HubExecutor(self.hub, p.state, repo.register_dir, self.home / "bundles", repo=repo,
                                      cancelled=cancelled, poll=self.poll,
                                      on_job=lambda j: self.board.job(tid, j))
