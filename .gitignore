@@ -65,6 +65,7 @@ tester/hub_pull_result*
 tester/hub_pull_conflicts/
 tester/hub_delivered/
 tester/hub_robust/
+tester/smernica_work/
 .claude/
 
 # Prelozene C# jadro - most si ho zostavi sam (python -m tradebot.adapters.csharp.build)

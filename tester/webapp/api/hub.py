@@ -334,6 +334,29 @@ def build(ctx: AppContext) -> APIRouter:
         except HubError as exc:
             raise HTTPException(exc.status if exc.status in (404, 401) else 502, str(exc))
 
+    @router.get("/api/hub/smernica")
+    def hub_smernica():
+        """Úlohy automatu smernice na hube (docs/HUB.md, „Automat smernice“); starší hub bez nich = prázdny zoznam."""
+        from ...hub.client import HubError
+
+        _, client = _hub_client()
+        try:
+            return client.http.get("/api/smernica")
+        except HubError as exc:
+            if exc.status == 404:
+                return []
+            raise HTTPException(exc.status if exc.status == 401 else 502, str(exc))
+
+    @router.post("/api/hub/smernica/{task_id}/cancel")
+    def hub_smernica_cancel(task_id: str):
+        from ...hub.client import HubError
+
+        _, client = _hub_client()
+        try:
+            return client.http.post(f"/api/smernica/{task_id}/cancel", {})
+        except HubError as exc:
+            raise HTTPException(exc.status if exc.status in (401, 403, 404) else 502, str(exc))
+
     @router.get("/api/hub/jobs/{job_id}")
     def hub_job(job_id: str):
         from ...hub.client import HubError

@@ -1,0 +1,110 @@
+"""Príkazy automatu smernice.
+
+- `python -m tester.smernica plan <hypotéza>` vypíše zadanie z hlavičky (kľúč, trh, TF, mriežka, seed) a nič nespustí.
+- `python -m tester.smernica run <hypotéza> [--remote] [--no-push]` posunie hypotézu krokmi od prvého nehotového.
+- `python -m tester.smernica state <hypotéza>` vypíše hotové kroky zo stavu na disku.
+- `python -m tester.smernica serve` je slučka na hube: berie zadania z hubu a hlási postup (`tester.smernica.service`).
+- `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]` zadá hypotézu na hub (agent zadávateľa).
+- `python -m tester.smernica tasks` vypíše úlohy automatu na hube (krok, postup, odhad, výsledok).
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Sequence
+
+from .pipeline import STEPS, Pipeline, State, git_committer, param_specs, spec_of
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")         # type: ignore[attr-defined]
+    except (AttributeError, ValueError):
+        pass
+    ap = argparse.ArgumentParser(prog="python -m tester.smernica", description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan", help="zadanie z hlavičky, nič nespúšťa")
+    p.add_argument("hypothesis")
+    p = sub.add_parser("run", help="posunúť hypotézu krokmi smernice")
+    p.add_argument("hypothesis")
+    p.add_argument("--remote", action="store_true", help="výpočty na hub (headless agenti)")
+    p.add_argument("--no-push", action="store_true", help="commit registra bez pushu (skúška na vlastnom stroji)")
+    p.add_argument("--no-commit", action="store_true", help="register bez commitu (len skúška)")
+    p = sub.add_parser("state", help="hotové kroky zo stavu na disku")
+    p.add_argument("hypothesis")
+    p = sub.add_parser("serve", help="slučka na hube: zadania z hubu, postup na kartu Smernica")
+    p.add_argument("--once", action="store_true", help="jedno kolo (test, cron)")
+    p.add_argument("--interval", type=float, default=60.0)
+    p = sub.add_parser("submit", help="zadať hypotézu automatu na hube")
+    p.add_argument("hypothesis")
+    p.add_argument("--header", required=True, help="hlavička hypotézy (.md), schválená používateľom")
+    p.add_argument("--note", default="")
+    p.add_argument("--wait", action="store_true", help="počkať na výsledok")
+    sub.add_parser("tasks", help="úlohy automatu na hube")
+    a = ap.parse_args(argv)
+    if a.cmd in ("submit", "tasks"):
+        return _hub_cmd(a)
+    if a.cmd == "plan":
+        s = spec_of(a.hypothesis)
+        print(json.dumps({"key": s.key, "market": s.market, "pair": s.pair, "timeframe": s.timeframe,
+                          "base": str(s.base), "params": param_specs(s.grid, s.ties), "ties": s.ties, "rr": s.rr,
+                          "seed": s.seed, "steps": STEPS}, ensure_ascii=False, indent=1, default=str))
+        return 0
+    if a.cmd == "state":
+        st = State.load(a.hypothesis)
+        for name in STEPS:
+            r = st.steps.get(name)
+            print(f"{name:7} {r['status'] if r else '-':5} {r.get('reason', '') if r else ''}")
+        return 0
+    if a.cmd == "serve":
+        from .service import serve
+
+        return serve(once=a.once, interval=a.interval)
+    committer = None if a.no_commit else (lambda m: git_committer(m, push=not a.no_push))
+    out = Pipeline(a.hypothesis, remote=a.remote, committer=committer,
+                   progress=lambda step, done, total: print(f"[{done}/{total}] {step}", flush=True)).run()
+    print(f"{out.hypothesis}: {out.status} pri {out.step} — {out.reason}" + (f" (stav {out.verdict})" if out.verdict
+                                                                              else ""))
+    return {"done": 0, "stop": 0, "fail": 0}.get(out.status, 1)
+
+
+def _line(t: dict) -> str:
+    eta = t.get("eta_seconds")
+    eta_txt = f", zostáva ~{eta / 60:.0f} min" if eta else ""
+    krok = f"{t.get('step') or '-'} {t.get('done') or 0}/{t.get('total') or '?'}"
+    return (f"{t['id']} {t['hypothesis']:22} {t['status']:9} {krok}{eta_txt} ({t.get('submitter')})"
+            + (f" — {t['reason']}" if t.get("reason") else "") + (f" [chyba: {t['error']}]" if t.get("error") else "")
+            + (f" stav {t['verdict']}" if t.get("verdict") else ""))
+
+
+def _hub_cmd(a: argparse.Namespace) -> int:
+    import time
+    from pathlib import Path
+
+    from ..hub.robustjob import hub_client
+
+    client = hub_client()
+    if a.cmd == "tasks":
+        for t in client.http.get("/api/smernica"):
+            print(_line(t))
+        return 0
+    text = Path(a.header).read_text(encoding="utf-8")
+    t = client.http.post("/api/smernica", {"hypothesis": a.hypothesis, "header": text, "submitter": client.name,
+                                           "note": a.note})
+    print("zadané: " + _line(t))
+    if not a.wait:
+        return 0
+    last = ""
+    while t.get("status") not in ("done", "fail", "stop", "cancelled"):
+        time.sleep(30)
+        t = client.http.get(f"/api/smernica/{t['id']}")
+        if _line(t) != last:
+            last = _line(t)
+            print(last, flush=True)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

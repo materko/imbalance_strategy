@@ -476,6 +476,35 @@ async function loadHub() {
   }
 }
 
+/** Kroky automatu smernice (tester/smernica/pipeline.py, STEPS) po slovensky. */
+const SMERNICA_KROK = {
+  "hlavička": "hlavička", krok1: "1 · utnutie dát a parita", krok3: "3 · základný profil", krok4: "4 · hyperopt",
+  krok5: "5 · plató", krok6: "6 · walk-forward", krok9: "9 · stav pred trezorom", krok8a: "8a · rok A",
+  krok8c: "8c · iný trh", krok8b: "8b · trezor B", stav: "stav",
+};
+
+async function renderHubSmernica() {
+  let tasks;
+  try { tasks = await api("/api/hub/smernica"); } catch (e) { tasks = []; }
+  const zive = new Set(["queued", "running"]);
+  const chipOf = { done: "ok", fail: "bad", stop: "warn", running: "warn", queued: "", cancelled: "" };
+  $("#hub-smernica-count").textContent = `${tasks.filter(t => zive.has(t.status)).length} v automate`;
+  $("#hub-smernica tbody").innerHTML = tasks.map(t => {
+    const postup = t.total ? `${t.done || 0} / ${t.total}` : "–";
+    const vysledok = [t.verdict, t.reason].filter(Boolean).join(" ");
+    return `<tr class="plain" title="${esc(t.note || "")}${t.error ? "\nchyba: " + esc(t.error) : ""}">
+      <td><b>${esc(t.hypothesis)}</b></td><td><span class="chip ${chipOf[t.status] || ""}">${esc(t.status)}</span>${t.error ? ' <span class="chip bad" title="príkaz zlyhal — automat krok zopakuje">chyba</span>' : ""}</td>
+      <td>${esc(SMERNICA_KROK[t.step] || t.step || "–")}</td><td class="num">${postup}</td>
+      <td>${zive.has(t.status) && t.eta_seconds ? fmtEta(t.eta_seconds) : "–"}</td><td>${esc(t.submitter || "–")}</td>
+      <td>${esc((t.submitted || "").replace("T", " ").slice(0, 16))}</td><td>${esc(vysledok || "–")}</td>
+      <td>${zive.has(t.status) ? `<button class="ghost small" data-smernica-cancel="${esc(t.id)}" title="zrušiť úlohu (automat sa zastaví pred ďalším krokom, register ostáva)">✕</button>` : ""}</td></tr>`;
+  }).join("") || `<tr class="plain"><td colspan="9" class="muted">nič</td></tr>`;
+  for (const b of $$("[data-smernica-cancel]")) b.onclick = async () => {
+    if (!confirm("Zrušiť úlohu automatu smernice? Zápisy v registri ostávajú.")) return;
+    await hubAkcia(() => api(`/api/hub/smernica/${b.dataset.smernicaCancel}/cancel`, { method: "POST" }));
+  };
+}
+
 async function renderHub() {
   let h;
   try { h = await api("/api/hub"); $("#hub-error").hidden = true; }
@@ -537,6 +566,7 @@ OK = áno (premenovaný stroj ho pod starým menom `
     $("#hub-jobs-count").textContent = `${hub.queued} vo fronte · ${hub.running} počíta`;
     renderHubQueueEta(hub.throughput);
     renderHubPlans(hub.plans);
+    await renderHubSmernica();
     const zive = new Set(["queued", "assigned", "running", "cancelling"]);
     $("#hub-jobs tbody").innerHTML = jobs.map(j => {
       const s = j.summary || {};

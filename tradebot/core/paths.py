@@ -53,7 +53,7 @@ __all__ = [
     "TESTER_DIR", "FAULTSIM_DIR", "FAULTSIM_EXE", "RUNS_DIR", "PROFILES_DIR", "STRATEGY_AUDIT", "TMP_PROFILES", "ANALYTICS_DIR",
     "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR",
     "HUB_DIR", "AGENT_CONFIG", "AGENT_STATE", "HUB_PULL_REQUEST", "HUB_PULL_RESULT", "HUB_PULL_CONFLICTS", "HUB_DELIVERED",
-    "HUB_ROBUST",
+    "HUB_ROBUST", "SMERNICA_WORK",
     "HUB_LIVE_DB", "LIVE_DIR", "LIVE_CURSOR", "LIVE_CURSOR_WEBAPP", "LIVE_MIRROR", "LIVE_MIRROR_CURSOR",
     "LIVE_SECRETS", "LIVE_APPLY_STATE", "LIVE_MT5_DIR", "LIVE_DATA_CURSOR", "LIVE_DATA_HUB",
     "TELEGRAM_CONFIG", "TELEGRAM_STATE", "TELEGRAM_CURSOR", "LIVE_JOURNAL", "LIVE_JOURNAL_STATE",
@@ -237,6 +237,9 @@ HUB_DELIVERED = TESTER_DIR / "hub_delivered"
 #: výsledok; po odovzdaní preč), `results/<id>.zip` = meranie, ktoré tento klon zadal a vyzdvihol z hubu.
 #: Gitignored — patrí stroju, do registra ide až zápis zadávateľa.
 HUB_ROBUST = TESTER_DIR / "hub_robust"
+#: Automat smernice (`tester.smernica`): `<hypotéza>/state.json` (hotové kroky, víťaz hľadania), profil kandidáta,
+#: výstup walk-forwardu a logy príkazov. Gitignored — pravdou je register, stav len skracuje pokračovanie po reštarte.
+SMERNICA_WORK = TESTER_DIR / "smernica_work"
 
 # -- Live telemetria (tradebot.live, docs/LIVE.md) -------------------------- #
 

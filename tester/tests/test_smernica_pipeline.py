@@ -1,0 +1,181 @@
+"""Automat smernice (`tester.smernica.pipeline`): zadanie z hlavičky, pevné poradie krokov, rovnaké príkazy pri
+rovnakom zadaní a pokračovanie po páde tam, kde skončil (register je pravda, stav na disku len skracuje)."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tester import register as rg
+from tester.smernica import pipeline as pp
+
+HYP = "mnq-vwapdrift"
+
+
+@pytest.fixture
+def reg(tmp_path: Path) -> Path:
+    root = tmp_path / "register"
+    root.mkdir()
+    shutil.copy(rg.header_path(HYP), root / f"{HYP}.md")
+    return root
+
+
+class FakeStore:
+    def __init__(self) -> None:
+        self.runs: dict[str, dict[str, Any]] = {}
+
+    def get(self, run_id: str) -> dict[str, Any] | None:
+        return self.runs.get(run_id)
+
+
+class FakeTester:
+    """Namiesto príkazov testera zapíše do registra to, čo by zapísali ony. `crash_at` = príkaz, ktorý raz zlyhá."""
+
+    def __init__(self, root: Path, store: FakeStore, *, crash_at: str | None = None, wf_pass: bool = True) -> None:
+        self.root, self.store = root, store
+        self.calls: list[list[str]] = []
+        self.crash_at = crash_at
+        self.wf_pass = wf_pass
+
+    def __call__(self, argv, log: Path) -> tuple[int, str]:
+        argv = list(argv)
+        cmd = argv[0] if argv[0] != "tester.webapp.cli" else argv[1]
+        if self.crash_at == cmd:
+            self.crash_at = None
+            return 2, "hub nedostupný"
+        self.calls.append(argv)
+
+        def opt(name: str) -> str:
+            return argv[argv.index(name) + 1]
+
+        if cmd == "tester.robust":
+            prof = opt("--profile")
+            kand = "kandidat" in prof
+            rg.append_event(HYP, "robust", {"profile": str(Path(prof).resolve()), "pf": 1.4, "step3_pf": 1.4,
+                                            "trades": 400, "step3_trades": 400,
+                                            "config_id": "kand" if kand else "zaklad"}, self.root)
+            return 0, "ok"
+        if cmd == "hyperopt":
+            run_id = f"ho-{opt('--timeframe')}"
+            pf = 1.5 if opt("--timeframe") == "5m" else 1.3
+            self.store.runs[run_id] = {"result": {"profit_factor": pf},
+                                       "params": {"slPointsLong": 70, "tpPointsLong": 50}}
+            with open(self.root / f"{HYP}.jsonl", "a", encoding="utf-8") as f:     # epochy do registra
+                f.write(json.dumps({"key": "vwapdrift", "source": "hyperopt", "run": run_id, "epoch": 1,
+                                    "tf": opt("--timeframe"), "params": {}, "pf": pf}) + "\n")
+            return 0, f"okolie vitaza:   python -m tester.webapp.cli plateau {run_id}\n"
+        if cmd == "plateau":
+            rg.append_event(HYP, "robust", {"plateau": True, "partial": True, "center_run": argv[2],
+                                            "config_id": "kand"}, self.root)
+            return 0, "plato V2: PRESLO"
+        if cmd == "tester.walkforward":
+            rg.append_event(HYP, "wf_result", {"gates": {"passed": self.wf_pass, "mode": "walkforward_v2"}},
+                            self.root)
+            return (0 if self.wf_pass else 1), "wf"
+        raise AssertionError(f"neočakávaný príkaz {argv}")
+
+
+def _pipeline(reg: Path, tmp_path: Path, tester: FakeTester, monkeypatch, stop_after: str = "krok6") -> pp.Pipeline:
+    monkeypatch.setattr("tester.legacy_gate.run_step1", lambda job: {"passed": True, "window": "x"})
+    p = pp.Pipeline(HYP, executor=tester, committer=None, root=reg, work=tmp_path / "work", store=tester.store)
+    # kroky po krok6 potrebujú stav registra s bránami — tu sa zastaví ⏳, aby test ostal pri automate
+    monkeypatch.setattr(p, "krok9", lambda: ("stop", "test: koniec po kroku 6"))
+    monkeypatch.setattr(p, "stav", lambda: ("done", "stav ⏳"))
+    return p
+
+
+def test_zadanie_z_hlavicky():
+    s = pp.spec_of(HYP)
+    assert (s.key, s.market, s.pair, s.timeframe) == ("vwapdrift", "MNQ", "MNQ/USD", "5m")
+    assert pp.param_specs(s.grid, s.ties) == {"slPointsLong": "60:100:10", "tpPointsLong": "40:80:10",
+                                              "tpPointsShort": "40:80:10"}
+    assert s.ties == (("slPointsShort", "slPointsLong"),)
+    assert s.rr == (("tpPointsLong", "slPointsLong"), ("tpPointsShort", "slPointsShort"))
+    assert s.seed == pp.seed_of(HYP) == pp.spec_of(HYP).seed
+
+
+def test_rovnake_zadanie_rovnake_prikazy(reg: Path, tmp_path: Path, monkeypatch):
+    runs = []
+    for i in range(2):
+        r = tmp_path / f"r{i}"
+        shutil.copytree(reg, r)
+        t = FakeTester(r, FakeStore())
+        out = _pipeline(r, tmp_path / f"w{i}", t, monkeypatch).run()
+        assert out.status == "stop" and out.step == "krok9"
+        runs.append([[x.replace(str(tmp_path / f"w{i}"), "W").replace(str(r), "R") for x in c] for c in t.calls])
+    assert runs[0] == runs[1]
+    ho = [c for c in runs[0] if c[1] == "hyperopt"]
+    assert [c[c.index("--timeframe") + 1] for c in ho] == ["3m", "5m"]           # TF z mriežky, každý raz
+    assert all("--seed" in c and c[c.index("--seed") + 1] == str(pp.seed_of(HYP)) for c in ho)
+
+
+def test_pokracuje_po_pade_tam_kde_skoncil(reg: Path, tmp_path: Path, monkeypatch):
+    t = FakeTester(reg, FakeStore(), crash_at="tester.walkforward")
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.status == "error" and out.step == "krok6" and "hub nedostupný" in out.reason
+    pred = len(t.calls)
+    # nový proces automatu (reštart hubu): stav sa načíta z disku, hotové kroky sa nespúšťajú znova
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.step == "krok9"
+    assert [c[0] for c in t.calls[pred:]] == ["tester.walkforward"]
+    # aj bez stavu na disku (zmazaný adresár): kroky s verdiktom v registri sa nespúšťajú znova
+    shutil.rmtree(tmp_path / "work" / HYP)
+    pred = len(t.calls)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert t.calls[pred:] == [] and out.step == "krok9"          # hyperopt sa obnoví z epoch v registri
+
+
+def test_walk_forward_neprejde_je_koniec(reg: Path, tmp_path: Path, monkeypatch):
+    t = FakeTester(reg, FakeStore(), wf_pass=False)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()
+    assert out.status == "fail" and out.step == "krok6"
+    pred = len(t.calls)
+    out = _pipeline(reg, tmp_path, t, monkeypatch).run()           # ❌ ostáva, nič sa nespúšťa
+    assert out.status == "fail" and len(t.calls) == pred
+    st = json.loads((tmp_path / "work" / HYP / "state.json").read_text(encoding="utf-8"))
+    assert st["steps"]["krok6"]["status"] == "fail" and st["rules"] == "V2-13"
+
+
+def test_prepocet_profilu_pre_iny_trh():
+    home = {"slPoints": 80, "tpPoints": 40.0, "mode": "x", "riskDollar": 100}
+    other = {"slPoints": 20, "tpPoints": 10.0, "mode": "x", "riskDollar": 100}
+    out = pp.scale_profile({"slPoints": 70, "tpPoints": 50.0, "mode": "y", "_comment": "c"}, home, other)
+    assert out == {"slPoints": 18, "tpPoints": 12.5, "mode": "y", "riskDollar": 100}
+
+
+def test_trezor_po_restarte_nevola_druhy_beh(reg: Path, tmp_path: Path):
+    """Otvorenie trezoru je v `vaults.json` a beh v registri, stav na disku chýba: automat len vyhodnotí ten beh."""
+    s = pp.spec_of(HYP, reg)
+    rg.save_vaults({"version": 1, "wf": {}, "markets": {s.market: {"opened": [{"hypothesis": HYP, "vault": "B"}]}}},
+                   reg)
+    rg.append_event(HYP, "vault_run", {"market": s.market, "vault": "B", "run": "beh-b"}, reg)
+    calls: list[list[str]] = []
+
+    def executor(argv, log):
+        calls.append(list(argv))
+        data = rg.load_vaults(reg)
+        data["markets"][s.market]["opened"][0]["result"] = {"status": "🟡", "t": 2.1, "t_req": 1.9}
+        rg.save_vaults(data, reg)
+        return 0, "ok"
+
+    p = pp.Pipeline(HYP, executor=executor, committer=None, root=reg, work=tmp_path / "work", store=FakeStore())
+    assert p.krok8b()[0] == "done"
+    assert calls == [["tester.vault", "beh-b", "--hypothesis", HYP]]           # žiadny druhý `cli run --vault B`
+    assert p.krok8b()[0] == "done" and len(calls) == 1                          # vyhodnotené = nič sa nespúšťa
+
+
+def test_trezor_otvoreny_bez_behu_rozhoduje_pouzivatel(reg: Path, tmp_path: Path):
+    s = pp.spec_of(HYP, reg)
+    rg.save_vaults({"version": 1, "wf": {}, "markets": {s.market: {"opened": [{"hypothesis": HYP, "vault": "B"}]}}},
+                   reg)
+
+    def executor(argv, log):
+        raise AssertionError(f"nič sa nesmie spustiť: {argv}")
+
+    p = pp.Pipeline(HYP, executor=executor, committer=None, root=reg, work=tmp_path / "work", store=FakeStore())
+    status, reason = p.krok8b()
+    assert status == "stop" and "rozhoduje používateľ" in reason

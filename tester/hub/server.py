@@ -76,6 +76,7 @@ from .live import add_deploy_routes, add_live_routes
 from .state import (  # noqa: F401 — verejné mená z čias pred rozdelením
     DEFAULT_AGENT_TIMEOUT, KEEP_FINISHED, MAX_ATTEMPTS, HubState, JobGone, NameTaken, NoCapacity,
 )
+from .smernica import SmernicaBoard, TaskError
 from .tokens import ADMIN  # noqa: F401
 
 
@@ -127,6 +128,29 @@ class HeartbeatRequest(BaseModel):
     #: Pluginy agenta: `version` = commit, z ktorého sú načítané, `items` = meno → `{title, running, error}`;
     #: starý agent to neposiela (karta Hub, „Sú pluginy najnovšie?“).
     plugins: dict[str, Any] | None = None
+
+
+class SmernicaSubmit(BaseModel):
+    hypothesis: str
+    header: str
+    submitter: str
+    note: str = ""
+
+
+class SmernicaProgress(BaseModel):
+    worker: str
+    step: str
+    done: int = 0
+    total: int = 0
+    error: str | None = None
+
+
+class SmernicaFinish(BaseModel):
+    worker: str
+    status: str
+    step: str
+    reason: str = ""
+    verdict: str | None = None
 
 
 class SubmitRequest(BaseModel):
@@ -566,6 +590,59 @@ def create_hub_app(state: HubState | None = None, live_store: LiveStore | None =
     def events(limit: int = Query(100, ge=1, le=EVENTS_KEEP), job: str | None = None,
                agent: str | None = None, event: str | None = None, who: str = Depends(auth)):
         return state.events(limit=limit, job=job, agent=agent, event=event)
+
+    # -- automat smernice (§13 bod 6, tester.hub.smernica) ------------------- #
+
+    def _notify(text: str) -> None:
+        host = getattr(state, "plugins", None)
+        notifier = getattr(host, "notifier", None)
+        if notifier is not None and notifier.enabled:
+            notifier.send(text)
+
+    board = SmernicaBoard(state.root / "smernica.json", clock=state.clock, log=state.log, notify=_notify)
+    app.state.smernica = board
+
+    def _board(fn, *a, **kw):
+        try:
+            return fn(*a, **kw)
+        except TaskError as exc:
+            raise HTTPException(exc.status, str(exc))
+
+    @app.post("/api/smernica")
+    def smernica_submit(req: SmernicaSubmit, who: str = Depends(auth)):
+        own(who, req.submitter)
+        return _board(board.submit, hypothesis=req.hypothesis, header=req.header, submitter=req.submitter,
+                      note=req.note)
+
+    @app.get("/api/smernica")
+    def smernica_list(who: str = Depends(auth)):
+        return board.list()
+
+    @app.get("/api/smernica/{task_id}")
+    def smernica_get(task_id: str, header: bool = False, who: str = Depends(auth)):
+        return _board(board.get, task_id, header=header)
+
+    @app.post("/api/smernica/claim")
+    def smernica_claim(worker: str, who: str = Depends(auth)):
+        own(who, worker)
+        return {"task": board.claim(worker)}
+
+    @app.post("/api/smernica/{task_id}/progress")
+    def smernica_progress(task_id: str, req: SmernicaProgress, who: str = Depends(auth)):
+        own(who, req.worker)
+        return _board(board.progress, task_id, worker=req.worker, step=req.step, done=req.done, total=req.total,
+                      error=req.error)
+
+    @app.post("/api/smernica/{task_id}/finish")
+    def smernica_finish(task_id: str, req: SmernicaFinish, who: str = Depends(auth)):
+        own(who, req.worker)
+        return _board(board.finish, task_id, worker=req.worker, status=req.status, step=req.step,
+                      reason=req.reason, verdict=req.verdict)
+
+    @app.post("/api/smernica/{task_id}/cancel")
+    def smernica_cancel(task_id: str, by: str = "", who: str = Depends(auth)):
+        # agent ruší len pod svojím menom; `by` je meno človeka do záznamu, len pre správcu
+        return _board(board.cancel, task_id, by=(by or who) if who == ADMIN else who, admin=who == ADMIN)
 
     @app.get("/api/plugins")
     def plugins(who: str = Depends(auth)):

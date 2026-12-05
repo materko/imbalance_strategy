@@ -118,7 +118,7 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 
 Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
 `data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`, `tester/hub_robust/`,
-`tester/live/`, `tester/agent.json`, `tester/runs/.index/`, `.claude/`, `.ibs-role`.
+`tester/live/`, `tester/smernica_work/`, `tester/agent.json`, `tester/runs/.index/`, `.claude/`, `.ibs-role`.
 
 ## Where does a new file go
 
