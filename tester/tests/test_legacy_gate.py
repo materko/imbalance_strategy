@@ -34,7 +34,10 @@ def test_legacy_brana_je_presne_krok_10_1():
     assert _st(step1=None)[0] == "⏳" and _st(step1=False)[0] == "⏳"
     assert _st(step3_pf=1.15 - E)[0] == "⏳" and _st(step3_pf=1.15)[0] == "🟡"
     assert _st(step3_pf=0.95 - E, step3_trades=200)[0] == "❌"
-    malo = {**_ROKY_OK, "20210505-20221001": {"pf": 1.3, "trades": 104, "months": 16.9}}   # 75 × 16,9 / 12 = 105,6
+    # §13 bod 5: priemer ≥ 75 za rok L a žiadny rok pod 50 (pomerne): rok 16,9 mes. so 70 obch < 50 × 16,9 / 12 = 70,4
+    malo = {**_ROKY_OK, "20210505-20221001": {"pf": 1.3, "trades": 70, "months": 16.9}}
+    assert overfit.years_ok({**_ROKY_OK, "20210505-20221001": {"pf": 1.3, "trades": 104, "months": 16.9}})
+    assert not overfit.years_ok({"a": {"trades": 74, "months": 12}, "b": {"trades": 75, "months": 12}})
     assert _st(step3_years=malo)[0] == "⏳" and "step3_years" in overfit.gates(**{**_LEG, "step3_years": malo})["failed"]
     assert _st(step3_years=None)[0] == "⏳"
     assert _st(robust={**_ROBUST_OK, "delay": False})[0] == "❌"

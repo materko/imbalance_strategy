@@ -7,7 +7,7 @@ Vstup sú obchody behu na trezore (`cli run --hypothesis … --vault B`), výsle
   R < −1 treba ≥ 250 obchodov a t_req + 0,3.
 * **t = min(t z obchodov, t z mesačného PnL)**, t = priemer / σ · √n; mesačné t len pri ≥ 24 mesiacoch, inak t
   z obchodov s HAC (Newey–West, lag ⌊4·(n/100)^(2/9)⌋).
-* **t_req = Φ⁻¹(1 − 0,025 / k)** (`tester.register.t_req`) − 0,3 za ekonomický dôvod, + 0,5 pri výnimke pod 75 obchodov
+* **t_req** z BHY nad k_eff (§13 bod 2, `tester.register.vault_t_req`) − 0,3 za ekonomický dôvod, + 0,5 pri výnimke pod 75 obchodov
   za rok, + 0,3 pri šikmosti < −1.
 * **Rok A:** PF ≥ 1,0, inak ❌. **8c, iný trh:** príbuzný PF ≥ 0,95, inak ❌; iný typ trhu PF ≥ 1,05; bez príbuzného
   trhu (MGC, 6E) najviac 🟡.
@@ -188,13 +188,15 @@ def evaluate(rows: Sequence[dict[str, Any]], *, k: int, market: str | None = Non
              few_trades: bool = False, year_a_pf: float | None = None, related_pf: float | None = None,
              other_pf: float | None = None, mc_paths: int = 10_000, timerange: str | None = None,
              regime_ok: bool | None = True, limits: dict[str, float] | None = None,
-             points: bool = False, holes_share: float | None = None) -> dict[str, Any]:
+             points: bool = False, holes_share: float | None = None,
+             t_req_base: float | None = None) -> dict[str, Any]:
     """Stav trezoru 8b (a 8c, rok A, MC) z obchodov behu na trezore.
 
     `timerange` = obdobie trezoru: mesačné t a „60 % rokov v pluse“ idú cez všetky jeho kalendárne mesiace
     (prázdny = 0, neúplný rok pomerne). `regime_ok` = iný režim zmeraný a splnený (False/None -> najviac ⏳).
     `points` = 8c s bodovými prahmi (-> najviac ⏳). `holes_share` = podiel seáns trezoru C v dierach zdroja
-    (`tester.c_source`, 2A): > 10 % -> najviac ⏳."""
+    (`tester.c_source`, 2A): > 10 % -> najviac ⏳. `t_req_base` = prah BHY bez úprav (§13 bod 2,
+    `register.vault_t_req`); bez neho Bonferroni z `k`."""
     from .register import t_req
 
     if not k or int(k) < 1:
@@ -212,7 +214,10 @@ def evaluate(rows: Sequence[dict[str, Any]], *, k: int, market: str | None = Non
     share = sum(d["weight"] for d in years.values() if d["pnl"] > 0) / w_all if w_all else 0.0
     worst = min((d["pf"] for d in years.values() if d["gp"] or d["gl"]), default=None)
     skew_bad = st.get("skew", 0.0) < -1
-    req = t_req(int(k), economic=economic, few_trades=few_trades, skew=skew_bad)
+    if t_req_base is not None:
+        req = float(t_req_base) - (0.3 if economic else 0) + (0.5 if few_trades else 0) + (0.3 if skew_bad else 0)
+    else:
+        req = t_req(int(k), economic=economic, few_trades=few_trades, skew=skew_bad)
     n = len(rows)
     n_min_y, n_min_g = ((250, 250) if skew_bad else (int(lim["vault_trades_min"]), int(lim["vault_trades_green"])))
     span_years = 0.0
@@ -348,7 +353,7 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print("chyba: beh nie je beh tohto otvorenia:\n  " + "\n  ".join(problems))
         return 2
-    k = rg.k_of(market, a.vault, data)
+    k = rg.k_eff_of(market, a.vault, data)
     if not k:
         print(f"chyba: k trezoru {market} {a.vault} nie je spočítané")
         return 2
@@ -360,7 +365,8 @@ def main(argv: list[str] | None = None) -> int:
                    few_trades=bool(o.get("few_trades")), year_a_pf=(ya or {}).get("pf"),
                    related_pf=min(rel) if rel else None, other_pf=min(oth) if oth else None, mc_paths=a.paths,
                    timerange=o.get("timerange"), regime_ok=bool(o.get("regime_measured") and o.get("regime_other")),
-                   limits=o.get("limits") or {}, points=any(x.get("points") for x in others))
+                   limits=o.get("limits") or {}, points=any(x.get("points") for x in others),
+                   t_req_base=rg.vault_t_req(market, a.vault, data, hypothesis=a.hypothesis)["t_req"])
     mc = res["mc"] or {}
     print(f"trezor {market} {a.vault} ({a.hypothesis}): {res['status']} — {res['trades']} obchodov, PF {res['pf']:.2f}, "
           f"t {res['t']:.2f} / t_req {res['t_req']:.2f} (k {k}), rokov v pluse {res['years_positive'] * 100:.0f} %"
@@ -370,7 +376,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.dry_run:
         return 0
     result = {"run": a.run_id, "status": res["status"], "t": res["t"], "t_req": res["t_req"], "k": k,
-              "trades": res["trades"], "pf": res["pf"] if math.isfinite(res["pf"]) else None, "reasons": res["reasons"],
+              "t_req_method": "BHY", "trades": res["trades"], "pf": res["pf"] if math.isfinite(res["pf"]) else None, "reasons": res["reasons"],
               "risk_pct": mc.get("risk_pct"), "dd95_r": mc.get("dd95_r"), "no_sl": res["no_sl"]}
     s_ = rec.get("settings") or {}
     run_ev = [e for e in rg.events(a.hypothesis, "vault_run") if e.get("run") == a.run_id]

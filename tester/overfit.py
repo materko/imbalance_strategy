@@ -12,10 +12,13 @@
 * **Sortino** — ročné z denného PnL (každý pracovný deň, bez obchodu = 0), len z walk-forward OOS a trezorov, ≥ 1,0.
 * **DSR** (`tester.robust.deflated_sharpe`) — ≥ 0,95 pri N_eff **a** ≥ 0,50 pri surovom N.
 * **Stav** (`status_of_register`) — **len z registra** (pokusy + udalosti robust, wf_result, vault_result, year_a,
-  other_market, signed): ❌ hypotéza uzavretá (aj ohaircutovaný SR = 0, krok 3 PF < 0,95 pri ≥ 200 obch, odolnosť,
-  plató, break-even < 2× náklad, T2 legacy), ⏳ chýba meranie alebo slabý výsledok (PF po haircute < 1,10, krok 3
-  PF < 1,15, nie kandidát, test proti náhode), 🟡 brány prešli (bez trezoru, legacy, štúdia, bez roka A), ✅ len
-  s trezorom ✅, rokom A a podpisom používateľa v registri (`register sign`), ⚠ legacy so zápornou správou.
+  other_market, signed). Platí §13 smernice (5. 12. 2026):
+  - ❌ hypotéza uzavretá: krok 3 PF < 0,95 pri ≥ 200 obch, walk-forward (negatívny filter), odolnosť, trezory, T2 legacy;
+  - ⏳ chýba meranie alebo slabý výsledok: krok 3 PF < 1,15, nie kandidát, nie plató;
+  - 🟡 brány prešli (bez trezoru, legacy, štúdia, bez roka A);
+  - ✅ len s trezorom ✅, rokom A a podpisom používateľa v registri (`register sign`);
+  - ⚠ legacy so zápornou správou;
+  - DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia (`INFO`, `info_failed`).
 
     PY -m tester.overfit status <hypotéza> [--profile cesta.json]   # stav z registra (+ kópia do profilu)
     PY -m tester.overfit pbo <hypotéza>                 # PBO z mesačného PnL registra
@@ -32,9 +35,11 @@ from datetime import datetime, timedelta, timezone
 from statistics import NormalDist
 from typing import Any, Iterable, Sequence
 
+from .smernica import rules as _rules
+
 __all__ = ["blocks", "cscv", "pbo_of_epochs", "pbo_of_register", "month_blocks", "haircut_hl", "bhy_adjust",
            "register_pvalues", "trials_sr_variance", "dsr", "pf_after_haircut", "pf_mc", "sortino", "gates", "status",
-           "candidate_ok", "record_robust", "status_of_register", "profile_view", "GATES", "HARD", "PBO_BLOCKS",
+           "candidate_ok", "record_robust", "status_of_register", "profile_view", "GATES", "HARD", "INFO", "PBO_BLOCKS",
            "STATUS_TEXT", "main"]
 
 #: Bloky CSCV (V2 U9: S = 16 blokov mesačného PnL).
@@ -295,8 +300,10 @@ def sortino(daily: Sequence[float], periods: int = 252) -> float | None:
     return mean / downside * math.sqrt(periods)
 
 
-#: brány, ktorých neprejdenie hypotézu uzavrie (❌); ostatné neprejdené = ⏳ (slabý výsledok, „ďalej nejde“)
-HARD = ("walk_forward", "dsr", "pbo", "sortino", "haircut_zero", "breakeven", "robust", "plateau", "t2", "step3_fail")
+#: brány, ktorých neprejdenie hypotézu uzavrie (❌); ostatné neprejdené = ⏳ (slabý výsledok, „ďalej nejde“).
+#: §13 bod 3: rozhodujú trezor a odolnosť; DSR, PBO, haircut, break-even, test proti náhode a Sortino sú informácia.
+HARD = _rules.HARD
+INFO = _rules.INFO
 
 
 def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | None]:
@@ -307,12 +314,10 @@ def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | No
     return pf >= 1.15, fail
 
 
-def years_ok(years: dict[str, dict[str, Any]] | None, min_per_year: float = 75.0) -> bool | None:
-    """≥ 75 obchodov v každom roku L (neúplný rok pomerne 75 × mesiace / 12; krok 10.1 a §9 bod 2).
+def years_ok(years: dict[str, dict[str, Any]] | None) -> bool | None:
+    """§13 bod 5: priemer ≥ 75 obchodov za rok L a žiadny rok pod 50 (neúplný rok pomerne).
     `years` = {okno: {"trades", "months"}}; bez rokov None (nezmerané)."""
-    if not years:
-        return None
-    return all(int(y.get("trades") or 0) >= min_per_year * float(y.get("months") or 12) / 12 for y in years.values())
+    return _rules.years_ok(years)
 
 
 #: Legacy brána = krok 10.1 (rozhodnutie 4. 12. 2026, 66_A A1): povinné kroky 1, 3 (PF ≥ 1,15 na L, ≥ 75 obch v každom
@@ -324,19 +329,13 @@ LEGACY_NA = ("candidate", "plateau", "walk_forward", "sortino", "breakeven", "nu
 
 
 def candidate_ok(pf: float | None, years: dict[str, dict[str, Any]] | None) -> bool | None:
-    """Kandidát krok 4: PF ≥ 1,25, žiadny rok L pod 0,95 a ≥ 75 obchodov v každom roku (neúplný rok pomerne
-    75 × mesiace / 12). `years` = {rok: {"pf", "trades", "months"}}."""
+    """Kandidát krok 4 (§13 bod 5): PF ≥ 1,25, aspoň ⌈2/3⌉ rokov L s PF > 1, priemer ≥ 75 obchodov za rok L
+    a žiadny rok pod 50 (neúplný rok pomerne). `years` = {rok: {"pf", "trades", "months"}}."""
     if pf is None or not years:
         return None
     if pf < 1.25:
         return False
-    for y in years.values():
-        if y.get("pf") is not None and y["pf"] < 0.95:
-            return False
-        need = 75 * float(y.get("months") or 12) / 12
-        if int(y.get("trades") or 0) < need:
-            return False
-    return True
+    return bool(_rules.years_positive_ok(years) and _rules.years_ok(years))
 
 
 def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: float | None = None,
@@ -388,7 +387,8 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
                                                             and t2.get("pf_after", 0) >= 1.10)),
         "step1": step1, "step3_years": years_ok(step3_years),
         "pf_live": pf_h, "legacy": legacy,
-        "info": (list(LEGACY_INFO) + (["step3_years"] if few_trades and krok10 else [])) if legacy else [],
+        "info": ((list(LEGACY_INFO) + (["step3_years"] if few_trades and krok10 else [])) if legacy
+                 else [k for k in INFO]),
         "krok10": bool(legacy and krok10),
     }
     keys = ["step3", "step3_fail", "candidate", "plateau", "dsr", "pbo", "walk_forward", "haircut_zero", "haircut",
@@ -405,8 +405,9 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
     out["required"] = povinne
     out["missing"] = [k for k in povinne if out[k] is None]
     out["failed"] = [k for k in povinne if out[k] is False]
-    if k10 and wf_ok is False:             # WF pri legacy = negatívny filter (smernica krok 6): neprešiel -> ❌
+    if k10 and wf_ok is False:             # WF = negatívny filter (krok 6, §13 bod 4): neprešiel -> ❌
         out["failed"].append("walk_forward")
+    out["info_failed"] = [k for k in out["info"] if out.get(k) is False]
     out["passed"] = not out["missing"] and not out["failed"]
     return out
 
@@ -476,7 +477,8 @@ def _status(g: dict[str, Any], *, vault: Any = None, year_a_pf: float | None = N
         return "⏳", "chýba: " + ", ".join(g["missing"])
     if g.get("failed"):
         why = {"haircut": "PF po haircute < 1,10", "step3": "krok 3: PF < 1,15, ďalej nejde",
-               "candidate": "nie je kandidát (krok 4)", "nulltest": "test proti náhode ≤ 95 %"}
+               "candidate": "nie je kandidát (krok 4)", "nulltest": "test proti náhode ≤ 95 %",
+               "plateau": "nie je plató (krok 5)"}
         return "⏳", "; ".join(why.get(k, k) for k in g["failed"])
     if any(o.get("points") for o in other_markets):
         return "⏳", "8c s bodovými prahmi (len ATR alebo %)"

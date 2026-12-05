@@ -60,7 +60,7 @@ __all__ = [
     "LIVE_JOURNAL_CURSOR", "HUB_TELEGRAM_CONFIG", "HUB_TELEGRAM_STATE",
     "HUB_PLUGINS_DIR",
     "DOCS_DIR", "MERANIA_DIR",
-    "ARCHIVE_ROOTS", "REGISTER_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
+    "ARCHIVE_ROOTS", "REGISTER_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "K_EFF_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
 ]
 
 #: Koreň repozitára — `tradebot/core/paths.py` → `tradebot/core` → `tradebot` → repo.
@@ -176,6 +176,8 @@ LEGACY_STATE_DIR = NIGHTSEARCH_DIR / "archiv_pred_V2"
 VAULTS_FILE = REGISTER_DIR / "vaults.json"
 #: Správy kontroly zdroja trezoru C (sviečky NinjaTradera proti Databentu, `tester.c_source`, 2A 4. 12. 2026).
 C_SOURCE_DIR = REGISTER_DIR / "c_source"
+#: Mesačný PnL kľúčov trezoru na L pre k_eff (§13 bod 1, `python -m tester.register k-eff`), `<TRH>.json`.
+K_EFF_DIR = REGISTER_DIR / "k_eff"
 
 
 def _git_common_dir(repo: Path) -> Path | None:

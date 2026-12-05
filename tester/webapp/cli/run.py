@@ -326,7 +326,7 @@ def cmd_run(args: argparse.Namespace) -> int:
                                        "commit a push pred behom")
         except rg.RegisterError as e:
             raise SystemExit(str(e))
-        otvorene = {**otvorene, "k": rg.k_of(market, "B")}
+        otvorene = {**otvorene, "k": rg.k_eff_of(market, "B")}
         run_token = otvorene["run_token"]
     elif hyp and not year_a:
         try:

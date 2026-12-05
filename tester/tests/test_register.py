@@ -219,7 +219,10 @@ def test_trezor_sa_otvara_raz_a_k_rastie(reg):
     with pytest.raises(rg.RegisterError, match="nie je commitnuté"):
         rg.open_vault("orb-test", "MNQ", "B", ["orb"], reg, committed=_ok, k0_committed=_nie)
     r = rg.open_vault("orb-test", "MNQ", "B", ["orb", "orbnet"], reg, **kw)
-    assert r["k"] == 162 and r["t_req"] == pytest.approx(rg.t_req(162)) and r["regime_measured"]
+    # §13 bod 2: prah z BHY (bez k_eff platí k), prísnejší ako Bonferroni pri tom istom k
+    from tester.smernica import rules
+    assert r["k"] == 162 and r["t_req"] == pytest.approx(rules.bhy_t_req(162)["t_req"]) and r["regime_measured"]
+    assert r["t_req"] > rg.t_req(162) and r["t_req_info"]["method"] == "BHY"
     assert r["period"] == ["2022-10-01", "2025-09-03"]
     with pytest.raises(rg.RegisterError, match="už trezor"):
         rg.open_vault("orb-test", "MNQ", "B", ["orb"], reg, **kw)

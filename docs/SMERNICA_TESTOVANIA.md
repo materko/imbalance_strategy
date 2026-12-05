@@ -5,7 +5,9 @@ opravy Z1–Z10 zapracované. **Schválil a podpísal používateľ 27. 11. 2026
 starých rokov“. Podklady sú v `.nightsearch/kritika/01–25`. Otvorené otázky pre používateľa sú v §9.*
 
 *Zmeny po podpise (nový datovaný zápis, podpísaný text vyššie sa neprepisuje): **4. 12. 2026 — §12** (trezor C zo
-sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty, „nič neprejde“, nezávislosť C).*
+sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty, „nič neprejde“, nezávislosť C);
+**5. 12. 2026 — §13** (k_eff, BHY na trezore, rozhodujú trezor a odolnosť, WF negatívny filter, roky a obchody na L,
+automat smernice na hube).*
 
 ## ⛔ Čo nám chýba, aby smernica vôbec fungovala (stav 27. 11. 2026)
 | chýba | dôsledok | kto |
@@ -677,3 +679,53 @@ Platia pre trezory a kontroly otvorené **po** tomto zápise. Text 27. 11. 2026 
    [docs/merania/2026-12-04-trezor-potrebny-pf.md](merania/2026-12-04-trezor-potrebny-pf.md); falošné ✅ na nulovej
    výhode a syntetickú cestu so zasadenou výhodou stráži `tester/tests/test_vault_power.py`.
 
+## 13. Zmeny z 5. 12. 2026 (súhlas používateľa 5. 12. 2026)
+
+Platia pre brány a stavy vyhodnotené **po** tomto zápise a pre trezory otvorené po ňom. Text 27. 11. a 4. 12. 2026
+ostáva; kde sa líši, platí tento zápis.
+
+1. **k_eff namiesto k na trezore B.** Kľúče, ktoré trezor videli, sa zhlukujú rovnako ako konfigurácie pri N_eff
+   (`register.n_eff`): hltavo podľa mesačného PnL pri |ρ| > 0,5, poradie kľúčov podľa abecedy.
+   - Rad kľúča = beh jeho predvoleného profilu (`StrategySpec.default_profile`) na L trhu, fill v2, `--skip-roll auto`.
+     Rad sa meria len na L, nikdy na trezore.
+   - Kľúč bez radu (na trhu sa nedá spustiť, profil chýba, menej ako 6 celých mesiacov) je vlastný zhluk.
+   - Štúdia a každá jednotka počiatočného k bez kľúča je vlastný zhluk.
+   - Podlaha: k_eff ≥ ⌈k / 50⌉.
+   - k_eff sa zapíše do `vaults.json` (`k_eff`, rady v `tester/register/k_eff/<TRH>.json`) a commitne **pred** prvým
+     otvorením. Kým nie je commitnuté, platí k.
+   - Otvorenie a pozretie po zápise pridá +1 za každý kľúč (bez zhlukovania).
+   - Trezor C ostáva pri §12: k = dĺžka zoznamu (+ pozretia).
+2. **FDR namiesto Bonferroniho (BHY).** Prah t na trezore počíta Benjamini–Hochberg–Yekutieli (ten istý postup ako
+   haircut Harvey–Liu), jednostranne s α = 0,025.
+   - m = k_eff trezoru B, resp. k trezoru C, vrátane otvárajúcej hypotézy; c(m) = 1 + 1/2 + … + 1/m.
+   - p-hodnota hypotézy = 1 − Φ(t). Hypotézy, ktoré trezor otvorili a majú zapísané t, dávajú svoje p; ostatné
+     (počiatočné k_eff, pozretia, otvorenia bez výsledku) majú p = 1.
+   - t_req = Φ⁻¹(1 − α · r / (m · c(m))), kde r je najväčšie poradie, pri ktorom step-up BHY hypotézu ešte zamietne
+     (počet iných p ≤ α · r / (m · c(m)) je aspoň r − 1).
+   - Úpravy −0,3 (ekonomický dôvod), +0,5 (výnimka pod 75 obchodov) a +0,3 (šikmosť < −1) ostávajú.
+   - Prah sa počíta raz pri vyhodnotení trezoru a zapíše sa; neskoršie otvorenia ho nemenia.
+   - Pri tom istom m je BHY prísnejší ako Bonferroni (m = 20: 3,39 proti 3,02); úľavu dáva k_eff.
+3. **Rozhodujú trezor a odolnosť.** ❌ dávajú len: krok 3 (PF < 0,95 pri ≥ 200 obchodoch), walk-forward ako negatívny
+   filter (bod 4), trezory (8a, 8b, 8c negatívny test), odolnosť (krok 9) a pri legacy T2.
+   - DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia. Webapp ich ukazuje a hodnotu mimo
+     hranice zafarbí na červeno; stav nemenia.
+   - Kandidát (krok 4) a plató (krok 5) ostávajú pravidlá výberu. Bez kandidáta alebo plató je výsledok ⏳ („nič
+     neprejde“), nie ❌.
+   - Krok 3 PF < 1,15 ostáva rýchly filter (⏳).
+4. **Walk-forward je negatívny filter pre všetky hypotézy.** Neprejde → ❌. Prejde → bez váhy dôkazu. Musí byť zmeraný,
+   inak ⏳. Zámok (raz na hypotézu) ostáva.
+5. **Roky a obchody na L** (krok 3, kandidát krok 4, krok 10):
+   - namiesto „žiadny rok L pod 0,95“ platí **aspoň ⌈2/3⌉ rokov L s PF > 1** (3 roky → 2, 6 rokov → 4, 11 rokov → 8);
+   - namiesto „≥ 75 obchodov v každom roku L“ platí **priemer ≥ 75 obchodov za rok L a žiadny rok pod 50**; neúplný rok
+     pomerne (50 × mesiace / 12), priemer = obchody / dĺžka L v rokoch;
+   - výnimka pod 75 obchodov z hlavičky ostáva (+0,5 na t_req, ≥ 150 obchodov v trezore).
+   Trezor 8b ostáva bez zmeny (≥ 60 % rokov v pluse, pre ✅ žiadny rok pod 0,90).
+6. **Automat smernice beží na hube** (`tester.smernica`, rozhodnutie používateľa 5. 12. 2026). Je to jeden
+   deterministický program: rovnaké zadanie na rovnakom commite dá rovnaké výpočty a rovnaký verdikt. AI agent v ňom
+   nerozhoduje.
+   - Agent hubu zadá stratégiu (kľúč commitnutý na GitHube), trh, ZAKLAD a hlavičku. Hub hlavičku overí a commitne.
+   - Hub posúva hypotézu krokmi 1 → 3 → 4 → 5 → 6 → 7 → 9 → 8a → 8c → 8b, výpočty posiela headless agentom
+     a zastaví sa pri prvom ❌. Trezor C sa otvorí až v deň `c_eval`. ✅ podpisuje používateľ.
+   - Register (`tester/register/`) zapisuje a commitne len hub. Zadávateľ dostane výsledok a stav.
+   - Smernica v kóde (`tester/smernica/rules.py`) nesie číslo verzie; hub ju berie z `origin/main` (samoaktualizácia
+     hubu) a každý zápis do registra nesie verziu pravidiel a commit.

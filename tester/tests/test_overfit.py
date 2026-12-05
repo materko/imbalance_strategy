@@ -155,21 +155,27 @@ def test_brany_a_stavovy_automat_na_hraniciach():
     assert overfit.status(ok, vault="✅", year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
     assert overfit.status(ok, vault={"status": "✅"}, year_a_pf=1.0, signed=_PODPIS)[0] == "✅"
     assert overfit.status(ok, year_a_pf=1.0 - e)[0] == "❌" and overfit.status(ok, vault="❌")[0] == "❌"
-    # tvrdé brány o epsilon zle -> ❌
-    for over in ({"dsr_neff": 0.95 - e}, {"dsr_n": 0.5 - e}, {"pbo": 0.2 + e}, {"sortino_oos": 1.0 - e},
-                 {"walk_forward": {"passed": False}}, {"haircut_ratio": 0.0}, {"breakeven": 0.02 - e},
-                 {"robust": {"fee2": True, "delay": False, "atr": True}}, {"plateau": False},
+    # §13 bod 3 a 4: ❌ dávajú len krok 3, walk-forward (negatívny filter), odolnosť a trezory
+    for over in ({"walk_forward": {"passed": False}}, {"robust": {"fee2": True, "delay": False, "atr": True}},
                  {"step3_pf": 0.95 - e, "step3_trades": 200}):
         assert _st(**over)[0] == "❌", over
-    # mäkké o epsilon zle -> ⏳ (slabý výsledok, ďalej nejde)
-    assert _st(haircut_ratio=0.25 - e) == ("⏳", "PF po haircute < 1,10")
+    # §13 bod 3: DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia
+    for over, gate in (({"dsr_neff": 0.95 - e}, "dsr"), ({"dsr_n": 0.5 - e}, "dsr"), ({"pbo": 0.2 + e}, "pbo"),
+                       ({"sortino_oos": 1.0 - e}, "sortino"), ({"haircut_ratio": 0.0}, "haircut_zero"),
+                       ({"haircut_ratio": 0.25 - e}, "haircut"), ({"breakeven": 0.02 - e}, "breakeven"),
+                       ({"nulltest": 0.95}, "nulltest")):
+        g = overfit.gates(**{**_OK, **over})
+        assert overfit.status(g)[0] == "🟡" and gate in g["info_failed"], over
+    # pravidlá výberu a rýchly filter o epsilon zle -> ⏳ (nič neprejde, §13 bod 3)
+    assert _st(plateau=False) == ("⏳", "nie je plató (krok 5)")
     assert _st(step3_pf=1.15 - e)[0] == "⏳"
     assert _st(step3_pf=0.95 - e, step3_trades=199)[0] == "⏳"                             # pod 200 obch nie ❌
-    assert _st(candidate=False)[0] == "⏳" and _st(nulltest=0.95)[0] == "⏳"
+    assert _st(candidate=False)[0] == "⏳"
     assert _st(step3_pf=1.15)[0] == "🟡" and _st(breakeven=0.02)[0] == "🟡"
-    # nezmerané -> ⏳ so zoznamom
+    # nezmerané -> ⏳ so zoznamom; informácia sa nečaká
     miss = overfit.gates(dsr_neff=0.97, dsr_n=0.6, pf=1.5, haircut_ratio=0.5)
-    assert overfit.status(miss)[0] == "⏳" and {"pbo", "walk_forward", "sortino", "robust", "plateau"} <= set(miss["missing"])
+    assert overfit.status(miss)[0] == "⏳" and {"walk_forward", "robust", "plateau"} <= set(miss["missing"])
+    assert not {"pbo", "sortino"} & set(miss["missing"])
     # starý walk-forward (reťazec natívneho / webapp hyperoptu) sa ako brána neberie (32_A A15)
     assert overfit.gates(**{**_OK, "walk_forward": "WALK-FORWARD DRZI: x"})["walk_forward"] is None
     # legacy: DSR, PBO, haircut len informácia, povinná T2; najviac 🟡, so zápornou správou ⚠
@@ -188,11 +194,18 @@ def test_brany_a_stavovy_automat_na_hraniciach():
 
 
 def test_kandidat_krok_4():
-    y = {"2020": {"pf": 1.3, "trades": 80, "months": 12}, "2021": {"pf": 0.95, "trades": 25, "months": 4}}
-    assert overfit.candidate_ok(1.25, y) is True
+    # §13 bod 5: ⌈2/3⌉ rokov L s PF > 1, priemer ≥ 75 obchodov za rok L, žiadny rok pod 50 (pomerne)
+    y = {"2020": {"pf": 1.3, "trades": 80, "months": 12}, "2021": {"pf": 1.1, "trades": 70, "months": 12},
+         "2022": {"pf": 0.80, "trades": 75, "months": 12}}
+    assert overfit.candidate_ok(1.25, y) is True                                  # jeden zlý rok smie byť
     assert overfit.candidate_ok(1.25 - 1e-9, y) is False
-    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 0.95 - 1e-9, "trades": 25, "months": 4}}) is False
-    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.0, "trades": 24, "months": 4}}) is False   # 75·4/12 = 25
+    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.0, "trades": 70, "months": 12}}) is False   # 1 z 3
+    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.1, "trades": 69, "months": 12}}) is False   # priemer 74,7
+    rocny = {**y, "2021": {"pf": 1.1, "trades": 49, "months": 12}, "2020": {"pf": 1.3, "trades": 101, "months": 12}}
+    assert overfit.candidate_ok(1.3, rocny) is False                              # priemer 75, ale rok 49 < 50
+    neuplny = {**y, "2023": {"pf": 1.2, "trades": 17, "months": 4}}               # 50·4/12 = 16,7
+    assert overfit.candidate_ok(1.3, {**neuplny, "2020": {"pf": 1.3, "trades": 90, "months": 12}}) is True
+    assert overfit.candidate_ok(1.3, {**neuplny, "2023": {"pf": 1.2, "trades": 16, "months": 4}}) is False
     assert overfit.candidate_ok(None, y) is None
 
 

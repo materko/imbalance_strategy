@@ -57,6 +57,7 @@ from tradebot.core.paths import (ARCHIVE_DIR, LEGACY_STATE_DIR, REGISTER_DIR, RE
 __all__ = [
     "RegisterError", "Market", "MARKETS", "YEAR_A", "STUDIES", "SOURCES", "BUDGET", "MAX_FREE_PARAMS",
     "MAX_NEW_PER_QUARTER", "HEADER_SECTIONS",
+    "k_eff_of", "vault_t_req", "compute_k_eff", "k_eff_series_path",
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
     "attempts", "append", "config_id", "n_trials", "n_eff", "free_params", "status",
@@ -1536,6 +1537,63 @@ def t_req(k: int, *, economic: bool = False, few_trades: bool = False, skew: boo
     return t - (0.3 if economic else 0) + (0.5 if few_trades else 0) + (0.3 if skew else 0)
 
 
+def k_eff_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> int | None:
+    """§13 bod 1: k trezoru B so zhlukmi kľúčov (`k_eff` vo `vaults.json`) + otvorenia a pozretia po zápise (každý
+    kľúč +1). Bez k_eff alebo pre trezor C = `k_of`."""
+    data = data if data is not None else load_vaults()
+    k = k_of(market, vault, data)
+    m = (data.get("markets") or {}).get(market) or {}
+    ke = (m.get("k_eff") or {}).get(vault) if vault == "B" else None
+    if k is None or not ke:
+        return k
+    opened = sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
+    peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if vault in (x.get("zones") or []))
+    return int(ke["k_eff"]) + opened + peeks
+
+
+def vault_t_req(market: str, vault: str = "B", data: dict[str, Any] | None = None, *, hypothesis: str | None = None,
+                economic: bool = False, few_trades: bool = False, skew: bool = False) -> dict[str, Any]:
+    """§13 bod 2: prah t na trezore postupom BHY. m = k_eff (B) alebo k (C) vrátane otvárajúcej hypotézy; iné
+    hypotézy s výsledkom trezoru dávajú svoje t, ostatné majú p = 1. Úpravy −0,3 / +0,5 / +0,3 ostávajú."""
+    from .smernica import rules
+
+    data = data if data is not None else load_vaults()
+    m_count = k_eff_of(market, vault, data)
+    if m_count is None:
+        raise RegisterError(f"trezor {market} {vault}: počiatočné k nie je spočítané")
+    m = (data.get("markets") or {}).get(market) or {}
+    others = [float(o["result"]["t"]) for o in (m.get("opened") or [])
+              if o.get("vault") == vault and o.get("hypothesis") != hypothesis
+              and isinstance(o.get("result"), dict) and o["result"].get("t") is not None]
+    r = rules.bhy_t_req(max(1, int(m_count)), others)
+    t = r["t_req"] - (0.3 if economic else 0) + (0.5 if few_trades else 0) + (0.3 if skew else 0)
+    return {**r, "t_req": t, "t_req_base": r["t_req"], "k": k_of(market, vault, data), "k_eff": m_count,
+            "others": len(others), "method": "BHY", "rules": rules.RULES_VERSION}
+
+
+def k_eff_series_path(market: str) -> Path:
+    from tradebot.core.paths import K_EFF_DIR
+
+    return Path(K_EFF_DIR) / f"{market}.json"
+
+
+def compute_k_eff(market: str, series: dict[str, dict[str, float] | None],
+                  data: dict[str, Any] | None = None) -> dict[str, Any]:
+    """k_eff trezoru B trhu z mesačného PnL kľúčov na L (§13 bod 1). Kľúče a k sú z počiatočného k (`k0.B`)."""
+    from .smernica import rules
+
+    data = data if data is not None else load_vaults()
+    m = (data.get("markets") or {}).get(market) or {}
+    k0 = (m.get("k0") or {}).get("B")
+    if not k0:
+        raise RegisterError(f"trezor {market} B: počiatočné k nie je spočítané")
+    if any(o.get("vault") == "B" and o.get("result") for o in (m.get("opened") or [])):
+        raise RegisterError(f"trezor {market} B už má vyhodnotené otvorenie — k sa po otvorení nemení (§12 bod 6)")
+    res = rules.k_eff(int(k0["k"]), list(k0.get("keys") or []), series)
+    blob = json.dumps(series, sort_keys=True, ensure_ascii=False).encode("utf-8")
+    return {**res, "computed": date.today().isoformat(), "series_sha256": hashlib.sha256(blob).hexdigest()}
+
+
 def _years(a: date, b: date) -> float:
     return ((b - a).days + 1) / 365.25
 
@@ -1633,6 +1691,10 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
         raise RegisterError(f"trezor {market} {vault}: počiatočné k nie je spočítané (python -m tester.register k0 --write)")
     if not k0_committed(market, vault, root):
         raise RegisterError(f"trezor {market} {vault}: počiatočné k nie je commitnuté vo vaults.json (commit pred otvorením)")
+    ke = (m.get("k_eff") or {}).get(vault)
+    ke_head = ((((head_vaults(root) or {}).get("markets") or {}).get(market) or {}).get("k_eff") or {}).get(vault)
+    if ke and ke != ke_head:
+        raise RegisterError(f"trezor {market} {vault}: k_eff nie je commitnuté vo vaults.json (commit pred otvorením)")
     if vault == "B":
         ok, why = vault_length_ok(market)
         if not ok:
@@ -1661,10 +1723,12 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
     _ledger_add({"kind": "open", "hypothesis": hypothesis, "lock": f"vault:{market}:{vault}",
                  "run_token": m["opened"][-1]["run_token"], "time": datetime.now(timezone.utc).isoformat(timespec="seconds")},
                 root)
-    k = k_of(market, vault, data)
+    k = k_eff_of(market, vault, data)
     assert k is not None
     per = periods(market, data)[vault]
-    return {"k": k, "t_req": t_req(k, economic=flags["economic"], few_trades=flags["few_trades"]),
+    tq = vault_t_req(market, vault, data, hypothesis=hypothesis, economic=flags["economic"],
+                     few_trades=flags["few_trades"])
+    return {"k": k, "t_req": tq["t_req"], "t_req_info": tq,
             "period": [per[0].isoformat(), per[1].isoformat()] if per else None, "timerange": tr,
             "regime_measured": reg is not None and reg["other"], "run_token": m["opened"][-1]["run_token"]}
 
@@ -2482,11 +2546,16 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("market")
     p.add_argument("keys", nargs="*", help="kľúče; bez nich len vypíše zoznam")
     p.add_argument("--note", default="")
+    p = sub.add_parser("k-eff", help="k_eff trezoru B z mesačného PnL kľúčov na L (§13 bod 1)")
+    p.add_argument("market")
+    p.add_argument("--series", help="JSON {kľúč: {RRRR-MM: PnL}} (predvolene tester/register/k_eff/<TRH>.json)")
+    p.add_argument("--write", action="store_true", help="zapísať do vaults.json (commit pred otvorením trezoru)")
     p = sub.add_parser("treq", help="t_req pre k")
     p.add_argument("k", type=int)
     p.add_argument("--economic", action="store_true")
     p.add_argument("--few-trades", action="store_true")
     p.add_argument("--skew", action="store_true")
+    p.add_argument("--others", default="", help="t iných hypotéz na trezore (čiarkou) pre BHY")
     a = ap.parse_args(argv)
     try:
         sys.stdout.reconfigure(encoding="utf-8")         # type: ignore[attr-defined]
@@ -2599,7 +2668,26 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{r['hypothesis']}: N {r['n']} ({', '.join(r['keys'])}; zdroje {', '.join(r['sources']) or 'len história'})"
                       + (" — zapísané" if r.get("written") else ""))
         elif a.cmd == "treq":
-            print(f"{t_req(a.k, economic=a.economic, few_trades=a.few_trades, skew=a.skew):.2f}")
+            from .smernica import rules
+
+            others = [float(x) for x in a.others.split(",") if x.strip()]
+            bhy = rules.bhy_t_req(a.k, others)["t_req"]
+            adj = (-0.3 if a.economic else 0) + (0.5 if a.few_trades else 0) + (0.3 if a.skew else 0)
+            print(f"BHY {bhy + adj:.2f} (§13), Bonferroni "
+                  f"{t_req(a.k, economic=a.economic, few_trades=a.few_trades, skew=a.skew):.2f}")
+        elif a.cmd == "k-eff":
+            path = Path(a.series) if a.series else k_eff_series_path(a.market)
+            series = json.loads(path.read_text(encoding="utf-8"))
+            data = load_vaults(root)
+            r = compute_k_eff(a.market, series, data)
+            print(f"{a.market} B: k {r['k']} -> k_eff {r['k_eff']} ({len(r['clusters'])} zhlukov, {len(r['alone'])} "
+                  f"kľúčov bez radu, {r['units']} jednotiek bez kľúča, {r['months']} mesiacov)")
+            for c in r["clusters"]:
+                if len(c) > 1:
+                    print(f"  zhluk: {', '.join(c)}")
+            if a.write:
+                data["markets"][a.market].setdefault("k_eff", {})["B"] = r
+                print(f"zapísané do {save_vaults(data, root)} — commitni ho, až potom sa trezor smie otvoriť")
     except RegisterError as e:
         print(f"chyba: {e}", file=sys.stderr)
         return 2

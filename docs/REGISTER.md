@@ -38,6 +38,15 @@ Konfigurácia = kľúč, trh, TF a parametre. To isté nastavenie na inom okne n
 **k trezoru** = počiatočné k + každý kľúč (kópia rodiny) každej hypotézy, ktorá ho otvorila.
 **t_req** = Φ⁻¹(1 − 0,025/k): −0,3 za ekonomický dôvod, +0,5 pri výnimke pod 75 obchodov za rok, +0,3 pri šikmosti < −1.
 
+Od §13 smernice (5. 12. 2026):
+
+- **k_eff** trezoru B zhlukuje kľúče podľa mesačného PnL na L pri |ρ| > 0,5 (`register.k_eff_of`). Rady kľúčov sú
+  v `tester/register/k_eff/<TRH>.json`. `python -m tester.register k-eff <TRH> --write` zapíše k_eff do `vaults.json`;
+  zápis treba commitnúť pred otvorením trezoru. Bez k_eff platí k.
+- **t_req** počíta BHY (`register.vault_t_req`): m = k_eff, iné hypotézy s výsledkom trezoru dávajú svoje t,
+  ostatné p = 1. `python -m tester.register treq 20 --others 4.0,3.2` vypíše BHY aj Bonferroni.
+- Vyhodnotenie trezoru (`python -m tester.vault`) zapíše prah aj metódu (`t_req_method: BHY`).
+
 ## Počiatočné k (28. 11. 2026)
 
 `python -m tester.register k0 --write` prejde históriu behov aj archív (len `settings`, ~1 min) a štúdie §1.
