@@ -48,7 +48,11 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    `config_id` robust = `config_id` pokusu (`b6e65025559477be`, overené). Potom ostáva ⏳ pre `walk_forward` a `sortino`.
    D2 a D8 zo `47_B` sú vyriešené lokálnym denníkom registra v `.git` a kontrolou konfigurácie pred behom
    (`49_A` → `50_B` → `51_C` → `52_B` → `53_C`). H1 a H2 sú tiež vyriešené (`54_A` až `62_C`): 8c ide z trhu
-   hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC. Ďalšia v poradí
+   hlavičky na trh mimo „## Trhy“ (aj CFD symboly), ETH len pre BTC.
+   *5. 12. 2026 (Windows notebook):* `tester.robust` (cez hub) zapísal kroky 3, 7 a 9 (PF 1,20 na L MNQ, 762 obch,
+   odolnosť prešla, DSR 0,816), pevný WF krok 6 (PF OOS 1,25, WFE 1,78, 4/4, Sortino 1,95, zámok WF v `vaults.json`)
+   a 8c na L ES (PF 1,006 ≥ 0,95) — commity `8965922db`, `8c2f030f8`. Stav: **⏳ brány prešli, čaká T6** (bod 5 postupu
+   hlavičky: dva kroky s commitom `vaults.json` medzi nimi; raz, spúšťa sa so súhlasom používateľa). Ďalšia v poradí
    je SPRÁVY-jadro (ES 2010–14 potrebuje kalendár správ 2010–14 a `legacy-all` z Mac mini).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
