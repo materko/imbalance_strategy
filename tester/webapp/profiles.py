@@ -112,9 +112,41 @@ def user_names(strategy: str = LEGACY_STRATEGY) -> list[str]:
     return sorted(p.stem for p, key in _user_files() if key == strategy)
 
 
-def strategies_with_prefix(prefix: str | tuple[str, ...]) -> list[str]:
-    """Stratégie, ktoré majú vlastný profil s menom začínajúcim `prefix` (aj n-tica prefixov; jeden prechod adresárom)."""
-    return sorted({key for p, key in _user_files() if p.stem.startswith(prefix)})
+#: Stav registra, ktorý webapp ukazuje ako „prešiel smernicou“ (§13: ✅ schválená, 🟡 demo).
+PASSED_STATUSES = ("✅", "🟡")
+_PASSED_CACHE: dict[str, tuple[int, int, str | None]] = {}
+
+
+def _register_status(path: Path) -> str | None:
+    """Stav z kópie stavu registra v profile (`_robust` so `source: register` a hypotézou), inak None."""
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    hit = _PASSED_CACHE.get(str(path))
+    if hit is None or hit[:2] != (st.st_mtime_ns, st.st_size):
+        try:
+            r = json.loads(path.read_text(encoding="utf-8")).get("_robust") or {}
+        except (OSError, ValueError, AttributeError):
+            r = {}
+        ok = r.get("smernica") == "V2" and r.get("source") == "register" and r.get("hypothesis")
+        hit = (st.st_mtime_ns, st.st_size, r.get("status") if ok else None)
+        _PASSED_CACHE[str(path)] = hit
+    return hit[2]
+
+
+def register_passed(strategies: list[str]) -> dict[str, list[str]]:
+    """Profily so stavom ✅ alebo 🟡 z registra po stratégiách. Nahrádza skupinu podľa prefixu mena (smernica V1)."""
+    out: dict[str, list[str]] = {}
+    for key in strategies:
+        try:
+            paths = all_paths(key)
+        except (KeyError, ConfigError, OSError):
+            continue
+        names = [name for name, p in paths.items() if _register_status(p) in PASSED_STATUSES]
+        if names:
+            out[key] = sorted(names)
+    return out
 
 
 def all_names(strategy: str = LEGACY_STRATEGY) -> list[str]:

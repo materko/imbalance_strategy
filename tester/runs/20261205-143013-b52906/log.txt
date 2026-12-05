@@ -1,0 +1,4 @@
+$ natívny emulátor MultiCharts (C#) ES 3m 20150101-20250904 (fill v2)
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+hotovo: 76 obchodov, nerozhodnutelnych minut 0 (fill v2 es_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

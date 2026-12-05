@@ -239,3 +239,21 @@ def test_katalog_sa_sklada_len_ked_sa_zmenia_vstupy(client, monkeypatch):
     store.delete("20260906-120000-bbbbbb")
     assert next(s for s in c.get("/api/catalog").json()["strategies"] if s["key"] == "ibs")["runs"] == 1
     assert len(volania) == 3
+
+
+def test_presli_smernicou_je_stav_registra(tmp_path):
+    """„Prešiel smernicou“ = ✅ / 🟡 z kópie stavu registra v profile (§13), nie prefix mena profilu (smernica V1)."""
+    import json
+
+    from tester.webapp import profiles as up
+
+    def prof(name, robust):
+        p = tmp_path / f"{name}.json"
+        p.write_text(json.dumps({"x": 1, **({"_robust": robust} if robust else {})}), encoding="utf-8")
+        return p
+
+    reg = {"smernica": "V2", "source": "register", "hypothesis": "h"}
+    assert up._register_status(prof("PRESIEL_SMERNICAMI_X_1", None)) is None          # prefix sám nestačí
+    assert up._register_status(prof("a", {**reg, "status": "🟡"})) == "🟡"
+    assert up._register_status(prof("b", {**reg, "status": "✅", "source": None})) is None  # mimo registra nie
+    assert up._register_status(prof("c", {"status": "✅"})) is None                     # starý `_robust` pred V2

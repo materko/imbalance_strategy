@@ -19,13 +19,6 @@ from .common import STATIC, SECONDS_PER_YEAR, asset_version, current_user, proxy
 from .context import AppContext
 
 
-#: Prefixy profilov, ktoré prešli smernicou (tie isté ako `SMERNICE_PREFIXES` v settings.js).
-#: `PRESIEL_SMERNICAMI_` zapisuje ranná úloha na Mac mini (a pri exporte maže, čo sama nevyrobila);
-#: `SMERNICE_CS_` sú kópie pre stratégie s C# jadrom (ibsentrynet, vwaporbnet, vwapadxnet) — vlastný
-#: prefix, aby ich ten export nezmazal.
-SMERNICE_PREFIXES = ("PRESIEL_SMERNICAMI_", "SMERNICE_CS_")
-
-
 def _audit() -> dict:
     """tester/audit.json (píše ho ranné generovanie stránky výsledkov); bez neho prázdne."""
     try:
@@ -80,6 +73,7 @@ def build(ctx: AppContext) -> APIRouter:
     @router.get("/api/meta")
     def meta():
         pairs = available_pairs()
+        passed = user_profiles.register_passed(list(STRATEGIES))
         # Parametre a profily stratégií sa tu neposielajú (stovky profilov × desiatky stratégií
         # = sekundy a megabajty pri každom načítaní) — stránka si ich vypýta cez
         # `/api/strategies/<key>/meta` až pri výbere stratégie; tu je len zoznam a strom.
@@ -87,8 +81,10 @@ def build(ctx: AppContext) -> APIRouter:
             # `params`/`defaults`/`profiles`… na najvyššej úrovni = stratégia "ibs" (spätná
             # kompatibilita pre CLI a testy); stránka pracuje so `strategy_meta[key]`.
             **strategy_meta(DEFAULT_STRATEGY),
-            # Stratégie s profilom, ktorý prešiel smernicou — priečinok SMERNICE vo výbere stratégie.
-            "smernice_strategies": user_profiles.strategies_with_prefix(SMERNICE_PREFIXES),
+            # Profily so stavom ✅ / 🟡 z registra (§13) po stratégiách — „prešli smernicou“ vo výbere stratégie,
+            # profilu a v Diverzifikácii. Prefix mena profilu (smernica V1) už nič neznamená.
+            "smernice_strategies": sorted(passed),
+            "smernice_profiles": passed,
             "strategies": [{**STRATEGIES[k].public(), "selected": vyber.selected(k)} for k in vyber.ordered(list(STRATEGIES))],
             # Audit stratégií zo stránky výsledkov (trieda A / B / C, Sortino, C# jadro) — značky pri názve stratégie.
             "audit": _audit(),

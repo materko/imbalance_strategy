@@ -6,6 +6,8 @@
 - `python -m tester.smernica serve` je slučka na hube: berie zadania z hubu a hlási postup (`tester.smernica.service`).
 - `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]` zadá hypotézu na hub (agent zadávateľa).
 - `python -m tester.smernica tasks` vypíše úlohy automatu na hube (krok, postup, odhad, výsledok).
+- `python -m tester.smernica k-eff-series <TRH> [--remote]` spustí behy pre série k_eff a zapíše ich
+  (`tester.smernica.keff`); k_eff potom zapíše `python -m tester.register k-eff <TRH> --write`.
 """
 
 from __future__ import annotations
@@ -43,9 +45,25 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--note", default="")
     p.add_argument("--wait", action="store_true", help="počkať na výsledok")
     sub.add_parser("tasks", help="úlohy automatu na hube")
+    p = sub.add_parser("k-eff-series", help="behy predvolených nastavení kľúčov na L pre k_eff trezoru B (§13 bod 1)")
+    p.add_argument("market", help="trh §1 (MNQ, ES, MYM, MGC, 6E, BTC)")
+    p.add_argument("--remote", action="store_true", help="behy na hub naraz (headless agenti)")
+    p.add_argument("--keys", default="", help="len tieto kľúče (čiarkou), inak všetky z k0")
+    p.add_argument("--plan", action="store_true", help="len vypísať behy, nič nespúšťať")
     a = ap.parse_args(argv)
     if a.cmd in ("submit", "tasks"):
         return _hub_cmd(a)
+    if a.cmd == "k-eff-series":
+        from . import keff
+
+        keys = [k.strip() for k in a.keys.split(",") if k.strip()] or None
+        if a.plan:
+            for x in keff.plan(a.market, keys):
+                print(x["key"], " ".join(x["argv"]))
+            return 0
+        out = keff.build_series(a.market, remote=a.remote, keys=keys)
+        print(f"ďalej: python -m tester.register k-eff {a.market} --write  (a commit vaults.json a {out['path'].name})")
+        return 0
     if a.cmd == "plan":
         s = spec_of(a.hypothesis)
         print(json.dumps({"key": s.key, "market": s.market, "pair": s.pair, "timeframe": s.timeframe,

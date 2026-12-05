@@ -194,12 +194,11 @@ async function dvConfigs(strategy) {
   return dv.configs[strategy];
 }
 
-/** Nastavenie, ktoré prešlo smernicou: profil s prefixom zo smernice (`PRESIEL_SMERNICAMI_`,
- *  `SMERNICE_CS_`) alebo súbor z rannej kontroly (`…/checkup/vwaporb_PRESIEL_SMERNICAMI_…json`,
- *  `ibsentry_presiel1_…json`) - meno súboru je tam s kľúčom stratégie vpredu. */
+/** Nastavenie, ktoré prešlo smernicou: jeho profil má stav ✅ alebo 🟡 z registra (§13). Meno súboru zo smernice
+ *  V1 (`PRESIEL_SMERNICAMI_…`, `…_presiel1_…`) už nič neznamená. */
 function dvIsSmernice(n) {
-  const file = String(n.profile || "").replace(/\\/g, "/").split("/").pop();
-  return isSmerniceProfile(file) || /presiel|smernic/i.test(file);
+  const file = String(n.profile || "").replace(/\\/g, "/").split("/").pop().replace(/\.json$/, "");
+  return isSmerniceProfile(file);
 }
 /** Nastavenia stratégie v ponuke: predvolene len tie, ktoré prešli smernicou. */
 function dvShown(cfg) { return dv.all ? cfg : cfg.filter(dvIsSmernice); }

@@ -41,8 +41,11 @@ Konfigurácia = kľúč, trh, TF a parametre. To isté nastavenie na inom okne n
 Od §13 smernice (5. 12. 2026):
 
 - **k_eff** trezoru B zhlukuje kľúče podľa mesačného PnL na L pri |ρ| > 0,5 (`register.k_eff_of`). Rady kľúčov sú
-  v `tester/register/k_eff/<TRH>.json`. `python -m tester.register k-eff <TRH> --write` zapíše k_eff do `vaults.json`;
-  zápis treba commitnúť pred otvorením trezoru. Bez k_eff platí k.
+  v `tester/register/k_eff/<TRH>.json`. Vyrobí ich `python -m tester.smernica k-eff-series <TRH> [--remote]`:
+  jeden beh predvoleného nastavenia každého kľúča z k0 na celom L, po páde pokračuje od nehotového kľúča; kľúč bez
+  obchodu je vlastný zhluk. `python -m tester.register k-eff <TRH> --write` zapíše k_eff do `vaults.json`;
+  zápis treba commitnúť pred otvorením trezoru. Bez k_eff platí k. ES má k_eff 11 = k (5. 12. 2026); MNQ, MGC,
+  MYM, 6E a BTC (okolo 155 kľúčov na trh) treba spustiť cez hub.
 - **t_req** počíta BHY (`register.vault_t_req`): m = k_eff, iné hypotézy s výsledkom trezoru dávajú svoje t,
   ostatné p = 1. `python -m tester.register treq 20 --others 4.0,3.2` vypíše BHY aj Bonferroni.
 - Vyhodnotenie trezoru (`python -m tester.vault`) zapíše prah aj metódu (`t_req_method: BHY`).

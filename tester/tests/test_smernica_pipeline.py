@@ -179,3 +179,35 @@ def test_trezor_otvoreny_bez_behu_rozhoduje_pouzivatel(reg: Path, tmp_path: Path
     p = pp.Pipeline(HYP, executor=executor, committer=None, root=reg, work=tmp_path / "work", store=FakeStore())
     status, reason = p.krok8b()
     assert status == "stop" and "rozhoduje používateľ" in reason
+
+
+def test_k_eff_serie_pokracuju_po_pade(tmp_path: Path):
+    """Dávka sérií k_eff: kľúč so sériou sa po reštarte nespúšťa znova; zlyhaný beh = bez série (vlastný zhluk)."""
+    from tester.smernica import keff
+
+    calls: list[list[str]] = []
+
+    def runner(items, remote, on_done):
+        for key, argv in items:
+            calls.append([key, *argv])
+            if key == "nyvaesnet":
+                raise RuntimeError("pád uprostred dávky")
+            on_done(key, {"run": f"r-{key}", "status": "done"} if key != "orbnet" else {"error": "bez dát"})
+
+    months = {"r-ibsentryesnet": {"2020-01": 10.0, "2020-02": -5.0}}
+    kw = dict(keys=["ibsentryesnet", "nyvaesnet", "orbnet"], work=tmp_path, out=tmp_path / "ES.json", monthly=months.get, log=lambda m: None)
+    with pytest.raises(RuntimeError):
+        keff.build_series("ES", runner=runner, **kw)
+    assert [c[0] for c in calls] == ["ibsentryesnet", "nyvaesnet"]
+
+    def runner2(items, remote, on_done):
+        for key, argv in items:
+            calls.append([key, *argv])
+            on_done(key, {"run": f"r-{key}", "status": "done"})
+
+    out = keff.build_series("ES", runner=runner2, **kw)
+    assert [c[0] for c in calls[2:]] == ["nyvaesnet", "orbnet"]                       # „ibsentryesnet“ sa po páde nespúšťa znova
+    assert out["series"]["ibsentryesnet"] == {"2020-01": 10.0, "2020-02": -5.0} and out["missing"] == ["nyvaesnet", "orbnet"]
+    assert json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))["ibsentryesnet"]["2020-01"] == 10.0
+    argv = calls[0][1:]
+    assert argv[argv.index("--pair") + 1] == "ES/USD" and argv[argv.index("--timerange") + 1] == rg.l_timerange("ES")

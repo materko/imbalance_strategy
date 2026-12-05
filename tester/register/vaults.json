@@ -407,6 +407,29 @@
           "runs": 14,
           "studies": []
         }
+      },
+      "k_eff": {
+        "B": {
+          "alone": [
+            "orbnet"
+          ],
+          "clusters": [
+            [
+              "ibsentryesnet"
+            ],
+            [
+              "nyvaesnet"
+            ]
+          ],
+          "computed": "2026-12-05",
+          "k": 11,
+          "k_eff": 11,
+          "months": 129,
+          "rho": 0.5,
+          "rules": "V2-13",
+          "series_sha256": "2c01dfc152e399ef69ce3eab2ab8422ce8cf7c9e50fbf87e009678b6b08e1e31",
+          "units": 8
+        }
       }
     },
     "MGC": {

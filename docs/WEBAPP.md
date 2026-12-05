@@ -162,7 +162,9 @@ krivkou a číslami **najlepšieho behu** z histórie (zisk, PF, RR, winrate, dr
 a jedným profilom **naj** — nasadený naživo, inak podľa stavu z registra a PF v2 na L. Vedľa najlepšieho behu
 je riadok **register** naj profilu: PF v2 na L, roky L s PF > 1 (treba ⌈2/3⌉), obchody za rok (priemer a najmenší
 rok) a trezor t / t_req (§13). Štítok **⚙** ukazuje úlohu automatu smernice na hube (krok, postup, odhad).
-Pod číslami je počet profilov po skupinách: z repozitára a vlastné. Skupina „prešli smernicou“ (smernica V1,
+Pod číslami je počet profilov po skupinách: z repozitára a vlastné. „Prešiel smernicou“ vo výbere stratégie
+(„✓ smernica“), vo výbere profilu a v Diverzifikácii znamená stav ✅ alebo 🟡 z kópie stavu registra v profile
+(`/api/meta` → `smernice_profiles`), nie prefix mena. Skupina „prešli smernicou“ v katalógu (smernica V1,
 čísla z roka A v názve profilu), značky auditu V1 a štítok „nová“ sú zrušené (§13, 5. 12. 2026). C# porty (`tksnet`, `tksneteod`) nemajú vlastnú kartu, sú pri
 predlohe so štítkom **C#** a ich profily sú v jej zozname. Nasadenia na účtoch (karta Live, z hubu —
 bez hubu sa neukážu) dávajú štítky **● BEŽÍ** (nasadenie je aktívne a inštancia v spoole žije, aj keď trh
@@ -222,8 +224,7 @@ nič sa nepočíta nanovo z trhu:
 
 Najlepší beh je beh s aspoň 40 obchodmi, PF nad 1 (a nie nezmyselne vysoký, do 50) a drawdownom pod
 35 %, s najväčším ziskom na jednotku drawdownu. **RR** je dosiahnutý pomer priemerného zisku a priemernej
-straty obchodu (PF × straty / zisky), nie nastavenie stratégie. Profil zo smernice má čísla z posudku
-smernice (sú v jeho popise: PF, WR, obchody za rok, max DD v $), ostatné profily z najlepšieho behu s týmto
+straty obchodu (PF × straty / zisky), nie nastavenie stratégie. Čísla profilu sú z najlepšieho behu s týmto
 profilom (beh nesie meno profilu alebo cestu k súboru, páruje sa podľa mena súboru); bez behu ostane
 „bez behu". **Profily (n)** otvorí panel so všetkými profilmi rodiny, **Najlepší beh** jeho detail
 v Histórii a **Otestovať** (aj pri každom profile) Nový beh so stratégiou a profilom. Dáta sú

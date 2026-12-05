@@ -210,10 +210,11 @@ function fillProfiles(selected) {
   const vlastne = state.meta.profiles.filter(p => own.has(p))
     .sort((a, b) => String(info[b]?.created || "").localeCompare(String(info[a]?.created || "")) || a.localeCompare(b));
   ps.innerHTML = `<option value="">(Pine defaulty)</option>`;
-  const groups = inSmernice(state.strategy)
-    ? [["Prešli smernicou", state.meta.profiles.filter(isSmerniceProfile)
-        .sort((a, b) => (+a.match(/_(\d+)$/)?.[1] || 0) - (+b.match(/_(\d+)$/)?.[1] || 0))]]
-    : [["Profily repozitára", state.meta.profiles.filter(p => !own.has(p))], ["Vlastné profily", vlastne]];
+  // prešli smernicou (✅ / 🟡 z registra) najprv, potom ostatné profily repozitára a vlastné (§13)
+  const presli = state.meta.profiles.filter(p => isSmerniceProfile(p, state.strategy));
+  const groups = [["Prešli smernicou (✅ 🟡 z registra)", presli],
+    ["Profily repozitára", state.meta.profiles.filter(p => !own.has(p) && !presli.includes(p))],
+    ["Vlastné profily", vlastne.filter(p => !presli.includes(p))]];
   for (const [label, names] of groups) {
     if (!names.length) continue;
     const g = document.createElement("optgroup"); g.label = label;
@@ -517,14 +518,14 @@ function timerange() {
 /** Stratégie, ktoré majú aspoň jeden profil PREŠIEL SMERNICAMI (testovanie podľa smernice ich tam pridáva
  *  samo) — vo výbere majú štítok „✓ smernica“ a v zozname profilov skupinu „Prešli smernicou“. */
 // PRESIEL_SMERNICAMI_ = ranná úloha Mac mini; SMERNICE_CS_ = kópie pre stratégie s C# jadrom (ten export ich nemaže)
-const SMERNICE_PREFIXES = ["PRESIEL_SMERNICAMI_", "SMERNICE_CS_"];
-function isSmerniceProfile(name) { return SMERNICE_PREFIXES.some(x => String(name).startsWith(x)); }
-function smerniceKeys() {
-  // zo servera (/api/meta) + čo pribudlo v tejto relácii (profily dotiahnutých stratégií)
-  const sm = (state.meta && state.meta.strategy_meta) || {};
-  return new Set([...(state.meta && state.meta.smernice_strategies) || [],
-    ...Object.keys(sm).filter(k => (sm[k].profiles || []).some(isSmerniceProfile))]);
+/** Profil prešiel smernicou = stav ✅ alebo 🟡 z registra (§13, `smernice_profiles` z /api/meta). Prefix mena
+ *  profilu (smernica V1, `PRESIEL_SMERNICAMI_`, čísla z roka A) už nič neznamená. */
+function isSmerniceProfile(name, strategy) {
+  const p = (state.meta && state.meta.smernice_profiles) || {};
+  const keys = strategy ? [strategy] : Object.keys(p);
+  return keys.some(k => (p[k] || []).includes(String(name)));
 }
+function smerniceKeys() { return new Set((state.meta && state.meta.smernice_strategies) || []); }
 function inSmernice(key) { return smerniceKeys().has(key); }
 /** Výber stratégie po trhoch (používateľ 21. 10. 2026, EURUSD 26. 10.): NASDAQ, ZLATO, S&P 500, EURUSD (fialové priečinky), v každom
  *  TRENDOVÉ / SKALPOVACIE / RANGEOVÉ a LIVE = stratégie prepísané do C# jadra, nachystané na NinjaTrader a MT5.
@@ -616,7 +617,7 @@ function renderStrategyPicker() {
   const subId = (f, x) => f.name + "/" + x.name;
   pickerInit = true;                        // na začiatku sú všetky priečinky zatvorené: vidno NASDAQ, ZLATO, S&P 500, DOW, BTC, EURUSD
   // značka auditu V1 a štítok „nová“ sú zrušené (§13, 5. 12. 2026)
-  const badges = s => (inSmernice(s.key) ? ' <span class="spicker-badge ok" title="má nastavenia, ktoré prešli smernicou">✓ smernica</span>' : "");
+  const badges = s => (inSmernice(s.key) ? ' <span class="spicker-badge ok" title="má profil so stavom ✅ alebo 🟡 z registra (§13)">✓ smernica</span>' : "");
   const item = (s, depth) => `<button type="button" class="spicker-item${depth ? " sub" : ""}${s.key === sel.value ? " sel" : ""}"${depth > 1 ? ' style="padding-left:44px"' : ""} data-key="${esc(s.key)}">${esc(s.title || s.key)}${badges(s)}</button>`;
   const folderBtn = (id, name, members, depth, cls) => {
     const open = pickerOpenFolders.has(id), active = members.some(x => x.key === sel.value);
