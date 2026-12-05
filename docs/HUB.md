@@ -200,7 +200,9 @@ odolnosti na hub. Kód je v [`tester/hub/robustjob.py`](../tester/hub/robustjob.
   pozretie meranie nenesie (422).
 - Hub meranie pridelí len **headless** agentovi, ktorý druh `robust` hlási v `kinds` (`protocol.can_take`). Webapp
   agent (notebooky, MacBooky, Mac mini s webapp) a obchodný stroj (`nas-win11`) ho nedostanú. Starý headless agent
-  bez `kinds` ho nedostane, kým sa neaktualizuje (`python -m tester.hub update <agent>`).
+  bez `kinds` ho nedostane, kým sa neaktualizuje (`python -m tester.hub update <agent> [<agent> …]`, správca).
+  Agent sa po tomto pokyne reštartuje aj vtedy, keď nový kód už má na disku (pull na hostiteľovi) a pull nič
+  nezmení — inak by starý proces `robust` nehlásil a hub by mu ho nikdy nepridelil.
 - Agent počíta `tester.robust.measure` v podprocese `python -m tester.hub.robustjob tester/hub_robust/jobs/<id>`:
   behy emulátora na každom okne, tercily ATR, T2 a odtlačok 1m dát. Register nečíta, nič doň nepíše a profil nemení.
 - Výsledok je `robust.json` v zipe. Zadávateľ ho dostane do `tester/hub_robust/results/<id>.zip` (CLI alebo agent

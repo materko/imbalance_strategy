@@ -1153,8 +1153,11 @@ class HubAgent:
             if r.get("ok") and self.version != pred:
                 self.code_changed = True
                 self._sync_data()
-                if self.restart_on_pull:
-                    self.needs_restart = True
+            # reštart aj po prázdnom pulle, keď kód na disku je novší než proces (pull na hostiteľovi): inak by
+            # headless agent s novým druhom výpočtu (`robust`) bežal starým kódom, kým mu niekto nepošle výpočet
+            if (r.get("ok") and self.restart_on_pull and self.version
+                    and self.version != (self.start_version or pred)):
+                self.needs_restart = True
             log.info("hub agent: aktualizacia na pokyn hubu: %s (%s -> %s)",
                      "ok" if r.get("ok") else "zlyhala", pred, self.version)
             self._pull_done = {"request": ziadost, "ok": bool(r.get("ok")), "version": self.version,

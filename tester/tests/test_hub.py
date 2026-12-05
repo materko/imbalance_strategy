@@ -1210,6 +1210,31 @@ def test_update_request_waits_for_running_job_then_pulls_and_restarts(hub_api, t
     assert state.job(j1["id"])["status"] == "done"
 
 
+def test_update_request_restarts_agent_older_than_disk(hub_api, tmp_path: Path, monkeypatch):
+    """Kód na disku už je nový (pull na hostiteľovi), proces starý: pokyn „aktualizuj sa" s prázdnym pullom
+    agenta aj tak reštartuje — inak by nový druh výpočtu (`robust`) nehlásil, kým mu niekto nepošle výpočet."""
+    c, state, _ = hub_api
+    http = FakeHttp(c, "tajne")
+    have, pulls = {"aaa111"}, []
+    _fake_git(monkeypatch, have, pulls, brings=None)
+    srv, _runner, _ = _agent("srv", tmp_path, http)
+    srv.restart_on_pull = True
+    srv.tick()
+    have.add("bbb222")                                 # hostiteľ pullol mimo agenta
+    state.request_update("srv")
+    srv.tick()
+    srv.tick()
+    assert pulls == [1] and srv.version == "bbb222" and srv.needs_restart
+
+    rovnaky, _r2, _ = _agent("srv2", tmp_path / "b", http)   # proces už na kóde z disku: bez reštartu
+    rovnaky.restart_on_pull = True
+    rovnaky.tick()
+    state.request_update("srv2")
+    rovnaky.tick()
+    rovnaky.tick()
+    assert pulls == [1, 1] and not rovnaky.needs_restart
+
+
 def test_failed_pull_forgotten_once_agent_runs_other_code(hub):
     """Zlyhaný pull nevisí navždy: keď agent hlási inú verziu (pull ručne, reštart), hub ho zabudne."""
     state, _ = hub

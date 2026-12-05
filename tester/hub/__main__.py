@@ -9,6 +9,7 @@
     python -m tester.hub cancel <job_id>                          # zrušiť výpočet
     python -m tester.hub drain [--wait] [--stop] [--off] [--local]  # pred ručným reštartom hubu
     python -m tester.hub forget <meno> [--with-token]             # vyhodiť agenta z hubu
+    python -m tester.hub update <meno> [<meno> …]                 # agent dopočíta, pullne a reštartuje sa
     python -m tester.hub sparse --no-history [--data binance]     # chudý klon (netiahne dáta)
     python -m tester.hub token add srv-01 [--local]               # token agenta (správca)
     python -m tester.hub events [--job ID] [--agent MENO] [--local]  # log udalostí hubu
@@ -342,6 +343,26 @@ def cmd_accept(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_update(args: argparse.Namespace) -> int:
+    """Správca: agent dopočíta, spraví `git pull` a reštartuje sa (prevezme si to v heartbeate). Treba to,
+    keď nový kód pridal druh výpočtu (`robust`): headless agent sa inak reštartuje až pri prijatí výpočtu,
+    a ten mu hub nepridelí, kým druh nehlási."""
+    from .client import HubError
+
+    client = _admin_client(args)
+    chyby = 0
+    for meno in args.agent:
+        try:
+            a = client.request_update(meno)
+        except HubError as exc:
+            print(f"{meno}: {exc}")
+            chyby += 1
+            continue
+        print(f"{a['name']}: aktualizácia vyžiadaná (kód teraz {a.get('version') or '-'}), "
+              "agent dopočíta, pullne a reštartuje sa")
+    return 1 if chyby else 0
+
+
 def _local_state():
     from .server import HubState
 
@@ -620,6 +641,11 @@ def main(argv: list[str] | None = None) -> int:
                    help="odobrať mu aj token (pri premenovaní ho starý názov už nepotrebuje)")
     p.add_argument("--local", action="store_true", help="priamo v stave hubu na tomto stroji")
     p.set_defaults(func=cmd_forget)
+
+    p = sub.add_parser("update", help="agent dopočíta, spraví git pull a reštartuje sa (správca)")
+    p.add_argument("agent", nargs="+", help="meno agenta (aj viac)")
+    p.add_argument("--local", action="store_true", help="hub na tomto stroji (token z prostredia hubu)")
+    p.set_defaults(func=cmd_update)
 
     p = sub.add_parser("accept", help="zapnúť/vypnúť prijímanie výpočtov na agentovi (bez reštartu)")
     p.add_argument("agent", help="meno agenta")
