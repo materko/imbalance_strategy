@@ -1,0 +1,8 @@
+$ emulator MultiCharts MNQ 30m 20190505-20221001 (MNQ_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 30m @30m 0/500
+emulacia MultiCharts: 40374 barov 30m, 1197604 1m, 0 HTF
+  20000/40374 barov, 143 obchodov
+  40000/40374 barov, 286 obchodov
+hotovo: 286 obchodov, nerozhodnutelnych minut 0 (fill v2 mnq_databento)
+kresby: {'se_signal': 899}

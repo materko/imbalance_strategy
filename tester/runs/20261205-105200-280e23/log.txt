@@ -1,0 +1,6 @@
+$ natívny emulátor MultiCharts (C#) MGC 5m 20230101-20250904 (fill v2)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 15m @15m 500/500
+predhistoria grafu: 4608 barov pred oknom (bez obchodov)
+rolovanie: 82 okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)
+hotovo: 216 obchodov, nerozhodnutelnych minut 0, zamietnutych vstupov pri rolovani 28 orderov v 10 oknach (fill v2 mgc_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

@@ -1,0 +1,6 @@
+$ emulator MultiCharts MNQ 1h 20190505-20221001 (MNQ_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+emulacia MultiCharts: 20195 barov 60m, 1197604 1m, 0 HTF
+  20000/20195 barov, 569 obchodov
+hotovo: 576 obchodov, nerozhodnutelnych minut 0 (fill v2 mnq_databento)
+kresby: {'flashorb_zone': 705, 'tp_box': 576, 'sl_box': 576, 'flashorb_entry': 576}

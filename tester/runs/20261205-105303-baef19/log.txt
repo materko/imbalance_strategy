@@ -1,0 +1,16 @@
+$ emulator MultiCharts MGC 5m 20230101-20250904 (MGC_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria indikatorov z dat pred behom: filter trendu EMA 50 na 15m @15m 125/125, filter volatility ATR 14 / 100 barov @5m 156/156
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 189731 barov 5m, 941219 1m, 0 HTF
+  20000/189731 barov, 26 obchodov
+  40000/189731 barov, 46 obchodov
+  60000/189731 barov, 61 obchodov
+  80000/189731 barov, 85 obchodov
+  100000/189731 barov, 116 obchodov
+  120000/189731 barov, 139 obchodov
+  140000/189731 barov, 179 obchodov
+  160000/189731 barov, 219 obchodov
+  180000/189731 barov, 261 obchodov
+hotovo: 279 obchodov, nerozhodnutelnych minut 0 (fill v2 mgc_databento)
+kresby: {'nqprec_zone': 691, 'tp_box': 279, 'sl_box': 279, 'nqprec_entry': 279}

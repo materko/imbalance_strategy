@@ -1,0 +1,45 @@
+$ emulator MultiCharts ES 5m 20150101-20250904 (ES_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 15m @15m 500/500
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+rolovanie: 66 okien bez vstupov (deň rolovania + 1 seansa, SMERNICA V2 U5)
+emulacia MultiCharts: 751913 barov 5m, 3746249 1m, 0 HTF
+  20000/751913 barov, 45 obchodov
+  40000/751913 barov, 86 obchodov
+  60000/751913 barov, 149 obchodov
+  80000/751913 barov, 185 obchodov
+  100000/751913 barov, 235 obchodov
+  120000/751913 barov, 276 obchodov
+  140000/751913 barov, 323 obchodov
+  160000/751913 barov, 366 obchodov
+  180000/751913 barov, 414 obchodov
+  200000/751913 barov, 461 obchodov
+  220000/751913 barov, 520 obchodov
+  240000/751913 barov, 581 obchodov
+  260000/751913 barov, 634 obchodov
+  280000/751913 barov, 667 obchodov
+  300000/751913 barov, 723 obchodov
+  320000/751913 barov, 773 obchodov
+  340000/751913 barov, 828 obchodov
+  360000/751913 barov, 891 obchodov
+  380000/751913 barov, 949 obchodov
+  400000/751913 barov, 1016 obchodov
+  420000/751913 barov, 1063 obchodov
+  440000/751913 barov, 1119 obchodov
+  460000/751913 barov, 1170 obchodov
+  480000/751913 barov, 1219 obchodov
+  500000/751913 barov, 1265 obchodov
+  520000/751913 barov, 1306 obchodov
+  540000/751913 barov, 1360 obchodov
+  560000/751913 barov, 1399 obchodov
+  580000/751913 barov, 1448 obchodov
+  600000/751913 barov, 1500 obchodov
+  620000/751913 barov, 1532 obchodov
+  640000/751913 barov, 1588 obchodov
+  660000/751913 barov, 1643 obchodov
+  680000/751913 barov, 1693 obchodov
+  700000/751913 barov, 1740 obchodov
+  720000/751913 barov, 1780 obchodov
+  740000/751913 barov, 1829 obchodov
+hotovo: 1859 obchodov, nerozhodnutelnych minut 1, zamietnutych vstupov pri rolovani 99 orderov v 25 oknach (fill v2 es_databento)
+kresby: {'orb15_zone': 2753, 'tp_box': 1958, 'sl_box': 1958, 'orb15_entry': 1958}

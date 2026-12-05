@@ -1,0 +1,26 @@
+$ emulator MultiCharts MNQ 3m 20190505-20221001 (MNQ_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria indikatorov z dat pred behom: range 60m @60m 0/24, filter trendu EMA 163 na 75m @75m 0/408
+emulacia MultiCharts: 400532 barov 3m, 1197604 1m, 0 HTF
+  20000/400532 barov, 24 obchodov
+  40000/400532 barov, 47 obchodov
+  60000/400532 barov, 75 obchodov
+  80000/400532 barov, 99 obchodov
+  100000/400532 barov, 132 obchodov
+  120000/400532 barov, 167 obchodov
+  140000/400532 barov, 195 obchodov
+  160000/400532 barov, 217 obchodov
+  180000/400532 barov, 236 obchodov
+  200000/400532 barov, 264 obchodov
+  220000/400532 barov, 289 obchodov
+  240000/400532 barov, 325 obchodov
+  260000/400532 barov, 345 obchodov
+  280000/400532 barov, 369 obchodov
+  300000/400532 barov, 396 obchodov
+  320000/400532 barov, 429 obchodov
+  340000/400532 barov, 454 obchodov
+  360000/400532 barov, 479 obchodov
+  380000/400532 barov, 507 obchodov
+  400000/400532 barov, 544 obchodov
+hotovo: 544 obchodov, nerozhodnutelnych minut 2, limitiek za trhom vyplnenych ako market 1 (fill v2 mnq_databento)
+kresby: {'crt_sweep': 19196, 'crt_range': 19196, 'crt_mid': 19196, 'crt_entry': 544}

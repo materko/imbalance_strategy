@@ -1,0 +1,3 @@
+$ natívny emulátor MultiCharts (C#) MNQ 3m 20190505-20221001 (fill v2)
+hotovo: 417 obchodov, nerozhodnutelnych minut 1, limitiek za trhom vyplnenych ako market 2 (fill v2 mnq_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

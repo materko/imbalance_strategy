@@ -1,0 +1,20 @@
+$ emulator MultiCharts ES 15m 20150101-20250904 (ES_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 15m @15m 500/500, filter volatility ATR 14 / 100 barov @15m 156/156
+predhistoria grafu: 960 barov pred oknom (bez obchodov)
+rolovanie: 66 okien bez vstupov (deň rolovania + 1 seansa, SMERNICA V2 U5)
+emulacia MultiCharts: 250773 barov 15m, 3746249 1m, 0 HTF
+  20000/250773 barov, 152 obchodov
+  40000/250773 barov, 290 obchodov
+  60000/250773 barov, 444 obchodov
+  80000/250773 barov, 591 obchodov
+  100000/250773 barov, 759 obchodov
+  120000/250773 barov, 875 obchodov
+  140000/250773 barov, 994 obchodov
+  160000/250773 barov, 1094 obchodov
+  180000/250773 barov, 1219 obchodov
+  200000/250773 barov, 1365 obchodov
+  220000/250773 barov, 1496 obchodov
+  240000/250773 barov, 1643 obchodov
+hotovo: 1719 obchodov, nerozhodnutelnych minut 0, zamietnutych vstupov pri rolovani 37 orderov v 23 oknach (fill v2 es_databento)
+kresby: {'ivb_zone': 2762, 'tp_box': 1760, 'sl_box': 1760, 'ivb_entry': 1760}

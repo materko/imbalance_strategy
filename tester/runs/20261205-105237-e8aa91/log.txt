@@ -1,0 +1,21 @@
+$ emulator MultiCharts MGC 3m 20230101-20250904 (MGC_USD-1m.feather)
+plnenie fill v2 (futures, SMERNICA V2 §3) - náklad z tabuľky, poplatok behu sa nepoužije
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 316142 barov 3m, 941219 1m, 0 HTF
+  20000/316142 barov, 29 obchodov
+  40000/316142 barov, 52 obchodov
+  60000/316142 barov, 82 obchodov
+  80000/316142 barov, 110 obchodov
+  100000/316142 barov, 134 obchodov
+  120000/316142 barov, 161 obchodov
+  140000/316142 barov, 186 obchodov
+  160000/316142 barov, 205 obchodov
+  180000/316142 barov, 231 obchodov
+  200000/316142 barov, 256 obchodov
+  220000/316142 barov, 277 obchodov
+  240000/316142 barov, 303 obchodov
+  260000/316142 barov, 325 obchodov
+  280000/316142 barov, 344 obchodov
+  300000/316142 barov, 370 obchodov
+hotovo: 390 obchodov, nerozhodnutelnych minut 0 (fill v2 mgc_databento)
+kresby: {'lliq_session': 2073, 'lliq_mark': 870, 'tp_box': 390, 'sl_box': 390, 'lliq_entry': 390}
