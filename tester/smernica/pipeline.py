@@ -512,8 +512,11 @@ class Pipeline:
         for tf in tfs:
             if tf in runs:
                 continue
+            from .. import register as rg
+            okna = rg.l_windows(s.market)
             argv = ["tester.webapp.cli", "hyperopt", "--hypothesis", s.hypothesis, *self._common(self.start),
-                    "--timeframe", tf, "--engine", "multicharts", "--windows", "ref", "--select", "plateau",
+                    "--timeframe", tf, "--timerange", f"{okna[0].split('-')[0]}-{okna[-1].split('-')[1]}",
+                    "--engine", "multicharts", "--windows", "ref", "--select", "plateau",
                     "--goal", "break_even", "--epochs", str(epochs), "--seed", str(s.seed),
                     *self._note("krok4")]
             for name, spec in params.items():
