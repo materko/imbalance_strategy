@@ -1,0 +1,1 @@
+{"event": "step1", "key": "spravy", "lookahead": {"bars": 11010, "cuts": 10, "diffs": [], "error": null, "signal_bars": 6, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/spravy/configs/ZAKLAD_MGC.json", "smernica": "V2-15", "time": "2026-12-06T15:40:45+00:00", "window": "20250710-20250904"}
