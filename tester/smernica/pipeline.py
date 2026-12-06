@@ -745,6 +745,9 @@ class Pipeline:
                 continue
             if rec and rec.get("status") in ("fail", "stop") and name == "krok3":
                 rec = None                # §14: krok 3 už nezastavuje — stará zastávka sa prepočíta z udalosti robust
+            if (rec and rec.get("status") == "stop" and name == "krok4"
+                    and str(rec.get("reason", "")).startswith("krok 4: hľadanie nemá víťaza")):
+                rec = None                # výber víťaza sa prepočíta z hotových hyperoptov (bez nového hľadania)
             if rec and rec.get("status") in ("fail", "stop"):
                 return Outcome(self.hypothesis, rec["status"], name, rec.get("reason", ""),
                                self.state.data.get("verdict"), done)
