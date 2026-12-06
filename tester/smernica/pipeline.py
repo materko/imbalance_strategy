@@ -331,6 +331,8 @@ def step1(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
 
 
 _RUN_ID = re.compile(r"cli plateau (\S+)")
+#: hyperopt dobehol, ale nemá víťaza (`cli hyperopt` vráti 1): žiadna epocha nesplnila mantinely, alebo nula obchodov
+_NO_WINNER = re.compile(r"ZIADNA epocha nesplnila|NULA OBCHODOV v každej epoche")
 _VAULT_RUN = re.compile(r"python -m tester\.vault (\S+) --hypothesis")
 
 
@@ -525,10 +527,18 @@ class Pipeline:
                 argv += ["--tie", f"{ciel}={zdroj}"]
             for tp, sl in s.rr:
                 argv += ["--rr", f"{tp}/{sl}"]
-            out = self._exec("krok4", argv + self._remote(epochs * len(tfs)))
+            out = self._exec("krok4", argv + self._remote(epochs * len(tfs)), ok_codes=(0, 1))
             m = _RUN_ID.findall(out)
+            if _NO_WINNER.search(out):
+                # hľadanie prebehlo a epochy sú v registri, len žiadna nesplnila mantinely — výsledok, nie chyba
+                # príkazu; opakovanie by minulo rozpočet znova
+                runs[tf] = m[-1] if m else ""
+                self.state.data["hyperopt"] = runs
+                self.state.save()
+                continue
             if not m:
-                raise StepError("krok 4: hyperopt nevypísal víťaza")
+                tail = out.strip().splitlines()[-1:] or [""]
+                raise StepError(f"krok 4: hyperopt nevypísal víťaza: {tail[0][:300]}")
             runs[tf] = m[-1]
             self.state.data["hyperopt"] = runs
             self.state.save()
