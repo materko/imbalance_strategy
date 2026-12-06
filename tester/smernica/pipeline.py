@@ -542,17 +542,28 @@ class Pipeline:
             runs[tf] = m[-1]
             self.state.data["hyperopt"] = runs
             self.state.save()
+        from .. import hyperopt as ho
+
         best = None
         for tf in tfs:
-            rec = self.store.get(runs[tf]) or {}
-            pf = (rec.get("result") or {}).get("profit_factor")
+            run_id = runs[tf]
+            rec = self.store.get(run_id) if run_id else None
+            if not rec:
+                continue
+            # záznam hyperoptu výsledok nenesie — víťaz (PF, parametre) je v detaile z epoch a overovacích behov
+            det = (ho.detail(rec, self.store.extra(run_id, "epochs.json") or [],
+                             self.store.tagged("hyperopt_run", run_id), self.store.log(run_id) or "")
+                   if hasattr(self.store, "extra") else {})
+            pf, vitaz = (det.get("best") or {}).get("profit_factor"), det.get("overrides")
+            if pf is None or not vitaz:     # beh s výsledkom priamo v zázname (plató, ručný beh)
+                pf, vitaz = (rec.get("result") or {}).get("profit_factor"), rec.get("params") or {}
             if pf is not None and (best is None or pf > best[0]):
-                best = (float(pf), tf, runs[tf], rec)
+                best = (float(pf), tf, run_id, vitaz)
         if best is None:
             return "stop", "krok 4: hľadanie nemá víťaza s obchodmi (nič neprejde, ⏳)"
-        pf, tf, run_id, rec = best
+        pf, tf, run_id, vitaz = best
         prof = json.loads(self.start.read_text(encoding="utf-8"))
-        prof.update({k: v for k, v in (rec.get("params") or {}).items() if not str(k).startswith("_")})
+        prof.update({k: v for k, v in vitaz.items() if not str(k).startswith("_")})
         prof["_timeframe"] = tf
         prof["_comment"] = f"kandidát automatu smernice {s.hypothesis} (víťaz {run_id}, {rules.RULES_VERSION})"
         from tradebot.core.atomic import write_text_atomic
