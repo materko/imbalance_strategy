@@ -2166,6 +2166,9 @@
     "mnq-flashorb": {
       "date": "2026-12-06"
     },
+    "mnq-flashorb-p16": {
+      "date": "2026-12-06"
+    },
     "mnq-fpc": {
       "date": "2026-12-06",
       "retry": "2026-12-06"
