@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sdeur", "lookahead": {"bars": 10986, "cuts": 10, "diffs": [], "error": null, "signal_bars": 62, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sdeur/configs/ZAKLAD_6E.json", "smernica": "V2-14", "time": "2026-12-06T15:11:00+00:00", "window": "20210806-20211001"}
