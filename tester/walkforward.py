@@ -173,7 +173,8 @@ def fixed_folds(runner: Any, profile: str | None, windows: Sequence[str], train_
     from tradebot.core import load_profile
 
     from . import engines
-    from .native import _trades, rows_from_trades, summary_of, window_days
+    from .native import window_days
+    from .native_hyperopt import _rows, run_summary
 
     spec = runner.spec
     cfg, _ = load_profile(profile or spec.default_profile, strategy=spec.key, engine=engines.MULTICHARTS)
@@ -183,12 +184,12 @@ def fixed_folds(runner: Any, profile: str | None, windows: Sequence[str], train_
     zle = [w for w, r in res.items() if "error" in r]
     if zle:                                # 46_C D6: spadnuté okno by sa rátalo ako 0 a nadhodnotilo WFE
         raise RuntimeError(f"walk-forward: beh spadol na {', '.join(zle)}: {res[zle[0]].get('error')}")
-    summ = {w: summary_of(r, runner.inst, runner.fee, wallet) or {} for w, r in res.items()}
+    summ = {w: run_summary(runner, r, wallet) or {} for w, r in res.items()}
     folds = []
     for i in range(len(okna) - train_windows):
         train, test = okna[i:i + train_windows], okna[i + train_windows]
         r = res[test]
-        rows = rows_from_trades(_trades(r), runner.inst, runner.fee)      # spadnuté okno už vyššie = chyba
+        rows = _rows(runner, r) or []      # spadnuté okno už vyššie = chyba
         folds.append({"fold": i, "train": train, "test": test, "epochs": 0, "params": {}, "fixed": True,
                       "trades": [{"close": x.get("close_date"), "pnl": x.get("profit_abs"), "gross": x.get("gross_abs")}
                                  for x in rows],
@@ -216,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from . import register as rg
     from .hyperopt import build_plan
-    from .native_hyperopt import NativeRunner, walk_forward
+    from .native_hyperopt import make_runner, walk_forward
 
     ap = argparse.ArgumentParser(prog="python -m tester.walkforward", description=__doc__.split("\n\n")[0])
     ap.add_argument("--hypothesis", required=True, help="hypotéza registra (zámok WF, hlavička s mriežkou)")
@@ -287,16 +288,21 @@ def main(argv: list[str] | None = None) -> int:
                                        "z registra (krok 3) — WF beží raz, omyl by ho minul")
         if a.dry_run:
             return 0
+    except rg.RegisterError as e:
+        print(f"chyba: {e}")
+        return 2
+    # plán a runner pred zámkom: chyba nastavenia (chýbajú dáta, stratégia) zámok nespotrebuje
+    plan = None if fixed else build_plan(space, strategy=a.strategy, goal=a.goal, min_trades=a.min_trades)
+    spec = get_spec(a.strategy)
+    tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
+    runner = make_runner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
+                         skip_roll=a.skip_roll)
+    try:
         rg.lock_wf(a.hypothesis)
     except rg.RegisterError as e:
         print(f"chyba: {e}")
         return 2
-    plan = None if fixed else build_plan(space, strategy=a.strategy, goal=a.goal, min_trades=a.min_trades)
-    spec = get_spec(a.strategy)
-    tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
-    runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
-                          skip_roll=a.skip_roll)
-    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania)")
+    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(getattr(runner, 'blocked', ()))} okien rolovania)")
     if fixed:   # publikovaná hypotéza: bez reoptimalizácie, len OOS kúsky pevnej konfigurácie (44_C C6)
         print("režim: pevná konfigurácia (publikovaná hypotéza, bez reoptimalizácie)")
         folds = fixed_folds(runner, a.profile, okna, k, wallet=a.wallet)

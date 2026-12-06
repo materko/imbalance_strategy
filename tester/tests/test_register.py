@@ -241,6 +241,8 @@ def test_trezor_sa_otvara_raz_a_k_rastie(reg):
 
 def test_walk_forward_raz_na_hypotezu(reg):
     rg.lock_wf("orb-test", reg)
+    rg.lock_wf("orb-test", reg)          # WF spadol pred výpočtom (bez wf_result) — zámok sa smie vziať znova
+    rg.append_event("orb-test", "wf_result", {"gates": {"passed": True}}, reg)
     with pytest.raises(rg.RegisterError, match="walk-forward už bežal"):
         rg.lock_wf("orb-test", reg)
     assert rg.status("orb-test", reg)["wf"]

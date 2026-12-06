@@ -649,14 +649,12 @@ def walk_forward(runner: NativeRunner, plan: Plan, profile: str | None, windows:
             folds.append(fold)
             continue
         cj = config_json(cfg.to_dict(), type(cfg), plan, s.best.params)
-        res = runner.run([cj], test)[0]
-        summ = summary_of(res, runner.inst, runner.fee, wallet)
+        res = runner.run_many([(cj, test)])[0]
+        summ = run_summary(runner, res, wallet) if "error" not in res else None
         if keep_trades:
             # SMERNICA V2 U8: spojená OOS krivka (PF, denný PnL pre Sortino) a výkon v ladení (WFE)
-            from .native import _trades, rows_from_trades
-
             fold["trades"] = [{"close": r.get("close_date"), "pnl": r.get("profit_abs"), "gross": r.get("gross_abs")}
-                              for r in (rows_from_trades(_trades(res), runner.inst, runner.fee) if "error" not in res else [])]
+                              for r in (_rows(runner, res) or [])]
             per = s.best.windows or {}
             fold["is_pnl_pct"] = sum(float((per.get(w) or {}).get("pnl_pct") or 0.0) for w in train)
             fold["is_days"] = sum(window_days(w) for w in train)

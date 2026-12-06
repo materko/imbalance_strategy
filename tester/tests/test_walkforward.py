@@ -74,7 +74,7 @@ def test_wf_mimo_par_1_odmietnute():
 
 def test_pevny_walk_forward_publikovanej_hypotezy(monkeypatch):
     """44_C C6: publikovaná hypotéza (jedna konfigurácia) — foldy bez reoptimalizácie v tvare pre `wf_gates`."""
-    from tester import native, walkforward as wfm
+    from tester import walkforward as wfm
 
     okna = ["20190505-20191105", "20191105-20200505", "20200505-20201105", "20201105-20210505"]
     pnl = {w: 100.0 * (i + 1) for i, w in enumerate(okna)}
@@ -86,10 +86,11 @@ def test_pevny_walk_forward_publikovanej_hypotezy(monkeypatch):
         def run_many(self, tasks):
             return [{"w": w} for _cj, w in tasks]
 
-    monkeypatch.setattr(native, "_trades", lambda r: [r["w"]])
-    monkeypatch.setattr(native, "rows_from_trades",
-                        lambda trades, inst, fee: [{"close_date": trades[0][9:13] + "-01-15", "profit_abs": pnl[trades[0]]}])
-    monkeypatch.setattr(native, "summary_of", lambda r, inst, fee, wallet: {"pnl_pct": pnl[r["w"]] / wallet * 100})
+    from tester import native_hyperopt
+
+    monkeypatch.setattr(native_hyperopt, "_rows",
+                        lambda runner, r: [{"close_date": r["w"][9:13] + "-01-15", "profit_abs": pnl[r["w"]]}])
+    monkeypatch.setattr(native_hyperopt, "run_summary", lambda runner, r, wallet: {"pnl_pct": pnl[r["w"]] / wallet * 100})
     folds = wfm.fixed_folds(Runner(), "ZAKLAD_MNQ", okna, 3, wallet=10000)
     assert len(folds) == 1 and folds[0]["test"] == okna[3] and folds[0]["train"] == okna[:3]
     assert folds[0]["is_pnl_pct"] == 6.0 and folds[0]["trades"][0]["pnl"] == 400.0 and folds[0]["params"] == {}

@@ -2254,7 +2254,14 @@ def lock_wf(hypothesis: str, root: Path | None = None, *, today: date | None = N
     data = load_vaults(root)
     wf = data.setdefault("wf", {})
     if hypothesis in wf:
-        raise RegisterError(f"hypotéza {hypothesis}: walk-forward už bežal {wf[hypothesis].get('date')} — druhý = nová hypotéza")
+        # zámok bez jediného zapísaného výsledku WF (wf_result ani pokusu zo zdroja wf) = beh spadol pred výpočtom
+        # (napr. 6. 12. 2026 WF bez Python runnera) — nič sa nevidelo, zámok sa smie vziať znova
+        videl = events(hypothesis, "wf_result", root) or any(r.get("source") == "wf" for r in attempts(hypothesis, root))
+        if videl:
+            raise RegisterError(f"hypotéza {hypothesis}: walk-forward už bežal {wf[hypothesis].get('date')} — druhý = nová hypotéza")
+        wf[hypothesis] = {**wf[hypothesis], "retry": (today or date.today()).isoformat()}
+        save_vaults(data, root)
+        return
     wf[hypothesis] = {"date": (today or date.today()).isoformat()}
     save_vaults(data, root)
 
