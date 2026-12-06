@@ -936,7 +936,7 @@ _REGIME = re.compile(r"režim\s+([A-Z0-9]+)\s*:\s*(iný|rovnaký)\b(.*)$", re.I)
 
 def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     """Čo z hlavičky rozhoduje o prahoch trezoru a stave (34_A A5): bonus za ekonomický dôvod, výnimka pod
-    75 obchodov, hranice brán a zmeraný režim po trhoch (`{"MNQ": {"other": True, "line": …}}`)."""
+    50 obchodov za rok L (§16), hranice brán a zmeraný režim po trhoch (`{"MNQ": {"other": True, "line": …}}`)."""
     p = header_path(hypothesis, root)
     if not p.exists():
         return {"economic": False, "few_trades": False, "limits": {}, "regime": {}, "studies": [], "studies_vault": {},
@@ -1107,7 +1107,7 @@ def header_template(hypothesis: str) -> str:
 Parametre vybrané vopred, ktoré sa neladia (do 5 voľných sa nerátajú), v `spätných apostrofoch`.
 
 ## Výnimka
-Žiadna (napr. menej než 75 obchodov za rok: t_req + 0,5 a ≥ 150 obchodov v trezore).
+Žiadna (napr. menej než 50 obchodov za rok L: t_req + 0,5 a ≥ 150 obchodov v trezore).
 
 ## Bonus za ekonomický dôvod
 Žiadny (alebo vonkajší zdroj publikovaný pred prvým pohľadom na dáta / vedľajší jav s testom N = 1, §2: t_req − 0,3,
@@ -1755,7 +1755,7 @@ def k_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> i
 
 
 def t_req(k: int, *, economic: bool = False, few_trades: bool = False, skew: bool = False) -> float:
-    """Φ⁻¹(1 − 0,025 / k), −0,3 za ekonomický dôvod, +0,5 pri výnimke pod 75 obchodov/rok, +0,3 pri šikmosti < −1."""
+    """Φ⁻¹(1 − 0,025 / k), −0,3 za ekonomický dôvod, +0,5 pri výnimke pod 50 obchodov/rok, +0,3 pri šikmosti < −1."""
     if k < 1:
         raise ValueError("k musí byť aspoň 1")
     t = NormalDist().inv_cdf(1 - 0.025 / k)

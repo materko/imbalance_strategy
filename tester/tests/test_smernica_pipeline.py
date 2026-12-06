@@ -120,6 +120,7 @@ def test_rovnake_zadanie_rovnake_prikazy(reg: Path, tmp_path: Path, monkeypatch)
     ho = [c for c in runs[0] if c[1] == "hyperopt"]
     assert [c[c.index("--timeframe") + 1] for c in ho] == ["3m", "5m"]           # TF z mriežky, každý raz
     assert all("--seed" in c and c[c.index("--seed") + 1] == str(pp.seed_of(HYP)) for c in ho)
+    assert all(c[c.index("--min-trades") + 1] == "50" for c in ho)            # §16: dno ladenia = brána 50/rok
 
 
 def test_pokracuje_po_pade_tam_kde_skoncil(reg: Path, tmp_path: Path, monkeypatch):

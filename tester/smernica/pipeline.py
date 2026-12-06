@@ -516,7 +516,9 @@ class Pipeline:
                 continue
             from .. import register as rg
             okna = rg.l_windows(s.market)
-            argv = ["tester.webapp.cli", "hyperopt", "--hypothesis", s.hypothesis, *self._common(self.start),
+            # dno ladenia = brána §16 (50 obchodov za rok L); výnimka pod 50 z hlavičky (§13.5) -> dno 20/rok
+            vynimka = ["--min-trades", "20" if rg.header_flags(s.hypothesis).get("few_trades") else "50"]
+            argv = ["tester.webapp.cli", "hyperopt", "--hypothesis", s.hypothesis, *self._common(self.start), *vynimka,
                     "--timeframe", tf, "--timerange", f"{okna[0].split('-')[0]}-{okna[-1].split('-')[1]}",
                     "--engine", "multicharts", "--windows", "ref", "--select", "plateau",
                     "--goal", "break_even", "--epochs", str(epochs), "--seed", str(s.seed),

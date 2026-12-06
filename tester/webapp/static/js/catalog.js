@@ -139,7 +139,7 @@ function catV2Cells(p) {
       "t na trezore / t_req — FDR BHY nad k_eff trhu (§13)"),
     cell(n(v.sortino) + info("sortino"), false, "Sortino z walk-forward OOS a trezorov — len informácia (§13)", " muted"),
     cell(`${n((v.years || {}).mean ?? v.trades_year, 0)}${(v.years || {}).min_year != null ? ` <small>min ${n(v.years.min_year, 0)}</small>` : ""}`,
-      f.trades_year, "obchody za rok na L: priemer ≥ 75 a žiadny rok pod 50 (neúplný rok pomerne, §13)"),
+      f.trades_year, "obchody za rok na L: ≥ 50 v každom roku (neúplný rok pomerne, §16)"),
     cell(v.years && v.years.n ? `${v.years.positive}/${v.years.n}` : "—", f.years,
       `roky L s PF > 1: treba ⌈2/3⌉${v.years && v.years.n ? ` = ${v.years.need}` : ""} (§13)`),
     cell(v.mc_dd95 != null ? `${n(v.mc_dd95, 1)} %` : "—", false, "Monte Carlo: 95 % najväčší pokles dennej equity"),

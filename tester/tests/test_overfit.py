@@ -203,19 +203,27 @@ def test_brany_a_stavovy_automat_na_hraniciach():
 
 
 def test_kandidat_krok_4():
-    # §13 bod 5: ⌈2/3⌉ rokov L s PF > 1, priemer ≥ 75 obchodov za rok L, žiadny rok pod 50 (pomerne)
+    # §13 bod 5 v znení §16: ⌈2/3⌉ rokov L s PF > 1, ≥ 50 obchodov v každom roku L (pomerne)
     y = {"2020": {"pf": 1.3, "trades": 80, "months": 12}, "2021": {"pf": 1.1, "trades": 70, "months": 12},
          "2022": {"pf": 0.80, "trades": 75, "months": 12}}
     assert overfit.candidate_ok(1.25, y) is True                                  # jeden zlý rok smie byť
     assert overfit.candidate_ok(1.25 - 1e-9, y) is False
     assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.0, "trades": 70, "months": 12}}) is False   # 1 z 3
-    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.1, "trades": 69, "months": 12}}) is False   # priemer 74,7
+    assert overfit.candidate_ok(1.3, {**y, "2021": {"pf": 1.1, "trades": 69, "months": 12}}) is True    # §16: priemer 74,7 stačí
+    nizko = {k: {**v, "trades": 50} for k, v in y.items()}
+    assert overfit.candidate_ok(1.3, nizko) is True                               # §16: 50 v každom roku stačí
     rocny = {**y, "2021": {"pf": 1.1, "trades": 49, "months": 12}, "2020": {"pf": 1.3, "trades": 101, "months": 12}}
-    assert overfit.candidate_ok(1.3, rocny) is False                              # priemer 75, ale rok 49 < 50
+    assert overfit.candidate_ok(1.3, rocny) is False                              # rok 49 < 50
     neuplny = {**y, "2023": {"pf": 1.2, "trades": 17, "months": 4}}               # 50·4/12 = 16,7
     assert overfit.candidate_ok(1.3, {**neuplny, "2020": {"pf": 1.3, "trades": 90, "months": 12}}) is True
     assert overfit.candidate_ok(1.3, {**neuplny, "2023": {"pf": 1.2, "trades": 16, "months": 4}}) is False
     assert overfit.candidate_ok(None, y) is None
+    # §16: výnimka pod 50 z hlavičky („## Výnimka“) -> dno 20 za rok (ako dno ladenia automatu)
+    malo = {k: {**v, "trades": 36} for k, v in y.items()}
+    assert overfit.candidate_ok(1.3, malo) is False
+    assert overfit.candidate_ok(1.3, malo, few_trades=True) is True
+    assert overfit.candidate_ok(1.3, {**malo, "2021": {"pf": 1.1, "trades": 19, "months": 12}}, few_trades=True) is False
+    assert overfit.years_ok(malo, few_trades=True) and not overfit.years_ok(malo)
 
 
 def test_stav_len_z_registra(tmp_path):

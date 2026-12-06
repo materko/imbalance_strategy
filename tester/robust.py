@@ -551,7 +551,7 @@ def main(argv: list[str] | None = None) -> int:
                     help="s --remote: strop na čas merania (predvolene 3× odhad, najmenej 60 min)")
     args = ap.parse_args(argv)
     from .nulltest import DEFAULT_ITERATIONS
-    from .overfit import pbo_of_register, profile_view, record_robust, status_of_register
+    from .overfit import candidate_ok, pbo_of_register, profile_view, record_robust, status_of_register
     from .register import (RegisterError, attempts, check_windows, header_flags, market_of, n_eff, n_trials,
                            published_n_of)
     from .hyperopt import windows_for
@@ -657,6 +657,8 @@ def main(argv: list[str] | None = None) -> int:
                          economic=economic, fill=args.fill, skip_roll=args.skip_roll, register_rows=rows,
                          nulltest_iterations=nul or None, strategy=args.strategy, measurement=meranie)
         t, d, dn, h, x = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.extra
+        if header_flags(args.hypothesis).get("few_trades"):     # výnimka z hlavičky (§16): kandidát s dnom 20/rok
+            x["candidate"] = candidate_ok(x.get("step3_pf"), x.get("step3_years"), few_trades=True)
         print(f"  spolu: PF {t['pf']:.2f}, {t['trades']} obch ({f(t['trades_per_year'], 0)}/rok), WR {f(t.get('wr'), 1)} % | "
               f"2× náklad {t['pf_fee2']:.2f} | o sviečku neskôr {t['pf_delay']:.2f} | tercily ATR "
               + ", ".join(f"{q['tercile']} PF {q['pf']:.2f} ({f((q['share'] or 0) * 100, 0)} %)" for q in rep.terciles))

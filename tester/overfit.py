@@ -317,13 +317,13 @@ def _step3(pf: float | None, trades: int | None) -> tuple[bool | None, bool | No
     return pf >= 1.15, fail
 
 
-def years_ok(years: dict[str, dict[str, Any]] | None) -> bool | None:
-    """§13 bod 5: priemer ≥ 75 obchodov za rok L a žiadny rok pod 50 (neúplný rok pomerne).
+def years_ok(years: dict[str, dict[str, Any]] | None, *, few_trades: bool = False) -> bool | None:
+    """§13 bod 5 v znení §16: ≥ 50 obchodov v každom roku L (neúplný rok pomerne 50 × mesiace / 12).
     `years` = {okno: {"trades", "months"}}; bez rokov None (nezmerané)."""
-    return _rules.years_ok(years)
+    return _rules.years_ok(years, few_trades=few_trades)
 
 
-#: Legacy brána = krok 10.1 (rozhodnutie 4. 12. 2026, 66_A A1): povinné kroky 1, 3 (PF ≥ 1,15 na L, ≥ 75 obch v každom
+#: Legacy brána = krok 10.1 (rozhodnutie 4. 12. 2026, 66_A A1): povinné kroky 1, 3 (PF ≥ 1,15 na L, ≥ 50 obch v každom
 #: roku L) a 9 s T2; DSR, PBO a haircut len informácia; kandidát, plató, Sortino, break-even a test proti náhode sa
 #: neaplikujú a walk-forward je len negatívny filter (zmeraný a neprešiel -> ❌, inak bez vplyvu).
 LEGACY_REQUIRED = ("step1", "step3", "step3_fail", "step3_years", "robust", "t2")
@@ -331,14 +331,14 @@ LEGACY_INFO = ("dsr", "pbo", "haircut", "haircut_zero")
 LEGACY_NA = ("candidate", "plateau", "walk_forward", "sortino", "breakeven", "nulltest")
 
 
-def candidate_ok(pf: float | None, years: dict[str, dict[str, Any]] | None) -> bool | None:
-    """Kandidát krok 4 (§13 bod 5): PF ≥ 1,25, aspoň ⌈2/3⌉ rokov L s PF > 1, priemer ≥ 75 obchodov za rok L
-    a žiadny rok pod 50 (neúplný rok pomerne). `years` = {rok: {"pf", "trades", "months"}}."""
+def candidate_ok(pf: float | None, years: dict[str, dict[str, Any]] | None, *, few_trades: bool = False) -> bool | None:
+    """Kandidát krok 4 (§13 bod 5): PF ≥ 1,25, aspoň ⌈2/3⌉ rokov L s PF > 1, ≥ 50 obchodov
+    v každom roku L (§16, neúplný rok pomerne; pri výnimke `few_trades` z hlavičky 20 za rok). `years` = {rok: {"pf", "trades", "months"}}."""
     if pf is None or not years:
         return None
     if pf < 1.25:
         return False
-    return bool(_rules.years_positive_ok(years) and _rules.years_ok(years))
+    return bool(_rules.years_positive_ok(years) and _rules.years_ok(years, few_trades=few_trades))
 
 
 def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: float | None = None,
@@ -361,7 +361,7 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
     Starý walk-forward (reťazec z `native_hyperopt` / webapp) sa ako brána **neberie** (32_A A15).
 
     `legacy` + `krok10` (hlavička s „## Krok 10“, 68_C C3) = krok 10.1 (`LEGACY_REQUIRED`, `LEGACY_INFO`,
-    `LEGACY_NA`): `step1` (krok 1 z udalosti `step1`), `step3_years` (≥ 75 obch v každom roku L; s výnimkou z hlavičky
+    `LEGACY_NA`): `step1` (krok 1 z udalosti `step1`), `step3_years` (≥ 50 obch v každom roku L; s výnimkou z hlavičky
     `few_trades` len informácia). `legacy` bez `krok10` (legacy N v bežnej hypotéze) = pôvodná brána."""
     lim = {**GATES, **(limits or {})}
     pf_h = pf_after_haircut(pf, haircut_ratio)
@@ -388,7 +388,7 @@ def gates(*, dsr_neff: float | None = None, dsr_n: float | None = None, pbo: flo
         "robust": None if not robust else all(bool(v) for v in robust.values()),
         "t2": None if not legacy else (None if not t2 else (t2.get("tp_touch_share", 1) <= 0.30
                                                             and t2.get("pf_after", 0) >= 1.10)),
-        "step1": step1, "step3_years": years_ok(step3_years),
+        "step1": step1, "step3_years": years_ok(step3_years, few_trades=few_trades),
         "pf_live": pf_h, "legacy": legacy,
         "info": ((list(LEGACY_INFO) + (["step3_years"] if few_trades and krok10 else [])) if legacy
                  else [k for k in INFO]),
@@ -587,6 +587,11 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
         dsr_n = dsr_neff = None
     else:
         dsr_n, dsr_neff = rb.get("dsr"), rb.get("dsr_neff")
+    few = bool(ctx["header"].get("few_trades"))
+    if rb.get("step3_years") and rb.get("step3_pf", rb.get("pf")) is not None and rb.get("candidate") is not None:
+        # §16: kandidát sa prepočíta z čísel udalosti podľa dnešných pravidiel (50/rok, pri výnimke 20/rok);
+        # uložená hodnota je z pravidiel v čase merania
+        rb = {**rb, "candidate": candidate_ok(rb.get("step3_pf", rb.get("pf")), rb["step3_years"], few_trades=few)}
     zle = robust_problems(rb) if rb.get("verdict") is not None or rb.get("pf") is not None else []
     if zle:
         notes.append("; ".join(zle) + " -> brány nezmerané")
@@ -599,7 +604,7 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
               breakeven=rb.get("breakeven"), cost=rb.get("cost"), nulltest=rb.get("nulltest"),
               robust=rb.get("verdict"), plateau=rb.get("plateau"), t2=rb.get("t2"),
               no_search=bool(ctx.get("published")), step1=(ctx.get("step1") or {}).get("passed"),
-              step3_years=rb.get("step3_years"), few_trades=bool(ctx["header"].get("few_trades")),
+              step3_years=rb.get("step3_years"), few_trades=few,
               krok10=bool(ctx.get("krok10")))
     vaults = ctx["vault"]
     order = {"❌": 0, "⏳": 1, "🟡": 2, "✅": 3}
@@ -665,7 +670,8 @@ def profile_view(hypothesis: str, st: dict[str, Any], root: Any = None) -> dict[
         "pf": rb.get("pf"), "pf_v2": rb.get("pf") if rb.get("fill") == "v2" else None, "pf_live": st.get("pf_live"),
         "haircut": None if rb.get("haircut_ratio") is None else 1 - rb["haircut_ratio"], "wr": rb.get("wr"),
         "pf_fee2": rb.get("pf_fee2"), "pf_delay": rb.get("pf_delay"), "robust": rb.get("verdict"),
-        "trades_per_year": rb.get("trades_per_year"), "years": _rules.years_summary(rb.get("step3_years")),
+        "trades_per_year": rb.get("trades_per_year"), "years": _rules.years_summary(rb.get("step3_years"),
+                                                                          few_trades=bool(ctx["header"].get("few_trades"))),
         "walk_forward": wf.get("passed"), "wfe": wf.get("wfe"), "sortino": wf.get("sortino_oos"),
         "t": vault.get("t"), "t_req": vault.get("t_req"), "k": vault.get("k"), "vault_status": vault.get("status"),
         "mc_dd95": mc.get("dd95_r"), "risk_pct": mc.get("risk_pct"),

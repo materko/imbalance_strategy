@@ -1,7 +1,7 @@
 """Krok 10 SMERNICE V2 (legacy brána) pre dnešné stratégie z webapp — dávka bez hľadania.
 
 Krok 10.1 (rozhodnutie 4. 12. 2026, `66_A` → `67_B`): povinné sú krok 1 (utnutie dát a C# parita, **len na okne
-vnútri L**), krok 3 (fill v2, PF ≥ 1,15 na L, ≥ 75 obchodov v každom roku L) a krok 9 vrátane T2; krok 7 (DSR, PBO,
+vnútri L**), krok 3 (fill v2, PF ≥ 1,15 na L, ≥ 50 obchodov v každom roku L) a krok 9 vrátane T2; krok 7 (DSR, PBO,
 haircut) je len informácia. Kandidát, plató, Sortino, break-even a test proti náhode sa pri legacy neaplikujú,
 walk-forward je len negatívny filter. Najviac 🟡. Trezor (10.2) ani C (10.3) sa tu nepúšťajú.
 
@@ -270,9 +270,9 @@ def plan(items: Iterable[dict[str, Any]], *, root: Path | None = None, include_c
 
 # -- hlavičky -------------------------------------------------------------------- #
 
-#: Výnimka pod 75 obchodov za rok L, ktorú schválil používateľ (rodina -> text do „## Výnimka“, 68_C C5)
+#: Výnimka pod 50 obchodov za rok L (§16; pôvodne pod 75), ktorú schválil používateľ (rodina -> text do „## Výnimka“, 68_C C5)
 FEW_TRADES_EXCEPTIONS = {
-    "spravy": "Menej ako 75 obchodov za rok L (SPRÁVY, rozhodnutie používateľa 4. 12. 2026, ako pri spravyeur 21. 11.).",
+    "spravy": "Menej ako 50 obchodov za rok L (§16; SPRÁVY, rozhodnutie používateľa 4. 12. 2026, ako pri spravyeur 21. 11.).",
 }
 
 
@@ -309,7 +309,7 @@ Profily z webapp pred „čistým základom“ ({source or "zoznam profilov krok
 {"; ".join(f"{m}: {l_timerange(m)}" for m in markets)} (bez trezoru, roka A a C; krok 1 na posledných {STEP1_WEEKS} týždňoch L)
 
 ## Hranice brán
-Krok 10.1: krok 1 (utnutie dát a C# parita), krok 3 (fill v2, PF ≥ 1,15 na L, ≥ 75 obchodov v každom roku L), krok 9
+Krok 10.1: krok 1 (utnutie dát a C# parita), krok 3 (fill v2, PF ≥ 1,15 na L, ≥ 50 obchodov v každom roku L), krok 9
 (2× náklad, o sviečku neskôr, tercily ATR) a T2; DSR, PBO a haircut len informácia. Najviac 🟡.
 
 ## Typ vstupu a filter IBS + pin bar

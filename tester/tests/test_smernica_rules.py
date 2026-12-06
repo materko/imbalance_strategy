@@ -54,9 +54,12 @@ def test_roky_a_obchody_na_l():
     y6 = {str(i): {"pf": 1.1 if i < 4 else 0.9, "trades": 80} for i in range(6)}
     assert rules.years_positive_ok(y6) is True                                      # 4 z 6
     assert rules.years_positive_ok({**y6, "3": {"pf": 0.9}}) is False
-    assert rules.years_ok({"a": {"trades": 100}, "b": {"trades": 50}}) is True     # priemer 75, rok 50
+    assert rules.years_ok({"a": {"trades": 100}, "b": {"trades": 50}}) is True     # rok 50
     assert rules.years_ok({"a": {"trades": 100}, "b": {"trades": 49}}) is False
-    assert rules.years_ok({"a": {"trades": 99}, "b": {"trades": 50}}) is False
+    assert rules.years_ok({"a": {"trades": 50}, "b": {"trades": 50}}) is True      # §16: priemer 75 netreba
+    assert rules.years_ok({"a": {"trades": 25, "months": 6}, "b": {"trades": 50}}) is True    # pomerne 50·6/12
+    assert rules.years_ok({"a": {"trades": 24, "months": 6}, "b": {"trades": 90}}) is False
+    assert rules.RULES_VERSION == "V2-16" and rules.L_TRADES_YEAR_MIN == 50
     assert rules.years_ok(None) is None and rules.years_positive_ok({}) is None
 
 

@@ -79,7 +79,7 @@ SELECTS = ("best", "plateau")
 #: Skóre epochy, ktorá sa nedá vyhodnotiť — rovnaké ako `TradebotPlanLoss.UNUSABLE`.
 UNUSABLE = 1000.0
 #: Bez `min_trades` v pláne platí to isté dno ako v `TradebotPlanLoss`.
-DEFAULT_MIN_TRADES_PER_YEAR = 60
+DEFAULT_MIN_TRADES_PER_YEAR = 50  # §16 smernice (6. 12. 2026): 50 obchodov za rok L
 #: Výber podľa okolia preverí toľko najlepších epoch.
 PLATEAU_TOP = 5
 

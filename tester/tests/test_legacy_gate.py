@@ -30,19 +30,20 @@ def test_legacy_brana_je_presne_krok_10_1():
     assert set(g["na"]) == {"candidate", "plateau", "walk_forward", "sortino", "breakeven", "nulltest"}
     assert set(g["info"]) == {"dsr", "pbo", "haircut", "haircut_zero"}
     assert overfit.status(g)[0] == "🟡"                                   # kandidát, plató, WF, Sortino netreba
-    # povinné: krok 1, krok 3 (PF, ≥ 75 obch v každom roku L), krok 9, T2
+    # povinné: krok 1, krok 3 (PF, ≥ 50 obch v každom roku L), krok 9, T2
     assert _st(step1=None)[0] == "⏳" and _st(step1=False)[0] == "⏳"
     assert _st(step3_pf=1.15 - E)[0] == "⏳" and _st(step3_pf=1.15)[0] == "🟡"
     assert _st(step3_pf=0.95 - E, step3_trades=200)[0] == "❌"
-    # §13 bod 5: priemer ≥ 75 za rok L a žiadny rok pod 50 (pomerne): rok 16,9 mes. so 70 obch < 50 × 16,9 / 12 = 70,4
+    # §16: ≥ 50 obch v každom roku L (pomerne): rok 16,9 mes. so 70 obch < 50 × 16,9 / 12 = 70,4
     malo = {**_ROKY_OK, "20210505-20221001": {"pf": 1.3, "trades": 70, "months": 16.9}}
     assert overfit.years_ok({**_ROKY_OK, "20210505-20221001": {"pf": 1.3, "trades": 104, "months": 16.9}})
-    assert not overfit.years_ok({"a": {"trades": 74, "months": 12}, "b": {"trades": 75, "months": 12}})
+    assert overfit.years_ok({"a": {"trades": 50, "months": 12}, "b": {"trades": 50, "months": 12}})     # §16: priemer 75 netreba
+    assert not overfit.years_ok({"a": {"trades": 49, "months": 12}, "b": {"trades": 200, "months": 12}})
     assert _st(step3_years=malo)[0] == "⏳" and "step3_years" in overfit.gates(**{**_LEG, "step3_years": malo})["failed"]
     assert _st(step3_years=None)[0] == "⏳"
     assert _st(robust={**_ROBUST_OK, "delay": False})[0] == "❌"
     assert _st(t2={"tp_touch_share": 0.31, "pf_after": 1.2})[0] == "❌"
-    # výnimka pod 75 obchodov z hlavičky: počet za rok len informácia
+    # výnimka pod 50 obchodov z hlavičky: počet za rok len informácia
     g = overfit.gates(**{**_LEG, "step3_years": malo}, few_trades=True)
     assert g["passed"] and "step3_years" in g["info"]
     # WF pri legacy = negatívny filter: neprešiel -> ❌, prešiel ani nezmeraný nič nemení

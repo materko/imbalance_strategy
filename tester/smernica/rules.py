@@ -16,18 +16,20 @@ import math
 from statistics import NormalDist
 from typing import Any, Mapping, Sequence
 
-__all__ = ["RULES_VERSION", "ALPHA", "RHO", "L_TRADES_MEAN_MIN", "L_TRADES_YEAR_MIN", "L_YEARS_POSITIVE",
+__all__ = ["RULES_VERSION", "ALPHA", "RHO", "L_TRADES_MEAN_MIN", "L_TRADES_YEAR_MIN", "L_TRADES_YEAR_MIN_FEW", "L_YEARS_POSITIVE",
            "HARD", "INFO", "years_ok", "years_positive_ok", "bhy_t_req", "k_eff", "full_months", "corr"]
 
 #: Verzia pravidiel: mení sa pri každej zmene prahu alebo postupu (nový datovaný zápis smernice).
-RULES_VERSION = "V2-15"
+RULES_VERSION = "V2-16"
 #: Jednostranná hladina na trezore (zodpovedá obojstrannému 0,05).
 ALPHA = 0.025
 #: Hranica korelácie mesačného PnL pre zhluk (N_eff aj k_eff).
 RHO = 0.5
-#: §13 bod 5: priemer obchodov za rok L, najmenej obchodov v jednom roku L, podiel rokov L s PF > 1.
-L_TRADES_MEAN_MIN = 75.0
+#: §13 bod 5 v znení §16 (6. 12. 2026): ≥ 50 obchodov v každom roku L (priemer tým aj ≥ 50), podiel rokov L s PF > 1.
+L_TRADES_MEAN_MIN = 50.0
 L_TRADES_YEAR_MIN = 50.0
+#: §16: dno pri výnimke pod 50 obchodov z hlavičky („## Výnimka“) — rovnaké ako dno ladenia automatu (krok 4).
+L_TRADES_YEAR_MIN_FEW = 20.0
 L_YEARS_POSITIVE = 2 / 3
 #: §13 bod 3: brány, ktorých neprejdenie hypotézu uzavrie (❌); `step3_fail` od §14 len pri legacy kroku 10.1.
 HARD = ("walk_forward", "robust", "t2", "step3_fail")
@@ -40,11 +42,13 @@ def _weight(y: Mapping[str, Any]) -> float:
 
 
 def years_ok(years: Mapping[str, Mapping[str, Any]] | None, *, mean_min: float = L_TRADES_MEAN_MIN,
-             year_min: float = L_TRADES_YEAR_MIN) -> bool | None:
-    """Priemer ≥ 75 obchodov za rok L a žiadny rok pod 50; neúplný rok pomerne. `years` = {rok: {"trades",
-    "months"}}; bez rokov None (nezmerané)."""
+             year_min: float = L_TRADES_YEAR_MIN, few_trades: bool = False) -> bool | None:
+    """≥ 50 obchodov v každom roku L (§16; priemer tým aj ≥ 50); neúplný rok pomerne. `years` = {rok: {"trades",
+    "months"}}; bez rokov None (nezmerané). `few_trades` = výnimka z hlavičky: dno 20 za rok (§16)."""
     if not years:
         return None
+    if few_trades:
+        mean_min = year_min = L_TRADES_YEAR_MIN_FEW
     span = sum(_weight(y) for y in years.values())
     total = sum(int(y.get("trades") or 0) for y in years.values())
     if span <= 0 or total / span < mean_min:
@@ -62,7 +66,7 @@ def years_positive_ok(years: Mapping[str, Mapping[str, Any]] | None, share: floa
     return good >= need
 
 
-def years_summary(years: Mapping[str, Mapping[str, Any]] | None) -> dict[str, Any] | None:
+def years_summary(years: Mapping[str, Mapping[str, Any]] | None, *, few_trades: bool = False) -> dict[str, Any] | None:
     """Roky L pre prehľad (karta Stratégie): rokov s PF > 1 a koľko treba, priemer obchodov za rok a najmenší rok
     (neúplný rok pomerne), výsledok oboch pravidiel. Bez rokov None."""
     if not years:
@@ -73,7 +77,7 @@ def years_summary(years: Mapping[str, Mapping[str, Any]] | None) -> dict[str, An
             "need": math.ceil(L_YEARS_POSITIVE * len(years) - 1e-9),
             "mean": round(sum(int(y.get("trades") or 0) for y in years.values()) / span, 1) if span > 0 else None,
             "min_year": round(min(per), 1) if per else None,
-            "positive_ok": years_positive_ok(years), "trades_ok": years_ok(years)}
+            "positive_ok": years_positive_ok(years), "trades_ok": years_ok(years, few_trades=few_trades)}
 
 
 def bhy_t_req(m: int, others_t: Sequence[float] = (), *, alpha: float = ALPHA) -> dict[str, Any]:

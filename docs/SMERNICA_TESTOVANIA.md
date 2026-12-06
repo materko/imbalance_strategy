@@ -9,7 +9,8 @@ sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty
 **5. 12. 2026 — §13** (k_eff, BHY na trezore, rozhodujú trezor a odolnosť, WF negatívny filter, roky a obchody na L,
 automat smernice na hube); **5. 12. 2026 večer — §14** (krok 3 je len meranie východiska, každá hypotéza ide
 do hľadania); **6. 12. 2026 — §15** (ladiť sa smú všetky rodiny vrátane legacy, strop 10 hypotéz za štvrťrok
-zrušený).*
+zrušený); **6. 12. 2026 večer — §16** (minimum 50 obchodov za rok L v každom roku namiesto priemeru 75, výnimka
+pod 50 s dnom 20/rok).*
 
 ## ⛔ Čo nám chýba, aby smernica vôbec fungovala (stav 27. 11. 2026)
 | chýba | dôsledok | kto |
@@ -813,3 +814,25 @@ trezor C. Čistý trezor B má len ES (2010–2014) a trhy, kde rodina nebola.
 podpisuje len používateľ (`python -m tester.register sign`); RR 0,5–2,0; `riskDollar` 500 $; rozpočet 300
 konfigurácií a ≤ 5 voľných parametrov; fill v2; walk-forward ako negatívny filter, odolnosť (krok 9) a k_eff + BHY
 (§13).
+
+## 16. Zmeny zo 6. 12. 2026 večer (súhlas používateľa 6. 12. 2026)
+
+Používateľ 6. 12. 2026 doslova: „daj počet obchodov na 50 ročne“ a „platí to pre všetky stratégie“. Platí od tohto
+zápisu (pravidlá `V2-16` v `tester/smernica/rules.py`) pre všetky hypotézy — nové s ladením, legacy krok 10
+(`legacy-<rodina>`) aj publikované (§7 T6) — a pre každú bránu vyhodnotenú po zápise, aj keď sa stav hypotézy
+prepočíta (`python -m tester.overfit status`) z udalostí zapísaných skôr. Text 27. 11. a §12–§15 sa neprepisuje;
+tento zápis mení §13 bod 5 a výnimku.
+
+1. **Minimum obchodov na L: ≥ 50 obchodov za rok L v každom roku** (neúplný rok pomerne 50 × mesiace / 12) namiesto
+   „priemer ≥ 75 a žiadny rok pod 50“. Priemer sa samostatne nekontroluje (je tým aj ≥ 50). Platí pre krok 3
+   (informácia), kandidáta kroku 4 (spolu s PF ≥ 1,25 a ⌈2/3⌉ rokov L s PF > 1 — bez zmeny), legacy krok 10.1
+   (`step3_years`) a prehľad rokov vo webapp. Kandidát sa pri prepočte stavu počíta z čísel udalosti `robust`
+   (PF a roky L) podľa dnešných pravidiel, nie z hodnoty uloženej pri meraní.
+2. **Dno ladenia = brána:** hľadanie (`native_hyperopt`, `TradebotPlanLoss`) bez vlastného `--min-trades` vyraďuje
+   epochy pod 50 obchodmi za rok (predtým 60); automat smernice v kroku 4 posiela `--min-trades 50`.
+3. **Výnimka** („## Výnimka“ v hlavičke) sa týka hypotéz **pod 50 obchodov za rok L**: ročné minimum na L je 20 za
+   rok (pomerne), rovnako ako dno ladenia automatu pri výnimke (`--min-trades 20`); t_req + 0,5 a ≥ 150 obchodov
+   v trezore ostávajú. Pri legacy kroku 10.1 je počet za rok s výnimkou naďalej len informácia.
+4. **Bez zmeny:** trezor 8a/8b (≥ 150 obchodov pre 🟡, ≥ 200 pre ✅), krok 3 (PF < 0,95 pri ≥ 200 obchodoch → ❌),
+   rozpočet 300 konfigurácií, RR 0,5–2,0, fill v2, rok A len kontrola. Hypotéza, ktorej hľadanie už prebehlo s dnom
+   60, sa znova nehľadá (rozpočet sa nemíňa dvakrát); dno 50 platí pre hľadania zadané po zápise.

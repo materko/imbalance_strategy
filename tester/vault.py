@@ -7,7 +7,7 @@ Vstup sú obchody behu na trezore (`cli run --hypothesis … --vault B`), výsle
   R < −1 treba ≥ 250 obchodov a t_req + 0,3.
 * **t = min(t z obchodov, t z mesačného PnL)**, t = priemer / σ · √n; mesačné t len pri ≥ 24 mesiacoch, inak t
   z obchodov s HAC (Newey–West, lag ⌊4·(n/100)^(2/9)⌋).
-* **t_req** z BHY nad k_eff (§13 bod 2, `tester.register.vault_t_req`) − 0,3 za ekonomický dôvod, + 0,5 pri výnimke pod 75 obchodov
+* **t_req** z BHY nad k_eff (§13 bod 2, `tester.register.vault_t_req`) − 0,3 za ekonomický dôvod, + 0,5 pri výnimke pod 50 obchodov
   za rok, + 0,3 pri šikmosti < −1.
 * **Rok A:** PF ≥ 1,0, inak ❌. **8c, iný trh:** príbuzný PF ≥ 0,95, inak ❌; iný typ trhu PF ≥ 1,05; bez príbuzného
   trhu (MGC, 6E) najviac 🟡.
