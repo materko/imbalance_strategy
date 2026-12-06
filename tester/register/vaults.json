@@ -2117,7 +2117,8 @@
   "version": 1,
   "wf": {
     "es-structure-r2": {
-      "date": "2026-12-06"
+      "date": "2026-12-06",
+      "retry": "2026-12-06"
     },
     "es-vwapop-r2": {
       "date": "2026-12-06",
