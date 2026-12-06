@@ -131,6 +131,8 @@ class HubExecutor:
             elif a and (self.runs_dir / a).is_dir():
                 runs[a] = _files(self.runs_dir / a)
             out.append(a)
+        if runs and (self.runs_dir / ".sweeps").is_dir():     # overenia hyperoptu (plató hľadá beh víťaza v nich)
+            runs[".sweeps"] = _files(self.runs_dir / ".sweeps")
         return out, inputs, outputs, runs
 
     def _bundle(self, inputs: dict[str, bytes], runs: dict[str, dict]) -> tuple[str, bytes]:

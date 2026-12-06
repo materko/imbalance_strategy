@@ -162,7 +162,8 @@ ANALYTICS_DIR = TESTER_DIR / "analytics"
 #: a jeho okolie. Jeden súbor na celok s tabuľkou bodov (parametre + metriky); jednotlivé
 #: body do `runs/` nejdú, lebo ich sú tisíce. Bod sa dá kedykoľvek prehrať ako obyčajný
 #: beh. Zdieľa sa cez git ako história behov.
-SWEEPS_DIR = TESTER_DIR / "sweeps"
+#: s `TRADEBOT_RUNS` (úloha automatu smernice) ide sklad celkov k histórii úlohy, aby overenia hyperoptu putovali s ňou
+SWEEPS_DIR = RUNS_DIR / ".sweeps" if getenv("RUNS") else TESTER_DIR / "sweeps"
 #: Archív behov — beh, ktorý sa z histórie odložil (`cli archive`), leží celý (config,
 #: výsledok, obchody, log) v gzipovanom JSONL. Tisíce adresárov v `runs/` tým padnú na
 #: pár súborov, ale nič sa nestratí: `cli archive --restore` beh vráti presne späť.

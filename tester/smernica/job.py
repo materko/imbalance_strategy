@@ -150,8 +150,9 @@ def run(job_dir: Path, *, python: str | None = None) -> dict[str, Any]:
         for rel, blob in _files(work / "out").items():
             z.writestr(f"out/{rel}", blob)
         runs = work / "runs"
-        for run_dir in sorted(x for x in runs.iterdir() if x.is_dir() and not x.name.startswith(".")):
-            if run_dir.name in given:
+        for run_dir in sorted(x for x in runs.iterdir()
+                              if x.is_dir() and (not x.name.startswith(".") or x.name == ".sweeps")):
+            if run_dir.name in given and run_dir.name != ".sweeps":   # celky (overenia hyperoptu) sa menia
                 continue
             for rel, blob in _files(run_dir).items():
                 z.writestr(f"runs/{run_dir.name}/{rel}", blob)

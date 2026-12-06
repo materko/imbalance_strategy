@@ -217,6 +217,15 @@ def cmd_plateau(args: argparse.Namespace) -> int:
     # Vitaz uz raz bezal ako obycajny beh na ladenom okne - z neho su obchody aj interval.
     overenia = store.tagged("hyperopt_run", args.hyperopt_id)
     ladene = [r for r in overenia if (r["settings"].get("hyperopt_run") or {}).get("tuned")]
+    if not ladene and getattr(args, "v2", False):
+        # overenia ostali na inom stroji (úloha automatu smernice) — stred sa raz spustí na ladenom okne
+        settings = {k: v for k, v in fresh_settings(hyper.get("settings") or {}).items() if k != "hyperopt"}
+        settings["hyperopt_run"] = {"id": args.hyperopt_id, "tuned": True}
+        params = {**(hyper.get("params") or {}), **vitaz_params}
+        print(f"beh vitaza {args.hyperopt_id} v historii nie je — spustam stred na {settings.get('timerange')}",
+              flush=True)
+        ladene = [_execute(args, params, settings, note=f"plato V2 {args.hyperopt_id}: stred", quiet=True)]
+        ladene[0].setdefault("settings", settings)
     if not ladene:
         raise SystemExit("beh vitaza na ladenom okne v historii nie je (spustil sa hyperopt "
                          "s --no-verify?)")
