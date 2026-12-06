@@ -30,7 +30,7 @@ AGENT_PLUGINS = "tester/hub/agent_plugins/"
 
 #: Čo bežiaci proces hubu ani agenta nenačítava — zmena tu plugin-only aktualizáciu nezastaví.
 NEUTRAL_PREFIXES = ("docs/", "tester/tests/", "tester/runs/", "tester/profiles/", "tester/analytics/",
-                    "tester/archive/", "data/live/")
+                    "tester/archive/", "data/live/", "tester/register/")
 NEUTRAL_SUFFIXES = (".md",)
 
 

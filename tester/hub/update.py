@@ -170,7 +170,10 @@ class Updater:
     # -- jeden krok --------------------------------------------------------- #
 
     def busy(self) -> list[str]:
-        """Výpočty, ktoré by reštart prerušil (fronta ho prežije v `state.json`)."""
+        """Výpočty, ktoré by reštart prerušil (fronta ho prežije v `state.json`). Príkaz automatu smernice reštart
+        nepreruší (agent ho dopočíta a odovzdá po reštarte) — čakať naň by hodiny brzdilo celú frontu."""
+        if hasattr(self.state, "busy"):
+            return self.state.busy()
         return [j["id"] for j in self.state.jobs.values()
                 if j["status"] in BUSY_STATES]
 
