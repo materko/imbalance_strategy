@@ -1,0 +1,1 @@
+{"event": "step1", "key": "onbiasorb", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 21, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/onbiasorb/configs/ZAKLAD_MNQ.json", "smernica": "V2-15", "time": "2026-12-06T16:43:29+00:00", "window": "20220806-20221001"}
