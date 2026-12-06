@@ -576,11 +576,11 @@ class Pipeline:
     def krok5(self) -> tuple[str, str]:
         """Krok 5: plató V2 okolo víťaza (`cli plateau --v2 --hypothesis`, zapíše `plateau`)."""
         w = self.state.data["winner"]["run"]
-        hotove = [e for e in self._events("robust") if e.get("partial") and e.get("center_run") == w]
+        hotove = [e for e in self._events("robust") if e.get("partial") and w in (e.get("center_run"), e.get("hyperopt_run"))]
         if not hotove:
             self._exec("krok5", ["tester.webapp.cli", "plateau", w, "--v2", "--hypothesis", self.hypothesis,
                                  *self._note("krok5"), *self._remote()], ok_codes=(0, 1))
-            hotove = [e for e in self._events("robust") if e.get("partial") and e.get("center_run") == w]
+            hotove = [e for e in self._events("robust") if e.get("partial") and w in (e.get("center_run"), e.get("hyperopt_run"))]
             if not hotove:
                 raise StepError("krok 5: plató nezapísalo verdikt")
         ev = hotove[-1]

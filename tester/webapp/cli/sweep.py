@@ -330,7 +330,8 @@ def _plateau_v2(args: argparse.Namespace, store, zadanie: dict, vitaz: dict, vit
     if hyp:
         vs = vitaz.get("settings") or {}
         rg.append_event(hyp, "robust", {"plateau": g["passed"], "plateau_detail": g, "partial": True,
-                                        "center_run": vitaz.get("id"), "key": vs.get("strategy"),
+                                        "center_run": vitaz.get("id"), "hyperopt_run": args.hyperopt_id,
+                                        "key": vs.get("strategy"),
                                         "config_id": rg.config_of(vs.get("strategy"), vs.get("pair"),
                                                                   vs.get("timeframe"), zaklad)})
         print(f"zapisane do registra {hyp} (plateau)")
