@@ -1,0 +1,1 @@
+{"event": "step1", "key": "percoco", "lookahead": {"bars": 54960, "cuts": 10, "diffs": [], "error": null, "signal_bars": 330, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/percoco/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-06T20:58:06+00:00", "window": "20220806-20221001"}
