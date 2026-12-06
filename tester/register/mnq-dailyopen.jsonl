@@ -1,0 +1,1 @@
+{"event": "step1", "key": "dailyopen", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 40, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/dailyopen/configs/ZAKLAD_MNQ.json", "smernica": "V2-15", "time": "2026-12-06T15:52:27+00:00", "window": "20220806-20221001"}
