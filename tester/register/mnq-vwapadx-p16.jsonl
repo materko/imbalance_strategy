@@ -1,0 +1,1 @@
+{"event": "step1", "key": "vwapadx", "lookahead": {"bars": 54960, "cuts": 10, "diffs": [], "error": null, "signal_bars": 16, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/vwapadx/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-06T21:41:38+00:00", "window": "20220806-20221001"}
