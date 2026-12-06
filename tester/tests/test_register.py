@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -169,14 +170,43 @@ def test_najviac_5_volnych_parametrov(reg):
         rg.append("orb-test", _pokus(0, params=dict(params), tf="5m"), reg, committed=_ok)
 
 
-def test_strop_novych_hypotez_za_stvrtrok(reg, monkeypatch):
-    monkeypatch.setattr(rg, "MAX_NEW_PER_QUARTER", 1)
-    (reg / "druha.md").write_text(HLAVICKA, encoding="utf-8")
+def test_strop_novych_hypotez_zruseny(reg):
+    """§15 (6. 12. 2026): strop 10 nových hypotéz za štvrťrok na trezor sa nevymáha, ostáva len informácia."""
+    assert rg.MAX_NEW_PER_QUARTER is None
     t = datetime(2026, 12, 1, tzinfo=timezone.utc)
-    rg.append("orb-test", _pokus(0), reg, committed=_ok, now=t)
-    with pytest.raises(rg.RegisterError, match="nových hypotéz"):
-        rg.append("druha", _pokus(0), reg, committed=_ok, now=t)
-    rg.append("druha", _pokus(0), reg, committed=_ok, now=datetime(2027, 1, 2, tzinfo=timezone.utc))
+    for i in range(12):
+        (reg / f"h{i}.md").write_text(HLAVICKA, encoding="utf-8")
+        rg.append(f"h{i}", _pokus(0), reg, committed=_ok, now=t)
+    m = rg.attempts("h0", reg)[0]["market"]
+    assert len(rg.new_in_quarter(m, "2026Q4", reg)) == 12
+
+
+def test_nova_hypoteza_legacy_rodiny_bezna_cesta(reg):
+    """§15: nová hypotéza s kľúčom legacy rodiny (bez „## Krok 10“) ide bežnou cestou — hľadanie aj robust/step1."""
+    (reg / "mnq-noa.md").write_text(HLAVICKA, encoding="utf-8")
+    assert rg.header_krok10("mnq-noa", reg) is None
+    rg.check_krok10("mnq-noa", config="abc", source="hyperopt", root=reg)
+    rg.append("mnq-noa", {**_pokus(0), "source": "hyperopt", "key": "noa"}, reg, committed=_ok)
+    rg.append_event("mnq-noa", "step1", {"config_id": "abc", "key": "noa"}, reg)
+
+
+def test_n_rodiny_z_hlavicky_len_informacia(reg):
+    """§15 (104_A bod 1): N rodiny z „## Štúdie a výskumy“ (legacy-*.jsonl + pokusy príbuzných hypotéz) je
+    informačné pole `N_family` / `N_total`; `N` hypotézy, `legacy` ani stav nemení."""
+    text = HLAVICKA.replace("## Štúdie a výskumy\nžiadne", "## Štúdie a výskumy\nžiadne\n"
+                            "- N rodiny (§15): `legacy-noa`, `legacy-sigma`\n- Príbuzné hypotézy (§15): `mnq-orb`", 1)
+    assert "N rodiny (§15)" in text
+    (reg / "mnq-noa.md").write_text(text, encoding="utf-8")
+    (reg / "legacy-noa.jsonl").write_text(json.dumps({"source": "legacy", "n": 100}) + "\n", encoding="utf-8")
+    (reg / "legacy-sigma.jsonl").write_text(json.dumps({"source": "legacy", "n": 20}) + "\n", encoding="utf-8")
+    (reg / "mnq-orb.jsonl").write_text("".join(json.dumps({"source": "grid", "key": "orb", "params": {"a": i}}) + "\n"
+                                               for i in range(3)), encoding="utf-8")
+    fam = rg.family_n("mnq-noa", reg)
+    assert fam["n"] == 123 and fam["parts"] == {"legacy-noa": 100, "legacy-sigma": 20, "mnq-orb": 3}
+    rg.append("mnq-noa", {**_pokus(0), "source": "hyperopt", "key": "noa"}, reg, committed=_ok)
+    ctx = rg.context("mnq-noa", reg)
+    assert ctx["N"] == 1 and ctx["N_family"] == 123 and ctx["N_total"] == 124 and ctx["legacy"] is False
+    assert rg.family_n("mnq-orb", reg)["n"] == 0             # bez hlavičky nič
 
 
 def test_n_a_n_eff():

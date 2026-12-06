@@ -8,7 +8,8 @@ starých rokov“. Podklady sú v `.nightsearch/kritika/01–25`. Otvorené otá
 sviečok NinjaTradera, zoznam kľúčov pre C, sklz, krok 11 pre vlastné účty, „nič neprejde“, nezávislosť C);
 **5. 12. 2026 — §13** (k_eff, BHY na trezore, rozhodujú trezor a odolnosť, WF negatívny filter, roky a obchody na L,
 automat smernice na hube); **5. 12. 2026 večer — §14** (krok 3 je len meranie východiska, každá hypotéza ide
-do hľadania).*
+do hľadania); **6. 12. 2026 — §15** (ladiť sa smú všetky rodiny vrátane legacy, strop 10 hypotéz za štvrťrok
+zrušený).*
 
 ## ⛔ Čo nám chýba, aby smernica vôbec fungovala (stav 27. 11. 2026)
 | chýba | dôsledok | kto |
@@ -209,7 +210,7 @@ Beh 1/2020–9/2021 zároveň otvoril trezor MGC 2020–22 (pripočíta sa do je
   (DSR, PBO aj haircut len informácia, najviac 🟡, dôkaz z C). Do N pre DSR/haircut ide počet behov štúdie. Navýšenie sa nepripúšťa.
 - **≤ 5 voľných parametrov** vrátane TF, bool a typu príkazu. Typ vstupu (market/limit) a filter IBS + pin bar sa vyberú
   **vopred** v hlavičke, neladia sa a do 5 sa nepočítajú (používateľ 27. 11.).
-- **Strop:** najviac **10 nových hypotéz za štvrťrok na jeden trezor**.
+- **Strop:** najviac **10 nových hypotéz za štvrťrok na jeden trezor**. *(Zrušené zápisom §15, 6. 12. 2026.)*
 - **Bonus za ekonomický dôvod** (t_req na trezore −0,3, haircut z ½ N_eff) platí len pri splnení oboch podmienok:
   1. hlavička s dôvodom je commitnutá pred prvým behom rodiny,
   2. dôvod cituje **vonkajší zdroj publikovaný pred naším prvým pohľadom na dáta**, alebo predpovedá **vedľajší
@@ -769,5 +770,46 @@ ostáva; kde sa líši, platí tento zápis.
      starú zastávku kroku 3 prepočíta z udalosti `robust` v registri bez nového behu a ide do kroku 4;
    - podmienky: hub beží na commite s `V2-14`; zadáva sa presne ten istý súbor hlavičky (inak „nová hypotéza“);
      `profile` v udalosti `robust` musí sedieť so ZAKLADom hlavičky, inak sa krok 3 spustí znova.
-5. **Legacy krok 10 sa nemení.** Legacy sa neladí, krok 10.1 ostáva s krokom 3 ako povinnou bránou (PF ≥ 1,15 na L,
+5. **Legacy krok 10 sa nemení.** *(Zmenené §15, 6. 12. 2026: legacy rodina smie ísť ako nová hypotéza s ladením;
+   krok 10 legacy profilov ostáva.)* Legacy sa neladí, krok 10.1 ostáva s krokom 3 ako povinnou bránou (PF ≥ 1,15 na L,
    PF < 0,95 pri ≥ 200 obchodoch = ❌).
+
+---
+
+## 15. Zmeny zo 6. 12. 2026 (súhlas používateľa 6. 12. 2026)
+
+Používateľ 6. 12. 2026 doslova: „vravel som, všetky stratégie sa majú ladiť a testovať, a to NOA tiež, aj IBS“.
+Platí od tohto zápisu (pravidlá `V2-15` v `tester/smernica/rules.py`). Text 27. 11., §12–§14 a rozhodnutie z 5. 12.
+(legacy = profily vo webapp k 26. 11. 2026, `39bdf1379:tester/webapp_vyber.json`, sa neladia) sa neprepisujú; tento
+zápis ich v uvedených bodoch mení.
+
+1. **Legacy rodiny smú ísť ako nová hypotéza s ladením.** Aj rodina s profilom vo webapp k 26. 11. 2026 (NOA, IBS
+   a ďalšie) smie dostať novú hypotézu `<trh>-<rodina>…` bežnou cestou: východisko `ZAKLAD_<TRH>` (krok 3a), hľadanie
+   v rozpočte 300 (krok 4), kroky 5 → 6 → 9 → 8a → 8c → 8b.
+   - N rodiny = legacy N z histórie (`tester/register/legacy-<rodina>.jsonl`, `legacy-all` 4. 12. 2026, už zapísané);
+     hlavička ho uvedie v „## Štúdie a výskumy“ aj strojovo: riadok `N rodiny (§15): legacy-<rodina>, …` (berie sa
+     `n` prvého riadku) a `Príbuzné hypotézy (§15): <hypotéza>, …` (ich pokusy). Automat ho pripočíta ako informačné
+     pole `N_family` / `N_total` (`tester.register.family_n`) pre DSR a haircut, ktoré sú podľa §13.3 len informácia;
+     `N` hypotézy, príznak legacy ani stav sa tým nemenia.
+   - Domovský trh len s dôkazom (git, prvý profil rodiny), ako pri §3a.
+   - Hlavička novej hypotézy **nemá** časť „## Krok 10“; meno nezačína `legacy-`.
+   - Legacy profily ostávajú **len krokom 10** (`legacy-<rodina>`, bez hľadania); výsledky kroku 10 sa nemenia
+     a neprepisujú. Nová hypotéza je iná hypotéza s vlastným registrom.
+2. **Aj rodiny vyradené 5. 12. 2026** ako „predvolené zo štúdie“ alebo bez dôkazu domova (`divergence`, `gap`,
+   `mtkemas`, `nyvashape`, `percoco`, `breakout`, `ibszones`, `sdeur`) smú ísť ako hypotéza s ladením na trhu
+   z ich `ZAKLAD_<TRH>`; rovnako `tmr`, vyradená 5. 12. pre počet obchodov (domov MNQ z gitu `ac6fc88e3` má).
+   **Bez bonusu** za ekonomický dôvod; dôvod výberu trhu (a prečo chýba dôkaz domova) je zapísaný v hlavičke.
+3. **Strop „najviac 10 nových hypotéz za štvrťrok na jeden trezor“ (§2) sa ruší.** Počet nových hypotéz za štvrťrok
+   je len informácia (`tester.register.new_in_quarter`).
+
+**Prečo.** Strop bol hrubá náhrada za korekciu na počet pokusov. Od §13 ju robí presne k_eff a BHY na trezore: každá
+hypotéza, ktorá otvorí trezor, zvýši m, a tým prísnosť pre všetky hypotézy na tom trhu. Ladenie legacy rodiny sa
+počíta do N (rozpočet 300 + N rodiny z histórie), takže história jej hľadania sa nezamlčí. Legacy ladenie bežalo na
+referenčných oknách 10/2021 – 9/2025, teda **trezor B MNQ, MYM a BTC (2022-10 – 2025-09), 6E (2021-10 – 2025-09) a MGC
+od 10/2021 legacy rodina videla** (kľúč je v `k0`, §1) → nová hypotéza legacy rodiny je tam **najviac 🟡**, ✅ len cez
+trezor C. Čistý trezor B má len ES (2010–2014) a trhy, kde rodina nebola.
+
+**Čo ostáva:** trezor B raz na hypotézu (spálenie sa zapíše); rok A len kontrola (`--year-a`), nikdy výber; ✅
+podpisuje len používateľ (`python -m tester.register sign`); RR 0,5–2,0; `riskDollar` 500 $; rozpočet 300
+konfigurácií a ≤ 5 voľných parametrov; fill v2; walk-forward ako negatívny filter, odolnosť (krok 9) a k_eff + BHY
+(§13).

@@ -25,7 +25,7 @@ pustiť hľadanie na obdobie, ktoré má ostať na kontrolu.
 | `cli hyperopt --hypothesis`: trh z „## Trhy“, profil z „## Východisko“ (bez `--set`), TF a `--param` len z „## Mriežka“ v jej rozsahoch a kroku, väzby hlavičky cez `--tie CIEL=ZDROJ` a `--rr TP/SL` (mimo 0,5–2,0 sa konfigurácia nespustí ani nezapíše), ≤ 5 voľných polí, `--epochs` + susedia `--select plateau` ≤ zvyšok z 300, `--windows ref` (L po rokoch); bez `--seeds`, `--continue` a WF; stratégia bez C# jadra ide Python emulátorom | `register.check_hyperopt` pred štartom (lokálne aj `--remote`); hub overí okná L sám (`_period_check`); epochy (`hyperopt`) a susedia plató (`plateau`) s mesačným PnL zapíše `register.record_hyperopt` len zadávateľ, idempotentne podľa (beh, epocha, zdroj) |
 | ≤ 300 konfigurácií na hypotézu (všetky kópie a trhy, aj plató; WF, štúdia a legacy sa nerátajú) | `append` |
 | ≤ 5 voľných parametrov vrátane TF (bez `## Pevné parametre` z hlavičky) | `append` |
-| ≤ 10 nových hypotéz za štvrťrok na jeden trezor | `append` (prvý pokus hypotézy) |
+| ~~≤ 10 nových hypotéz za štvrťrok na jeden trezor~~ — zrušené SMERNICOU §15 (6. 12. 2026); počet je len informácia | `new_in_quarter` (nevymáha sa) |
 | trezor raz na hypotézu, len s commitnutým k0 a trhom z hlavičky; dĺžka ≥ 2 roky alebo ≥ 30 % dát (L + B) | `open_vault` |
 | walk-forward raz na hypotézu | `lock_wf` |
 | publikovaná hypotéza (§7 T6): beh raz na okne z hlavičky, token na konfiguráciu, nie na trezor C, spálenie B +1 za kľúč; potom ani rok A, ani trezor B | `open_published`, `check_run_request` (`published`), `open_year_a`, `open_vault` |

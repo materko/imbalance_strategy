@@ -619,6 +619,7 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
                            "z inej vetvy / worktree; obnov register z gitu alebo zlúč vetvu)" if p.get("from_ledger")
                            else ""))
     out = {"status": st, "reason": why, "notes": notes, "N": ctx["N"], "N_eff": ctx["N_eff"], "pbo": ctx["pbo"],
+           "N_family": ctx.get("N_family"), "N_total": ctx.get("N_total"),
            "config_id": ctx["config_id"],
            "gates": {k: g[k] for k in g["required"]}, "missing": g["missing"], "failed": g["failed"],
            "info": g["info"], "na": g["na"], "legacy": g["legacy"], "pf_live": g["pf_live"],
@@ -659,7 +660,8 @@ def profile_view(hypothesis: str, st: dict[str, Any], root: Any = None) -> dict[
     return {
         "date": date.today().isoformat(), "smernica": "V2", "hypothesis": hypothesis, "source": "register",
         "status": st["status"], "status_reason": st["reason"], "legacy": st["legacy"], "info": st["info"],
-        "trials": ctx["N"], "n_eff": ctx["N_eff"], "pbo": ctx["pbo"], "dsr": rb.get("dsr"), "dsr_neff": rb.get("dsr_neff"),
+        "trials": ctx["N"], "trials_family": ctx.get("N_family"),
+        "n_eff": ctx["N_eff"], "pbo": ctx["pbo"], "dsr": rb.get("dsr"), "dsr_neff": rb.get("dsr_neff"),
         "pf": rb.get("pf"), "pf_v2": rb.get("pf") if rb.get("fill") == "v2" else None, "pf_live": st.get("pf_live"),
         "haircut": None if rb.get("haircut_ratio") is None else 1 - rb["haircut_ratio"], "wr": rb.get("wr"),
         "pf_fee2": rb.get("pf_fee2"), "pf_delay": rb.get("pf_delay"), "robust": rb.get("verdict"),

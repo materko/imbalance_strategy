@@ -15,8 +15,8 @@ v gite (`tester/register/`, cesta v `tradebot.core.paths.REGISTER_DIR`):
   (`check_search`). Trh sa určí z páru; pár mimo §1 (CFD, akcie, ETH) obmedzenie nemá.
 - **Hlavička commitnutá pred prvým pokusom** a so všetkými povinnými časťami.
 - **Rozpočet ≤ 300 konfigurácií** na hypotézu (všetky kópie a trhy, aj susedia v plató; WF, štúdia ani legacy sa
-  do 300 nerátajú), **≤ 5 voľných parametrov** (bez tých, ktoré hlavička vymenuje ako pevné) a **≤ 10 nových
-  hypotéz za štvrťrok na jeden trezor**.
+  do 300 nerátajú), **≤ 5 voľných parametrov** (bez tých, ktoré hlavička vymenuje ako pevné); strop 10 nových
+  hypotéz za štvrťrok na trezor zrušil §15 (6. 12. 2026) — počet je len informácia (`new_in_quarter`).
 - **Trezor sa otvára raz na hypotézu** (druhé `open_vault` pre tú istú hypotézu, trh a trezor sa odmietne) a len
   keď je v `vaults.json` spočítané počiatočné k. Každé otvorenie pridá k trezoru +1 za každý kľúč (kópiu rodiny).
 - **WF raz na hypotézu** (`lock_wf`).
@@ -56,7 +56,7 @@ from tradebot.core.paths import (ARCHIVE_DIR, LEGACY_STATE_DIR, REGISTER_DIR, RE
 
 __all__ = [
     "RegisterError", "Market", "MARKETS", "YEAR_A", "STUDIES", "SOURCES", "BUDGET", "MAX_FREE_PARAMS",
-    "MAX_NEW_PER_QUARTER", "HEADER_SECTIONS",
+    "MAX_NEW_PER_QUARTER", "new_in_quarter", "HEADER_SECTIONS",
     "k_eff_of", "vault_t_req", "compute_k_eff", "k_eff_series_path",
     "market_of", "market_of_instrument", "is_proxy", "guard_run", "check_run_request", "check_windows", "default_windows", "periods", "zones", "l_timerange", "l_windows", "check_search",
     "header_path", "header_problems", "header_template", "require_header", "header_markets", "header_fixed",
@@ -66,7 +66,7 @@ __all__ = [
     "load_vaults", "save_vaults", "k_of", "t_req", "open_vault", "lock_wf", "initial_k",
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
-    "KROK10_SECTION", "header_krok10", "check_krok10", "VERDICTS", "family_root",
+    "KROK10_SECTION", "header_krok10", "check_krok10", "VERDICTS", "family_root", "family_n", "header_family",
     "C_FROM", "C_LIST_MAX", "c_list", "set_c_list", "header_c_eval", "C_SECTION",
 ]
 
@@ -965,7 +965,50 @@ def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     return {"economic": _flag_section(sec.get("Bonus za ekonomický dôvod")),
             "few_trades": _flag_section(sec.get("Výnimka")),
             "limits": header_limits(text), "regime": regime, "studies": studies, "studies_vault": studies_vault,
-            "published": published}
+            "published": published, "family": header_family(sec.get("Štúdie a výskumy") or "")}
+
+
+_FAMILY_LINE = re.compile(r"N rodiny \(§15\)\s*:(.*)$", re.I)
+_RELATED_LINE = re.compile(r"Príbuzné hypotézy \(§15\)\s*:(.*)$", re.I)
+
+
+def header_family(text: str) -> dict[str, list[str]]:
+    """Strojovo čitateľné N rodiny z „## Štúdie a výskumy“ (§15, 104_A bod 1): riadok `N rodiny (§15): legacy-noa,
+    legacy-sigma` (súbory `legacy-*.jsonl`, berie sa `n` prvého riadku) a `Príbuzné hypotézy (§15): mnq-orb, …`
+    (pripočítajú sa ich pokusy). Len informácia pre DSR (§13.3) — stav ani `N` hypotézy nemení."""
+    fam: list[str] = []
+    rel: list[str] = []
+    for line in text.splitlines():
+        line = line.strip().strip("-* ")
+        m = _FAMILY_LINE.search(line)
+        if m:
+            fam += re.findall(r"legacy-[a-z0-9_]+", m.group(1))
+        m = _RELATED_LINE.search(line)
+        if m:
+            rel += re.findall(r"[a-z0-9]+-[a-z0-9_-]+[a-z0-9]", m.group(1))
+    return {"legacy": list(dict.fromkeys(fam)), "related": list(dict.fromkeys(rel))}
+
+
+def family_n(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
+    """N rodiny hypotézy (§15, informácia): súčet `n` prvého riadku `legacy-<rodina>.jsonl` z hlavičky + pokusy
+    príbuzných hypotéz (`n_trials`). Chýbajúci súbor rodiny je v `missing` (N sa nedomýšľa)."""
+    p = header_path(hypothesis, root)
+    fam = header_family(_sections(p.read_text(encoding="utf-8")).get("Štúdie a výskumy") or "") if p.exists() \
+        else {"legacy": [], "related": []}
+    parts: dict[str, int] = {}
+    missing: list[str] = []
+    for name in fam["legacy"]:
+        f = _jsonl(name, root)
+        first = next((x for x in (f.read_text(encoding="utf-8").splitlines() if f.exists() else []) if x.strip()), None)
+        if first is None:
+            missing.append(name)
+            continue
+        parts[name] = int(json.loads(first).get("n") or 0)
+    for name in fam["related"]:
+        if name == hypothesis:
+            continue
+        parts[name] = n_trials(attempts(name, root), published_n_of(name, root))
+    return {"n": sum(parts.values()), "parts": parts, "missing": missing}
 
 
 def measure_regime(market: str, daily: Any) -> dict[str, Any]:
@@ -1189,7 +1232,9 @@ SOURCES = ("grid", "hyperopt", "manual", "study", "plateau", "wf", "legacy")
 BUDGET_SOURCES = ("grid", "hyperopt", "manual", "plateau")
 BUDGET = 300
 MAX_FREE_PARAMS = 5
-MAX_NEW_PER_QUARTER = 10
+#: §15 (6. 12. 2026): strop nových hypotéz za štvrťrok na trezor je zrušený — prísnosť drží k_eff + BHY na trezore.
+#: Ostáva len informácia (`new_in_quarter`); None = bez stropu.
+MAX_NEW_PER_QUARTER: int | None = None
 
 
 def _jsonl(hypothesis: str, root: Path | None) -> Path:
@@ -1443,7 +1488,8 @@ def _hypotheses(root: Path | None) -> list[str]:
     return sorted(p.stem for p in d.glob("*.jsonl")) if d.exists() else []
 
 
-def _new_in_quarter(market: str, quarter: str, root: Path | None, skip: str) -> list[str]:
+def new_in_quarter(market: str, quarter: str, root: Path | None, skip: str | None = None) -> list[str]:
+    """Nové hypotézy trezoru `market` s prvým pokusom v štvrťroku `quarter` — len informácia (§15 zrušil strop)."""
     out = []
     for h in _hypotheses(root):
         if h == skip:
@@ -1480,8 +1526,8 @@ def _git_hash(key: str | None) -> str | None:
 
 def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, committed=_committed,
            now: datetime | None = None) -> dict[str, Any]:
-    """Zapíše jeden pokus. Odmietne ho (RegisterError) bez hlavičky, mimo L, nad rozpočet, nad 5 voľných parametrov
-    alebo ako 11. novú hypotézu štvrťroka na jednom trezore. Vráti zapísaný riadok."""
+    """Zapíše jeden pokus. Odmietne ho (RegisterError) bez hlavičky, mimo L, nad rozpočet, alebo nad 5 voľných
+    parametrov (strop hypotéz za štvrťrok zrušil §15). Vráti zapísaný riadok."""
     src = rec.get("source")
     if src not in SOURCES:
         raise RegisterError(f"zdroj pokusu {src!r} nie je jeden z {', '.join(SOURCES)}")
@@ -1523,11 +1569,7 @@ def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, co
         if len(volne) > MAX_FREE_PARAMS:
             raise RegisterError(f"hypotéza {hypothesis}: {len(volne)} voľných parametrov ({', '.join(volne)}), "
                                 f"najviac {MAX_FREE_PARAMS}; pevné vymenuj v hlavičke („## Pevné parametre“)")
-    if src not in ("legacy",) and _first_time(rows) is None and row.get("market") in MARKETS:
-        q = _quarter(row["time"])
-        uz = _new_in_quarter(row["market"], q, root, hypothesis)
-        if len(uz) >= MAX_NEW_PER_QUARTER:
-            raise RegisterError(f"trezor {row['market']}: v {q} je už {len(uz)} nových hypotéz (najviac {MAX_NEW_PER_QUARTER})")
+    # §15 (6. 12. 2026): strop nových hypotéz za štvrťrok sa nevymáha (len informácia `new_in_quarter`)
     p = _jsonl(hypothesis, root)
     p.parent.mkdir(parents=True, exist_ok=True)
     with p.open("a", encoding="utf-8", newline="\n") as f:
@@ -2426,6 +2468,7 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     header = header_flags(hypothesis, root)
     pb = pbo_of_register(rows)
     pub_n = (header.get("published") or {}).get("n")
+    fam = family_n(hypothesis, root)
     # publikovaný test (§7 T6): výsledok len tej istej konfigurácie; bez robust udalosti jediný výsledok hypotézy
     # T6 beží raz na hypotézu: jeho výsledok je stav hypotézy bez ohľadu na konfiguráciu (44_C C1)
     pubs = [r for r in ev if r.get("event") == "published_result"]
@@ -2437,6 +2480,8 @@ def context(hypothesis: str, root: Path | None = None, *, config: str | None = N
     return {"hypothesis": hypothesis, "config_id": config, "params_id": pid,
             "published": pub_flag, "published_result": pubs[-1] if pubs else None,
             "N": n_trials(rows, pub_n), "N_eff": n_eff(rows, published_n=pub_n), "pbo": None if pb is None else pb["pbo"],
+            # §15 (104_A bod 1): N rodiny z hlavičky len ako informácia pre DSR (§13.3), stav ani `N` nemení
+            "N_family": fam["n"], "N_total": n_trials(rows, pub_n) + fam["n"], "family": fam,
             "pbo_detail": pb, "legacy": any(r.get("source") == "legacy" for r in rows),
             "from_study": any(r.get("source") == "study" for r in rows) or bool(header.get("studies_vault")),
             "vault": vaults, "year_a": year_a[-1] if year_a else None,

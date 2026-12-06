@@ -73,6 +73,9 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
    je otvorený SPRÁVAMI → najviac 🟡, dôkaz len z C, 8c chýba SI; poznámka „chýbajú dáta: trezor MGC otvorený
    SPRÁVAMI, najviac 🟡“. Hlavičky `tester/register/{es-structure,es-vwapop,es-breakout,es-nb,mnq-fvgpolarity,
    mnq-vwapdrift,mgc-spravy-jadro}.md` (B `80_B`), čakajú na kontrolu C a schválenie; necommitnuté.
+   *6. 12. 2026 — rozhodnutie používateľa (SMERNICA §15, `V2-15`, B `101_B`):* ladiť sa smú **všetky** rodiny vrátane
+   legacy (NOA, IBS…) ako nová hypotéza od `ZAKLAD_<TRH>` (bez „## Krok 10“, N rodiny z `legacy-*.jsonl`) aj rodiny
+   vyradené 5. 12. (bez bonusu); `legacy-*` ostávajú krokom 10. Strop 10 hypotéz/štvrťrok/trezor zrušený (kód ho nevymáha).
 
 ## 3. Register: pripraviť pred prvou hypotézou (príkazy z koreňa repa, `.venv/bin/python`)
 1. ✅ *30. 11. 2026:* `python -m tester.register k0 --write` je prepočítané a commitnuté. k sa nezmenilo na žiadnom trhu

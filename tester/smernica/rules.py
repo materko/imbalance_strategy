@@ -20,7 +20,7 @@ __all__ = ["RULES_VERSION", "ALPHA", "RHO", "L_TRADES_MEAN_MIN", "L_TRADES_YEAR_
            "HARD", "INFO", "years_ok", "years_positive_ok", "bhy_t_req", "k_eff", "full_months", "corr"]
 
 #: Verzia pravidiel: mení sa pri každej zmene prahu alebo postupu (nový datovaný zápis smernice).
-RULES_VERSION = "V2-14"
+RULES_VERSION = "V2-15"
 #: Jednostranná hladina na trezore (zodpovedá obojstrannému 0,05).
 ALPHA = 0.025
 #: Hranica korelácie mesačného PnL pre zhluk (N_eff aj k_eff).

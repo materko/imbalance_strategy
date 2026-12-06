@@ -12,6 +12,7 @@ import pytest
 
 from tester import register as rg
 from tester.smernica import pipeline as pp
+from tester.smernica.rules import RULES_VERSION
 
 HYP = "mnq-vwapdrift"
 
@@ -145,7 +146,7 @@ def test_walk_forward_neprejde_je_koniec(reg: Path, tmp_path: Path, monkeypatch)
     out = _pipeline(reg, tmp_path, t, monkeypatch).run()           # ❌ ostáva, nič sa nespúšťa
     assert out.status == "fail" and len(t.calls) == pred
     st = json.loads((tmp_path / "work" / HYP / "state.json").read_text(encoding="utf-8"))
-    assert st["steps"]["krok6"]["status"] == "fail" and st["rules"] == "V2-14"
+    assert st["steps"]["krok6"]["status"] == "fail" and st["rules"] == RULES_VERSION
 
 
 @pytest.mark.parametrize("base_pf", [0.80, 1.10])

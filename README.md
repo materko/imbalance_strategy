@@ -165,8 +165,12 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-05)
+## Kde sme (2026-12-06)
 
+- **§15 smernice (6. 12. 2026):** ladia sa všetky rodiny — aj legacy (NOA, IBS …) smú ísť ako nová hypotéza od
+  `ZAKLAD_<TRH>` (legacy profily ostávajú krokom 10), aj rodiny vyradené 5. 12. (bez bonusu); strop 10 nových hypotéz
+  za štvrťrok je zrušený (prísnosť drží k_eff + BHY). N rodiny je v hlavičke a automat ho ukáže ako informáciu
+  (`N_family`); kde legacy rodina trezor B videla (MNQ, MYM, BTC, 6E, MGC), je nová hypotéza najviac 🟡. Pravidlá `V2-15`.
 - **§14 smernice (5. 12. 2026 večer):** krok 3 (ZAKLAD na L) je len meranie východiska — každá bežná hypotéza ide
   do hľadania (krok 4); rozhodujú kandidát, plató, walk-forward, odolnosť kandidáta a trezory (pravidlá `V2-14`).
 - **§13 smernice (5. 12. 2026):** k_eff a BHY na trezore, rozhodujú trezor a odolnosť (DSR, PBO, haircut,
