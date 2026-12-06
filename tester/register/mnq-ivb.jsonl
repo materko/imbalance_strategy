@@ -1,0 +1,1 @@
+{"event": "step1", "key": "ivb", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 16, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/ivb/configs/ZAKLAD_MNQ.json", "smernica": "V2-15", "time": "2026-12-06T16:06:50+00:00", "window": "20220806-20221001"}
