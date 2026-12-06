@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from typing import Any
 
 from tradebot.core.config import DEFAULT_STRATEGY
 from .common import warn_parity
@@ -305,8 +306,19 @@ def _plateau_v2(args: argparse.Namespace, store, zadanie: dict, vitaz: dict, vit
     center_pf = (vitaz.get("result") or {}).get("profit_factor")
     print(f"plato V2 {args.hyperopt_id}: {len(susedia)} susedov, okno {settings_zaklad.get('timerange')}, PF stredu {center_pf}")
     pfs: list[float | None] = []
+    def _num(v: Any) -> float:
+        return float(v["value"] if isinstance(v, dict) else v)
+
     for i, n in enumerate(susedia, 1):
         params = {**zaklad, **n["params"]}
+        for ciel, zdroj in (zadanie.get("ties") or {}).items():     # väzby hlavičky (napr. SL short = SL long)
+            if zdroj in n["params"]:
+                params[ciel] = n["params"][zdroj]
+        mimo = [f"{tp}/{sl}" for tp, sl in (zadanie.get("rr") or []) if tp in params and sl in params
+                and _num(params[sl]) and not 0.5 <= _num(params[tp]) / _num(params[sl]) <= 2.0]
+        if mimo:                                                      # RR mimo 0,5–2,0 sa nespúšťa (ako v hyperopte)
+            print(f"[{i}/{len(susedia)}] {n['label']}: RR mimo 0,5–2,0 ({', '.join(mimo)}) - vypada", flush=True)
+            continue
         settings = {**settings_zaklad, "plateau": {"id": args.hyperopt_id, "v2": True, "label": n["label"]}}
         try:
             rec = _execute(args, params, settings, note=f"plato V2 {args.hyperopt_id}: {n['label']}", quiet=True)

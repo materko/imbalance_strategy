@@ -96,6 +96,9 @@ def neighbours(knobs: dict[str, str], winner: dict[str, Any],
                 if hodnota != stred:
                     out.append(Neighbour(name, hodnota, 1))
             continue
+        jednotka = None
+        if isinstance(stred, dict) and "value" in stred:   # veľkostné pole {"value", "unit"} (víťaz hyperoptu)
+            jednotka, stred = stred.get("unit"), stred["value"]
         if not isinstance(stred, (int, float)) or isinstance(stred, bool):
             continue
         low, high = float(rozsah["low"]), float(rozsah["high"])
@@ -108,7 +111,7 @@ def neighbours(knobs: dict[str, str], winner: dict[str, Any],
             if hodnota in videne or not (low <= float(hodnota) <= high):
                 continue
             videne.add(hodnota)
-            out.append(Neighbour(name, hodnota, k))
+            out.append(Neighbour(name, hodnota if jednotka is None else {"value": hodnota, "unit": jednotka}, k))
     return out
 
 
