@@ -1,0 +1,50 @@
+$ emulator MultiCharts MNQ 3m 20190506-20261109 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: ADX/DMI 14/5 @60m 0/75
+predhistoria grafu: 33 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 884529 barov 3m, 2649634 1m, 884562 HTF
+  20000/884529 barov, 0 obchodov
+  40000/884529 barov, 8 obchodov
+  60000/884529 barov, 10 obchodov
+  80000/884529 barov, 10 obchodov
+  100000/884529 barov, 38 obchodov
+  120000/884529 barov, 108 obchodov
+  140000/884529 barov, 126 obchodov
+  160000/884529 barov, 148 obchodov
+  180000/884529 barov, 178 obchodov
+  200000/884529 barov, 189 obchodov
+  220000/884529 barov, 219 obchodov
+  240000/884529 barov, 246 obchodov
+  260000/884529 barov, 254 obchodov
+  280000/884529 barov, 257 obchodov
+  300000/884529 barov, 278 obchodov
+  320000/884529 barov, 312 obchodov
+  340000/884529 barov, 368 obchodov
+  360000/884529 barov, 414 obchodov
+  380000/884529 barov, 449 obchodov
+  400000/884529 barov, 480 obchodov
+  420000/884529 barov, 516 obchodov
+  440000/884529 barov, 543 obchodov
+  460000/884529 barov, 576 obchodov
+  480000/884529 barov, 586 obchodov
+  500000/884529 barov, 599 obchodov
+  520000/884529 barov, 616 obchodov
+  540000/884529 barov, 627 obchodov
+  560000/884529 barov, 637 obchodov
+  580000/884529 barov, 649 obchodov
+  600000/884529 barov, 664 obchodov
+  620000/884529 barov, 698 obchodov
+  640000/884529 barov, 718 obchodov
+  660000/884529 barov, 735 obchodov
+  680000/884529 barov, 760 obchodov
+  700000/884529 barov, 829 obchodov
+  720000/884529 barov, 858 obchodov
+  740000/884529 barov, 870 obchodov
+  760000/884529 barov, 880 obchodov
+  780000/884529 barov, 917 obchodov
+  800000/884529 barov, 952 obchodov
+  820000/884529 barov, 997 obchodov
+  840000/884529 barov, 1049 obchodov
+  860000/884529 barov, 1084 obchodov
+  880000/884529 barov, 1109 obchodov
+hotovo: 1126 obchodov, nerozhodnutelnych minut 1
+kresby: {'session': 12851, 'imb_box': 31314, 'sd_zone_pre': 109576, 'sd_zone_post': 109576, 'structure': 83076, 'swing': 107411, 'adx_state': 44386, 'skip': 3331, 'liq_sweep': 6010, 'tp_box': 1378, 'sl_box': 1378, 'expired': 319, 'counter': 307, 'imb_zero': 43, 'sr_level': 20}

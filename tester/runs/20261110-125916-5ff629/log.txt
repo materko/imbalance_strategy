@@ -1,0 +1,23 @@
+$ emulator MultiCharts MNQ 5m 20211001-20260926 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 70 na 50m @50m 175/175
+predhistoria grafu: 4896 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 353205 barov 5m, 1766019 1m, 0 HTF
+  20000/353205 barov, 39 obchodov
+  40000/353205 barov, 99 obchodov
+  60000/353205 barov, 144 obchodov
+  80000/353205 barov, 199 obchodov
+  100000/353205 barov, 245 obchodov
+  120000/353205 barov, 298 obchodov
+  140000/353205 barov, 342 obchodov
+  160000/353205 barov, 383 obchodov
+  180000/353205 barov, 425 obchodov
+  200000/353205 barov, 463 obchodov
+  220000/353205 barov, 501 obchodov
+  240000/353205 barov, 541 obchodov
+  260000/353205 barov, 584 obchodov
+  280000/353205 barov, 620 obchodov
+  300000/353205 barov, 672 obchodov
+  320000/353205 barov, 715 obchodov
+  340000/353205 barov, 754 obchodov
+hotovo: 780 obchodov, nerozhodnutelnych minut 0
+kresby: {'noa_vwap': 98818, 'noa_level': 74076, 'sl_box': 2622, 'noa_entry': 2622, 'noa_stop': 6953}

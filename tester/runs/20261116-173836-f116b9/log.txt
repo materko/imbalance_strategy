@@ -1,0 +1,636 @@
+$ /Users/peterpayerchin/Test/imbalance_strategy-main/.venv/bin/python -m tester.ftrun backtesting --config /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.cfd.json --userdir /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data --strategy NyRangeStrategy --cache none --export trades --timerange 20250904-20260904 --pairs MNQ/USD --timeframe 1m --dry-run-wallet 10000.0 --fee 1.4586615321780733e-05 --datadir /Users/peterpayerchin/Test/imbalance_strategy-main/data/tester/databento --backtest-directory /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-173836-f116b9
+2026-11-16 18:38:38,328 - freqtrade - INFO - freqtrade 2026.8
+2026-11-16 18:38:38,699 - freqtrade.configuration.load_config - INFO - Using config: /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.cfd.json ...
+2026-11-16 18:38:38,700 - freqtrade.loggers - INFO - Enabling colorized output.
+2026-11-16 18:38:38,700 - freqtrade.loggers - INFO - Logfile configured
+… (skrátené) …
+2026-11-16 18:38:38,702 - freqtrade.exchange.check_exchange - WARNING - Exchange "tester" is known to the ccxt library, available for the bot, but not officially supported by the Freqtrade development
+2026-11-16 18:38:39,342 - freqtrade.data.history.datahandlers.idatahandler - WARNING - No history for MNQ/USD, funding_rate, 1h found. Use `freqtrade download-data` to download the data
+2026-11-16 18:38:39,342 - freqtrade.data.history.datahandlers.idatahandler - WARNING - No history for MNQ/USD, mark, 1h found. Use `freqtrade download-data` to download the data
+2026-11-16 18:38:44,468 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 516026.50 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,469 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 658826.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,469 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 752632.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,474 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 238475.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,474 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 283182.00 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 330883.00 na 9900.00 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,489 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 333889.50 na 9900.00 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,489 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 620438.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,489 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1766102.50 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,494 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 237862.50 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,494 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 285261.00 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,499 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 431091.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,500 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 574794.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,504 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 623876.50 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,505 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 768912.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,505 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 672182.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,510 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1637865.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,510 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1203687.50 na 9900.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,524 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 824619.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,525 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1261507.00 na 9900.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,529 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 784896.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,529 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 441531.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,534 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1809078.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,535 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1318653.00 na 9900.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,539 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 545655.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,540 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 495165.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,540 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 892053.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,545 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 693525.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,545 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1978540.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,545 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1138822.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,559 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 996140.00 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,564 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 498965.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,564 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 449527.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,564 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1598000.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,569 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 496570.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,569 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1340212.50 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,574 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 295227.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,574 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 592164.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,579 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 543889.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,593 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 449442.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,594 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 895851.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,598 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 495515.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,599 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 596100.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,599 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 446611.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,604 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 548190.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,608 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 350633.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,613 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 351932.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,614 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 904950.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,614 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2060516.50 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,628 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 301515.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,628 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 502755.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,628 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1408946.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,629 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1108283.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,634 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 503170.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,634 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 300348.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,639 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 806000.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,639 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1159326.50 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,640 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1109482.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,640 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 908442.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,644 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 858942.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,645 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 808624.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,645 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 807368.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,650 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 151585.50 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,650 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 149649.00 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,664 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 447961.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,665 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 297774.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,674 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 501335.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,674 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 248862.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,679 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 302064.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,679 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 300999.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,684 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 149278.50 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,684 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 346153.50 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,699 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 860242.50 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,699 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 506625.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,708 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 655824.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,709 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 351589.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,714 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 553685.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,718 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 714805.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,719 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 612156.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,733 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 724073.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,733 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413780.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,738 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 572775.50 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,738 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1250664.00 na 9900.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,743 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 630738.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,743 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 629832.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,748 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 364605.50 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,748 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 885309.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,753 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 260675.00 na 9900.00 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,753 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2093280.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,753 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 573578.50 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,768 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 417840.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,768 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 364819.00 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,773 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 258142.50 na 9900.00 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,773 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 566522.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 204802.00 na 9900.00 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 461308.50 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 462231.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,783 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 152301.00 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,783 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 151506.00 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 149754.00 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 297465.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,789 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 247505.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,803 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 564393.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,803 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 461403.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,803 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 560367.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,808 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 256077.50 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,809 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 357227.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,809 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 408936.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,809 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 561341.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,814 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 563139.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,814 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 255100.00 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,819 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 303135.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,819 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 353496.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,824 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 100050.00 na 9900.00 (9.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,824 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 252205.00 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,839 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 251052.50 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,839 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 301746.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,844 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 98238.00 na 9900.00 (10.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,844 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 244442.50 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,844 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 344260.00 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,849 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 297156.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,850 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 197486.00 na 9900.00 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,854 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 402936.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,854 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 354305.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,855 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 149892.00 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,859 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 145687.50 na 9900.00 (6.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,859 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 144348.00 na 9900.00 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,860 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 192836.00 na 9900.00 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,874 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 147706.50 na 9900.00 (6.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,874 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 247067.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,874 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 397100.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,875 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 447259.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,879 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 198466.00 na 9900.00 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,880 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 347893.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,884 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 352807.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,884 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 201586.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,889 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1871941.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,894 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 711221.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,908 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 456849.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,909 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 812880.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,913 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 256417.50 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,913 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 255767.50 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,918 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 356534.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,918 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 153379.50 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,923 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 306729.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,928 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 619734.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,928 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 307941.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,942 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 205936.00 na 9900.00 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,947 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 769447.50 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,952 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 615102.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,957 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 408036.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,962 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 304902.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,962 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 456970.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,978 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 150471.00 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,978 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 352142.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,983 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 914256.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,983 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 706454.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,988 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 303906.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,988 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 250567.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,993 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 609570.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,998 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 561759.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:44,998 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 510625.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,012 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 359009.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,012 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1027970.00 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,017 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 823072.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,018 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1955936.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,022 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 722876.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,022 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2067120.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,023 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1345409.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,032 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1501504.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,046 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 411764.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,047 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 463144.50 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,051 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 515355.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,052 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 771345.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,056 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 460251.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,057 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1636464.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,066 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 359915.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,066 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 306618.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,067 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 203350.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,081 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 308115.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,081 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 667810.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,081 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 564652.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,086 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 927819.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,086 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 873154.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,087 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410620.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,091 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 465916.50 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,101 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 464809.50 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,101 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 828064.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,115 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 207240.00 na 9900.00 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413120.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,121 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 828664.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,125 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 153234.00 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,125 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 307485.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413568.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,131 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 569651.50 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,135 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 309198.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,136 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 617550.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,151 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1418144.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,155 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 152155.50 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,156 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 304356.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,160 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 407012.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 979953.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 515915.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,184 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 465412.50 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,189 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 886524.50 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,190 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1408860.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,194 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 574772.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,199 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 255760.00 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,218 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 827624.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,218 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413244.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,223 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 306960.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,223 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 204524.00 na 9900.00 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 305676.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,228 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 151573.50 na 9900.00 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,229 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 200048.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 98520.00 na 9900.00 (10.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,238 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 199064.00 na 9900.00 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 250305.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 550363.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,253 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 759577.50 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,258 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 355897.50 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,258 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 304239.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,258 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 405392.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,258 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 456336.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,263 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 503655.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,268 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 201980.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,268 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 298833.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,273 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 148774.50 na 9900.00 (6.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,273 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 197914.00 na 9900.00 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,287 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 444429.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,292 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 245187.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,297 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 401164.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,302 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 148671.00 na 9900.00 (6.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,302 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 248767.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,307 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 50126.00 na 9900.00 (19.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,321 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 149199.00 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,322 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 396184.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,327 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 450828.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,327 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 400236.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,332 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 556424.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,332 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 810056.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,332 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 962093.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,337 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 150868.50 na 9900.00 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,337 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 300390.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,342 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 499230.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,356 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 198442.00 na 9900.00 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,356 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 398904.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,356 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 249042.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,361 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 343178.50 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,361 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 439551.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,366 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 301203.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,371 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 251370.00 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,371 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 200136.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,376 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 347452.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,376 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 248595.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,390 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 146647.50 na 9900.00 (6.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,390 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 195826.00 na 9900.00 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,391 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 393928.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,395 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 955168.00 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,400 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 200200.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,400 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 200276.00 na 9900.00 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,405 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 246175.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,405 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 688387.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,410 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 297060.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,410 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 345376.50 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,411 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 244487.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,425 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 797000.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,425 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 449082.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,425 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 348733.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,425 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 448591.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,430 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 350882.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,430 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 701799.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,430 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 650247.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,435 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 299112.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,435 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 596304.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,435 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 498115.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,436 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 498060.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,440 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 244462.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,441 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 294294.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,441 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 391136.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,445 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 146167.50 na 9900.00 (6.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,460 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 246085.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,460 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 393380.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,465 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 193902.00 na 9900.00 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,465 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 97160.00 na 9900.00 (10.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,470 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 244522.50 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,470 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 440545.50 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 483430.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 482255.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 963740.00 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,480 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 375360.00 na 9900.00 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,480 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 282912.00 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,495 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 279951.00 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,495 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 419764.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,495 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 186590.00 na 9900.00 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,496 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 608114.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,500 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 188242.00 na 9900.00 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,501 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 234965.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,505 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 242037.50 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,506 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 583644.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,529 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 680638.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,534 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 241002.50 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,534 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 336367.50 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,534 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 481405.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,539 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 601254.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,539 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 249660.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,544 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 599544.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,544 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 901323.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,545 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 402508.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,549 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 354025.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,549 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 253117.50 na 9900.00 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,564 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1366497.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,573 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 521075.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,573 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 626892.00 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,574 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 523260.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,578 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 422568.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,579 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 264580.00 na 9900.00 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,583 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 749070.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,584 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 536890.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,584 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1127994.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,598 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 213280.00 na 9900.00 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,603 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 321540.00 na 9900.00 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,603 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 374916.50 na 9900.00 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,608 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 593307.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,608 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1026066.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,608 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 485595.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,613 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 486522.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,613 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 813945.00 na 9900.00 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,618 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 217630.00 na 9900.00 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,618 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 435280.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,619 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 164302.50 na 9900.00 (6.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,633 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 492156.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,633 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 492462.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,638 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 325353.00 na 9900.00 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,638 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 540960.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,643 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1693003.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,643 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 545350.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,647 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 108672.00 na 9900.00 (9.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,648 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 326316.00 na 9900.00 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,648 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1370050.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,654 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 446276.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,668 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 278715.00 na 9900.00 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,668 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 222254.00 na 9900.00 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,673 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 731159.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,674 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 618370.50 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,674 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2137690.00 na 9900.00 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,678 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 227138.00 na 9900.00 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,683 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 518710.50 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,683 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 578090.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,684 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 577030.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,684 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 749833.50 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,689 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 232658.00 na 9900.00 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,689 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 933400.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,689 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 524934.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,703 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 646437.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,708 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 408128.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,708 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 290095.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,709 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 635970.50 na 9900.00 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,713 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 292055.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,713 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410074.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,718 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 773825.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,723 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 234094.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,723 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410476.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,724 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 352104.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,724 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 293325.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,738 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 291537.50 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,738 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 290775.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,743 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 172729.50 na 9900.00 (5.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,743 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 461908.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,748 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 290472.50 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,748 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 233916.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,748 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117345.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,753 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 175560.00 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,753 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 175429.50 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,758 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 652179.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,758 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1009298.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,772 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1077525.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,773 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 479352.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,777 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1083699.00 na 9900.00 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 480368.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 418726.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,782 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 240180.00 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,783 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 538425.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,787 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 300120.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 361698.00 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 907455.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,807 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 243136.00 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,807 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 244226.00 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,812 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 306417.50 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,812 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1286155.50 na 9900.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,817 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 430118.50 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,817 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 491380.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,822 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 181405.50 na 9900.00 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,822 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 788723.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,822 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 547537.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,827 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 238190.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,828 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 596810.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,828 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475804.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,842 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117812.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,842 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 177778.50 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,847 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 178312.50 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,847 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 115818.00 na 9900.00 (8.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,852 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 116410.00 na 9900.00 (8.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,852 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 57343.50 na 9900.00 (17.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,857 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 115277.00 na 9900.00 (8.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,857 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 345777.00 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,862 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117756.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,862 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 296952.50 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,876 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 492404.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,881 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 308415.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,882 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 306975.00 na 9900.00 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,886 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 182604.00 na 9900.00 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,887 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 486560.00 na 9900.00 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,891 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 245030.00 na 9900.00 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,892 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 428680.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,892 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 366606.00 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,897 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 920580.00 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,897 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1779875.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,897 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1533387.50 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,911 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 184476.00 na 9900.00 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,912 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 428792.00 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,912 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 122219.00 na 9900.00 (8.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,916 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 240300.00 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,917 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 239162.00 na 9900.00 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,917 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 237726.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,921 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 178525.50 na 9900.00 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,926 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 178371.00 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,931 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117657.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,931 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 294467.50 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,945 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 59350.50 na 9900.00 (16.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,946 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 596790.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,950 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 121142.00 na 9900.00 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,955 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 120616.00 na 9900.00 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,956 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 423531.50 na 9900.00 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,960 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 119380.00 na 9900.00 (8.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,961 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 237796.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,965 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1376021.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,966 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2811540.00 na 9900.00 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,966 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 2571916.00 na 9900.00 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,980 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 480768.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,980 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 419573.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,985 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 234804.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,990 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 234296.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,990 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 292335.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:45,996 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 358266.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,000 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 299055.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,001 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 479240.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,015 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 118240.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,015 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 356616.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,016 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475040.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,020 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 178683.00 na 9900.00 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,020 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 236920.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,021 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 297702.50 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,021 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 417385.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,026 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 238070.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,026 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 295757.50 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,031 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 530838.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,031 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 411057.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,031 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 176344.50 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,036 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 229830.00 na 9900.00 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,036 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 230602.00 na 9900.00 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,051 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 522801.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,055 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 233356.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,055 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 291997.50 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,056 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 702270.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,060 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 291892.50 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,061 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 879622.50 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,066 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 171897.00 na 9900.00 (5.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,066 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 514017.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,070 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 285000.00 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,071 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 339405.00 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,090 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 110904.00 na 9900.00 (8.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,095 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 331179.00 na 9900.00 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,095 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 164959.50 na 9900.00 (6.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,100 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 393519.00 na 9900.00 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,100 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 336822.00 na 9900.00 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,105 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 452432.00 na 9900.00 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,105 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 281802.50 na 9900.00 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 171337.50 na 9900.00 (5.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 287760.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 575600.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,125 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 531891.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 359832.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 597430.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 895072.50 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,135 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 355509.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,135 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 236688.00 na 9900.00 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,140 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 178176.00 na 9900.00 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,140 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 476904.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,154 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 537093.00 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,155 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 895387.50 na 9900.00 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,159 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 356949.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,159 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 476100.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,165 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 358638.00 na 9900.00 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,165 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 596915.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 544162.50 na 9900.00 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 301840.00 na 9900.00 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,175 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 664565.00 na 9900.00 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,175 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1748207.00 na 9900.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,175 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 360747.00 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,190 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1027743.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,190 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 786591.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,195 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 473104.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,200 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 473844.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,204 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 470912.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,205 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410235.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,209 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 292635.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 289905.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 756301.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 583615.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,229 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 293165.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,229 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 409559.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 408467.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 585080.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117743.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 532998.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,240 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 590690.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,244 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475756.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,245 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475728.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,259 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 529821.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,264 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 466984.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,264 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1463800.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,269 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 699834.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,269 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 466524.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,274 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410588.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+2026-11-16 18:38:46,274 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413157.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+…
+2026-11-16 18:38:46,175 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 360747.00 na 9900.00 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,190 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1027743.50 na 9900.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,190 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 786591.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,195 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 473104.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,200 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 473844.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,204 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 470912.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,205 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410235.00 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,209 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 292635.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 289905.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 756301.00 na 9900.00 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 583615.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,229 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 293165.00 na 9900.00 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,229 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 409559.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 408467.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 585080.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 117743.00 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,239 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 532998.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,240 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 590690.00 na 9900.00 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,244 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475756.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,245 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 475728.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,259 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 529821.00 na 9900.00 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,264 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 466984.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,264 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 1463800.00 na 9900.00 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,269 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 699834.00 na 9900.00 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,269 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 466524.00 na 9900.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,274 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 410588.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+2026-11-16 18:38:46,274 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange MNQ/USD: stake orezany z 413157.50 na 9900.00 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a zostatku 
+neuplatni cely.
+backtest ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4/4           100% • 0:00:05 • 0:00:00
+backtest ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 525600/525600 100% • 0:00:06 • 0:00:00
+2026-11-16 18:38:46,629 - freqtrade.misc - INFO - dumping json to 
+"/Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-173836-f116b9/backtest-result-2026-11-16_17-38-46.meta.json"
+Result for strategy NyRangeStrategy
+                                            BACKTESTING REPORT                                             
+┏━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃    Pair ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ MNQ/USD │      0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+│   TOTAL │      0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└─────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                         LEFT OPEN TRADES REPORT                                         
+┏━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  Pair ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ TOTAL │      0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└───────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                               ENTER TAG STATS                                                
+┏━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Enter Tag ┃ Entries ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│     TOTAL │       0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└───────────┴─────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                              EXIT REASON STATS                                               
+┏━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Exit Reason ┃ Exits ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│       TOTAL │     0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└─────────────┴───────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                                      MIXED TAG STATS                                                      
+┏━━━━━━━━━━━┳━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Enter Tag ┃ Exit Reason ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━╇━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│     TOTAL │             │      0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└───────────┴─────────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+No trades made. Your starting balance was 10000 USD, and your stake was unlimited.
+
+Backtested 2025-09-04 00:00:00 -> 2026-09-04 00:00:00 | Max open trades : 1
+                                                         STRATEGY SUMMARY                                                         
+┏━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┓
+┃        Strategy ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃     Drawdown ┃
+┡━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━┩
+│ NyRangeStrategy │      0 │         0.00 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │ 0 USD  0.00% │
+└─────────────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┴──────────────┘
+POZOR: engine dal 526 vstupných signálov, ale nevznikol ani jeden obchod — Freqtrade každý vstup odmietol. Skús väčšiu peňaženku (profil s `legacyPineSizing` pýta nominál v stovkách tisíc) alebo páku; v logu je celý priebeh.

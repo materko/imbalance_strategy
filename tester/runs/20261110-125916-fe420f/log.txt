@@ -1,0 +1,22 @@
+$ emulator MultiCharts NAS100 5m 20211001-20260926 (NAS100_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 70 na 50m @50m 175/175
+predhistoria grafu: 4896 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 336984 barov 5m, 1683880 1m, 0 HTF
+  20000/336984 barov, 44 obchodov
+  40000/336984 barov, 108 obchodov
+  60000/336984 barov, 155 obchodov
+  80000/336984 barov, 212 obchodov
+  100000/336984 barov, 274 obchodov
+  120000/336984 barov, 324 obchodov
+  140000/336984 barov, 370 obchodov
+  160000/336984 barov, 408 obchodov
+  180000/336984 barov, 451 obchodov
+  200000/336984 barov, 496 obchodov
+  220000/336984 barov, 544 obchodov
+  240000/336984 barov, 600 obchodov
+  260000/336984 barov, 628 obchodov
+  280000/336984 barov, 680 obchodov
+  300000/336984 barov, 732 obchodov
+  320000/336984 barov, 788 obchodov
+hotovo: 821 obchodov, nerozhodnutelnych minut 0
+kresby: {'noa_vwap': 97584, 'noa_level': 73150, 'sl_box': 2635, 'noa_entry': 2635, 'noa_stop': 6748}

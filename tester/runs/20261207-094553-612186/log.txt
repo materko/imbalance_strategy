@@ -1,0 +1,5 @@
+$ natívny emulátor MultiCharts (C#) MNQ 1h 20190505-20220930 (fill v2)
+predhistoria indikatorov z dat pred behom: ATR 20 za 10 seáns @60m 0/4876
+rolovanie: 30 okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)
+hotovo: 432 obchodov, nerozhodnutelnych minut 1, zamietnutych vstupov pri rolovani 29 orderov v 10 oknach (fill v2 mnq_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

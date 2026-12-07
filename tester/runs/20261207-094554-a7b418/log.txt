@@ -1,0 +1,5 @@
+$ natívny emulátor MultiCharts (C#) MNQ 15m 20190505-20220930 (fill v2)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 100 na 60m @60m 0/250, filter volatility ATR 14 / 100 barov @15m 0/156
+rolovanie: 30 okien bez vstupov (den rolovania + 1 seansa, SMERNICA V2 U5)
+hotovo: 484 obchodov, nerozhodnutelnych minut 0, zamietnutych vstupov pri rolovani 11 orderov v 8 oknach (fill v2 mnq_databento)
+graf (kresby) sa dopočíta pri prvom otvorení behu

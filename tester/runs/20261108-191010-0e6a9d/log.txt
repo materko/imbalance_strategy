@@ -1,0 +1,49 @@
+$ emulator MultiCharts MNQ 3m 20190506-20260926 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 15m @15m 0/500
+predhistoria grafu: 33 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 870709 barov 3m, 2608174 1m, 0 HTF
+  20000/870709 barov, 12 obchodov
+  40000/870709 barov, 33 obchodov
+  60000/870709 barov, 59 obchodov
+  80000/870709 barov, 82 obchodov
+  100000/870709 barov, 108 obchodov
+  120000/870709 barov, 135 obchodov
+  140000/870709 barov, 169 obchodov
+  160000/870709 barov, 202 obchodov
+  180000/870709 barov, 228 obchodov
+  200000/870709 barov, 250 obchodov
+  220000/870709 barov, 277 obchodov
+  240000/870709 barov, 304 obchodov
+  260000/870709 barov, 334 obchodov
+  280000/870709 barov, 363 obchodov
+  300000/870709 barov, 387 obchodov
+  320000/870709 barov, 410 obchodov
+  340000/870709 barov, 440 obchodov
+  360000/870709 barov, 460 obchodov
+  380000/870709 barov, 485 obchodov
+  400000/870709 barov, 518 obchodov
+  420000/870709 barov, 543 obchodov
+  440000/870709 barov, 577 obchodov
+  460000/870709 barov, 607 obchodov
+  480000/870709 barov, 634 obchodov
+  500000/870709 barov, 660 obchodov
+  520000/870709 barov, 688 obchodov
+  540000/870709 barov, 724 obchodov
+  560000/870709 barov, 744 obchodov
+  580000/870709 barov, 772 obchodov
+  600000/870709 barov, 807 obchodov
+  620000/870709 barov, 837 obchodov
+  640000/870709 barov, 869 obchodov
+  660000/870709 barov, 896 obchodov
+  680000/870709 barov, 920 obchodov
+  700000/870709 barov, 945 obchodov
+  720000/870709 barov, 974 obchodov
+  740000/870709 barov, 1005 obchodov
+  760000/870709 barov, 1028 obchodov
+  780000/870709 barov, 1055 obchodov
+  800000/870709 barov, 1078 obchodov
+  820000/870709 barov, 1111 obchodov
+  840000/870709 barov, 1136 obchodov
+  860000/870709 barov, 1151 obchodov
+hotovo: 1163 obchodov, nerozhodnutelnych minut 4
+kresby: {'tp_box': 1718, 'sl_box': 1718, 'tks_entry': 1718}

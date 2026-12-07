@@ -1,0 +1,228 @@
+{
+  "id": "20261116-172818-abf868",
+  "status": "done",
+  "created": "2026-11-16T17:28:18+00:00",
+  "started": "2026-11-16T17:28:18+00:00",
+  "finished": "2026-11-16T17:28:21+00:00",
+  "user": "peter",
+  "note": "NY RANGE: kontrola enginu Freqtrade (jún 2026)",
+  "settings": {
+    "strategy": "nyrange",
+    "exchange": "tester",
+    "sweep": null,
+    "pair": "MNQ/USD",
+    "engine": "freqtrade",
+    "timeframe": "1m",
+    "timerange": "20260601-20260701",
+    "fee": 1.2428793371310202e-05,
+    "fee_note": "zadané vo formulári",
+    "ai": null,
+    "wallet": 10000.0,
+    "timeframe_detail": null,
+    "profile": null,
+    "instrument": "mnq_databento"
+  },
+  "params": {
+    "trendFilter": "off",
+    "trendEmaLen": 200,
+    "trendTF": 0,
+    "volFilter": "off",
+    "volLookback": 100,
+    "entryConfirm": "none",
+    "confirmBars": 3,
+    "confirmImbMinAtr": 0.05,
+    "confirmPbWickPct": 60,
+    "confirmPbBodyPct": 30,
+    "entryOrderType": "market",
+    "limitOffsetPct": 50,
+    "limitValidBars": 3,
+    "limitKeepRR": true,
+    "fixedQty": false,
+    "qty": 1.0,
+    "skipOverRisk": false,
+    "openH": 9,
+    "openM": 30,
+    "endH": 12,
+    "endM": 0,
+    "closeEnd": true,
+    "pivLen": 3,
+    "maxAge": 60,
+    "dirMode": "Oba smery",
+    "allowLong": true,
+    "allowShort": true,
+    "maxTrades": 3,
+    "volMode": "Predošlá sviečka",
+    "volN": 5,
+    "volMult": 1.0,
+    "slLook": 1,
+    "slBuf": 0.0,
+    "useTP": true,
+    "rr": 2.0,
+    "useMA": false,
+    "maType": "EMA",
+    "maLen": 20,
+    "maBuf": 0.0,
+    "maAct": "Hneď po vstupe",
+    "actR": 1.0,
+    "riskDollar": 500.0,
+    "drawChannel": true,
+    "leverage": 1.0
+  },
+  "repo_version": "16ff1a350",
+  "error": null,
+  "result": {
+    "trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "draws": 0,
+    "winrate": 0.0,
+    "pnl_abs": 0,
+    "pnl_pct": 0.0,
+    "profit_factor": 0.0,
+    "max_drawdown_abs": 0.0,
+    "max_drawdown_pct": 0.0,
+    "starting_balance": 10000.0,
+    "final_balance": 10000.0,
+    "gross_abs": 0.0,
+    "volume_abs": 0.0,
+    "break_even_pct": null,
+    "exits": {},
+    "streaks": {
+      "win": null,
+      "loss": null
+    },
+    "stake_currency": "USD",
+    "market_change_pct": -0.039,
+    "backtest_start": "2026-06-01 03:00:00",
+    "backtest_end": "2026-07-01 00:00:00",
+    "holding_avg": "0:00:00",
+    "duration_s": 3.1,
+    "zip": "backtest-result-2026-11-16_17-28-21.zip",
+    "warning": "engine dal 61 vstupných signálov, ale nevznikol ani jeden obchod — Freqtrade každý vstup odmietol. Skús väčšiu peňaženku (profil s `legacyPineSizing` pýta nominál v stovkách tisíc) alebo páku; v logu je celý priebeh."
+  },
+  "series": {
+    "equity": [],
+    "market": [
+      [
+        "2026-06-01T00:00:00+00:00",
+        -0.2827
+      ],
+      [
+        "2026-06-02T00:00:00+00:00",
+        0.4984
+      ],
+      [
+        "2026-06-03T00:00:00+00:00",
+        -0.5186
+      ],
+      [
+        "2026-06-04T00:00:00+00:00",
+        -0.9424
+      ],
+      [
+        "2026-06-05T00:00:00+00:00",
+        -5.7908
+      ],
+      [
+        "2026-06-06T00:00:00+00:00",
+        -5.7908
+      ],
+      [
+        "2026-06-07T00:00:00+00:00",
+        -4.9005
+      ],
+      [
+        "2026-06-08T00:00:00+00:00",
+        -3.727
+      ],
+      [
+        "2026-06-09T00:00:00+00:00",
+        -4.9251
+      ],
+      [
+        "2026-06-10T00:00:00+00:00",
+        -7.3297
+      ],
+      [
+        "2026-06-11T00:00:00+00:00",
+        -3.111
+      ],
+      [
+        "2026-06-12T00:00:00+00:00",
+        -2.7594
+      ],
+      [
+        "2026-06-13T00:00:00+00:00",
+        -2.7594
+      ],
+      [
+        "2026-06-14T00:00:00+00:00",
+        -0.4916
+      ],
+      [
+        "2026-06-15T00:00:00+00:00",
+        1.0979
+      ],
+      [
+        "2026-06-16T00:00:00+00:00",
+        -0.5489
+      ],
+      [
+        "2026-06-17T00:00:00+00:00",
+        -0.5853
+      ],
+      [
+        "2026-06-18T00:00:00+00:00",
+        0.6606
+      ],
+      [
+        "2026-06-19T00:00:00+00:00",
+        0.5315
+      ],
+      [
+        "2026-06-20T00:00:00+00:00",
+        0.5315
+      ],
+      [
+        "2026-06-21T00:00:00+00:00",
+        -0.4408
+      ],
+      [
+        "2026-06-22T00:00:00+00:00",
+        0.2947
+      ],
+      [
+        "2026-06-23T00:00:00+00:00",
+        -2.4366
+      ],
+      [
+        "2026-06-24T00:00:00+00:00",
+        -1.2532
+      ],
+      [
+        "2026-06-25T00:00:00+00:00",
+        -2.5374
+      ],
+      [
+        "2026-06-26T00:00:00+00:00",
+        -3.9279
+      ],
+      [
+        "2026-06-27T00:00:00+00:00",
+        -3.9279
+      ],
+      [
+        "2026-06-28T00:00:00+00:00",
+        -2.8087
+      ],
+      [
+        "2026-06-29T00:00:00+00:00",
+        -1.3869
+      ],
+      [
+        "2026-06-30T00:00:00+00:00",
+        0.2476
+      ]
+    ]
+  }
+}

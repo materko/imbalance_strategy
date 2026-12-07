@@ -1,0 +1,49 @@
+$ emulator MultiCharts MGC 3m 20190506-20261109 (MGC_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: swingy 6m @6m 84/84
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 869336 barov 3m, 2566293 1m, 0 HTF
+  20000/869336 barov, 27 obchodov
+  40000/869336 barov, 61 obchodov
+  60000/869336 barov, 93 obchodov
+  80000/869336 barov, 124 obchodov
+  100000/869336 barov, 151 obchodov
+  120000/869336 barov, 161 obchodov
+  140000/869336 barov, 184 obchodov
+  160000/869336 barov, 198 obchodov
+  180000/869336 barov, 224 obchodov
+  200000/869336 barov, 254 obchodov
+  220000/869336 barov, 271 obchodov
+  240000/869336 barov, 292 obchodov
+  260000/869336 barov, 309 obchodov
+  280000/869336 barov, 331 obchodov
+  300000/869336 barov, 350 obchodov
+  320000/869336 barov, 368 obchodov
+  340000/869336 barov, 388 obchodov
+  360000/869336 barov, 412 obchodov
+  380000/869336 barov, 435 obchodov
+  400000/869336 barov, 463 obchodov
+  420000/869336 barov, 496 obchodov
+  440000/869336 barov, 522 obchodov
+  460000/869336 barov, 549 obchodov
+  480000/869336 barov, 569 obchodov
+  500000/869336 barov, 593 obchodov
+  520000/869336 barov, 609 obchodov
+  540000/869336 barov, 630 obchodov
+  560000/869336 barov, 656 obchodov
+  580000/869336 barov, 681 obchodov
+  600000/869336 barov, 699 obchodov
+  620000/869336 barov, 729 obchodov
+  640000/869336 barov, 746 obchodov
+  660000/869336 barov, 764 obchodov
+  680000/869336 barov, 786 obchodov
+  700000/869336 barov, 797 obchodov
+  720000/869336 barov, 801 obchodov
+  740000/869336 barov, 815 obchodov
+  760000/869336 barov, 829 obchodov
+  780000/869336 barov, 831 obchodov
+  800000/869336 barov, 832 obchodov
+  820000/869336 barov, 832 obchodov
+  840000/869336 barov, 833 obchodov
+  860000/869336 barov, 838 obchodov
+hotovo: 839 obchodov, nerozhodnutelnych minut 1
+kresby: {'fib_entry': 840, 'fib_leg': 1437, 'fib_level': 7185}

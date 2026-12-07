@@ -1,0 +1,10 @@
+$ emulator MultiCharts MGC 30m 20190506-20261109 (MGC_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 60m @60m 500/500
+predhistoria grafu: 864 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 87090 barov 30m, 2566293 1m, 0 HTF
+  20000/87090 barov, 329 obchodov
+  40000/87090 barov, 648 obchodov
+  60000/87090 barov, 959 obchodov
+  80000/87090 barov, 1289 obchodov
+hotovo: 1407 obchodov, nerozhodnutelnych minut 0
+kresby: {'sigma_band': 73740, 'sl_box': 1420, 'sigma_entry': 1420}

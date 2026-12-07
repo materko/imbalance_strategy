@@ -1,0 +1,4 @@
+$ natívny emulátor MultiCharts (C#) MGC 5m 20210101-20261120
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+hotovo: 396 obchodov, nerozhodnutelnych minut 3
+graf (kresby) sa dopočíta pri prvom otvorení behu

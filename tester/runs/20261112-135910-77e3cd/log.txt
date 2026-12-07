@@ -1,0 +1,9 @@
+$ emulator MultiCharts MGC 30m 20190506-20261109 (MGC_USD-1m.feather)
+predhistoria grafu: 624 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 87090 barov 30m, 2566293 1m, 0 HTF
+  20000/87090 barov, 261 obchodov
+  40000/87090 barov, 508 obchodov
+  60000/87090 barov, 779 obchodov
+  80000/87090 barov, 1051 obchodov
+hotovo: 1143 obchodov, nerozhodnutelnych minut 0
+kresby: {'sigma_band': 73662, 'sl_box': 1145, 'sigma_entry': 1145}

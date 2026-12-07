@@ -1,0 +1,31 @@
+$ emulator MultiCharts MGC 5m 20190506-20261109 (MGC_USD-1m.feather)
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 522238 barov 5m, 2566293 1m, 0 HTF
+  20000/522238 barov, 0 obchodov
+  40000/522238 barov, 0 obchodov
+  60000/522238 barov, 0 obchodov
+  80000/522238 barov, 0 obchodov
+  100000/522238 barov, 0 obchodov
+  120000/522238 barov, 1 obchodov
+  140000/522238 barov, 15 obchodov
+  160000/522238 barov, 32 obchodov
+  180000/522238 barov, 44 obchodov
+  200000/522238 barov, 57 obchodov
+  220000/522238 barov, 71 obchodov
+  240000/522238 barov, 84 obchodov
+  260000/522238 barov, 95 obchodov
+  280000/522238 barov, 110 obchodov
+  300000/522238 barov, 126 obchodov
+  320000/522238 barov, 143 obchodov
+  340000/522238 barov, 157 obchodov
+  360000/522238 barov, 174 obchodov
+  380000/522238 barov, 189 obchodov
+  400000/522238 barov, 202 obchodov
+  420000/522238 barov, 219 obchodov
+  440000/522238 barov, 233 obchodov
+  460000/522238 barov, 242 obchodov
+  480000/522238 barov, 251 obchodov
+  500000/522238 barov, 264 obchodov
+  520000/522238 barov, 276 obchodov
+hotovo: 276 obchodov, nerozhodnutelnych minut 0
+kresby: {'sp_leg': 303, 'sl_box': 303, 'sp_entry': 303}

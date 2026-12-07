@@ -1,0 +1,6 @@
+$ emulator MultiCharts MNQ 15m 20190701-20201001 (MNQ_USD-1m.feather)
+predhistoria grafu: 500 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 29373 barov 15m, 437571 1m, 0 HTF
+  20000/29373 barov, 197 obchodov
+hotovo: 295 obchodov, nerozhodnutelnych minut 0
+kresby: {'ema821_line': 29768, 'tp_box': 314, 'sl_box': 314, 'ema821_entry': 314}

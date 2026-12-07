@@ -1,0 +1,22 @@
+$ emulator MultiCharts XAU 5m 20211001-20260926 (XAU_USD-1m.feather)
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 349343 barov 5m, 1745459 1m, 0 HTF
+  20000/349343 barov, 11 obchodov
+  40000/349343 barov, 22 obchodov
+  60000/349343 barov, 31 obchodov
+  80000/349343 barov, 44 obchodov
+  100000/349343 barov, 53 obchodov
+  120000/349343 barov, 64 obchodov
+  140000/349343 barov, 77 obchodov
+  160000/349343 barov, 90 obchodov
+  180000/349343 barov, 99 obchodov
+  200000/349343 barov, 111 obchodov
+  220000/349343 barov, 119 obchodov
+  240000/349343 barov, 124 obchodov
+  260000/349343 barov, 131 obchodov
+  280000/349343 barov, 136 obchodov
+  300000/349343 barov, 139 obchodov
+  320000/349343 barov, 142 obchodov
+  340000/349343 barov, 144 obchodov
+hotovo: 147 obchodov, nerozhodnutelnych minut 9
+kresby: {'sp_leg': 399, 'sl_box': 399, 'sp_entry': 399}

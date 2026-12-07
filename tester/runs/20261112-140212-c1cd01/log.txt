@@ -1,0 +1,8 @@
+$ emulator MultiCharts MNQ 1h 20190506-20261109 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: ATR 7 za 15 seáns @60m 0/1932
+predhistoria grafu: 2 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 44404 barov 60m, 2649634 1m, 0 HTF
+  20000/44404 barov, 11 obchodov
+  40000/44404 barov, 19 obchodov
+hotovo: 22 obchodov, nerozhodnutelnych minut 0
+kresby: {'vb_vwap': 28864, 'vb_noise': 2316, 'vb_entry': 22, 'tp_box': 22, 'sl_box': 22}

@@ -1,0 +1,49 @@
+$ emulator MultiCharts ES 3m 20190506-20261109 (ES_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter volatility ATR 14 / 100 barov @3m 156/156
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 878466 barov 3m, 2633643 1m, 0 HTF
+  20000/878466 barov, 20 obchodov
+  40000/878466 barov, 42 obchodov
+  60000/878466 barov, 67 obchodov
+  80000/878466 barov, 92 obchodov
+  100000/878466 barov, 115 obchodov
+  120000/878466 barov, 126 obchodov
+  140000/878466 barov, 149 obchodov
+  160000/878466 barov, 175 obchodov
+  180000/878466 barov, 189 obchodov
+  200000/878466 barov, 212 obchodov
+  220000/878466 barov, 232 obchodov
+  240000/878466 barov, 247 obchodov
+  260000/878466 barov, 269 obchodov
+  280000/878466 barov, 294 obchodov
+  300000/878466 barov, 315 obchodov
+  320000/878466 barov, 330 obchodov
+  340000/878466 barov, 342 obchodov
+  360000/878466 barov, 352 obchodov
+  380000/878466 barov, 367 obchodov
+  400000/878466 barov, 387 obchodov
+  420000/878466 barov, 403 obchodov
+  440000/878466 barov, 414 obchodov
+  460000/878466 barov, 433 obchodov
+  480000/878466 barov, 451 obchodov
+  500000/878466 barov, 471 obchodov
+  520000/878466 barov, 495 obchodov
+  540000/878466 barov, 512 obchodov
+  560000/878466 barov, 536 obchodov
+  580000/878466 barov, 558 obchodov
+  600000/878466 barov, 578 obchodov
+  620000/878466 barov, 594 obchodov
+  640000/878466 barov, 614 obchodov
+  660000/878466 barov, 633 obchodov
+  680000/878466 barov, 648 obchodov
+  700000/878466 barov, 655 obchodov
+  720000/878466 barov, 672 obchodov
+  740000/878466 barov, 688 obchodov
+  760000/878466 barov, 710 obchodov
+  780000/878466 barov, 725 obchodov
+  800000/878466 barov, 738 obchodov
+  820000/878466 barov, 748 obchodov
+  840000/878466 barov, 759 obchodov
+  860000/878466 barov, 779 obchodov
+hotovo: 794 obchodov, nerozhodnutelnych minut 0
+kresby: {'nv_range': 1926, 'nv_poc': 1926, 'nv_va': 3852, 'tp_box': 1125, 'sl_box': 1125, 'nv_entry': 1125}

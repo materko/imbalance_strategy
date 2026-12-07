@@ -1,0 +1,34 @@
+$ emulator MultiCharts NAS100 3m 20211001-20260926 (NAS100_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: ADX/DMI 14/5 @60m 75/75
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 561502 barov 3m, 1683880 1m, 561802 HTF
+  20000/561502 barov, 16 obchodov
+  40000/561502 barov, 47 obchodov
+  60000/561502 barov, 94 obchodov
+  80000/561502 barov, 144 obchodov
+  100000/561502 barov, 167 obchodov
+  120000/561502 barov, 199 obchodov
+  140000/561502 barov, 223 obchodov
+  160000/561502 barov, 244 obchodov
+  180000/561502 barov, 262 obchodov
+  200000/561502 barov, 266 obchodov
+  220000/561502 barov, 276 obchodov
+  240000/561502 barov, 296 obchodov
+  260000/561502 barov, 301 obchodov
+  280000/561502 barov, 314 obchodov
+  300000/561502 barov, 323 obchodov
+  320000/561502 barov, 335 obchodov
+  340000/561502 barov, 367 obchodov
+  360000/561502 barov, 377 obchodov
+  380000/561502 barov, 400 obchodov
+  400000/561502 barov, 442 obchodov
+  420000/561502 barov, 485 obchodov
+  440000/561502 barov, 490 obchodov
+  460000/561502 barov, 498 obchodov
+  480000/561502 barov, 525 obchodov
+  500000/561502 barov, 565 obchodov
+  520000/561502 barov, 601 obchodov
+  540000/561502 barov, 649 obchodov
+  560000/561502 barov, 671 obchodov
+hotovo: 671 obchodov, nerozhodnutelnych minut 0
+kresby: {'session': 7665, 'imb_box': 25371, 'sd_zone_pre': 77649, 'sd_zone_post': 77649, 'adx_state': 29056, 'swing': 67258, 'structure': 54206, 'tp_box': 825, 'sl_box': 825, 'expired': 154, 'liq_sweep': 4166, 'skip': 2211, 'counter': 316, 'imb_zero': 34, 'sr_golden': 4, 'sr_level': 6}

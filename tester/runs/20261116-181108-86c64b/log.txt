@@ -1,0 +1,22 @@
+$ emulator MultiCharts MNQ 1m 20221001-20231001 (MNQ_USD-1m.feather)
+predhistoria grafu: 300 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 353442 barov 1m, 353442 1m, 0 HTF
+  20000/353442 barov, 8 obchodov
+  40000/353442 barov, 22 obchodov
+  60000/353442 barov, 28 obchodov
+  80000/353442 barov, 36 obchodov
+  100000/353442 barov, 48 obchodov
+  120000/353442 barov, 58 obchodov
+  140000/353442 barov, 71 obchodov
+  160000/353442 barov, 78 obchodov
+  180000/353442 barov, 87 obchodov
+  200000/353442 barov, 95 obchodov
+  220000/353442 barov, 105 obchodov
+  240000/353442 barov, 115 obchodov
+  260000/353442 barov, 128 obchodov
+  280000/353442 barov, 141 obchodov
+  300000/353442 barov, 149 obchodov
+  320000/353442 barov, 161 obchodov
+  340000/353442 barov, 174 obchodov
+hotovo: 180 obchodov, nerozhodnutelnych minut 0
+kresby: {'nyrange_channel': 8506, 'tp_box': 180, 'sl_box': 180, 'nyrange_entry': 180}

@@ -1,0 +1,402 @@
+$ /Users/peterpayerchin/Test/imbalance_strategy-main/.venv/bin/python -m tester.ftrun backtesting --config /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.json --userdir /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data --strategy Orb15Strategy --cache none --export trades --timerange 20250904-20260904 --pairs BTC/USDT:USDT --timeframe 5m --dry-run-wallet 10000.0 --fee 0.0005 --timeframe-detail 1m --datadir /Users/peterpayerchin/Test/imbalance_strategy-main/data/tester/binance --backtest-directory /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261125-145719-52e264
+2026-11-25 15:57:19,783 - freqtrade - INFO - freqtrade 2026.8
+2026-11-25 15:57:20,142 - freqtrade.configuration.load_config - INFO - Using config: /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.json ...
+2026-11-25 15:57:20,143 - freqtrade.loggers - INFO - Enabling colorized output.
+2026-11-25 15:57:20,143 - freqtrade.loggers - INFO - Logfile configured
+… (skrátené) …
+2026-11-25 15:57:20,146 - freqtrade.exchange.check_exchange - WARNING - Exchange "tester" is known to the ccxt library, available for the bot, but not officially supported by the Freqtrade development
+2026-11-25 15:57:21,434 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 117218.25 na 9900.00 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,453 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 644557.65 na 9973.22 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,461 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 204742.86 na 9955.88 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,464 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 81531.23 na 9922.13 (12.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,514 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 97045.60 na 9859.77 (10.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,529 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 64538.93 na 9949.80 (15.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,572 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 60268.13 na 9862.84 (16.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,631 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 167952.20 na 9831.90 (5.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,662 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 355450.75 na 9879.19 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,687 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 177341.01 na 9897.18 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,695 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 100300.02 na 9860.16 (9.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,715 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 152259.49 na 9802.32 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,750 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 104491.76 na 9761.63 (9.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,806 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 179680.84 na 9722.88 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,816 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 1265052.13 na 9686.74 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,819 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 386388.50 na 9673.45 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,842 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 103579.79 na 9688.89 (9.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,871 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 118575.44 na 9705.62 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,877 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 141877.49 na 9655.99 (6.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,884 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 34457.42 na 9613.05 (27.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,911 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 80904.65 na 9663.54 (11.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,919 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 987863.96 na 9595.05 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,923 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 323044.20 na 9580.88 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,941 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 42284.29 na 9600.65 (22.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:21,999 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 120475.27 na 9657.01 (8.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,007 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 148871.42 na 9608.04 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,023 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 120256.23 na 9662.24 (8.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,033 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 79274.46 na 9613.45 (12.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,038 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 354862.43 na 9544.04 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,044 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 363946.83 na 9561.20 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,047 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 101098.87 na 9538.90 (9.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,058 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 43788.68 na 9483.04 (21.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,100 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44041.16 na 9686.28 (22.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,155 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 58119.58 na 9694.20 (16.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,183 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 77776.20 na 9849.37 (12.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,200 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 95988.44 na 9963.58 (10.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,239 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 109013.34 na 10033.61 (9.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,248 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 46273.19 na 9978.27 (21.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,295 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56712.93 na 9861.87 (17.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,300 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 93454.98 na 9767.02 (10.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,306 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 55170.99 na 9860.72 (17.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,316 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 217343.42 na 9763.32 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,321 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 118790.19 na 9731.60 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,349 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 132315.22 na 9802.56 (7.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,371 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63611.30 na 9756.38 (15.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,379 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 46100.71 na 9897.64 (21.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,385 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 75656.94 na 9781.80 (12.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,390 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 72038.18 na 9708.88 (13.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,452 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 228361.42 na 9698.87 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,512 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 74829.64 na 9685.50 (12.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,518 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 114160.17 na 9611.98 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,528 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 69223.90 na 9561.04 (13.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,551 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44419.14 na 9687.48 (21.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,578 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 86634.77 na 9759.39 (11.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,592 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 88442.72 na 9860.31 (11.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,641 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 198731.53 na 9849.58 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,648 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 73983.57 na 9889.31 (13.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,651 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 47827.76 na 10011.27 (20.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,669 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 42164.84 na 10207.95 (24.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,723 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 65133.61 na 10233.26 (15.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,729 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 35705.47 na 10145.58 (28.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,779 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 94582.81 na 10414.16 (11.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,813 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 50267.37 na 10350.11 (20.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,825 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 78688.94 na 10238.44 (13.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,830 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 89843.14 na 10179.31 (11.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,833 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 53183.90 na 10113.12 (19.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,844 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 43616.16 na 10290.73 (23.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,853 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 27485.19 na 10163.85 (37.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,873 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 121017.74 na 10163.61 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,883 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 145440.47 na 10111.66 (7.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,893 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 21679.19 na 10170.44 (46.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,947 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 41640.00 na 10363.26 (24.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,952 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 58509.72 na 10230.59 (17.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,958 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 50000.55 na 10134.41 (20.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,972 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 21921.84 na 10324.66 (47.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:22,987 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 156770.03 na 10083.59 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,003 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 125650.70 na 10042.50 (8.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,018 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 25677.12 na 9993.35 (38.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,064 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 41528.16 na 10201.62 (24.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,075 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 78303.67 na 10070.39 (12.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,078 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 111943.45 na 9997.44 (8.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,107 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 496571.62 na 10074.76 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,111 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 136491.95 na 10054.79 (7.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,137 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 47057.48 na 10008.39 (21.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,145 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 53163.14 na 10207.68 (19.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,153 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 57005.84 na 10386.83 (18.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,159 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 37126.85 na 10287.33 (27.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,209 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 188486.00 na 10296.08 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,248 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 35650.77 na 10339.55 (29.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,303 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 50423.08 na 10291.05 (20.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,312 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 125075.12 na 10482.05 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,319 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44273.59 na 10430.66 (23.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,326 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 55965.85 na 10304.54 (18.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,335 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 120161.84 na 10476.01 (8.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,377 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 38133.56 na 10509.83 (27.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,395 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 60959.58 na 10771.48 (17.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,448 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 23028.85 na 10758.18 (46.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,459 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 27503.23 na 10517.81 (38.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,474 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 35844.54 na 10318.78 (28.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,496 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 360161.43 na 10165.70 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,502 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 176768.46 na 10141.73 (5.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,508 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 53593.12 na 10103.36 (18.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,514 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 67480.57 na 10000.88 (14.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,527 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39704.66 na 9918.44 (25.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,569 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 266843.41 na 9924.98 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,577 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 41871.86 na 9951.93 (23.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,639 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 389877.72 na 9982.59 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,698 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 49658.11 na 9974.92 (20.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,754 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 96684.56 na 9964.76 (10.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,769 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 72852.04 na 10055.31 (13.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,831 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 281414.31 na 10115.20 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,855 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 32765.90 na 10140.58 (30.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,913 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 334502.90 na 10129.71 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,966 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 225709.92 na 10105.50 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:23,976 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44652.51 na 10073.56 (22.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,038 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 92870.81 na 10139.42 (10.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,055 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 49572.05 na 10237.62 (20.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,110 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 68107.44 na 10227.75 (15.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,117 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 543780.60 na 10143.82 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,144 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 266221.87 na 10124.11 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,149 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44495.84 na 10095.33 (22.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,201 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 68516.41 na 10085.99 (14.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,213 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 38337.77 na 10003.49 (26.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,270 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39115.29 na 10086.80 (25.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,275 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 75919.33 na 9949.90 (13.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,333 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 328497.98 na 9905.71 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,338 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 258206.29 na 9881.20 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,363 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 48369.72 na 9853.40 (20.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,425 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 67216.91 na 9931.19 (14.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,438 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 69477.64 na 9848.26 (14.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,471 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 36822.14 na 9769.69 (26.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,520 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 546350.46 na 9731.09 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,527 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 269436.96 na 9739.02 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,531 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 35114.63 na 9765.42 (27.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,537 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 61751.73 na 9618.39 (15.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,545 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 52008.46 na 9533.11 (18.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,548 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 89258.78 na 9433.39 (10.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,551 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39889.47 na 9527.83 (23.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,585 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 45278.25 na 9400.79 (20.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,589 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39334.70 na 9289.26 (23.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,595 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 37420.74 na 9164.08 (24.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,601 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 47550.41 na 9034.82 (19.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,628 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 25866.49 na 9213.22 (35.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,684 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 23376.14 na 9310.33 (39.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,713 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 24216.01 na 9694.36 (40.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,734 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 50158.47 na 10079.81 (20.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,787 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 119930.10 na 10129.15 (8.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,792 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 24253.98 na 10077.70 (41.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,838 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 25014.84 na 10163.28 (40.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,896 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 48026.49 na 10066.13 (21.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,911 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 33042.66 na 10263.39 (31.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,968 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 111228.12 na 10405.28 (9.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:24,983 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 131149.81 na 10349.10 (7.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,006 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 87846.88 na 10416.70 (11.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,009 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 24403.35 na 10523.27 (43.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,070 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 60070.50 na 10381.10 (17.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,074 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39922.57 na 10285.65 (25.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,131 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56688.03 na 10378.56 (18.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,135 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 136507.85 na 10278.42 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,139 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 86441.31 na 10230.90 (11.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,172 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 41201.31 na 10195.91 (24.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,223 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44178.22 na 10306.07 (23.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,244 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 36225.85 na 10525.21 (29.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,302 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 55648.15 na 10506.74 (18.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,342 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 43726.92 na 10505.98 (24.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,361 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 86412.95 na 10376.32 (12.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,370 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 23834.41 na 10306.68 (43.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,389 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 25308.23 na 10721.66 (42.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,399 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 23046.20 na 10502.68 (45.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,455 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 35617.51 na 10510.86 (29.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,509 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 46180.67 na 10573.89 (22.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,518 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 106560.21 na 10450.68 (9.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,551 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 102169.58 na 10537.31 (10.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,578 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 55927.28 na 10476.53 (18.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,597 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 24886.86 na 10374.02 (41.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,649 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 31122.50 na 10225.42 (32.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,682 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63582.25 na 10052.41 (15.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,688 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 49867.46 na 9964.76 (20.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,697 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 381320.41 na 9856.68 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,701 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 110011.24 na 9834.18 (8.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,759 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 57350.67 na 9814.77 (17.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,768 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 83292.36 na 9720.70 (11.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,779 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 52127.56 na 9826.01 (18.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,787 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 49893.63 na 9723.15 (19.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,844 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 360343.02 na 9671.15 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,847 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 101758.61 na 9688.04 (9.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,863 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 43012.84 na 9707.66 (22.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,880 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 49027.58 na 9587.25 (19.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,939 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 93698.25 na 9677.71 (10.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:25,965 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 40583.56 na 9769.60 (24.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,022 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 42210.89 na 9736.27 (23.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,066 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 296795.61 na 9687.37 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,071 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 58188.55 na 9661.73 (16.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,083 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 38650.43 na 9570.41 (24.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,127 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 194589.01 na 9457.59 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,130 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 167949.23 na 9424.25 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,137 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 190697.94 na 9387.27 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,153 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 83885.95 na 9426.54 (11.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,203 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 93717.93 na 9421.70 (10.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,243 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 83502.72 na 9363.37 (11.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,254 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 69781.07 na 9298.80 (13.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,309 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 248202.54 na 9394.69 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,335 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 191433.38 na 9423.41 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,342 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 44100.92 na 9389.97 (21.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,399 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 43681.71 na 9591.38 (22.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,433 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63895.25 na 9474.27 (14.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,445 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 22893.87 na 9391.84 (41.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,491 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 39574.92 na 9181.14 (23.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,548 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 102594.80 na 9234.62 (9.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,572 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 197576.16 na 9181.51 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,582 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56009.65 na 9149.43 (16.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,590 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 79063.94 na 9059.81 (11.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,596 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 83818.06 na 8994.69 (10.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,657 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 145171.45 na 9002.45 (6.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,663 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 138637.77 na 8962.96 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,705 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 431346.31 na 9017.39 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,723 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 259345.85 na 8998.13 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,749 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 75831.60 na 8972.15 (11.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,755 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 97747.65 na 8905.27 (9.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,807 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 76936.01 na 8851.92 (11.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,842 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 59521.62 na 8956.62 (15.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,851 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 561874.72 na 8873.92 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,872 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 281178.66 na 8880.97 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,894 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 129381.88 na 8856.68 (6.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,901 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 95040.70 na 8814.19 (9.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,904 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 122366.23 na 8759.63 (7.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:26,962 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 61895.49 na 8762.23 (14.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,025 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 136009.02 na 8760.80 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,029 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 474361.54 na 8815.45 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,034 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 501067.71 na 8797.64 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,042 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 79095.51 na 8780.37 (11.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,052 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 111239.67 na 8717.22 (7.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,058 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 70699.10 na 8669.97 (12.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,116 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 122603.21 na 8663.32 (7.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,120 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 41811.90 na 8619.93 (20.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,178 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 280720.32 na 8599.13 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,184 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 65320.62 na 8620.95 (13.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,242 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 64671.12 na 8584.48 (13.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,288 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 76733.03 na 8510.98 (11.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,341 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63007.49 na 8519.75 (13.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,381 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 140103.99 na 8547.46 (6.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,430 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 156083.87 na 8599.22 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,435 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 259380.80 na 8645.25 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,443 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56141.29 na 8669.52 (15.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,459 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 81199.45 na 8584.71 (10.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,480 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 89969.48 na 8542.35 (9.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,490 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 70289.44 na 8487.97 (12.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,499 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 229440.78 na 8420.19 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,556 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 324336.51 na 8422.37 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,562 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 67725.27 na 8439.74 (12.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,614 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 71699.44 na 8432.94 (11.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,620 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 65466.31 na 8540.20 (13.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,644 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 29300.30 na 8661.58 (29.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,670 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 28412.16 na 8624.39 (30.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,727 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 119410.84 na 8778.90 (7.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,738 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 117980.64 na 8733.86 (7.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,782 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 70036.48 na 8688.40 (12.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,810 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 81980.58 na 8618.56 (10.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,817 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 33326.99 na 8713.60 (26.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,880 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 89706.02 na 8622.52 (9.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,893 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 54571.37 na 8566.79 (15.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,944 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 337794.70 na 8561.02 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,958 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 136961.17 na 8540.08 (6.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:27,991 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 72154.46 na 8593.00 (11.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,029 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 117196.63 na 8526.38 (7.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,035 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56772.95 na 8482.25 (14.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,044 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 52786.66 na 8519.47 (16.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,061 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 55561.16 na 8670.01 (15.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,119 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 205244.84 na 8621.25 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,124 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 190572.89 na 8592.11 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,130 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 62262.45 na 8561.35 (13.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,140 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 37398.00 na 8485.30 (22.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,168 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 16241.21 na 8700.91 (53.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,231 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 31257.57 na 8661.77 (27.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,289 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 134269.58 na 8654.85 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,316 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 157971.88 na 8614.27 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,323 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 33603.99 na 8578.80 (25.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,356 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 40620.50 na 8445.24 (20.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,415 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 163693.67 na 8519.26 (5.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,430 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 274930.47 na 8485.18 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,440 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 238126.44 na 8507.25 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,448 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 90406.97 na 8481.24 (9.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,452 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 85472.23 na 8426.86 (9.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,457 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 62990.00 na 8369.96 (13.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,514 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 86688.13 na 8384.41 (9.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,521 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 367145.07 na 8328.70 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,525 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 353406.19 na 8342.84 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,536 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 57859.76 na 8322.94 (14.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,548 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 83802.00 na 8243.94 (9.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,554 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 58772.69 na 8187.38 (13.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,564 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 94512.44 na 8110.38 (8.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,588 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 364878.35 na 8092.43 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,616 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 343643.22 na 8106.08 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,650 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 76667.18 na 8086.09 (10.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,663 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 99007.57 na 8026.22 (8.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,701 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 100299.80 na 7978.20 (8.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,708 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 102606.46 na 7930.96 (7.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,714 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 75678.28 na 7884.97 (10.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,771 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 270174.64 na 7849.35 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,775 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 204873.14 na 7827.24 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,802 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 65576.21 na 7856.78 (12.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,810 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 72792.98 na 7790.08 (10.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,816 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 79950.80 na 7729.78 (9.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,821 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 661985.19 na 7817.20 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,826 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 244903.13 na 7803.64 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,875 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 75664.94 na 7826.73 (10.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,883 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 105937.09 na 7921.03 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,893 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 59557.88 na 7876.25 (13.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:28,949 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 110761.87 na 7920.83 (7.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,008 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 1058663.29 na 7919.54 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,013 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 86085.95 na 7919.09 (9.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,077 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 109183.22 na 7972.26 (7.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,116 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 176040.75 na 8036.94 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,127 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 85635.51 na 8073.92 (9.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,141 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 139092.89 na 8019.43 (5.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,155 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 1006860.39 na 7983.00 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,161 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 3707725.45 na 7971.25 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,165 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 76007.44 na 7962.34 (10.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,213 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 88407.56 na 8002.55 (9.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,273 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 56210.29 na 8021.61 (14.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,285 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 30219.60 na 8153.94 (27.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,332 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 31680.12 na 8186.95 (25.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,390 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 254096.96 na 8144.86 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,395 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63375.53 na 8121.05 (12.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,449 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 38082.50 na 8097.00 (21.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,503 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 53749.00 na 8023.70 (14.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,511 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 81943.66 na 7942.11 (9.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,518 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 125714.46 na 7886.43 (6.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,521 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 99857.15 na 7847.89 (7.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,525 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 409344.15 na 7801.67 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,530 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 142993.07 na 7812.77 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,544 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 77208.63 na 7778.01 (10.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,549 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 63468.47 na 7720.47 (12.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,574 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 45069.38 na 7652.97 (17.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-25 15:57:29,609 - tradebot.adapters.freqtrade.callbacks - WARNING - orb15 BTC/USDT:USDT: stake orezany z 73665.02 na 7645.57 (10.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+…
+│ Sortino (closed trades)                │ -2.56                                     │
+│ Calmar (closed trades)                 │ -3.94                                     │
+│ SQN                                    │ -1.27                                     │
+│ Mean profit p-value                    │ 0.2039                                    │
+│ Profit factor                          │ 0.83                                      │
+│ Expectancy (Ratio)                     │ -6.51 (-0.11)                             │
+│ Avg. daily profit                      │ -5.978 USDT                               │
+│ Avg. stake amount                      │ 9316.749 USDT                             │
+│ Market change                          │ -27.34%                                   │
+│ Total trade volume                     │ 6243790.758 USDT                          │
+│                                        │                                           │
+│ Long / Short trades                    │ 163 / 172                                 │
+│ Long / Short profit %                  │ -18.32% / -3.50%                          │
+│ Long / Short profit USDT               │ -1832.345 / -349.596                      │
+│                                        │                                           │
+│ Best Pair                              │ BTC/USDT:USDT -21.82%                     │
+│ Worst Pair                             │ BTC/USDT:USDT -21.82%                     │
+│ Best trade                             │ BTC/USDT:USDT 4.18%                       │
+│ Worst trade                            │ BTC/USDT:USDT -2.38%                      │
+│ Best day                               │ 419.173 USDT                              │
+│ Worst day                              │ -243.505 USDT                             │
+│ Days win/draw/lose                     │ 122 / 30 / 213                            │
+│ Min/Max/Avg. Duration Winners          │ 0d 00:02 / 0d 06:15 / 0d 03:00            │
+│ Min/Max/Avg. Duration Losers           │ 0d 00:02 / 0d 06:15 / 0d 02:05            │
+│ Max Consecutive Wins / Loss            │ 5 / 9                                     │
+│ Rejected Entry signals                 │ 0                                         │
+│ Entry/Exit Timeouts                    │ 0 / 0                                     │
+│                                        │                                           │
+│ Min/Max balance (closed trades)        │ 7722.798 USDT / 10880.285 USDT            │
+│ Max % of account underwater            │ 29.02%                                    │
+│ Absolute drawdown                      │ 3157.487 USDT (29.02%)                    │
+│ Drawdown duration                      │ 261 days 03:28:00                         │
+│ Profit at drawdown start               │ 880.285 USDT                              │
+│ Profit at drawdown end                 │ -2277.202 USDT                            │
+│ Drawdown start                         │ 2025-12-15 16:37:00                       │
+│ Drawdown end                           │ 2026-09-02 20:05:00                       │
+│                                        │                                           │
+│ Wallet based Metrics                   │                                           │
+│ Min/Max balance (wallet balance)       │ 7722.798 USDT / 10880.285 USDT            │
+│ Min/Max balance dates (wallet balance) │ 2026-09-02 20:10:00 / 2025-12-15 16:40:00 │
+│ Max % of account underwater (balance)  │ 29.02%                                    │
+│ Absolute drawdown (wallet balance)     │ 3157.487 USDT (29.02%)                    │
+│ Drawdown duration                      │ 261 days 03:30:00                         │
+│ Profit at drawdown start               │ 880.285 USDT                              │
+│ Profit at drawdown end                 │ -2277.202 USDT                            │
+│ Drawdown start                         │ 2025-12-15 16:40:00                       │
+│ Drawdown end                           │ 2026-09-02 20:10:00                       │
+│ Sharpe (daily wallet balance)          │ -1.36                                     │
+│ Sortino (daily wallet balance)         │ -2.87                                     │
+│ Calmar (daily wallet balance)          │ -3.95                                     │
+└────────────────────────────────────────┴───────────────────────────────────────────┘
+
+Backtested 2025-09-04 00:00:00 -> 2026-09-04 00:00:00 | Max open trades : 1
+                                                             STRATEGY SUMMARY                                                             
+┏━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━┓
+┃      Strategy ┃ Trades ┃ Avg Profit % ┃ Tot Profit USDT ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃              Drawdown ┃
+┡━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Orb15Strategy │    335 │        -0.07 │       -2181.940 │       -21.82 │      2:25:00 │  122     0   213  36.4 │ 3157.487 USDT  29.02% │
+└───────────────┴────────┴──────────────┴─────────────────┴──────────────┴──────────────┴────────────────────────┴───────────────────────┘

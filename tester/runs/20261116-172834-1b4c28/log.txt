@@ -1,0 +1,317 @@
+$ /Users/peterpayerchin/Test/imbalance_strategy-main/.venv/bin/python -m tester.ftrun backtesting --config /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.cfd.json --userdir /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data --strategy NyRangeStrategy --cache none --export trades --timerange 20260601-20260701 --pairs MNQ/USD --timeframe 1m --dry-run-wallet 100000000.0 --fee 1.2428793371310202e-05 --datadir /Users/peterpayerchin/Test/imbalance_strategy-main/data/tester/databento --backtest-directory /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-172834-1b4c28
+2026-11-16 18:28:34,575 - freqtrade - INFO - freqtrade 2026.8
+2026-11-16 18:28:34,946 - freqtrade.configuration.load_config - INFO - Using config: /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.cfd.json ...
+2026-11-16 18:28:34,947 - freqtrade.loggers - INFO - Enabling colorized output.
+2026-11-16 18:28:34,947 - freqtrade.loggers - INFO - Logfile configured
+2026-11-16 18:28:34,947 - freqtrade.loggers - INFO - Verbosity set to 0
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Parameter -i/--timeframe detected ... Using timeframe: 1m ...
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Using max_open_trades: 1 ...
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Parameter --dry-run-wallet detected, overriding dry_run_wallet to: 100000000.0 ...
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Parameter --fee detected, setting fee to: 1.2428793371310202e-05 ...
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Parameter --timerange detected: 20260601-20260701 ...
+2026-11-16 18:28:34,947 - freqtrade.configuration.configuration - INFO - Using user-data directory: /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data ...
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Using data directory: /Users/peterpayerchin/Test/imbalance_strategy-main/data/tester/databento ...
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Using /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-172834-1b4c28 as 
+backtest directory ...
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Parameter --export detected: trades ...
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Parameter --cache=none detected ...
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Using pairs ['MNQ/USD']
+2026-11-16 18:28:34,948 - freqtrade.configuration.configuration - INFO - Filter trades by timerange: 20260601-20260701
+2026-11-16 18:28:34,948 - freqtrade.exchange.check_exchange - INFO - Checking exchange...
+2026-11-16 18:28:34,949 - freqtrade.exchange.check_exchange - WARNING - Exchange "tester" is known to the ccxt library, available for the bot, but not officially supported by the Freqtrade development
+team. It may work flawlessly (please report back) or have serious issues. Use it at your own discretion.
+2026-11-16 18:28:34,949 - freqtrade.configuration.config_validation - INFO - Validating configuration ...
+2026-11-16 18:28:34,950 - freqtrade.commands.optimize_commands - INFO - Starting freqtrade in Backtesting mode
+2026-11-16 18:28:34,950 - freqtrade.exchange.exchange - INFO - Instance is running with dry_run enabled
+2026-11-16 18:28:34,950 - freqtrade.exchange.exchange - INFO - Using CCXT 4.5.78
+2026-11-16 18:28:34,951 - freqtrade.exchange.exchange - INFO - Applying additional ccxt config: {'options': {'defaultType': 'swap'}}
+2026-11-16 18:28:34,952 - freqtrade.exchange.exchange - INFO - Applying additional ccxt config: {'options': {'defaultType': 'swap'}}
+2026-11-16 18:28:34,953 - freqtrade.exchange.exchange - INFO - Using Exchange "Tester"
+2026-11-16 18:28:34,954 - freqtrade.resolvers.exchange_resolver - INFO - Using resolved exchange class 'Tester' ...
+2026-11-16 18:28:35,217 - freqtrade.resolvers.iresolver - INFO - Using resolved strategy NyRangeStrategy from 
+'/Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/strategies/NyRangeStrategy.py'...
+2026-11-16 18:28:35,217 - freqtrade.strategy.hyper - INFO - Found no parameter file.
+2026-11-16 18:28:35,599 - freqtrade.data.converter.converter - INFO - Missing data fillup for MNQ/USD, 1m: before: 2651068 - after: 3952917 - 49.11%
+2026-11-16 18:28:35,600 - tradebot.adapters.freqtrade.base - INFO - nyrange: startup_candle_count 300 na 1m (engine 7: pivot 3/3: 7)
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Override strategy 'timeframe' with value from the configuration: 1m.
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Override strategy 'stake_currency' with value from the configuration: USD.
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Override strategy 'stake_amount' with value from the configuration: unlimited.
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Override strategy 'unfilledtimeout' with value from the configuration: {'entry': 30, 'exit': 10, 'exit_timeout_count': 0, 
+'unit': 'minutes'}.
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Override strategy 'max_open_trades' with value from the configuration: 1.
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using minimal_roi: {'0': 100.0}
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using timeframe: 1m
+2026-11-16 18:28:35,600 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using stoploss: -0.99
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using trailing_stop: False
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using trailing_stop_positive_offset: 0.0
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using trailing_only_offset_is_reached: False
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using use_custom_stoploss: True
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using process_only_new_candles: True
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using order_types: {'entry': 'limit', 'exit': 'limit', 'stoploss': 'limit', 'stoploss_on_exchange': False, 
+'stoploss_on_exchange_interval': 60}
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using order_time_in_force: {'entry': 'GTC', 'exit': 'GTC'}
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using stake_currency: USD
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using stake_amount: unlimited
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using startup_candle_count: 300
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using unfilledtimeout: {'entry': 30, 'exit': 10, 'exit_timeout_count': 0, 'unit': 'minutes'}
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using use_exit_signal: True
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using exit_profit_only: False
+2026-11-16 18:28:35,601 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using ignore_roi_if_entry_signal: False
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using exit_profit_offset: 0.0
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using disable_dataframe_checks: False
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using ignore_buying_expired_candle_after: 0
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using position_adjustment_enable: False
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using max_entry_position_adjustment: -1
+2026-11-16 18:28:35,602 - freqtrade.resolvers.strategy_resolver - INFO - Strategy using max_open_trades: 1
+2026-11-16 18:28:35,602 - freqtrade.configuration.config_validation - INFO - Validating configuration ...
+2026-11-16 18:28:35,608 - freqtrade.resolvers.iresolver - INFO - Using resolved pairlist StaticPairList from 
+'/Users/peterpayerchin/Test/imbalance_strategy-main/.venv/lib/python3.12/site-packages/freqtrade/plugins/pairlist/StaticPairList.py'...
+2026-11-16 18:28:35,608 - freqtrade.optimize.backtesting - INFO - Using fee 0.0012% from config.
+2026-11-16 18:28:35,620 - freqtrade.data.history.datahandlers.idatahandler - WARNING - MNQ/USD, futures, 1m, data starts at 2026-05-31 22:00:00
+2026-11-16 18:28:35,626 - freqtrade.data.converter.converter - INFO - Missing data fillup for MNQ/USD, 1m: before: 30241 - after: 43321 - 43.25%
+2026-11-16 18:28:35,626 - freqtrade.optimize.backtesting - INFO - Loading data from 2026-05-31 22:00:00 up to 2026-07-01 00:00:00 (30 days).
+2026-11-16 18:28:35,626 - freqtrade.data.history.datahandlers.idatahandler - WARNING - No history for MNQ/USD, funding_rate, 1h found. Use `freqtrade download-data` to download the data
+2026-11-16 18:28:35,627 - freqtrade.data.history.datahandlers.idatahandler - WARNING - No history for MNQ/USD, mark, 1h found. Use `freqtrade download-data` to download the data
+2026-11-16 18:28:35,732 - freqtrade.optimize.backtesting - INFO - Dataload complete. Calculating indicators
+2026-11-16 18:28:35,733 - freqtrade.optimize.backtesting - INFO - Running backtesting for Strategy NyRangeStrategy
+2026-11-16 18:28:36,029 - tradebot.adapters.freqtrade.base - INFO - nyrange MNQ/USD: 43321 barov, 61 signalov (32 long / 29 short)
+2026-11-16 18:28:36,031 - tradebot.adapters.freqtrade.base - INFO - nyrange MNQ/USD: kresby ulozene do 
+/Users/peterpayerchin/Test/imbalance_strategy-main/tester/runs/.profiles/20261116-172834-1b4c28.chart.json.gz (741 objektov)
+2026-11-16 18:28:36,033 - freqtrade.optimize.backtesting - INFO - Backtesting with data from 2026-06-01 03:00:00 up to 2026-07-01 00:00:00 (29 days).
+backtest ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4/4         100% • 0:00:00 • 0:00:00
+backtest ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 43020/43020 100% • 0:00:00 • 0:00:00
+2026-11-16 18:28:36,751 - freqtrade.misc - INFO - dumping json to 
+"/Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-172834-1b4c28/backtest-result-2026-11-16_17-28-36.meta.json"
+Result for strategy NyRangeStrategy
+                                            BACKTESTING REPORT                                             
+┏━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃    Pair ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ MNQ/USD │     61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │
+│   TOTAL │     61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │
+└─────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                         LEFT OPEN TRADES REPORT                                         
+┏━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃  Pair ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ TOTAL │      0 │          0.0 │          0.000 │          0.0 │         0:00 │    0     0     0     0 │
+└───────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                                     ENTER TAG STATS                                                      
+┏━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃             Enter Tag ┃ Entries ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ nyrange:1780929960000 │       1 │         0.28 │        990.149 │          0.0 │      0:19:00 │    1     0     0   100 │
+│ nyrange:1782827460000 │       1 │          0.4 │        973.965 │          0.0 │      0:31:00 │    1     0     0   100 │
+│ nyrange:1782402180000 │       1 │         0.08 │        960.490 │          0.0 │      0:00:00 │    1     0     0   100 │
+│ nyrange:1781796960000 │       1 │         0.16 │        959.824 │          0.0 │      0:01:00 │    1     0     0   100 │
+│ nyrange:1781618220000 │       1 │         0.17 │        953.712 │          0.0 │      0:18:00 │    1     0     0   100 │
+│ nyrange:1781535000000 │       1 │         0.11 │        944.596 │          0.0 │      0:05:00 │    1     0     0   100 │
+│ nyrange:1782834600000 │       1 │         0.09 │        943.258 │          0.0 │      0:04:00 │    1     0     0   100 │
+│ nyrange:1780585680000 │       1 │         0.12 │        935.825 │          0.0 │      0:07:00 │    1     0     0   100 │
+│ nyrange:1780581600000 │       1 │         0.26 │        929.993 │          0.0 │      0:05:00 │    1     0     0   100 │
+│ nyrange:1782313560000 │       1 │         0.11 │        903.244 │          0.0 │      0:01:00 │    1     0     0   100 │
+│ nyrange:1781704560000 │       1 │         0.25 │        902.940 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1780411380000 │       1 │         0.11 │        896.702 │          0.0 │      0:24:00 │    1     0     0   100 │
+│ nyrange:1781013300000 │       1 │         0.19 │        896.192 │          0.0 │      0:04:00 │    1     0     0   100 │
+│ nyrange:1780932360000 │       1 │         0.22 │        896.188 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1782315480000 │       1 │         0.17 │        895.689 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1782311220000 │       1 │         0.37 │        890.080 │          0.0 │      0:18:00 │    1     0     0   100 │
+│ nyrange:1782137460000 │       1 │         0.23 │        869.787 │          0.0 │      0:08:00 │    1     0     0   100 │
+│ nyrange:1780323360000 │       1 │         0.34 │        831.946 │          0.0 │      1:13:00 │    1     0     0   100 │
+│ nyrange:1782482160000 │       1 │          0.7 │        819.065 │          0.0 │      0:23:00 │    1     0     0   100 │
+│ nyrange:1781272800000 │       1 │          0.7 │        819.063 │          0.0 │      0:54:00 │    1     0     0   100 │
+│ nyrange:1781879400000 │       1 │         0.02 │        814.770 │          0.0 │      0:00:00 │    1     0     0   100 │
+│ nyrange:1782741300000 │       1 │         0.67 │        800.059 │          0.0 │      0:11:00 │    1     0     0   100 │
+│ nyrange:1780327800000 │       1 │          0.0 │         11.929 │          0.0 │      0:30:00 │    1     0     0   100 │
+│ nyrange:1780495200000 │       1 │        -0.03 │        -46.565 │         -0.0 │      2:00:00 │    0     0     1     0 │
+│ nyrange:1782397860000 │       1 │        -0.01 │       -328.121 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781188320000 │       1 │        -0.22 │       -380.741 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781101860000 │       1 │        -0.23 │       -409.286 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782226200000 │       1 │        -0.18 │       -419.940 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781099280000 │       1 │        -0.19 │       -437.792 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1781792580000 │       1 │        -0.14 │       -442.608 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781104980000 │       1 │        -0.19 │       -443.730 │         -0.0 │      0:06:00 │    0     0     1     0 │
+│ nyrange:1780669020000 │       1 │        -0.12 │       -443.916 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1781015820000 │       1 │        -0.19 │       -455.857 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781620800000 │       1 │        -0.15 │       -457.625 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1780667940000 │       1 │        -0.11 │       -465.367 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781017500000 │       1 │        -0.16 │       -469.651 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1780671360000 │       1 │        -0.08 │       -469.830 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1782222300000 │       1 │        -0.13 │       -473.883 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1781707620000 │       1 │        -0.39 │       -473.982 │         -0.0 │      0:30:00 │    0     0     1     0 │
+│ nyrange:1781277420000 │       1 │        -0.11 │       -475.834 │         -0.0 │      0:17:00 │    0     0     1     0 │
+│ nyrange:1782224100000 │       1 │         -0.1 │       -475.930 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1782484560000 │       1 │        -0.13 │       -476.691 │         -0.0 │      0:11:00 │    0     0     1     0 │
+│ nyrange:1782140280000 │       1 │        -0.07 │       -478.749 │         -0.0 │      0:07:00 │    0     0     1     0 │
+│ nyrange:1781532780000 │       1 │        -0.08 │       -480.070 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781191620000 │       1 │        -0.14 │       -482.481 │         -0.0 │      0:09:00 │    0     0     1     0 │
+│ nyrange:1781622300000 │       1 │        -0.13 │       -483.137 │         -0.0 │      0:12:00 │    0     0     1     0 │
+│ nyrange:1782831120000 │       1 │         -0.1 │       -483.912 │         -0.0 │      0:09:00 │    0     0     1     0 │
+│ nyrange:1781276400000 │       1 │        -0.16 │       -487.368 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1780409520000 │       1 │        -0.07 │       -489.751 │         -0.0 │      0:03:00 │    0     0     1     0 │
+│ nyrange:1782486060000 │       1 │        -0.06 │       -493.576 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1782399060000 │       1 │        -0.28 │       -497.928 │         -0.0 │      0:05:00 │    0     0     1     0 │
+│ nyrange:1780926480000 │       1 │        -0.21 │       -501.863 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1780584240000 │       1 │        -0.08 │       -511.356 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782142800000 │       1 │         -0.1 │       -512.179 │         -0.0 │      0:08:00 │    0     0     1     0 │
+│ nyrange:1781538120000 │       1 │        -0.05 │       -513.598 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782747900000 │       1 │        -0.07 │       -526.006 │         -0.0 │      0:05:00 │    0     0     1     0 │
+│ nyrange:1781794800000 │       1 │        -0.04 │       -528.056 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781877360000 │       1 │        -0.04 │       -539.556 │         -0.0 │      0:03:00 │    0     0     1     0 │
+│ nyrange:1781710620000 │       1 │        -0.04 │       -540.307 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1780414980000 │       1 │        -0.03 │       -546.133 │         -0.0 │      0:08:00 │    0     0     1     0 │
+│ nyrange:1781881260000 │       1 │        -0.02 │       -564.271 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│                 TOTAL │      61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │
+└───────────────────────┴─────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                                  EXIT REASON STATS                                                  
+┏━━━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃        Exit Reason ┃ Exits ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│                roi │    22 │         0.26 │      19827.537 │         0.02 │      0:14:00 │   22     0     0   100 │
+│       signal_close │     2 │        -0.01 │        -34.636 │         -0.0 │      1:15:00 │    1     0     1  50.0 │
+│ trailing_stop_loss │     5 │        -0.15 │      -2295.332 │         -0.0 │      0:06:00 │    0     0     5     0 │
+│          stop_loss │    32 │        -0.12 │     -15365.751 │        -0.02 │      0:04:00 │    0     0    32     0 │
+│              TOTAL │    61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │
+└────────────────────┴───────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                                               MIXED TAG STATS                                                                
+┏━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃             Enter Tag ┃        Exit Reason ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ nyrange:1780929960000 │                roi │      1 │         0.28 │        990.149 │          0.0 │      0:19:00 │    1     0     0   100 │
+│ nyrange:1782827460000 │                roi │      1 │          0.4 │        973.965 │          0.0 │      0:31:00 │    1     0     0   100 │
+│ nyrange:1782402180000 │                roi │      1 │         0.08 │        960.490 │          0.0 │      0:00:00 │    1     0     0   100 │
+│ nyrange:1781796960000 │                roi │      1 │         0.16 │        959.824 │          0.0 │      0:01:00 │    1     0     0   100 │
+│ nyrange:1781618220000 │                roi │      1 │         0.17 │        953.712 │          0.0 │      0:18:00 │    1     0     0   100 │
+│ nyrange:1781535000000 │                roi │      1 │         0.11 │        944.596 │          0.0 │      0:05:00 │    1     0     0   100 │
+│ nyrange:1782834600000 │                roi │      1 │         0.09 │        943.258 │          0.0 │      0:04:00 │    1     0     0   100 │
+│ nyrange:1780585680000 │                roi │      1 │         0.12 │        935.825 │          0.0 │      0:07:00 │    1     0     0   100 │
+│ nyrange:1780581600000 │                roi │      1 │         0.26 │        929.993 │          0.0 │      0:05:00 │    1     0     0   100 │
+│ nyrange:1782313560000 │                roi │      1 │         0.11 │        903.244 │          0.0 │      0:01:00 │    1     0     0   100 │
+│ nyrange:1781704560000 │                roi │      1 │         0.25 │        902.940 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1780411380000 │                roi │      1 │         0.11 │        896.702 │          0.0 │      0:24:00 │    1     0     0   100 │
+│ nyrange:1781013300000 │                roi │      1 │         0.19 │        896.192 │          0.0 │      0:04:00 │    1     0     0   100 │
+│ nyrange:1780932360000 │                roi │      1 │         0.22 │        896.188 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1782315480000 │                roi │      1 │         0.17 │        895.689 │          0.0 │      0:03:00 │    1     0     0   100 │
+│ nyrange:1782311220000 │                roi │      1 │         0.37 │        890.080 │          0.0 │      0:18:00 │    1     0     0   100 │
+│ nyrange:1782137460000 │                roi │      1 │         0.23 │        869.787 │          0.0 │      0:08:00 │    1     0     0   100 │
+│ nyrange:1780323360000 │                roi │      1 │         0.34 │        831.946 │          0.0 │      1:13:00 │    1     0     0   100 │
+│ nyrange:1782482160000 │                roi │      1 │          0.7 │        819.065 │          0.0 │      0:23:00 │    1     0     0   100 │
+│ nyrange:1781272800000 │                roi │      1 │          0.7 │        819.063 │          0.0 │      0:54:00 │    1     0     0   100 │
+│ nyrange:1781879400000 │                roi │      1 │         0.02 │        814.770 │          0.0 │      0:00:00 │    1     0     0   100 │
+│ nyrange:1782741300000 │                roi │      1 │         0.67 │        800.059 │          0.0 │      0:11:00 │    1     0     0   100 │
+│ nyrange:1780327800000 │       signal_close │      1 │          0.0 │         11.929 │          0.0 │      0:30:00 │    1     0     0   100 │
+│ nyrange:1780495200000 │       signal_close │      1 │        -0.03 │        -46.565 │         -0.0 │      2:00:00 │    0     0     1     0 │
+│ nyrange:1782397860000 │          stop_loss │      1 │        -0.01 │       -328.121 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781188320000 │ trailing_stop_loss │      1 │        -0.22 │       -380.741 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781101860000 │ trailing_stop_loss │      1 │        -0.23 │       -409.286 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782226200000 │          stop_loss │      1 │        -0.18 │       -419.940 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781099280000 │          stop_loss │      1 │        -0.19 │       -437.792 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1781792580000 │          stop_loss │      1 │        -0.14 │       -442.608 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781104980000 │          stop_loss │      1 │        -0.19 │       -443.730 │         -0.0 │      0:06:00 │    0     0     1     0 │
+│ nyrange:1780669020000 │          stop_loss │      1 │        -0.12 │       -443.916 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1781015820000 │          stop_loss │      1 │        -0.19 │       -455.857 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781620800000 │          stop_loss │      1 │        -0.15 │       -457.625 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1780667940000 │          stop_loss │      1 │        -0.11 │       -465.367 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1781017500000 │          stop_loss │      1 │        -0.16 │       -469.651 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1780671360000 │          stop_loss │      1 │        -0.08 │       -469.830 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1782222300000 │          stop_loss │      1 │        -0.13 │       -473.883 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1781707620000 │          stop_loss │      1 │        -0.39 │       -473.982 │         -0.0 │      0:30:00 │    0     0     1     0 │
+│ nyrange:1781277420000 │          stop_loss │      1 │        -0.11 │       -475.834 │         -0.0 │      0:17:00 │    0     0     1     0 │
+│ nyrange:1782224100000 │          stop_loss │      1 │         -0.1 │       -475.930 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1782484560000 │ trailing_stop_loss │      1 │        -0.13 │       -476.691 │         -0.0 │      0:11:00 │    0     0     1     0 │
+│ nyrange:1782140280000 │          stop_loss │      1 │        -0.07 │       -478.749 │         -0.0 │      0:07:00 │    0     0     1     0 │
+│ nyrange:1781532780000 │          stop_loss │      1 │        -0.08 │       -480.070 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781191620000 │ trailing_stop_loss │      1 │        -0.14 │       -482.481 │         -0.0 │      0:09:00 │    0     0     1     0 │
+│ nyrange:1781622300000 │          stop_loss │      1 │        -0.13 │       -483.137 │         -0.0 │      0:12:00 │    0     0     1     0 │
+│ nyrange:1782831120000 │          stop_loss │      1 │         -0.1 │       -483.912 │         -0.0 │      0:09:00 │    0     0     1     0 │
+│ nyrange:1781276400000 │          stop_loss │      1 │        -0.16 │       -487.368 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1780409520000 │          stop_loss │      1 │        -0.07 │       -489.751 │         -0.0 │      0:03:00 │    0     0     1     0 │
+│ nyrange:1782486060000 │          stop_loss │      1 │        -0.06 │       -493.576 │         -0.0 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1782399060000 │          stop_loss │      1 │        -0.28 │       -497.928 │         -0.0 │      0:05:00 │    0     0     1     0 │
+│ nyrange:1780926480000 │          stop_loss │      1 │        -0.21 │       -501.863 │         -0.0 │      0:04:00 │    0     0     1     0 │
+│ nyrange:1780584240000 │          stop_loss │      1 │        -0.08 │       -511.356 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782142800000 │          stop_loss │      1 │         -0.1 │       -512.179 │         -0.0 │      0:08:00 │    0     0     1     0 │
+│ nyrange:1781538120000 │          stop_loss │      1 │        -0.05 │       -513.598 │         -0.0 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1782747900000 │          stop_loss │      1 │        -0.07 │       -526.006 │         -0.0 │      0:05:00 │    0     0     1     0 │
+│ nyrange:1781794800000 │          stop_loss │      1 │        -0.04 │       -528.056 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1781877360000 │          stop_loss │      1 │        -0.04 │       -539.556 │         -0.0 │      0:03:00 │    0     0     1     0 │
+│ nyrange:1781710620000 │          stop_loss │      1 │        -0.04 │       -540.307 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│ nyrange:1780414980000 │ trailing_stop_loss │      1 │        -0.03 │       -546.133 │         -0.0 │      0:08:00 │    0     0     1     0 │
+│ nyrange:1781881260000 │          stop_loss │      1 │        -0.02 │       -564.271 │         -0.0 │      0:00:00 │    0     0     1     0 │
+│                 TOTAL │                    │     61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │
+└───────────────────────┴────────────────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                   SUMMARY METRICS                                    
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Metric                                 ┃ Value                                     ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Backtesting from                       │ 2026-06-01 03:00:00                       │
+│ Backtesting to                         │ 2026-07-01 00:00:00                       │
+│ Trading Mode                           │ Isolated Futures                          │
+│ Max open trades                        │ 1                                         │
+│                                        │                                           │
+│ Total/Daily Avg Trades                 │ 61 / 2.1                                  │
+│ Starting balance                       │ 100000000 USD                             │
+│ Final balance                          │ 100002131.818 USD                         │
+│ Absolute profit                        │ 2131.818 USD                              │
+│ Total profit %                         │ 0.00%                                     │
+│ CAGR %                                 │ 0.03%                                     │
+│ Sharpe (closed trades)                 │ 2.14                                      │
+│ Sortino (closed trades)                │ 17.09                                     │
+│ Calmar (closed trades)                 │ 27.21                                     │
+│ SQN                                    │ 0.41                                      │
+│ Mean profit p-value                    │ 0.682                                     │
+│ Profit factor                          │ 1.12                                      │
+│ Expectancy (Ratio)                     │ 34.95 (0.07)                              │
+│ Avg. daily profit                      │ 73.511 USD                                │
+│ Avg. stake amount                      │ 670984.377 USD                            │
+│ Market change                          │ -0.04%                                    │
+│ Total trade volume                     │ 81861113.182 USD                          │
+│                                        │                                           │
+│ Long / Short trades                    │ 32 / 29                                   │
+│ Long / Short profit %                  │ 0.00% / 0.00%                             │
+│ Long / Short profit USD                │ 1099.408 / 1032.410                       │
+│                                        │                                           │
+│ Best Pair                              │ MNQ/USD 0.00%                             │
+│ Worst Pair                             │ MNQ/USD 0.00%                             │
+│ Best trade                             │ MNQ/USD 0.70%                             │
+│ Worst trade                            │ MNQ/USD -0.39%                            │
+│ Best day                               │ 2689.013 USD                              │
+│ Worst day                              │ -1379.113 USD                             │
+│ Days win/draw/lose                     │ 8 / 8 / 14                                │
+│ Min/Max/Avg. Duration Winners          │ 0d 00:00 / 0d 01:13 / 0d 00:15            │
+│ Min/Max/Avg. Duration Losers           │ 0d 00:00 / 0d 02:00 / 0d 00:08            │
+│ Max Consecutive Wins / Loss            │ 3 / 7                                     │
+│ Rejected Entry signals                 │ 0                                         │
+│ Entry/Exit Timeouts                    │ 0 / 0                                     │
+│                                        │                                           │
+│ Min/Max balance (closed trades)        │ 99997752.201 USD / 100002914.142 USD      │
+│ Max % of account underwater            │ 0.01%                                     │
+│ Absolute drawdown                      │ 5161.941 USD (0.01%)                      │
+│ Drawdown duration                      │ 14 days 00:53:00                          │
+│ Profit at drawdown start               │ 2914.142 USD                              │
+│ Profit at drawdown end                 │ -2247.799 USD                             │
+│ Drawdown start                         │ 2026-06-09 14:00:00                       │
+│ Drawdown end                           │ 2026-06-23 14:53:00                       │
+│                                        │                                           │
+│ Wallet based Metrics                   │                                           │
+│ Min/Max balance (wallet balance)       │ 99997752.201 USD / 100002914.142 USD      │
+│ Min/Max balance dates (wallet balance) │ 2026-06-23 14:54:00 / 2026-06-09 14:01:00 │
+│ Max % of account underwater (balance)  │ 0.01%                                     │
+│ Absolute drawdown (wallet balance)     │ 5161.941 USD (0.01%)                      │
+│ Drawdown duration                      │ 14 days 00:53:00                          │
+│ Profit at drawdown start               │ 2914.142 USD                              │
+│ Profit at drawdown end                 │ -2247.799 USD                             │
+│ Drawdown start                         │ 2026-06-09 14:01:00                       │
+│ Drawdown end                           │ 2026-06-23 14:54:00                       │
+│ Sharpe (daily wallet balance)          │ 1.02                                      │
+│ Sortino (daily wallet balance)         │ 1.57                                      │
+│ Calmar (daily wallet balance)          │ 27.21                                     │
+└────────────────────────────────────────┴───────────────────────────────────────────┘
+
+Backtested 2026-06-01 03:00:00 -> 2026-07-01 00:00:00 | Max open trades : 1
+                                                            STRATEGY SUMMARY                                                             
+┏━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━┓
+┃        Strategy ┃ Trades ┃ Avg Profit % ┃ Tot Profit USD ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃            Drawdown ┃
+┡━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━┩
+│ NyRangeStrategy │     61 │         0.02 │       2131.818 │          0.0 │      0:10:00 │   23     0    38  37.7 │ 5161.941 USD  0.01% │
+└─────────────────┴────────┴──────────────┴────────────────┴──────────────┴──────────────┴────────────────────────┴─────────────────────┘

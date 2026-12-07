@@ -1,0 +1,50 @@
+$ emulator MultiCharts MNQ 3m 20190506-20261109 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 100 na 3m @3m 0/250
+predhistoria grafu: 33 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 884529 barov 3m, 2649634 1m, 0 HTF
+  20000/884529 barov, 21 obchodov
+  40000/884529 barov, 38 obchodov
+  60000/884529 barov, 61 obchodov
+  80000/884529 barov, 82 obchodov
+  100000/884529 barov, 101 obchodov
+  120000/884529 barov, 131 obchodov
+  140000/884529 barov, 165 obchodov
+  160000/884529 barov, 189 obchodov
+  180000/884529 barov, 214 obchodov
+  200000/884529 barov, 230 obchodov
+  220000/884529 barov, 261 obchodov
+  240000/884529 barov, 292 obchodov
+  260000/884529 barov, 318 obchodov
+  280000/884529 barov, 339 obchodov
+  300000/884529 barov, 372 obchodov
+  320000/884529 barov, 386 obchodov
+  340000/884529 barov, 416 obchodov
+  360000/884529 barov, 435 obchodov
+  380000/884529 barov, 461 obchodov
+  400000/884529 barov, 490 obchodov
+  420000/884529 barov, 513 obchodov
+  440000/884529 barov, 541 obchodov
+  460000/884529 barov, 581 obchodov
+  480000/884529 barov, 606 obchodov
+  500000/884529 barov, 634 obchodov
+  520000/884529 barov, 660 obchodov
+  540000/884529 barov, 685 obchodov
+  560000/884529 barov, 708 obchodov
+  580000/884529 barov, 728 obchodov
+  600000/884529 barov, 752 obchodov
+  620000/884529 barov, 792 obchodov
+  640000/884529 barov, 824 obchodov
+  660000/884529 barov, 848 obchodov
+  680000/884529 barov, 873 obchodov
+  700000/884529 barov, 899 obchodov
+  720000/884529 barov, 927 obchodov
+  740000/884529 barov, 952 obchodov
+  760000/884529 barov, 974 obchodov
+  780000/884529 barov, 994 obchodov
+  800000/884529 barov, 1016 obchodov
+  820000/884529 barov, 1040 obchodov
+  840000/884529 barov, 1068 obchodov
+  860000/884529 barov, 1088 obchodov
+  880000/884529 barov, 1116 obchodov
+hotovo: 1117 obchodov, nerozhodnutelnych minut 0
+kresby: {'va_range': 2339, 'va_vwap': 54667, 'va_entry': 1117, 'tp_box': 1117, 'sl_box': 1117}

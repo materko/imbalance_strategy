@@ -1,0 +1,50 @@
+$ emulator MultiCharts MNQ 3m 20190506-20261109 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 223 na 24m @24m 0/558, filter volatility ATR 14 / 100 barov @3m 0/156
+predhistoria grafu: 33 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 884529 barov 3m, 2649634 1m, 0 HTF
+  20000/884529 barov, 30 obchodov
+  40000/884529 barov, 43 obchodov
+  60000/884529 barov, 73 obchodov
+  80000/884529 barov, 98 obchodov
+  100000/884529 barov, 116 obchodov
+  120000/884529 barov, 126 obchodov
+  140000/884529 barov, 146 obchodov
+  160000/884529 barov, 169 obchodov
+  180000/884529 barov, 199 obchodov
+  200000/884529 barov, 216 obchodov
+  220000/884529 barov, 244 obchodov
+  240000/884529 barov, 278 obchodov
+  260000/884529 barov, 294 obchodov
+  280000/884529 barov, 331 obchodov
+  300000/884529 barov, 358 obchodov
+  320000/884529 barov, 392 obchodov
+  340000/884529 barov, 420 obchodov
+  360000/884529 barov, 452 obchodov
+  380000/884529 barov, 473 obchodov
+  400000/884529 barov, 502 obchodov
+  420000/884529 barov, 522 obchodov
+  440000/884529 barov, 548 obchodov
+  460000/884529 barov, 583 obchodov
+  480000/884529 barov, 611 obchodov
+  500000/884529 barov, 641 obchodov
+  520000/884529 barov, 671 obchodov
+  540000/884529 barov, 693 obchodov
+  560000/884529 barov, 722 obchodov
+  580000/884529 barov, 746 obchodov
+  600000/884529 barov, 782 obchodov
+  620000/884529 barov, 819 obchodov
+  640000/884529 barov, 847 obchodov
+  660000/884529 barov, 875 obchodov
+  680000/884529 barov, 903 obchodov
+  700000/884529 barov, 936 obchodov
+  720000/884529 barov, 955 obchodov
+  740000/884529 barov, 988 obchodov
+  760000/884529 barov, 1009 obchodov
+  780000/884529 barov, 1043 obchodov
+  800000/884529 barov, 1073 obchodov
+  820000/884529 barov, 1087 obchodov
+  840000/884529 barov, 1114 obchodov
+  860000/884529 barov, 1133 obchodov
+  880000/884529 barov, 1154 obchodov
+hotovo: 1155 obchodov, nerozhodnutelnych minut 0
+kresby: {'vo_vwap': 882616, 'orb_box': 1939, 'orb_high': 1939, 'orb_low': 1939, 'orb_entry': 1155}

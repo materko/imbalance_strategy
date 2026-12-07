@@ -1,0 +1,34 @@
+$ emulator MultiCharts NAS100 3m 20211001-20260926 (NAS100_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 200 na 15m @15m 500/500
+predhistoria grafu: 10560 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 561502 barov 3m, 1683880 1m, 0 HTF
+  20000/561502 barov, 28 obchodov
+  40000/561502 barov, 53 obchodov
+  60000/561502 barov, 88 obchodov
+  80000/561502 barov, 118 obchodov
+  100000/561502 barov, 155 obchodov
+  120000/561502 barov, 187 obchodov
+  140000/561502 barov, 218 obchodov
+  160000/561502 barov, 253 obchodov
+  180000/561502 barov, 278 obchodov
+  200000/561502 barov, 308 obchodov
+  220000/561502 barov, 335 obchodov
+  240000/561502 barov, 372 obchodov
+  260000/561502 barov, 407 obchodov
+  280000/561502 barov, 436 obchodov
+  300000/561502 barov, 467 obchodov
+  320000/561502 barov, 509 obchodov
+  340000/561502 barov, 543 obchodov
+  360000/561502 barov, 574 obchodov
+  380000/561502 barov, 600 obchodov
+  400000/561502 barov, 641 obchodov
+  420000/561502 barov, 672 obchodov
+  440000/561502 barov, 710 obchodov
+  460000/561502 barov, 733 obchodov
+  480000/561502 barov, 772 obchodov
+  500000/561502 barov, 797 obchodov
+  520000/561502 barov, 832 obchodov
+  540000/561502 barov, 865 obchodov
+  560000/561502 barov, 890 obchodov
+hotovo: 891 obchodov, nerozhodnutelnych minut 2
+kresby: {'tp_box': 1256, 'sl_box': 1256, 'tks_entry': 1256}

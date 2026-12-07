@@ -1,0 +1,32 @@
+$ emulator MultiCharts MNQ 5m 20190506-20261109 (MNQ_USD-1m.feather)
+predhistoria indikatorov z dat pred behom: filter trendu EMA 100 na 60m @60m 0/250, filter volatility ATR 14 / 100 barov @5m 0/156
+predhistoria grafu: 23 barov pred oknom (bez obchodov)
+emulacia MultiCharts: 530805 barov 5m, 2649634 1m, 0 HTF
+  20000/530805 barov, 30 obchodov
+  40000/530805 barov, 76 obchodov
+  60000/530805 barov, 118 obchodov
+  80000/530805 barov, 153 obchodov
+  100000/530805 barov, 202 obchodov
+  120000/530805 barov, 241 obchodov
+  140000/530805 barov, 278 obchodov
+  160000/530805 barov, 330 obchodov
+  180000/530805 barov, 378 obchodov
+  200000/530805 barov, 412 obchodov
+  220000/530805 barov, 442 obchodov
+  240000/530805 barov, 493 obchodov
+  260000/530805 barov, 537 obchodov
+  280000/530805 barov, 586 obchodov
+  300000/530805 barov, 637 obchodov
+  320000/530805 barov, 680 obchodov
+  340000/530805 barov, 729 obchodov
+  360000/530805 barov, 785 obchodov
+  380000/530805 barov, 828 obchodov
+  400000/530805 barov, 873 obchodov
+  420000/530805 barov, 905 obchodov
+  440000/530805 barov, 946 obchodov
+  460000/530805 barov, 984 obchodov
+  480000/530805 barov, 1011 obchodov
+  500000/530805 barov, 1030 obchodov
+  520000/530805 barov, 1036 obchodov
+hotovo: 1048 obchodov, nerozhodnutelnych minut 0
+kresby: {'tp_box': 1844, 'sl_box': 1844, 'tks_entry': 1844}

@@ -1,0 +1,879 @@
+$ /Users/peterpayerchin/Test/imbalance_strategy-main/.venv/bin/python -m tester.ftrun backtesting --config /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.json --userdir /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data --strategy NyRangeStrategy --cache none --export trades --timerange 20250904-20260904 --pairs BTC/USDT:USDT --timeframe 1m --dry-run-wallet 10000.0 --fee 0.0005 --datadir /Users/peterpayerchin/Test/imbalance_strategy-main/data/tester/binance --backtest-directory /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/user_data/backtest_results/20261116-173820-406e9b
+2026-11-16 18:38:21,014 - freqtrade - INFO - freqtrade 2026.8
+2026-11-16 18:38:21,441 - freqtrade.configuration.load_config - INFO - Using config: /Users/peterpayerchin/Test/imbalance_strategy-main/deploy/freqtrade/config.tester.json ...
+2026-11-16 18:38:21,442 - freqtrade.loggers - INFO - Enabling colorized output.
+2026-11-16 18:38:21,442 - freqtrade.loggers - INFO - Logfile configured
+… (skrátené) …
+2026-11-16 18:38:21,444 - freqtrade.exchange.check_exchange - WARNING - Exchange "tester" is known to the ccxt library, available for the bot, but not officially supported by the Freqtrade development
+2026-11-16 18:38:27,594 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 383812.76 na 9900.00 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,603 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 209555.19 na 9877.42 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,615 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 202499.18 na 9868.85 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,617 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 277521.45 na 9907.10 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,623 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 721630.25 na 9879.86 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,629 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2438857.48 na 9863.32 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,634 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1109177.20 na 9851.59 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,642 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 559555.00 na 9837.53 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,642 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 910770.58 na 9819.16 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,648 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 147280.56 na 9804.15 (6.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,653 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 380552.93 na 9860.10 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,661 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 656500.03 na 9837.61 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,663 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 467087.43 na 9820.53 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,664 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 687331.50 na 9800.47 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,669 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 160335.76 na 9783.73 (6.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,673 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 751369.66 na 9744.09 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,675 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2157679.17 na 9728.05 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,680 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1414111.61 na 9716.19 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,686 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1703768.36 na 9703.25 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,687 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 791936.17 na 9690.95 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,694 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 237069.79 na 9689.24 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,696 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 601595.17 na 9659.71 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,706 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 651365.28 na 9661.68 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,712 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 194263.95 na 9666.78 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,713 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1041678.18 na 9632.96 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,714 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 474041.02 na 9618.98 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,721 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 476237.88 na 9629.49 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,722 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 654609.87 na 9639.97 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,728 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 323972.94 na 9623.22 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,732 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 341178.20 na 9642.84 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,738 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 626823.28 na 9619.60 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,744 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1943868.88 na 9625.25 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,749 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 875698.96 na 9613.29 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,764 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 931189.59 na 9598.51 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,772 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 708584.77 na 9590.16 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,778 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 319709.08 na 9573.99 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,780 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 342020.36 na 9549.90 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,781 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 589189.09 na 9526.86 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,787 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 466213.45 na 9509.51 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,794 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 570026.36 na 9490.03 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,795 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 252969.09 na 9472.46 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,800 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 396326.19 na 9461.98 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,802 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 229249.35 na 9440.96 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,812 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 3271391.11 na 9420.08 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,814 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1463806.61 na 9409.35 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,826 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 345045.24 na 9396.89 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,828 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 352296.77 na 9414.35 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,837 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 441265.45 na 9391.96 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,839 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 278211.16 na 9372.31 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,842 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 272766.88 na 9346.59 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,848 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1231883.91 na 9320.63 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,854 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 550724.03 na 9307.75 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,860 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 464280.02 na 9290.35 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,867 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 551048.45 na 9300.95 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,869 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 3183043.51 na 9283.42 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,875 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 789506.88 na 9272.91 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,878 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 328338.22 na 9257.98 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,894 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 554930.26 na 9254.03 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,895 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 493412.54 na 9261.35 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,901 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 492349.95 na 9251.68 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,912 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 151430.69 na 9233.34 (6.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,918 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 146515.84 na 9194.24 (6.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,920 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 146944.01 na 9247.19 (6.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,926 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 187386.79 na 9207.26 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,930 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 596827.28 na 9174.23 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,937 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 194187.05 na 9157.73 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,944 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 143837.71 na 9194.94 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,947 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 237969.63 na 9154.42 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,951 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 347767.66 na 9126.36 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,957 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 188142.80 na 9104.62 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,958 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 262687.22 na 9143.11 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,962 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 124591.70 na 9116.89 (7.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,969 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 332560.05 na 9157.69 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,975 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 92572.86 na 9135.03 (9.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,978 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 99950.93 na 9077.30 (9.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,985 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 148657.91 na 9158.23 (6.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,989 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 462815.52 na 9118.79 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,994 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 506073.54 na 9100.21 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,997 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 674746.60 na 9082.35 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:27,998 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 371372.46 na 9066.85 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,007 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 243128.82 na 9049.22 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,014 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 731834.92 na 9076.85 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,021 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 411180.33 na 9061.88 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,022 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 105532.28 na 9042.17 (8.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,032 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 225148.60 na 8991.16 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,038 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 270464.94 na 8962.69 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,044 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 304949.13 na 8986.62 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,046 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 261402.74 na 9006.83 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,049 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 288710.15 na 8980.93 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,055 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 233353.05 na 8956.90 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,056 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 231635.78 na 8929.22 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,068 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1329974.40 na 8901.34 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,068 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 633173.37 na 8889.32 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,074 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1915335.96 na 8894.39 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,080 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 869992.62 na 8883.40 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,087 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238291.95 na 8884.70 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,097 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 493965.33 na 8912.62 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,103 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 281429.13 na 8894.96 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,105 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 202698.50 na 8917.13 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,106 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 541463.91 na 8951.64 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,107 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 229038.42 na 8934.75 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,116 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 296908.09 na 8954.46 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,123 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 252708.40 na 8930.87 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,129 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 200624.31 na 8904.56 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 326629.17 na 8873.89 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,136 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 216049.98 na 8851.75 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,137 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 341222.51 na 8822.81 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,143 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2890489.60 na 8801.29 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,145 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1144324.68 na 8791.10 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,151 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 385278.28 na 8778.59 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,156 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 826644.57 na 8758.78 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,157 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 661188.90 na 8761.08 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,164 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 362829.90 na 8753.62 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,169 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 270635.82 na 8733.11 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,171 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 188310.88 na 8756.21 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,172 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 140423.30 na 8724.80 (6.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,183 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 273906.60 na 8777.15 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,184 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 380722.57 na 8752.87 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,186 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 864225.97 na 8766.84 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,191 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 115707.76 na 8753.20 (7.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,193 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 121007.40 na 8707.23 (7.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,201 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 86632.07 na 8696.60 (10.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,206 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 252741.94 na 8638.37 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,207 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 144731.28 na 8663.38 (6.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,218 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 266334.79 na 8655.82 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,230 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 283830.10 na 8631.53 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,233 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 247479.48 na 8653.02 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 434845.21 na 8627.32 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,245 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 260563.34 na 8638.36 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,247 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 318209.27 na 8613.41 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,252 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 87758.97 na 8591.50 (9.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,259 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 130930.50 na 8679.42 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,263 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 296981.10 na 8736.35 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,268 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 68510.42 na 8713.17 (12.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,271 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 326144.57 na 8642.24 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,272 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 214590.15 na 8620.65 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,275 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 210856.23 na 8592.38 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,281 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 81633.84 na 8612.14 (10.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,298 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 406505.54 na 8645.00 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,300 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 332208.62 na 8626.10 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,309 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 317338.44 na 8643.64 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,313 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 185303.95 na 8661.93 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,321 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 80035.94 na 8652.57 (10.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,330 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165313.93 na 8750.92 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,337 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 106567.77 na 8794.33 (8.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,347 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 213775.84 na 8866.40 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,350 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 161000.55 na 8898.42 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,360 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 134939.87 na 8862.33 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,363 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 90882.84 na 8918.39 (9.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,368 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 75402.78 na 9006.42 (11.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,374 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 453305.48 na 9035.54 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,375 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 590020.90 na 9016.88 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,381 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1049335.97 na 9000.50 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,382 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 382687.62 na 8987.44 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,389 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 173521.95 na 8966.96 (5.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,393 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 119743.92 na 8932.81 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,406 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165859.14 na 8943.99 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,407 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 498905.30 na 8908.64 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,409 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 224342.58 na 8891.33 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,420 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 180175.86 na 8904.94 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,423 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 311432.44 na 8871.74 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,430 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 306592.14 na 8848.88 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,435 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 356201.61 na 8825.90 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,438 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 112411.24 na 8841.47 (7.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,449 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 653920.21 na 8899.75 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,457 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 923834.43 na 8904.13 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,463 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 224664.32 na 8890.60 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,465 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 79315.99 na 8920.91 (11.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,472 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 64529.14 na 8856.88 (13.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,495 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 98683.88 na 8920.32 (9.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,517 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 234193.68 na 8939.64 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,520 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 197733.99 na 8912.08 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,522 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 171119.03 na 8881.22 (5.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,530 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 78959.73 na 8880.67 (11.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,535 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 136009.43 na 8983.04 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,541 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 378445.88 na 8941.82 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,543 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 192702.51 na 8956.28 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,559 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 256821.18 na 8928.23 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,560 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 241229.25 na 8953.77 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,566 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 169547.13 na 8967.30 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,567 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 410290.43 na 8932.41 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,568 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 183601.56 na 8912.92 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,574 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 155456.86 na 8880.29 (5.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,577 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 170630.12 na 8927.79 (5.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,583 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 203370.46 na 8970.56 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,585 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 245290.28 na 8940.13 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,587 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 467784.81 na 8913.37 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,589 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 285800.66 na 8923.31 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,595 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 438467.58 na 8899.20 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,596 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 278765.82 na 8880.50 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,602 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 183296.11 na 8862.36 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,604 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 223621.06 na 8901.21 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,610 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 806965.38 na 8872.72 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,611 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 958832.73 na 8858.57 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,612 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 727376.66 na 8845.27 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,621 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 177882.50 na 8837.15 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,631 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 212265.32 na 8804.28 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,643 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 173712.67 na 8775.25 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,646 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 211017.23 na 8816.26 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,647 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 161730.75 na 8787.06 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,649 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 439883.98 na 8751.67 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,655 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 200410.49 na 8745.59 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,656 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 127143.35 na 8715.34 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,660 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 262507.68 na 8774.01 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,670 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 433666.85 na 8765.48 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,679 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1425625.39 na 8776.79 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,688 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 438628.43 na 8765.14 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,689 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 349697.78 na 8746.73 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,695 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 204661.62 na 8725.77 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,701 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 187719.33 na 8696.23 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,703 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 160007.23 na 8664.74 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,710 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 184458.27 na 8709.39 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,716 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 162983.00 na 8698.97 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,718 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 267381.58 na 8664.26 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,720 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 445591.98 na 8639.84 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,727 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 685002.25 na 8621.75 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,728 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 233240.28 na 8607.02 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,735 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 212959.41 na 8592.46 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,750 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2176169.48 na 8563.32 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,751 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1551554.07 na 8558.78 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,757 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1162805.36 na 8547.16 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,770 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 217834.69 na 8535.16 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,776 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 330581.52 na 8507.50 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,781 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 289806.70 na 8523.70 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 412384.19 na 8500.84 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,790 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 416161.21 na 8512.80 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,793 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165011.55 na 8494.73 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,801 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1085057.60 na 8472.09 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,805 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1252994.47 na 8471.43 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,806 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1659926.21 na 8459.75 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,812 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 297921.78 na 8456.44 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,814 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 184634.25 na 8434.03 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,820 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 784629.03 na 8403.23 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,822 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1594334.79 na 8389.65 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,823 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1068539.13 na 8379.35 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,828 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 671970.94 na 8367.28 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,834 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 185831.67 na 8352.95 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,848 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 252925.75 na 8321.83 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,850 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 126413.31 na 8297.51 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,857 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 214937.79 na 8354.15 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,865 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 205392.87 na 8384.09 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,870 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238413.52 na 8416.08 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,878 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 199185.43 na 8442.36 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,884 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 259804.55 na 8413.07 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,885 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 328495.50 na 8388.73 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,891 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 175235.48 na 8367.96 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,892 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 166831.61 na 8336.33 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,899 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 4314309.97 na 8303.38 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,901 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2254421.25 na 8294.29 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,904 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 4234603.51 na 8289.23 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,909 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 404387.65 na 8282.99 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,912 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 909601.00 na 8264.85 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,913 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 502551.85 na 8252.32 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,921 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 356177.70 na 8236.14 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,922 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 370495.21 na 8250.78 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,923 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 257604.79 na 8231.64 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,929 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 190181.78 na 8207.91 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,931 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 210099.62 na 8178.44 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,938 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 192390.85 na 8208.28 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,940 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 172885.53 na 8179.08 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,953 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 289918.08 na 8174.84 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,958 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 314483.61 na 8153.02 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,960 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 265680.45 na 8132.17 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,967 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 265385.60 na 8109.17 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,969 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 797265.37 na 8086.26 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,971 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 727356.62 na 8073.34 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,974 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1004955.43 na 8076.32 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,980 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 533706.35 na 8076.29 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,981 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 3626002.40 na 8060.81 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,983 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 570427.25 na 8051.82 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,987 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 775311.81 na 8036.99 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,989 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1007882.64 na 8023.99 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,995 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 398587.99 na 8012.16 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:28,996 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 804768.32 na 7994.34 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,000 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 309833.36 na 7981.45 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,006 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 151245.58 na 7967.71 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,009 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 222422.75 na 8011.58 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,013 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 211855.48 na 7985.97 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,016 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 177212.49 na 8015.39 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,024 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 207772.41 na 8009.76 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,027 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 348197.69 na 8039.87 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,029 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 108236.73 na 8054.75 (7.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,036 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 284436.20 na 8120.37 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,037 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 114732.98 na 8098.44 (7.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,047 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 222331.95 na 8080.99 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,048 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 168660.12 na 8055.20 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,063 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1700227.87 na 8093.50 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,069 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1402640.87 na 8083.19 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,070 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 621750.35 na 8072.36 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,071 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 514244.56 na 8077.23 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,077 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 77702.20 na 8066.85 (10.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,093 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 290447.47 na 8066.57 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,094 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 287012.62 na 8044.86 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,100 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 150554.64 na 8023.25 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,102 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 217413.24 na 8067.76 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,105 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 222479.06 na 8041.52 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,112 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 253423.30 na 8015.86 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,113 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 168237.37 na 8038.96 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,115 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 199922.15 na 8007.43 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,121 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 112892.71 na 8015.75 (7.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,123 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 176127.47 na 7972.85 (4.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 154454.73 na 7942.82 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,131 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 283920.07 na 7909.78 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,133 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 157646.72 na 7888.26 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,135 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165575.63 na 7929.85 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,140 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 199111.72 na 7969.42 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,142 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 254238.31 na 8001.00 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,149 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 99516.61 na 8015.95 (8.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,152 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 142067.24 na 7968.54 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,155 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 244835.73 na 8016.01 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,162 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 40888.14 na 8040.37 (19.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 102388.63 na 7935.24 (7.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,180 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 91592.07 na 7953.49 (8.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,183 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 130660.61 na 7903.01 (6.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,188 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 50942.71 na 7865.47 (15.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,189 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 54300.72 na 7781.40 (14.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,192 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 62281.10 na 7703.66 (12.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,202 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 95882.50 na 7818.35 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,203 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 121286.04 na 7770.35 (6.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,206 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 100453.59 na 7731.06 (7.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,217 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 138938.20 na 7728.22 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,218 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 232097.01 na 7693.18 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,224 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238207.46 na 7669.19 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,227 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 218208.77 na 7645.80 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,233 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 149751.32 na 7621.00 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,235 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 101554.77 na 7588.32 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,245 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 99406.94 na 7654.62 (7.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,255 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 66913.22 na 7655.12 (11.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,275 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 94130.19 na 7691.90 (8.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,278 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 141377.31 na 7764.77 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,280 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 192823.95 na 7730.14 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,281 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 112580.85 na 7761.88 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,290 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 119521.22 na 7787.85 (6.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,294 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 112486.47 na 7747.96 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,301 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 106407.48 na 7808.08 (7.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,302 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 78243.61 na 7764.49 (9.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,320 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 550112.29 na 7772.02 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,321 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 529078.37 na 7778.30 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,322 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 205268.04 na 7763.43 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,329 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 177853.43 na 7752.27 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,331 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 590678.18 na 7723.19 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,339 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 496535.00 na 7716.37 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,339 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 504455.08 na 7701.06 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,345 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 178005.39 na 7686.01 (4.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,348 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 196580.01 na 7657.23 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,349 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 162537.57 na 7630.40 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,355 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 135854.27 na 7629.72 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,356 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 187954.42 na 7594.53 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,357 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 143708.25 na 7626.87 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,363 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 439403.94 na 7593.16 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,369 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 189873.85 na 7602.73 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,370 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 136823.18 na 7634.78 (5.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,379 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 489994.33 na 7599.96 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,383 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 716598.91 na 7584.77 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,389 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 753525.43 na 7587.72 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,390 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 793324.96 na 7575.27 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,396 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 130411.69 na 7566.60 (5.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,398 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 161600.68 na 7530.41 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,402 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 153932.09 na 7499.91 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,409 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 149700.11 na 7468.48 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,415 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 81051.77 na 7510.12 (9.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,419 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 365136.60 na 7457.18 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,425 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 215661.66 na 7469.96 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,426 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 196850.82 na 7445.63 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,429 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 412116.14 na 7475.62 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,435 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 94508.65 na 7486.17 (7.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,448 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 98878.70 na 7439.71 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,449 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 185150.02 na 7395.32 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,451 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 182682.68 na 7368.46 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,456 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 98072.66 na 7341.26 (7.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,462 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 239396.54 na 7297.29 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,468 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2371706.64 na 7275.06 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,469 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 536772.72 na 7266.42 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,474 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 151965.15 na 7252.53 (4.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 187844.64 na 7221.83 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,476 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 254844.80 na 7195.76 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,487 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 193947.49 na 7174.76 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,488 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 210180.98 na 7149.40 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,494 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 133253.93 na 7125.62 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,501 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 177603.43 na 7092.29 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,502 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238771.76 na 7065.72 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,509 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 602144.49 na 7068.51 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,510 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 469132.05 na 7055.71 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,512 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 357062.99 na 7041.30 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,519 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 558962.21 na 7024.57 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,520 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 278270.33 na 7011.45 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,528 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 240916.58 na 6992.11 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,529 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 152433.30 na 6971.02 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,543 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 105443.09 na 6986.91 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,544 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 156200.00 na 6947.33 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,551 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 111003.48 na 6984.44 (6.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,560 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 164679.99 na 6946.77 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,568 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 137556.88 na 6981.45 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,571 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 173109.30 na 6949.50 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,579 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 967574.67 na 6982.09 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,584 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 287561.84 na 6982.33 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,586 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1026506.35 na 6963.57 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,592 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 106137.55 na 6958.58 (6.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,596 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 150487.44 na 6919.56 (4.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,602 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165437.55 na 6890.15 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,603 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 163221.16 na 6862.92 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,613 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 222894.70 na 6863.89 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,616 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 191546.08 na 6887.47 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,618 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 136453.07 na 6916.11 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,625 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 332288.62 na 6884.49 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,626 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 140305.12 na 6867.48 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,635 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 138942.15 na 6836.60 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,637 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 244489.88 na 6805.72 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,642 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 875486.90 na 6785.35 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,644 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 390959.79 na 6786.29 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,650 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 388105.23 na 6771.02 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,652 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 480069.43 na 6755.75 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,658 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 624966.59 na 6742.11 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,659 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 78864.93 na 6730.18 (8.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,666 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 118236.42 na 6741.66 (5.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,686 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 395536.00 na 6753.61 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,688 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 614629.93 na 6763.74 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,693 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 87167.50 na 6751.65 (7.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,703 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 235117.50 na 6707.06 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,704 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 263075.30 na 6686.45 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,712 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 209379.77 na 6671.19 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,716 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 223200.11 na 6649.02 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,723 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 725266.63 na 6671.51 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,730 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 434197.58 na 6673.98 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,733 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 359900.57 na 6659.79 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,740 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 184380.68 na 6671.54 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,750 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 123842.79 na 6647.27 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,752 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 190262.84 na 6614.33 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,757 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 207562.39 na 6642.03 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,762 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 235310.03 na 6625.70 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,765 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 305299.93 na 6605.41 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,767 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 289048.96 na 6588.25 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,772 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 150542.81 na 6570.59 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,777 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 161841.86 na 6606.90 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,779 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 201299.57 na 6580.16 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,785 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 529220.89 na 6557.55 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,786 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 438968.43 na 6544.98 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,792 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1332325.13 na 6531.23 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,794 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 236845.14 na 6529.62 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,806 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 748701.53 na 6522.29 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,807 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 890231.49 na 6511.56 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,813 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 88727.68 na 6501.53 (7.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,818 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 641816.46 na 6459.16 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,827 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 311013.61 na 6447.89 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,829 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 174552.41 na 6431.31 (3.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,835 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 346264.54 na 6406.87 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,845 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 128065.17 na 6407.36 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,852 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 509759.26 na 6450.15 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,857 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 796696.61 na 6437.57 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,859 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 510466.10 na 6427.32 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,864 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 105482.48 na 6433.38 (6.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,883 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 674755.44 na 6397.06 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,886 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 495881.91 na 6386.06 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,889 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 644559.08 na 6373.49 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,895 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 815480.06 na 6376.95 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,896 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1070714.90 na 6366.77 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,902 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 159905.30 na 6357.60 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,907 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 338730.94 na 6331.90 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,913 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 242590.95 na 6344.10 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,915 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1029095.42 na 6363.58 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,920 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 316582.72 na 6363.40 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,927 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 134053.76 na 6347.32 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,929 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 296947.95 na 6317.71 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,930 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 347216.74 na 6300.98 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,932 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 231939.32 na 6285.90 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,938 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 270501.88 na 6277.25 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,940 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 199806.35 na 6259.64 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,941 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 275654.05 na 6238.12 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,949 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1510171.92 na 6254.30 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,950 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 996308.50 na 6252.22 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,957 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 392490.93 na 6252.26 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,960 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 600840.45 na 6238.23 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,966 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 177734.50 na 6242.32 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,971 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 197233.34 na 6270.88 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,974 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 575639.43 na 6296.07 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,979 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 271112.82 na 6284.65 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,980 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 278335.00 na 6301.21 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,982 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 504282.90 na 6317.25 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,987 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 433157.45 na 6304.87 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,989 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 143845.16 na 6291.43 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,994 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 377360.61 na 6263.86 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:29,999 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 237796.31 na 6274.05 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,003 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 264582.78 na 6293.73 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,014 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 542042.74 na 6310.89 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,015 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 462035.86 na 6299.03 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,016 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 294937.80 na 6286.18 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,023 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 772340.98 na 6269.56 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,024 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2427706.25 na 6259.43 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,030 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 973962.50 na 6252.00 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,036 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 215604.86 na 6252.17 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,041 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 89997.69 na 6274.57 (7.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,054 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 744042.15 na 6317.33 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,055 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 401692.72 na 6319.48 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,057 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 683841.60 na 6305.48 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,063 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 769808.30 na 6294.80 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,064 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 370215.96 na 6284.56 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,070 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 191921.25 na 6270.03 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,073 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 679931.96 na 6247.72 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,079 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 194320.42 na 6250.60 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,085 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 274566.28 na 6228.52 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,103 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2912489.68 na 6222.20 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,109 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 265616.62 na 6218.16 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,110 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 70712.37 na 6200.43 (8.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 342324.82 na 6150.95 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,121 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 217439.33 na 6136.11 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,133 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 343556.41 na 6129.61 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,135 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 231955.31 na 6141.19 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,141 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 272367.15 na 6122.03 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,143 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 465968.58 na 6138.19 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,149 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 119675.61 na 6135.59 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,152 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 433884.79 na 6104.33 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,157 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 419264.14 na 6091.40 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,165 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 576155.91 na 6078.34 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,174 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 523933.87 na 6076.23 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,176 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 197876.65 na 6064.47 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,183 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 377609.10 na 6066.47 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,185 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 801903.04 na 6076.25 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,186 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 384534.81 na 6066.50 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,193 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 210781.63 na 6065.30 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,195 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 385902.11 na 6045.20 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,203 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 253309.94 na 6031.52 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,205 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 799266.34 na 6013.97 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,210 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 317344.77 na 6015.46 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,212 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 362737.03 na 6000.17 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,219 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 478359.02 na 6010.47 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,220 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 680783.71 na 5998.43 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,226 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 552222.98 na 5988.24 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,227 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1002640.66 na 5977.04 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1679089.50 na 5968.26 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,235 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 661557.27 na 5960.62 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,241 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 267611.68 na 5950.34 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,245 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 305871.47 na 5966.34 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,253 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 377025.82 na 5979.72 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,254 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 269643.63 na 5966.10 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,263 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 591719.22 na 5955.39 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,268 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 776333.22 na 5944.52 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,270 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 574004.18 na 5946.22 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,271 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 176674.40 na 5935.23 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,282 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 411272.39 na 5936.57 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,284 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 469747.29 na 5944.89 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,290 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 587077.92 na 5932.82 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,292 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 228147.94 na 5936.90 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,303 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 276432.54 na 5918.28 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,320 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 307603.50 na 5901.92 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,326 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 270186.87 na 5915.02 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,327 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 715785.28 na 5898.33 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,335 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 101425.56 na 5893.76 (5.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,351 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 272580.35 na 5922.56 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,353 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 266324.61 na 5906.13 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,359 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 106323.92 na 5889.39 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,378 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 237910.21 na 5877.78 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,379 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 184204.08 na 5859.72 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,383 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 174409.23 na 5885.14 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,394 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 824353.49 na 5894.84 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,396 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1678752.58 na 5896.07 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,397 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 462117.50 na 5888.56 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,404 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1210300.11 na 5876.36 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,406 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 182835.16 na 5875.36 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,409 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1754130.46 na 5853.90 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,411 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 860308.04 na 5851.42 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,419 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 138728.91 na 5848.71 (4.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,430 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 252500.75 na 5822.29 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,437 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 360520.86 na 5805.26 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,439 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 164713.92 na 5815.40 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,442 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 104838.40 na 5792.28 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,451 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 363873.95 na 5781.79 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,452 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 250296.33 na 5768.29 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,459 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 165951.28 na 5751.34 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,466 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 108330.03 na 5728.71 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,468 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 141744.54 na 5775.36 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,469 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 113624.19 na 5749.50 (5.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,475 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 458411.34 na 5718.89 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,476 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 116520.67 na 5707.17 (4.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,483 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 591556.44 na 5677.42 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,486 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 172075.68 na 5681.24 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,497 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 423532.11 na 5659.52 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,498 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 311764.03 na 5647.42 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,499 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 226412.56 na 5632.94 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,501 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 192758.92 na 5615.25 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,510 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 188708.28 na 5625.33 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,511 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 170748.38 na 5605.03 (3.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,513 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 246641.88 na 5583.39 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,519 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 135876.34 na 5577.10 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,521 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 569419.26 na 5551.40 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,527 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 524978.17 na 5555.56 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,528 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 318991.79 na 5560.53 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,529 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 267445.36 na 5546.50 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,536 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 163759.59 na 5530.85 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,545 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2527266.60 na 5558.78 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,546 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 8031635.75 na 5552.23 (0.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,552 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 819485.79 na 5546.42 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,553 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 694009.61 na 5537.62 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,554 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1018334.77 na 5528.20 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,555 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 874327.22 na 5528.10 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,561 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 375711.88 na 5519.55 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,562 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 379860.77 na 5506.84 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,570 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 311891.02 na 5515.65 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,576 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 314780.18 na 5527.60 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,581 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 360983.82 na 5513.55 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,582 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 200619.64 na 5500.68 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,587 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 247831.13 na 5481.76 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,588 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 93242.88 na 5465.55 (5.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,589 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 322022.62 na 5431.27 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,595 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 179148.63 na 5442.45 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,598 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 160534.59 na 5422.10 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,602 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 155453.92 na 5450.15 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,609 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 243862.25 na 5479.29 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,613 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 477220.32 na 5462.91 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,618 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 800805.31 na 5451.91 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,620 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 85879.19 na 5453.24 (6.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,635 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 656394.08 na 5471.68 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,639 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 275281.45 na 5462.20 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,652 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 299803.15 na 5453.83 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,659 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 176570.24 na 5466.38 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,661 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 325049.82 na 5445.70 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,668 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 159710.34 na 5432.11 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,679 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 320808.00 na 5460.17 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,686 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 77279.08 na 5471.50 (7.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,697 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 155671.25 na 5496.59 (3.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,698 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 132810.03 na 5473.77 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,701 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 117211.69 na 5508.91 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,708 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 272251.50 na 5480.79 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,711 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 249635.66 na 5465.46 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,718 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238462.89 na 5449.36 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,720 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 229610.60 na 5432.76 (2.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,726 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 390596.36 na 5415.79 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,728 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 108165.29 na 5403.59 (5.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,737 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 151978.87 na 5414.83 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,741 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 348552.81 na 5444.73 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,747 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 220659.05 na 5431.63 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,754 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 214832.36 na 5450.43 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,756 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 174545.06 na 5432.51 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,777 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 174007.28 na 5434.47 (3.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,785 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 203896.60 na 5413.81 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,788 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 447601.03 na 5395.52 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,794 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 907723.81 na 5402.12 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,795 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 402265.46 na 5393.85 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,801 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 849296.39 na 5381.97 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,804 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1996759.13 na 5373.61 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,806 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1170882.28 na 5367.01 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,812 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 167566.61 na 5366.24 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,813 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 327901.92 na 5345.25 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,815 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 100242.40 na 5356.08 (5.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,821 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 390715.18 na 5403.37 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,822 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 78467.43 na 5391.29 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,825 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 131303.18 na 5352.33 (4.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,834 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 138734.87 na 5343.82 (3.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,836 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 608030.25 na 5319.62 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,841 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 141845.72 na 5322.99 (3.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,845 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 148359.97 na 5299.41 (3.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,849 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 390827.46 na 5276.75 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,855 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 121021.43 na 5264.97 (4.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,872 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1402913.10 na 5258.79 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,874 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 665577.40 na 5257.32 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,876 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 566747.58 na 5248.28 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,885 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1474600.96 na 5238.57 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,889 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 230993.18 na 5236.92 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,904 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 379227.30 na 5228.61 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,906 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 539414.29 na 5216.75 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,907 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 960282.33 na 5206.82 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,912 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 179366.80 na 5199.07 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,914 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 371284.48 na 5179.77 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,918 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 130354.16 na 5188.44 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,927 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 193251.91 na 5222.38 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,928 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 478800.81 na 5203.88 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,929 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 270132.19 na 5193.44 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,938 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 244321.97 na 5182.14 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,939 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 192205.23 na 5166.59 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,943 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 340659.43 na 5148.37 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,950 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1594325.42 na 5135.88 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,955 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1720693.13 na 5129.24 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,960 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1498814.62 na 5122.70 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,961 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 887363.96 na 5116.01 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,963 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1749771.92 na 5108.19 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,968 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 736359.96 na 5101.76 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,970 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 3393157.41 na 5093.28 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,980 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 404767.74 na 5087.51 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,981 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 616297.22 na 5076.26 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,982 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 946675.29 na 5067.17 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,988 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 238934.48 na 5064.15 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,990 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 353622.73 na 5048.81 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:30,999 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 180237.25 na 5043.65 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,000 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 488218.09 na 5024.96 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,001 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 332914.63 na 5014.95 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,013 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 518453.31 na 5003.93 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,015 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1180492.04 na 4994.22 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,021 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 593374.32 na 4987.26 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,034 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 306789.86 na 4990.63 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,035 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 476563.65 na 5001.73 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,041 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 173905.43 na 4991.65 (2.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,052 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 624370.67 na 5014.85 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,058 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 459938.37 na 5005.96 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,064 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 147989.35 na 5011.78 (3.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,066 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 382442.84 na 5040.15 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,075 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2008150.80 na 5042.29 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,076 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 9010619.56 na 5036.13 (0.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,081 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1772135.01 na 5031.75 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,083 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1091623.90 na 5025.42 (0.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,091 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 186048.01 na 5025.01 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,092 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 223435.98 na 5006.72 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,097 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 554522.15 na 4990.78 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,103 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 297444.49 na 4988.01 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,109 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 225469.89 na 4974.83 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,113 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 175509.77 na 4959.04 (2.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,114 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 623858.80 na 4940.33 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,120 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 648473.56 na 4931.57 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,121 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 296875.06 na 4922.98 (1.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,123 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 343656.02 na 4910.06 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,130 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 274556.88 na 4898.26 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,136 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 263991.85 na 4884.66 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,137 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 448886.53 na 4870.67 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,143 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1641508.79 na 4866.82 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,149 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 636938.40 na 4864.96 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,163 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 2345197.69 na 4862.79 (0.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,170 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 491799.90 na 4857.00 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,172 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 644078.20 na 4847.34 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,173 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 303534.02 na 4838.92 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,184 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 359762.17 na 4844.07 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,185 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 462751.66 na 4832.70 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,191 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 338467.72 na 4822.87 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,193 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 354539.51 na 4832.14 (1.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,198 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 715676.24 na 4824.15 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,200 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 621389.94 na 4826.03 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,201 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 649846.84 na 4817.48 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,207 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 361226.88 na 4820.03 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,210 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 311591.66 na 4808.78 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,218 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1412067.85 na 4819.22 (0.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,219 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 5728176.09 na 4812.80 (0.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,225 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 3666890.68 na 4808.88 (0.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,234 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 556422.34 na 4805.43 (0.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,235 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1092756.30 na 4796.45 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,236 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 401689.75 na 4789.58 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,240 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 698412.32 na 4779.08 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,247 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1076429.50 na 4775.52 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,252 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 615334.44 na 4768.64 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,253 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 101034.36 na 4760.12 (4.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,259 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 215062.63 na 4801.51 (2.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,265 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 88875.43 na 4818.65 (5.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,283 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 664838.65 na 4829.98 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,285 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 727623.04 na 4832.38 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,287 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 364439.05 na 4834.15 (1.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,288 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 698373.15 na 4822.95 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,293 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 641638.00 na 4814.85 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,299 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 69530.31 na 4817.51 (6.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,301 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 204487.11 na 4779.03 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,305 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 86506.91 na 4763.01 (5.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,313 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 234987.83 na 4762.01 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,322 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 237916.02 na 4764.63 (2.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,325 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 731458.97 na 4779.54 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,330 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 322414.44 na 4771.94 (1.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,332 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 148468.92 na 4781.75 (3.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,346 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 180513.20 na 4762.79 (2.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,348 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 267241.42 na 4784.09 (1.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,355 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 1119011.59 na 4797.00 (0.4% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,357 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 443925.27 na 4790.21 (1.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,358 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 786049.72 na 4796.09 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,361 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 586492.23 na 4788.40 (0.8% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,367 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 485802.00 na 4780.18 (1.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,373 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 758726.35 na 4785.14 (0.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,374 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 660143.46 na 4777.39 (0.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,380 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 207156.84 na 4769.16 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,382 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 402818.69 na 4753.09 (1.2% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,384 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 292838.27 na 4759.99 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,391 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 157153.45 na 4750.10 (3.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,399 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 302312.05 na 4730.65 (1.6% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,408 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 175971.87 na 4724.77 (2.7% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,411 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 228854.40 na 4706.89 (2.1% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,412 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 191484.81 na 4692.10 (2.5% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,421 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 253239.05 na 4693.77 (1.9% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,422 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 207631.12 na 4680.10 (2.3% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+2026-11-16 18:38:31,423 - tradebot.adapters.freqtrade.callbacks - WARNING - nyrange BTC/USDT:USDT: stake orezany z 116621.01 na 4697.60 (4.0% z chceneho). Limit rizika na obchod sa pri tomto SL a 
+…
+│ nyrange:1760365320000 │ trailing_stop_loss │      1 │        -0.45 │         -40.931 │        -0.41 │      0:16:00 │    0     0     1     0 │
+│ nyrange:1764952920000 │          stop_loss │      1 │        -0.47 │         -41.633 │        -0.42 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1775486280000 │          stop_loss │      1 │        -0.66 │         -42.796 │        -0.43 │      0:34:00 │    0     0     1     0 │
+│ nyrange:1769784720000 │          stop_loss │      1 │        -0.54 │         -43.336 │        -0.43 │      0:12:00 │    0     0     1     0 │
+│ nyrange:1770994920000 │          stop_loss │      1 │        -0.57 │         -44.031 │        -0.44 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1772290260000 │          stop_loss │      1 │        -0.61 │         -44.409 │        -0.44 │      0:35:00 │    0     0     1     0 │
+│ nyrange:1772204400000 │          stop_loss │      1 │        -0.61 │         -44.842 │        -0.45 │      0:03:00 │    0     0     1     0 │
+│ nyrange:1774532700000 │          stop_loss │      1 │        -0.67 │         -45.046 │        -0.45 │      1:07:00 │    0     0     1     0 │
+│ nyrange:1762442400000 │          stop_loss │      1 │        -0.53 │         -46.430 │        -0.46 │      0:09:00 │    0     0     1     0 │
+│ nyrange:1772118720000 │          stop_loss │      1 │        -0.63 │         -46.930 │        -0.47 │      0:32:00 │    0     0     1     0 │
+│ nyrange:1770044160000 │          stop_loss │      1 │         -0.6 │         -47.892 │        -0.48 │      0:17:00 │    0     0     1     0 │
+│ nyrange:1770390600000 │          stop_loss │      1 │        -0.62 │         -48.485 │        -0.48 │      0:02:00 │    0     0     1     0 │
+│ nyrange:1777907940000 │          stop_loss │      1 │        -0.81 │         -49.985 │         -0.5 │      0:35:00 │    0     0     1     0 │
+│ nyrange:1770217020000 │          stop_loss │      1 │        -0.65 │         -50.983 │        -0.51 │      0:10:00 │    0     0     1     0 │
+│ nyrange:1760973240000 │          stop_loss │      1 │        -0.57 │         -51.527 │        -0.52 │      0:35:00 │    0     0     1     0 │
+│ nyrange:1771948920000 │          stop_loss │      1 │        -0.72 │         -53.468 │        -0.53 │      0:25:00 │    0     0     1     0 │
+│ nyrange:1760624220000 │ trailing_stop_loss │      1 │        -0.64 │         -58.308 │        -0.58 │      0:12:00 │    0     0     1     0 │
+│ nyrange:1762528200000 │          stop_loss │      1 │        -0.68 │         -58.815 │        -0.59 │      0:27:00 │    0     0     1     0 │
+│ nyrange:1764607020000 │          stop_loss │      1 │        -0.73 │         -64.670 │        -0.65 │      0:13:00 │    0     0     1     0 │
+│ nyrange:1763045460000 │          stop_loss │      1 │        -0.83 │         -71.643 │        -0.72 │      0:12:00 │    0     0     1     0 │
+│ nyrange:1770306600000 │          stop_loss │      1 │        -1.01 │         -78.525 │        -0.79 │      0:13:00 │    0     0     1     0 │
+│ nyrange:1770304980000 │          stop_loss │      1 │        -1.08 │         -84.924 │        -0.85 │      0:01:00 │    0     0     1     0 │
+│ nyrange:1770132360000 │          stop_loss │      1 │        -1.32 │        -106.192 │        -1.06 │      0:50:00 │    0     0     1     0 │
+│                 TOTAL │                    │    771 │         -0.1 │       -5258.305 │       -52.58 │      0:14:00 │  221     0   550  28.7 │
+└───────────────────────┴────────────────────┴────────┴──────────────┴─────────────────┴──────────────┴──────────────┴────────────────────────┘
+                                   SUMMARY METRICS                                    
+┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ Metric                                 ┃ Value                                     ┃
+┡━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ Backtesting from                       │ 2025-09-04 00:00:00                       │
+│ Backtesting to                         │ 2026-09-04 00:00:00                       │
+│ Trading Mode                           │ Isolated Futures                          │
+│ Max open trades                        │ 1                                         │
+│                                        │                                           │
+│ Total/Daily Avg Trades                 │ 771 / 2.11                                │
+│ Starting balance                       │ 10000 USDT                                │
+│ Final balance                          │ 4741.695 USDT                             │
+│ Absolute profit                        │ -5258.305 USDT                            │
+│ Total profit %                         │ -52.58%                                   │
+│ CAGR %                                 │ -52.58%                                   │
+│ Sharpe (closed trades)                 │ -11.42                                    │
+│ Sortino (closed trades)                │ -22.57                                    │
+│ Calmar (closed trades)                 │ -5.22                                     │
+│ SQN                                    │ -7.85                                     │
+│ Mean profit p-value                    │ 1.403e-14                                 │
+│ Profit factor                          │ 0.49                                      │
+│ Expectancy (Ratio)                     │ -6.82 (-0.36)                             │
+│ Avg. daily profit                      │ -14.406 USDT                              │
+│ Avg. stake amount                      │ 7096.02 USDT                              │
+│ Market change                          │ -27.31%                                   │
+│ Total trade volume                     │ 10946900.568 USDT                         │
+│                                        │                                           │
+│ Long / Short trades                    │ 398 / 373                                 │
+│ Long / Short profit %                  │ -30.60% / -21.98%                         │
+│ Long / Short profit USDT               │ -3059.827 / -2198.479                     │
+│                                        │                                           │
+│ Best Pair                              │ BTC/USDT:USDT -52.58%                     │
+│ Worst Pair                             │ BTC/USDT:USDT -52.58%                     │
+│ Best trade                             │ BTC/USDT:USDT 1.50%                       │
+│ Worst trade                            │ BTC/USDT:USDT -1.32%                      │
+│ Best day                               │ 174.954 USDT                              │
+│ Worst day                              │ -102.045 USDT                             │
+│ Days win/draw/lose                     │ 92 / 10 / 263                             │
+│ Min/Max/Avg. Duration Winners          │ 0d 00:00 / 0d 02:08 / 0d 00:20            │
+│ Min/Max/Avg. Duration Losers           │ 0d 00:00 / 0d 01:48 / 0d 00:12            │
+│ Max Consecutive Wins / Loss            │ 5 / 23                                    │
+│ Rejected Entry signals                 │ 0                                         │
+│ Entry/Exit Timeouts                    │ 0 / 0                                     │
+│                                        │                                           │
+│ Min/Max balance (closed trades)        │ 4727.372 USDT / 10007.175 USDT            │
+│ Max % of account underwater            │ 52.76%                                    │
+│ Absolute drawdown                      │ 5279.803 USDT (52.76%)                    │
+│ Drawdown duration                      │ 362 days 23:50:00                         │
+│ Profit at drawdown start               │ 7.175 USDT                                │
+│ Profit at drawdown end                 │ -5272.628 USDT                            │
+│ Drawdown start                         │ 2025-09-05 14:12:00                       │
+│ Drawdown end                           │ 2026-09-03 14:02:00                       │
+│                                        │                                           │
+│ Wallet based Metrics                   │                                           │
+│ Min/Max balance (wallet balance)       │ 4727.372 USDT / 10007.175 USDT            │
+│ Min/Max balance dates (wallet balance) │ 2026-09-03 14:03:00 / 2025-09-05 14:13:00 │
+│ Max % of account underwater (balance)  │ 52.76%                                    │
+│ Absolute drawdown (wallet balance)     │ 5279.803 USDT (52.76%)                    │
+│ Drawdown duration                      │ 362 days 23:50:00                         │
+│ Profit at drawdown start               │ 7.175 USDT                                │
+│ Profit at drawdown end                 │ -5272.628 USDT                            │
+│ Drawdown start                         │ 2025-09-05 14:13:00                       │
+│ Drawdown end                           │ 2026-09-03 14:03:00                       │
+│ Sharpe (daily wallet balance)          │ -8.30                                     │
+│ Sortino (daily wallet balance)         │ -13.74                                    │
+│ Calmar (daily wallet balance)          │ -5.23                                     │
+└────────────────────────────────────────┴───────────────────────────────────────────┘
+
+Backtested 2025-09-04 00:00:00 -> 2026-09-04 00:00:00 | Max open trades : 1
+                                                              STRATEGY SUMMARY                                                              
+┏━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━┓
+┃        Strategy ┃ Trades ┃ Avg Profit % ┃ Tot Profit USDT ┃ Tot Profit % ┃ Avg Duration ┃  Win  Draw  Loss  Win% ┃              Drawdown ┃
+┡━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━┩
+│ NyRangeStrategy │    771 │        -0.10 │       -5258.305 │       -52.58 │      0:14:00 │  221     0   550  28.7 │ 5279.803 USDT  52.76% │
+└─────────────────┴────────┴──────────────┴─────────────────┴──────────────┴──────────────┴────────────────────────┴───────────────────────┘
