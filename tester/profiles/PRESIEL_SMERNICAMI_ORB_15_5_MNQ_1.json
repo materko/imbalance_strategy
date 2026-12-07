@@ -36,12 +36,12 @@
   "pf_pre_2021_10": 1.0772244164017597,
   "run": true,
   "not_run": [],
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "source": "4929f9510^",
   "old_title": "ORB 15/5 MNQ 1 · RR 0,75 · PF 1,45 · WR 64 % · 150 obch/rok · MNQ 15m · max DD 2 636 $ · posl. rok PF 1,70"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "smernica": "V2",
   "hypothesis": "legacy-orb15",
   "source": "register",
@@ -55,6 +55,7 @@
    "haircut_zero"
   ],
   "trials": 89377,
+  "trials_family": 0,
   "n_eff": 1788,
   "pbo": null,
   "dsr": 0.004377544803873257,
@@ -72,6 +73,15 @@
    "fee2": true
   },
   "trades_per_year": 141.99277108433733,
+  "years": {
+   "n": 4,
+   "positive": 2,
+   "need": 3,
+   "mean": 142.0,
+   "min_year": 128.7,
+   "positive_ok": false,
+   "trades_ok": true
+  },
   "walk_forward": null,
   "wfe": null,
   "sortino": null,

@@ -7,7 +7,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_IBS_Entry_Zone_1"
   ],
   "ibsentryneteod": [
    "ZAKLAD_MNQ",
@@ -15,7 +16,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_EOD_IBS_Entry_Zone_1"
   ],
   "tksnet": [
    "ZAKLAD_MNQ",
@@ -23,7 +25,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_TKS_1"
   ],
   "tksneteod": [
    "ZAKLAD_MNQ",
@@ -31,7 +34,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_EOD_TKS_1"
   ],
   "noanet": [
    "ZAKLAD_MNQ",
@@ -39,7 +43,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_NOA_1"
   ],
   "noaneteod": [
    "ZAKLAD_MNQ",
@@ -47,7 +52,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_EOD_NOA_1"
   ],
   "vwaporbnet": [
    "ZAKLAD_MNQ",
@@ -55,7 +61,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_VWAP_ORB_1"
   ],
   "vwaporbneteod": [
    "ZAKLAD_MNQ",
@@ -63,7 +70,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_EOD_VWAP_ORB_1"
   ],
   "vwapadxnet": [
    "ZAKLAD_MNQ",
@@ -71,7 +79,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_VWAP_ADX_Pullback_1"
   ],
   "vwapadxneteod": [
    "ZAKLAD_MNQ",
@@ -79,16 +88,20 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "SMERNICE_CS_EOD_VWAP_ADX_Pullback_1"
   ],
   "ibsentryesnet": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_IBS_EZ_ES_1"
   ],
   "nyvaesnet": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1"
   ],
   "fibomgcnet": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_Fibo_1_0_MGC_1"
   ],
   "voltbreaknet": [
    "ZAKLAD_MNQ",
@@ -100,7 +113,8 @@
    "PRESIEL_SMERNICAMI_Volt_Break_1"
   ],
   "sigmamgcnet": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_SIGMA_MGC_1"
   ],
   "sigmanet": [
    "ZAKLAD_MNQ",
@@ -108,7 +122,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_SIGMA_MNQ_1"
   ],
   "spravynet": [
    "ZAKLAD_MGC",
@@ -119,7 +134,8 @@
    "profil_1"
   ],
   "noamgcnet": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_NOA_1_0_MGC_1"
   ],
   "mtkorbnet": [
    "ZAKLAD_MGC",
@@ -131,7 +147,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_CRT_TBS_1"
   ],
   "dailyopen": [
    "ZAKLAD_MNQ",
@@ -139,7 +156,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_DAILY_OPEN_1"
   ],
   "flashorb": [
    "ZAKLAD_MNQ",
@@ -147,7 +165,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_FLASH_ORB_MNQ_1"
   ],
   "ivb": [
    "ZAKLAD_MNQ",
@@ -155,13 +174,16 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_IVB_MNQ_1"
   ],
   "ivbes": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_IVB_ES_1"
   ],
   "ivbmgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_IVB_MGC_1"
   ],
   "jss": [
    "ZAKLAD_MNQ",
@@ -169,13 +191,16 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_JSS_1"
   ],
   "lliqmgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_LONDON_IFVG_MGC_1"
   ],
   "m2mnq": [
-   "ZAKLAD_MNQ"
+   "ZAKLAD_MNQ",
+   "PRESIEL_SMERNICAMI_M2_MNQ_1"
   ],
   "mag7": [
    "ZAKLAD_MNQ",
@@ -192,7 +217,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_MTK_ZONE_SD_z_ny_z_volume_1"
   ],
   "nocpon": [
    "ZAKLAD_MNQ",
@@ -200,10 +226,12 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_NOC_PONDELOK_1_0_1"
   ],
   "nqprecmgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_NQ_PRECISION_MGC_1"
   ],
   "onbiasorb": [
    "ZAKLAD_MNQ",
@@ -224,10 +252,12 @@
    "PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1"
   ],
   "orb15es": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_ORB_15_5_ES_1"
   ],
   "orb15mgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_ORB_15_5_MGC_1"
   ],
   "svp": [
    "ZAKLAD_MNQ",
@@ -235,7 +265,8 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_Volume_Profile_POC_1"
   ],
   "sweepengulf": [
    "ZAKLAD_MNQ",
@@ -243,13 +274,16 @@
    "ZAKLAD_MYM",
    "ZAKLAD_MGC",
    "ZAKLAD_6E",
-   "ZAKLAD_BTC"
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_SWEEPING_ENGULF_1"
   ],
   "wpres": [
-   "ZAKLAD_ES"
+   "ZAKLAD_ES",
+   "PRESIEL_SMERNICAMI_WILLIAMS_R_ES_1"
   ],
   "wprmgc": [
-   "ZAKLAD_MGC"
+   "ZAKLAD_MGC",
+   "PRESIEL_SMERNICAMI_WILLIAMS_R_MGC_1"
   ]
  },
  "dole": {

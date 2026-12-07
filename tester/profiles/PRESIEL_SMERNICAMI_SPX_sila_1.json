@@ -40,12 +40,12 @@
   "pf_pre_2021_10": 1.0209432220200931,
   "run": true,
   "not_run": [],
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "source": "4929f9510^",
   "old_title": "SPX 1 · RR 2,16 · PF 1,33 · WR 38 % · 151 obch/rok · MNQ 5m · max DD 1 933 $ · posl. rok PF 1,33"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "smernica": "V2",
   "hypothesis": "legacy-mag7",
   "source": "register",
@@ -59,6 +59,7 @@
    "haircut_zero"
   ],
   "trials": 52782,
+  "trials_family": 0,
   "n_eff": 1056,
   "pbo": null,
   "dsr": 0.0004870202742506824,
@@ -76,6 +77,15 @@
    "fee2": true
   },
   "trades_per_year": 139.93915662650602,
+  "years": {
+   "n": 4,
+   "positive": 3,
+   "need": 3,
+   "mean": 140.0,
+   "min_year": 116.8,
+   "positive_ok": true,
+   "trades_ok": true
+  },
   "walk_forward": null,
   "wfe": null,
   "sortino": null,

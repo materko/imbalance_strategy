@@ -42,12 +42,12 @@
   "not_run": [
    "1m graf (limity *MaxBars sú v baroch, stratégia sa na 1m nespúšťa)"
   ],
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "source": "4929f9510^",
   "old_title": "mtkorb 1 · RR 0,75 · PF 1,42 · WR 60 % · 75 obch/rok · MGC 1m · max DD 627 $ · posl. rok PF 3,09"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "smernica": "V2",
   "hypothesis": "legacy-orb15",
   "source": "register",
@@ -61,6 +61,7 @@
    "haircut_zero"
   ],
   "trials": 89377,
+  "trials_family": 0,
   "n_eff": 1788,
   "pbo": null,
   "dsr": null,
@@ -74,6 +75,7 @@
   "pf_delay": null,
   "robust": null,
   "trades_per_year": null,
+  "years": null,
   "walk_forward": null,
   "wfe": null,
   "sortino": null,

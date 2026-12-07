@@ -20,10 +20,10 @@
  "_strategy": "onbiasorb",
  "_instrument": "mnq_databento",
  "_timeframe": "5m",
- "_title": "KROK 10 ⏳ · Overnight Bias ORB · PF 1,38 · WR 31 % · 73 obch/rok · MNQ 5m · pred 10/2021 PF 1,42",
+ "_title": "KROK 10 🟡 · Overnight Bias ORB · PF 1,38 · WR 31 % · 73 obch/rok · MNQ 5m · pred 10/2021 PF 1,42",
  "_krok10": {
-  "status": "⏳",
-  "reason": "legacy: chýba/neprešlo step3_years",
+  "status": "🟡",
+  "reason": "legacy (krok 10.1): kroky 1, 3, 9 a T2 prešli; DSR, PBO a haircut len informácia, najviac 🟡",
   "hypothesis": "legacy-onbiasorb",
   "config_id": "16ed1b125e2ebef5",
   "pf_l": 1.3814314089831485,
@@ -31,17 +31,17 @@
   "pf_pre_2021_10": 1.4219282189114668,
   "run": true,
   "not_run": [],
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "source": "4929f9510^",
   "old_title": "ON BIAS 1 · RR 3 · PF 1,52 · WR 34 % · 79 obch/rok · MNQ 5m · max DD 1 819 $ · posl. rok PF 1,40"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "smernica": "V2",
   "hypothesis": "legacy-onbiasorb",
   "source": "register",
-  "status": "⏳",
-  "status_reason": "legacy: chýba/neprešlo step3_years",
+  "status": "🟡",
+  "status_reason": "legacy (krok 10.1): kroky 1, 3, 9 a T2 prešli; DSR, PBO a haircut len informácia, najviac 🟡",
   "legacy": true,
   "info": [
    "dsr",
@@ -50,6 +50,7 @@
    "haircut_zero"
   ],
   "trials": 29159,
+  "trials_family": 0,
   "n_eff": 584,
   "pbo": null,
   "dsr": 0.012643735529991484,
@@ -67,6 +68,15 @@
    "fee2": true
   },
   "trades_per_year": 73.05,
+  "years": {
+   "n": 4,
+   "positive": 3,
+   "need": 3,
+   "mean": 73.1,
+   "min_year": 58.9,
+   "positive_ok": true,
+   "trades_ok": true
+  },
   "walk_forward": null,
   "wfe": null,
   "sortino": null,
@@ -80,11 +90,9 @@
   "year_a_pf": null,
   "tp_touch_share": 0.0,
   "burned": null,
-  "passed": false,
+  "passed": true,
   "missing": [],
-  "failed": [
-   "step3_years"
-  ],
+  "failed": [],
   "config_id": "16ed1b125e2ebef5"
  }
 }

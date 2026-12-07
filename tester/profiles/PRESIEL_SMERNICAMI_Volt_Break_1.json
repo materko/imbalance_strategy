@@ -29,12 +29,12 @@
   "pf_pre_2021_10": 1.2830439601034356,
   "run": true,
   "not_run": [],
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "source": "4929f9510^",
   "old_title": "VOLT 1 · PF 1,44 · WR 55 % · 156 obch/rok · MNQ 1h · max DD 1 148 $ · posl. rok PF 1,43"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-07",
   "smernica": "V2",
   "hypothesis": "legacy-voltbreak",
   "source": "register",
@@ -48,6 +48,7 @@
    "haircut_zero"
   ],
   "trials": 11537,
+  "trials_family": 0,
   "n_eff": 231,
   "pbo": null,
   "dsr": 0.1527297714933082,
@@ -65,6 +66,15 @@
    "fee2": true
   },
   "trades_per_year": 126.73734939759035,
+  "years": {
+   "n": 4,
+   "positive": 4,
+   "need": 3,
+   "mean": 126.7,
+   "min_year": 101.8,
+   "positive_ok": true,
+   "trades_ok": true
+  },
   "walk_forward": null,
   "wfe": null,
   "sortino": null,
