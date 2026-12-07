@@ -38,6 +38,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from tradebot.core.config import DEFAULT_STRATEGY
+from tradebot.core.entry_sizing import with_test_risk
 from tradebot.core.paths import REPO, BACKTEST_RESULTS as RESULTS_DIR, TMP_PROFILES
 from tradebot.core.types import INSTRUMENTS
 from tradebot.core.version import repo_version
@@ -237,6 +238,8 @@ class BacktestRunner(HyperoptJobMixin):
         if self._refuse:
             raise RunnerClosed(f"{self._refuse} — beh zadaj o chvíľu znova")
         params = effective_params(params, settings.get("strategy") or DEFAULT_STRATEGY)
+        if str(settings.get("fill") or "v2") != "v1":   # test podľa smernice: riziko natvrdo (`TEST_RISK_DOLLAR`)
+            params = with_test_risk(params, params)
         check_market_rules(settings["pair"], params)
         settings = {**settings, "instrument": instrument_for_pair(settings["pair"])}
         teraz = datetime.now(timezone.utc)

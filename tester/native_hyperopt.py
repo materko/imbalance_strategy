@@ -55,6 +55,7 @@ from typing import Any, Callable, Iterable, Sequence
 from tradebot.adapters.freqtrade.hyperplan import Plan, knob_kind, knowledge
 from tradebot.core import load_profile
 from tradebot.core.candles import timeframe_minutes
+from tradebot.core.entry_sizing import test_risk_config
 from tradebot.core.types import INSTRUMENTS
 from tradebot.strategies import get_spec
 
@@ -209,7 +210,7 @@ def _suggest(trial: Any, plan: Plan) -> dict[str, Any]:
 def config_json(base: dict[str, Any], cfg_cls: type, plan: Plan, params: dict[str, Any]) -> str:
     """Config epochy: profil + hodnoty plánu + väzby stratégie (`constrain`) — ako `hyperplan.apply`.
     Väzba RR hypotézy (`plan.meta["rr"]`) mimo 0,5–2,0 = ValueError: konfigurácia sa nespustí."""
-    cfg = cfg_cls.from_dict({**base, **overrides(plan, params)})
+    cfg = test_risk_config(cfg_cls.from_dict({**base, **overrides(plan, params)}))   # riziko testu natvrdo
     knowledge(get_spec(plan.strategy)).constrain(cfg)
     d = cfg.to_dict()
     if (problem := rr_problem(plan, d)):

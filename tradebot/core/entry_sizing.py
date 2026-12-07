@@ -30,12 +30,45 @@ from .orders import MarketContext, OrderAction
 from .types import Bar
 
 __all__ = ["SizingFields", "SIZING_FIELD_NAMES", "SIZING_CONSTRAINTS", "sizing_params", "risk_limit", "caps_risk",
-           "EntrySizingEngine", "wrap_entry_sizing"]
+           "EntrySizingEngine", "wrap_entry_sizing", "TEST_RISK_DOLLAR", "with_test_risk", "test_risk_config"]
 
 #: Mená poľa s rizikom na obchod v $ — prvé, ktoré config má.
 RISK_FIELDS = ("riskDollar", "maxLossDollar")
 #: Prepínače pevného počtu kontraktov — spoločný `fixedQty` a Pine mena (`legacyPineSizing`, `StrategySpec.fixed_size_field`).
 FIXED_SIZE_FIELDS = ("fixedQty", "legacyPineSizing")
+
+
+#: Riziko na obchod pri **každom teste** s fill v2 (backtest, hyperopt, automat smernice) — rozhodnutie používateľa
+#: 7. 12. 2026 („natvrdo nastav SL pri testovaní na 1000“, „všade“). Pevný počet kontraktov sa pri teste vypne, veľkosť
+#: je vždy z rizika. Naživo (NinjaTrader, MT5, nasadenia) a golden testy s fill v1 to neplatí — tam rozhoduje profil.
+TEST_RISK_DOLLAR = 1000.0
+
+
+def with_test_risk(data: dict[str, Any], field_names: Any) -> dict[str, Any]:
+    """Dict configu s rizikom testu: polia z `RISK_FIELDS` = `TEST_RISK_DOLLAR`, `FIXED_SIZE_FIELDS` = False.
+
+    Mení len polia, ktoré stratégia má (`field_names`); ostatné nechá. Vracia nový dict."""
+    names = set(field_names)
+    out = dict(data)
+    for name in RISK_FIELDS:
+        if name in names:
+            out[name] = TEST_RISK_DOLLAR
+    for name in FIXED_SIZE_FIELDS:
+        if name in names:
+            out[name] = False
+    return out
+
+
+def test_risk_config(cfg: Any) -> Any:
+    """Config s rizikom testu (`with_test_risk`); ten istý objekt, keď už sedí."""
+    from dataclasses import fields as _fields
+
+    names = [f.name for f in _fields(cfg)]
+    cur = {n: getattr(cfg, n) for n in names}
+    new = with_test_risk(cur, names)
+    if new == cur:
+        return cfg
+    return replace(cfg, **{k: v for k, v in new.items() if cur[k] != v})
 
 
 @dataclass

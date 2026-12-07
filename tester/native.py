@@ -24,6 +24,7 @@ import json
 import os
 import threading
 import time
+from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
@@ -286,6 +287,14 @@ class NativeRunner:
 
             self._native = NativeBacktest
 
+    def _test_risk(self, cfg_json: str) -> str:
+        from tradebot.core.entry_sizing import with_test_risk
+
+        names = [f.name for f in fields(self.spec.config_cls)]
+        d = json.loads(cfg_json)
+        new = with_test_risk(d, names)
+        return cfg_json if new == d else json.dumps(new)
+
     def _inst_for(self, cfg_json: str) -> str:
         """JSON inštrumentu pre config: s oknami rolovania, keď ich `auto` zapne až config."""
         if self._inst_json_roll is None:
@@ -306,6 +315,8 @@ class NativeRunner:
         """(config JSON, okno) -> výsledok; všetky naraz na pracovných procesoch (aj rôzne okná v jednej dávke)."""
         if not tasks:
             return []
+        if self.fill is not None:   # test podľa smernice (fill v2): riziko na obchod natvrdo (`TEST_RISK_DOLLAR`)
+            tasks = [(self._test_risk(c), t) for c, t in tasks]
         if self._native is not None:
             from System import Array, String
 

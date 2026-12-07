@@ -836,3 +836,23 @@ tento zápis mení §13 bod 5 a výnimku.
 4. **Bez zmeny:** trezor 8a/8b (≥ 150 obchodov pre 🟡, ≥ 200 pre ✅), krok 3 (PF < 0,95 pri ≥ 200 obchodoch → ❌),
    rozpočet 300 konfigurácií, RR 0,5–2,0, fill v2, rok A len kontrola. Hypotéza, ktorej hľadanie už prebehlo s dnom
    60, sa znova nehľadá (rozpočet sa nemíňa dvakrát); dno 50 platí pre hľadania zadané po zápise.
+
+## 17. Zmena zo 7. 12. 2026 (súhlas používateľa 7. 12. 2026)
+
+Používateľ 7. 12. 2026 doslova: „natvrdo nastav sl pri testovaní na 1000“ a na otázku, kde to má platiť, „všade“
+(vrátane automatu smernice) a „vždy podľa rizika“ (aj profily s pevným počtom kontraktov). Platí od tohto zápisu.
+Text 27. 11. a §12–§16 sa neprepisuje; tento zápis mení `riskDollar` 500 $ z §15 („Čo ostáva“) a z hlavičiek hypotéz.
+
+1. **Riziko na obchod pri každom teste je 1000 $** (`tradebot.core.entry_sizing.TEST_RISK_DOLLAR`): pole
+   `riskDollar` alebo `maxLossDollar` = 1000 a pevný počet kontraktov (`fixedQty`, `legacyPineSizing`) vypnutý —
+   veľkosť je vždy `1000 $ / (vzdialenosť SL × hodnota bodu)`, zaokrúhlená nadol; obchod, pri ktorom by aj 1 kontrakt
+   stratil na stope viac než 1000 $, sa vynechá (strop straty `_size`).
+2. **Kde platí:** každý beh s fill v2 — Python emulátor (`emulate`), natívny C# emulátor (`NativeRunner`), beh
+   z webapp, CLI a hubu (`Runner.submit`, zapísané parametre behu sú už s 1000 $) a hľadanie (`native_hyperopt`), teda
+   aj všetky kroky automatu smernice. Hodnota z profilu alebo z hlavičky („Odchýlky od ZAKLADu“: `riskDollar` = 500)
+   sa pri teste prepíše.
+3. **Kde neplatí:** naživo (NinjaTrader, MT5, nasadenia na hube — tam ostáva riziko z profilu nasadenia) a golden
+   testy a porovnania s fill v1 (Pine veľkosť proti TradingView).
+4. **Dôsledok pre hypotézy:** hypotézy zmerané pred zápisom (109 hypotéz troch kôl, legacy krok 10) bežali s 500 $
+   alebo s 1 kontraktom; ich čísla nie sú s novými priamo porovnateľné. Opakovať ich rozhoduje používateľ — nové
+   meranie tej istej hlavičky je pokus navyše a ráta sa do N.

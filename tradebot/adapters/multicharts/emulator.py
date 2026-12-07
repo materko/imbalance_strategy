@@ -324,6 +324,10 @@ def emulate(
     for b in detail:
         by_bar.setdefault(b.time // step * step, []).append(b)
 
+    if fill is not None:   # test podľa smernice (fill v2): riziko na obchod natvrdo (`TEST_RISK_DOLLAR`)
+        from ...core.entry_sizing import test_risk_config
+
+        cfg = test_risk_config(cfg)
     runner = MCRunner(cfg, inst, chart_tf, spec=spec)
     if blocked is None:
         from ...core.rolls import resolve as _rolls
