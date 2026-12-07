@@ -1700,6 +1700,38 @@
           "zones": [
             "A"
           ]
+        },
+        {
+          "date": "2026-12-07",
+          "id": "8c8a0b3ac8f7",
+          "keys": [
+            "onbiasorb"
+          ],
+          "note": "",
+          "pair": "MNQ/USD",
+          "timerange": "20241109-20261109",
+          "used": "2026-12-07T08:42:57+00:00",
+          "zones": [
+            "B",
+            "A",
+            "C"
+          ]
+        },
+        {
+          "date": "2026-12-07",
+          "id": "2a0ad1ca31ee",
+          "keys": [
+            "onbiasorb"
+          ],
+          "note": "",
+          "pair": "MNQ/USD",
+          "timerange": "20241109-20261109",
+          "used": "2026-12-07T08:43:28+00:00",
+          "zones": [
+            "B",
+            "A",
+            "C"
+          ]
         }
       ]
     },
