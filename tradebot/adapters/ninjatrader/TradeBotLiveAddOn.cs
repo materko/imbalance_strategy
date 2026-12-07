@@ -284,7 +284,8 @@ namespace NinjaTrader.NinjaScript.AddOns
                                     desired = new Dictionary<string, LiveDeployment>();
                                     foreach (LiveDeployment dep in list)
                                     {
-                                        if (desired.ContainsKey(dep.Key)) { Say("deploy.json: duplicitny zaznam " + dep.Key + " - beriem prvy"); continue; }
+                                        // driver pise zaznamy uctu na koniec suboru: posledny je najnovsi, prvy zvysok po starom spojeni
+                                        if (desired.ContainsKey(dep.Key)) Say("deploy.json: duplicitny zaznam " + dep.Key + " - beriem posledny, ignorujem: " + desired[dep.Key].Describe());
                                         desired[dep.Key] = dep;
                                     }
                                     Say("deploy.json: " + desired.Count + " instancii");

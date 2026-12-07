@@ -8,7 +8,9 @@ a inštancie spustí/zastaví sám. Proces `NinjaTrader.exe` driver spustí, len
 NT konta musí byť zapamätaný — jediný ručný krok); heslo účtu NT nemá, `store_secret` je no-op.
 
 `deploy.json` je jeden súbor pre celý stroj (NT beží raz), s inštanciami všetkých účtov: driver
-pri `ensure_instance` účtu vymení len jeho položky a ostatné ponechá.
+pri `ensure_instance` účtu vymení len jeho položky a ostatné ponechá. Položka účtu je podľa login + spojenie,
+ale aj podľa `deployment` a inštancie: po zmene `server`/`login` účtu alebo pri rušenom nasadení tak nezostane
+starý záznam (zmenené spojenie = jeden záznam, AddOn inštanciu reštartuje).
 
 Control súbor rušeného nasadenia: stratégia berie **chýbajúci súbor ako `enabled`**, preto ho
 `remove_instance` nemaže, ale prepne na `paused` a odloží; zmaže sa v `ensure_instance` až po tom,
@@ -171,6 +173,8 @@ class NinjaTraderDriver(Driver):
 
         instance = self.instance_of(account, deployment)
         nt = self.nt_dir()
+        # aj bez control súboru: `ensure_instance` podľa toho vyradí záznam inštancie z deploy.json
+        self._pending_remove.setdefault(account.id, set()).add(instance)
         current = read_control(nt, instance)
         if current is None:
             return
@@ -178,7 +182,6 @@ class NinjaTraderDriver(Driver):
             write_control(nt, instance, mode="paused", by="hub")
             log.info("ninjatrader driver [%s]: control %s: paused (nasadenie %s sa ruší; súbor sa zmaže, keď ju AddOn zastaví)",
                      account.id, instance, deployment.id)
-        self._pending_remove.setdefault(account.id, set()).add(instance)
 
     def _drop_removed_controls(self, account: Account, running: set[str], wanted: set[str]) -> None:
         """Zmaže odložené control súbory inštancií, ktoré už nie sú ani v `deploy.json` z pred tohto kola
@@ -235,8 +238,15 @@ class NinjaTraderDriver(Driver):
         current = self.read_deploy()
         bezali = {str(e.get("instance") or "") for e in current["instances"] if isinstance(e, dict)}
         mine = self._entries(account, deployments)
+        # záznam so starým spojením alebo loginom prezradí nasadenie alebo inštancia; ostať nesmie, AddOn by ho
+        # bral ako ďalší (duplicita) a po zrušení nasadenia by sa spúšťal naveky. Rovnaký login s iným spojením
+        # a inou inštanciou je cudzí účet.
+        moje_nasadenia = {e["deployment"] for e in mine}
+        moje_instancie = {e["instance"] for e in mine} | self._pending_remove.get(account.id, set())
         cudzie = [e for e in current["instances"]
-                  if isinstance(e, dict) and not (e.get("account") == account.login and e.get("connection") == account.server)]
+                  if isinstance(e, dict) and not ((e.get("account") == account.login and e.get("connection") == account.server)
+                                                  or e.get("deployment") in moje_nasadenia
+                                                  or e.get("instance") in moje_instancie)]
         wanted = {"instances": cudzie + mine}
         if [e for e in current["instances"] if isinstance(e, dict)] != wanted["instances"]:
             wanted["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")

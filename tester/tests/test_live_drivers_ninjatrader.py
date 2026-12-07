@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -104,3 +105,82 @@ def test_najnovsi_log_a_koniec_velkeho_logu(drv, monkeypatch):
     write(filler + [f"16:05:00.000 [n1] start {START}", "16:05:01.000 [n1] instrument 'MNQ 12-26' NinjaTrader nepozna"],
           name="addon_20261012-160000.txt")
     assert d.instance_issue(ACC, nt_dep()) == "instrument 'MNQ 12-26' NinjaTrader nepozna (16:05:01 UTC)"
+
+
+# -- deploy.json: čo je záznam tohto účtu ---------------------------------------- #
+
+#: Cudzí účet s iným loginom a cudzí s rovnakým loginom na inom spojení (iná inštancia) — nikdy sa nedotknú.
+CUDZI = {"deployment": "x1", "instance": "ninjatrader_Other_MNQ_3m_ibsnet", "connection": "Rithmic", "account": "Other",
+         "instrument": "MNQ 12-26", "tf": 3, "strategy": "ibsnet", "profile": "p"}
+CUDZI_LOGIN = {"deployment": "x2", "instance": "ninjatrader_Sim101_MES_3m_ibsnet", "connection": "Rithmic", "account": "Sim101",
+               "instrument": "MES 12-26", "tf": 3, "strategy": "ibsnet", "profile": "p"}
+
+
+def stary(i: str = "n1", instance: str = INST, connection: str = "", account: str = "Sim101") -> dict:
+    return {"deployment": i, "instance": instance, "connection": connection, "account": account,
+            "instrument": "MNQ 12-26", "tf": 3, "strategy": "ibsnet", "profile": "multicharts_mnq_3m"}
+
+
+def novy(**kw: str) -> dict:
+    """Záznam, ako ho driver zapíše dnes: `stary` + denný stop účtu (SMERNICA V2, predvolený −4 % od 00:00 Praha)."""
+    return {**stary(**kw), "daily_stop": {"pct": 4.0, "zone": "Europe/Prague", "time": "00:00"}}
+
+
+def napis(d: NinjaTraderDriver, *entries: dict) -> None:
+    d.deploy_path().parent.mkdir(parents=True, exist_ok=True)
+    d.deploy_path().write_text(json.dumps({"instances": list(entries)}), encoding="utf-8")
+
+
+def zaznamy(d: NinjaTraderDriver) -> list[dict]:
+    return json.loads(d.deploy_path().read_text(encoding="utf-8"))["instances"]
+
+
+@pytest.mark.parametrize("pred", [[stary()], [stary(), stary(connection="Simulated Data Feed")]],
+                         ids=["zmena-spojenia", "duplicita-z-minula"])
+def test_zmena_spojenia_da_jeden_zaznam_a_cudzie_ostanu(drv, pred):
+    d, _ = drv
+    napis(d, CUDZI, *pred, CUDZI_LOGIN)
+    d.ensure_instance(ACC, [nt_dep()])
+    out = zaznamy(d)
+    assert [e for e in out if e["deployment"] not in ("x1", "x2")] == [
+        novy(connection="Simulated Data Feed")]       # AddOn: iné Connection → `SameInstance` false → reštart
+    assert CUDZI in out and CUDZI_LOGIN in out
+
+
+def test_zmena_loginu_vyradi_stary_zaznam_podla_nasadenia(drv):
+    d, _ = drv
+    napis(d, CUDZI, stary(account="Stary", instance="ninjatrader_Stary_MNQ_3m_ibsnet", connection="Simulated Data Feed"))
+    d.ensure_instance(ACC, [nt_dep()])
+    assert zaznamy(d) == [CUDZI, novy(connection="Simulated Data Feed")]
+
+
+def test_nove_nasadenie_tej_istej_instancie_vymeni_zaznam_so_starym_spojenim(drv):
+    d, _ = drv
+    napis(d, stary("stare-id"))
+    d.ensure_instance(ACC, [nt_dep("nove-id")])
+    assert [(e["deployment"], e["connection"]) for e in zaznamy(d)] == [("nove-id", "Simulated Data Feed")]
+
+
+@pytest.mark.parametrize("s_controlom", [True, False], ids=["s-controlom", "bez-controlu"])
+def test_rusene_nasadenie_so_starym_spojenim_nevisi(drv, s_controlom):
+    from tradebot.adapters.ninjatrader.__main__ import control_dir, write_control
+
+    d, _ = drv
+    napis(d, CUDZI, stary())
+    if s_controlom:
+        write_control(d.nt_dir(), INST, mode="enabled", by="hub")
+    control = control_dir(d.nt_dir()) / f"{INST}.json"
+    d.remove_instance(ACC, nt_dep())
+    d.ensure_instance(ACC, [])
+    assert zaznamy(d) == [CUDZI]
+    assert control.exists() == s_controlom            # AddOn ju ešte zastavuje; control sa zmaže až ďalšie kolo
+    d.ensure_instance(ACC, [])
+    assert not control.exists() and zaznamy(d) == [CUDZI] and not d._pending_remove
+
+
+def test_zaznam_cudzieho_uctu_bez_nasadenia_ostava_a_subor_sa_neprepisuje(drv):
+    d, _ = drv
+    napis(d, CUDZI, stary(account="skuskasom1", instance="ninjatrader_skuskasom1_MNQ_3m_ibsnet"))
+    pred = d.deploy_path().read_text(encoding="utf-8")
+    d.ensure_instance(ACC, [])
+    assert d.deploy_path().read_text(encoding="utf-8") == pred

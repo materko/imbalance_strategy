@@ -485,7 +485,9 @@ Poradie okolo control súboru je vec bezpečnosti, lebo adaptéry berú **chýba
   predhistória enginu + živé bary), `Engine.OnBar`, ordery cez `Account.CreateOrder/Submit`,
   SL/TP ako samostatné ordery (OCO), jedna pozícia naraz, trailing, fills z `ExecutionUpdate`,
   spool cez `LiveSpool`, control súbor. NT proces spúšťa driver len ak nebeží (login NT konta musí
-  byť zapamätaný — jediný ručný krok).
+  byť zapamätaný — jediný ručný krok). Záznamy účtu driver spozná podľa loginu a spojenia, ale aj podľa
+  `deployment` a inštancie, takže zmena `server`/`login` nenechá starý záznam a AddOn inštanciu reštartuje;
+  záznamy zmazaného účtu nemá kto vyradiť, ostanú v súbore (AddOn pri duplicite berie posledný).
 
 ### Webapp (karta Live)
 
