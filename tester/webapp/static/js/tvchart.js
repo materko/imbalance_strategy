@@ -55,7 +55,8 @@ function tvChart(el, opts = {}) {
   if (getComputedStyle(el).position === "static") el.style.position = "relative";
   const chart = LightweightCharts.createChart(el, tvOptions());
   const candles = chart.addSeries(LightweightCharts.CandlestickSeries, {
-    upColor: GREEN, downColor: RED, borderUpColor: GREEN, borderDownColor: RED, wickUpColor: GREEN, wickDownColor: RED });
+    upColor: GREEN, downColor: RED, borderUpColor: GREEN, borderDownColor: RED, wickUpColor: GREEN, wickDownColor: RED,
+    priceLineVisible: false });
   const volume = chart.addSeries(LightweightCharts.HistogramSeries, {
     priceScaleId: "vol", priceFormat: { type: "volume" }, lastValueVisible: false, priceLineVisible: false });
   chart.priceScale("vol").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
@@ -202,7 +203,14 @@ class TvShapesView {
 
 function tvIsTop(s) { return s.top || s.t === "label" || s.t === "mark" || s.t === "vline"; }
 
-function tvX(h, ms) { return h.chart.timeScale().logicalToCoordinate(tvTimeToLogical(h, ms)); }
+/** Čas (ms) → x v pixeloch. Knižnica prevádza len celé indexy barov, tak sa medzi nimi interpoluje. */
+function tvX(h, ms) {
+  const ts = h.chart.timeScale(), l = tvTimeToLogical(h, ms), i = Math.floor(l), f = l - i;
+  const a = ts.logicalToCoordinate(i);
+  if (a == null || !f) return a;
+  const b = ts.logicalToCoordinate(i + 1);
+  return b == null ? a : a + f * (b - a);
+}
 function tvY(h, p) { return h.candles.priceToCoordinate(p); }
 
 function tvDraw(h, ctx, size, top) {
