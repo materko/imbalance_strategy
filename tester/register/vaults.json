@@ -2343,5 +2343,15 @@
     "noa-clanok": {
       "date": "2026-12-05"
     }
+  },
+  "year_a": {
+    "mgc-spravy-r2": {
+      "config_id": "bc76e09a305234b7",
+      "date": "2026-12-07",
+      "run": "20261207-062557-94c45e",
+      "run_token": "49e47fe2bbbc49adb8968223417ed5a4",
+      "run_token_used": "2026-12-07T06:25:57+00:00",
+      "timerange": "20250904-20260904"
+    }
   }
 }
