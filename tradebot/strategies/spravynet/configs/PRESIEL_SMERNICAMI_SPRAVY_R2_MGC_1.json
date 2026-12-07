@@ -1,0 +1,85 @@
+{
+ "_comment": "kandidát automatu smernice mgc-spravy-r2 (V2-16), hodnoty bez zmeny z kandidat.json (sha256 22c4e2b8471aba2e…)",
+ "_instrument": "mgc_databento",
+ "_timeframe": "5m",
+ "_timerange": "20230101-20250903",
+ "_title": "PREŠIEL SMERNICOU · SPRÁVY MGC 5m · 🟡 mgc-spravy-r2 (víťaz ladenia 20261206-220233-b1cdd0, krok 9 prešiel 7. 12. 2026)",
+ "minLeg": {
+  "unit": "atr",
+  "value": 0.5
+ },
+ "r1Hold": 145,
+ "r3Hold": 120,
+ "r4RR": 2.0,
+ "slBuffer": {
+  "unit": "atr",
+  "value": 1.25
+ },
+ "_robust": {
+  "date": "2026-12-07",
+  "smernica": "V2",
+  "hypothesis": "mgc-spravy-r2",
+  "source": "register",
+  "status": "🟡",
+  "status_reason": "brány prešli; trezor ⏳",
+  "legacy": false,
+  "info": [
+   "dsr",
+   "pbo",
+   "haircut",
+   "haircut_zero",
+   "breakeven",
+   "nulltest",
+   "sortino",
+   "step3",
+   "step3_fail"
+  ],
+  "trials": 195,
+  "trials_family": 300,
+  "n_eff": 6,
+  "pbo": 0.7533799533799533,
+  "dsr": 0.8363781821790002,
+  "dsr_neff": 0.9491277344464328,
+  "pf": 1.8228384209685153,
+  "pf_v2": 1.8228384209685153,
+  "pf_live": 1.431697188839442,
+  "haircut": 0.47535606282055176,
+  "wr": 53.65853658536586,
+  "pf_fee2": 1.674110522331567,
+  "pf_delay": 1.6829993206521738,
+  "robust": {
+   "atr": true,
+   "delay": true,
+   "fee2": true
+  },
+  "trades_per_year": 30.655578300921185,
+  "years": {
+   "n": 3,
+   "positive": 3,
+   "need": 2,
+   "mean": 30.7,
+   "min_year": 25.2,
+   "positive_ok": true,
+   "trades_ok": true
+  },
+  "walk_forward": true,
+  "wfe": 3.3410777821157858,
+  "sortino": 5.153609422855118,
+  "t": -0.27102779701647933,
+  "t_req": 4.20440930045308,
+  "k": 52,
+  "vault_status": "⏳",
+  "mc_dd95": 12.678046419267062,
+  "risk_pct": 0.39438252824200165,
+  "other_market": null,
+  "year_a_pf": 3.6111,
+  "tp_touch_share": 0.0,
+  "burned": [
+   "MGC B 2026-12-07"
+  ],
+  "passed": true,
+  "missing": [],
+  "failed": [],
+  "config_id": "bc76e09a305234b7"
+ }
+}
