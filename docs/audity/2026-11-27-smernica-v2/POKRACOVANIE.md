@@ -1,5 +1,7 @@
 # Pokračovanie: od hotového kódu SMERNICE V2 po spustenie testov
 
+> **Aktuálny stav a ďalší postup (7. 12. 2026): [STAV_2026-12-07.md](STAV_2026-12-07.md)** — prečítaj najprv.
+
 *Stav 30. 11. 2026, commit `1e31d8472` a novší. Píše sa pre kolegu aj pre Claude na inom zariadení: kto to číta,
 nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B → C.*
 
