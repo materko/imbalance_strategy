@@ -1,0 +1,8 @@
+{
+  "_title": "EMA 8 / 21 CROSS 1.0 · MNQ 15m · stop za swingom 5 barov, RR 2",
+  "_strategy": "ema821",
+  "_instrument": "mnq_databento",
+  "_timeframe": "15m",
+  "slMode": "swing",
+  "slLookback": 5
+}

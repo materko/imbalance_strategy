@@ -24,14 +24,14 @@ TradingView / video / zadanie ──► tradebot/strategies/<key>  (Python predl
 
 ## Stratégie
 
-V registry je **156 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty). Úplný
+V registry je **159 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty). Úplný
 zoznam s popisom a počtom parametrov: [docs/STRATEGIE.md](docs/STRATEGIE.md); ako sa
 pridáva ďalšia, kontrakt enginu a definícia hotového tamtiež. Webapp ich triedi podľa trhu
 a typu (`STRATEGIA_TRH_TYP` v [`settings.js`](tester/webapp/static/js/settings.js)):
 
 | trh | trendové | skalpovacie | rangeové | **LIVE** (C# jadro → NT8, MT5) |
 |---|---|---|---|---|
-| **NASDAQ** (MNQ, NAS100) | `structure` `orb` `range` `breakout` `trendlines` `vwapadx` `voltbreak` `onbiasorb` `vwapop` `vwaporb` `jss` `fibo` `mag7` `dailyopen` `noa` `tks` `nocpon` `nb` `ivb` `orb15` `flashorb` `sigma` `mtkemas` | `ibs` `ibszones` `ibsentry` `ibsfvg` `fvgpolarity` `silverbullet` `m2mnq` `nqprec` `mtkzone` | `gap` `sdzone` `divergence` `liquidity` `vwapdrift` `crt` `svp` `percoco` `fpc` `sweepfvg` `sweepengulf` `varev` `lliq` `tmr` `wpr` | `ibsnet` `orbnet` `ibsentrynet` `vwaporbnet` `vwapadxnet` `noanet` `tksnet` `sigmanet` `voltbreaknet` `onbiasorbnet` `orb15net` `wprnet` `mtkzonenet` (päť z nich aj ako `…eod`) `mtkemasnet` |
+| **NASDAQ** (MNQ, NAS100) | `structure` `orb` `range` `breakout` `trendlines` `vwapadx` `voltbreak` `onbiasorb` `vwapop` `vwaporb` `jss` `fibo` `mag7` `dailyopen` `noa` `tks` `nocpon` `nb` `ivb` `orb15` `orbgap` `nyrange` `ema821` `flashorb` `sigma` `mtkemas` | `ibs` `ibszones` `ibsentry` `ibsfvg` `fvgpolarity` `silverbullet` `m2mnq` `nqprec` `mtkzone` | `gap` `sdzone` `divergence` `liquidity` `vwapdrift` `crt` `svp` `percoco` `fpc` `sweepfvg` `sweepengulf` `varev` `lliq` `tmr` `wpr` | `ibsnet` `orbnet` `ibsentrynet` `vwaporbnet` `vwapadxnet` `noanet` `tksnet` `sigmanet` `voltbreaknet` `onbiasorbnet` `orb15net` `wprnet` `mtkzonenet` (päť z nich aj ako `…eod`) `mtkemasnet` |
 | **ZLATO** (MGC) | `fibomgc` `spravy` `ivbmgc` `noamgc` `tksmgc` `mtkorb` `orb15mgc` `flashorbmgc` `sigmamgc` `mtkemasmgc` | `ibsentrymgc` `fvgpolaritymgc` `scalp3mamgc` `m2mgc` `nqprecmgc` | `lliqmgc` `tmrmgc` `wprmgc` | `fibomgcnet` `spravynet` `sigmamgcnet` `noamgcnet` `mtkorbnet` `tksmgcnet` `mtkemasmgcnet` |
 | **S&P 500** (ES) | `nyvaes` `ivbes` `noaes` `tkses` `orb15es` `flashorbes` `sigmaes` `mtkemases` | `ibsentryes` `m2` `nqpreces` | `lliqes` `tmres` `wpres` | `ibsentryesnet` `nyvaesnet` `noaesnet` `tksesnet` `mtkemasesnet` |
 | **DOW** (MYM) | `noamym` `tksmym` `sigmamym` `nocponmym` `mtkemasmym` | `ibsentrymym` | `wprmym` `sweepengulfmym` `tmrmym` `lliqmym` | `ibsentrymymnet` `noamymnet` `wprmymnet` `sigmamymnet` `tksmymnet` `mtkemasmymnet` |
@@ -299,6 +299,9 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   predvolene 9:30–16:00 NY — TKS na MNQ sa nemení): euro počíta Londýn 3:00–11:30, zlato od otvorenia COMEX 8:20.
   Ladí sa odznova; kolo 1 (MacBook): ES, MYM a MGC 8:20 v pluse aj v odloženom roku, 6E a BTC nie.
 
+- **NY RANGE** (`nyrange`, 16. 11.): prepis Pine „NY Channel Breakout“ — po 9:30 NY kanál cez posledné dva pivot
+  high / low, vstup na prvom zavretí 1m sviečky za kanálom s objemom, stop za sviečkou prierazu, cieľ 2 R, voliteľne stop cez MA;
+  na konci okna 12:00 von ([vysvetlivka](tradebot/strategies/nyrange/docs/VYSVETLIVKA.md)).
 - **Stratégie na EUR** (15. 11.): sedem kópií na 6E podľa štúdia grafu (EUR sa vracia späť, živé okná London 2:00–5:00
   a NY 8:00–11:00 NY, Ázia mŕtva) — ASIA SWEEP (`asiasweepeur`), MTK ZONE (`mtkzoneeur`, aj London), LONDON IFVG (`lliqeur`),
   Silver Bullet (`silverbulleteur`), WILLIAMS %R (`wpreur`), IBS EZ (`ibsentryeur`), SWEEPING ENGULF (`sweepengulfeur`).

@@ -91,7 +91,10 @@ from .rangebtc import SPEC as RANGEBTC_SPEC
 from .tmrbtc import SPEC as TMRBTC_SPEC
 from .sweepengulfbtc import SPEC as SWEEPENGULFBTC_SPEC
 from .noabtcnet import SPEC as NOABTCNET_SPEC
+from .orbgap import SPEC as ORBGAP_SPEC
+from .nyrange import SPEC as NYRANGE_SPEC
 from .tmr import SPEC as TMR_SPEC
+from .ema821 import SPEC as EMA821_SPEC
 from .tmres import SPEC as TMRES_SPEC
 from .tmrmgc import SPEC as TMRMGC_SPEC
 from .wpr import SPEC as WPR_SPEC
@@ -291,6 +294,7 @@ STRATEGIES: dict[str, StrategySpec] = _registry((
     SWEEPENGULFBTC_SPEC,
     NOABTCNET_SPEC,
     TMR_SPEC,
+    EMA821_SPEC,
     TMRES_SPEC,
     TMRMGC_SPEC,
     WPR_SPEC,
@@ -336,6 +340,8 @@ STRATEGIES: dict[str, StrategySpec] = _registry((
     TKSBTCNET_SPEC,
     TKSEURNET_SPEC,
     VAREV_SPEC,
+    ORBGAP_SPEC,
+    NYRANGE_SPEC,
 ))
 
 #: Staré kľúče -> dnešné. História behov, profily a odkazy z minulosti sa nemenia na disku;

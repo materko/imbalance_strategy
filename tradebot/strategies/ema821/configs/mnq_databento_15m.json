@@ -1,0 +1,6 @@
+{
+  "_title": "EMA 8 / 21 CROSS 1.0 · MNQ 15m · zadanie (stop EMA 21, cieľ 2 R)",
+  "_strategy": "ema821",
+  "_instrument": "mnq_databento",
+  "_timeframe": "15m"
+}

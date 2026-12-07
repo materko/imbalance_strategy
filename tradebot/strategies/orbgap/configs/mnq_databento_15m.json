@@ -1,0 +1,6 @@
+{
+  "_title": "ORB GAP & GO 1.0 · MNQ 15m · plató z výskumu (OR 30, gap ≥ 0,1, stop stred OR, RR 0,33)",
+  "_strategy": "orbgap",
+  "_instrument": "mnq_databento",
+  "_timeframe": "15m"
+}

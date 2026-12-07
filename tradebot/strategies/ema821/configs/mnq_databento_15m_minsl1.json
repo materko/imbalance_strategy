@@ -1,0 +1,8 @@
+{
+  "_title": "EMA 8 / 21 CROSS 1.0 · MNQ 15m · min. stop 1 ATR (PF 0,97–1,12 po oknách 2021–2026)",
+  "_strategy": "ema821",
+  "_instrument": "mnq_databento",
+  "_timeframe": "15m",
+  "minSlAtr": 1.0,
+  "_comment": ["25. 11. 2026: zadanie bez limitu stopu má hrubý výsledok ~0 R a poplatky ho zabijú (stop často 2–5 bodov = stovky MNQ). Min. stop 1 ATR: 4 z 5 okien v zisku."]
+}

@@ -1,0 +1,6 @@
+{
+  "_title": "NY RANGE 1.0 · MNQ 1m · defaulty z Pine (okno 9:30–12:00 NY, pivot 3, objem nad predošlou, SL za sviečkou prierazu, R:R 2)",
+  "_strategy": "nyrange",
+  "_instrument": "mnq_databento",
+  "_timeframe": "1m"
+}

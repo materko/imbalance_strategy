@@ -1,0 +1,10 @@
+{
+  "_title": "EMA 8 / 21 CROSS 1.0 · MNQ 15m · stop EMA 200, RR 1,5, min. stop 1 ATR",
+  "_strategy": "ema821",
+  "_instrument": "mnq_databento",
+  "_timeframe": "15m",
+  "slowLen": 200,
+  "rrRatio": 1.5,
+  "minSlAtr": 1.0,
+  "_comment": ["25. 11. 2026: mriežka EMA stopu 13–200 × RR 0,5–3 na 5 oknách 2021–2026 — riadok EMA 200 je jediný, kde každé RR zarobí 4 z 5 rokov (strata vždy 2024/25); RR 1,5 v strede plató."]
+}
