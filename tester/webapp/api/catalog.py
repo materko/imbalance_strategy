@@ -228,7 +228,7 @@ def hypothesis_states() -> dict[str, dict[str, Any]]:
         st = ev.get("status")
         cur = out.get(m.group(1))
         if st and (cur is None or STAV_RANK.get(st, 9) < STAV_RANK.get(cur["stav"], 9)):
-            out[m.group(1)] = {"stav": st, "hypothesis": h, "reason": ev.get("reason") or ""}
+            out[m.group(1)] = {"stav": st, "hypothesis": h, "reason": ev.get("reason") or "", "market": h.split("-")[0]}
     return out
 
 def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[dict[str, Any]]:
@@ -281,9 +281,11 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
         stavy = [p["v2"]["stav"] for p in profiles if p["v2"]["stav"]]
         h = None
         if not stavy:   # kópia (…net, …eod, trhová) berie hypotézy svojej Python predlohy
+            # kópia pre iný trh (…es, …mgc, …eur …) berie len hypotézu toho istého trhu
+            trh = {"eur": "6e"}.get(m.group(1), m.group(1)) if (m := re.search(r"(es|mgc|mym|btc|eur|mnq)(?:net|eod|neteod)?$", key)) else None
             for k in (getattr(spec, "base_key", None), getattr(spec, "logic_of", None), key,
                       re.sub(r"(neteod|net|eod|es|mgc|mym|btc|eur|mnq)+$", "", key)):
-                if k and k in hyp:
+                if k and k in hyp and (trh is None or hyp[k]["market"] == trh):
                     h = hyp[k]
                     break
         out.append({
