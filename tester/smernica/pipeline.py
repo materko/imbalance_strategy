@@ -602,17 +602,25 @@ class Pipeline:
 
         s = self.spec
         wf_out = self.state.dir / "wf.json"
-        hotove = self._events("wf_result")
+        def merane() -> list[dict[str, Any]]:     # WF s testovacími obchodmi (0 obchodov = meranie neprebehlo)
+            return [e for e in self._events("wf_result") if (e.get("gates") or {}).get("trades") != 0]
+
+        from .. import register as rg
+
+        hotove = merane()
         if not hotove:
-            argv = ["tester.walkforward", "--hypothesis", s.hypothesis, "--strategy", s.key,
+            vynimka = ["--min-trades", "20"] if rg.header_flags(s.hypothesis).get("few_trades") else []
+            argv = ["tester.walkforward", "--hypothesis", s.hypothesis, "--strategy", s.key, *vynimka,
                     "--instrument", instrument_for_pair(s.pair), "--profile", str(self.start),
                     "--timeframe", self.state.data["winner"]["tf"], "--goal", "break_even",
                     "--seed", str(s.seed), "--out", str(wf_out)]
             for name, spec in param_specs(s.grid, s.ties).items():
                 argv += ["--param", f"{name}={spec}"]
             self._exec("krok6", argv, ok_codes=(0, 1))
-            hotove = self._events("wf_result")
+            hotove = merane()
             if not hotove:
+                if self._events("wf_result"):
+                    return "stop", "krok 6: walk-forward bez testovacích obchodov — meranie neprebehlo (⏳)"
                 raise StepError("krok 6: walk-forward nezapísal wf_result")
         g = hotove[-1].get("gates") or {}
         if g.get("passed") is False:
@@ -750,6 +758,9 @@ class Pipeline:
                 continue
             if rec and rec.get("status") in ("fail", "stop") and name == "krok3":
                 rec = None                # §14: krok 3 už nezastavuje — stará zastávka sa prepočíta z udalosti robust
+            if (rec and rec.get("status") == "fail" and name == "krok6" and self._events("wf_result")
+                    and not any((e.get("gates") or {}).get("trades") != 0 for e in self._events("wf_result"))):
+                rec = None                # WF bez testovacích obchodov nie je verdikt — zmeria sa znova
             if (rec and rec.get("status") == "stop" and name == "krok4"
                     and str(rec.get("reason", "")).startswith("krok 4: hľadanie nemá víťaza")):
                 rec = None                # výber víťaza sa prepočíta z hotových hyperoptov (bez nového hľadania)

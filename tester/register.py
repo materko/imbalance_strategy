@@ -2298,7 +2298,9 @@ def lock_wf(hypothesis: str, root: Path | None = None, *, today: date | None = N
     if hypothesis in wf:
         # zámok bez jediného zapísaného výsledku WF (wf_result ani pokusu zo zdroja wf) = beh spadol pred výpočtom
         # (napr. 6. 12. 2026 WF bez Python runnera) — nič sa nevidelo, zámok sa smie vziať znova
-        videl = events(hypothesis, "wf_result", root) or any(r.get("source") == "wf" for r in attempts(hypothesis, root))
+        # WF „videl“ výsledok len vtedy, keď mal testovacie obchody; 0 obchodov mimo ladenia = meranie neprebehlo
+        # (napr. 6. 12. 2026 WF bez výnimky pod limit obchodov — žiadny fold nemal použiteľné parametre)
+        videl = any((e.get("gates") or {}).get("trades") != 0 for e in events(hypothesis, "wf_result", root))
         if videl:
             raise RegisterError(f"hypotéza {hypothesis}: walk-forward už bežal {wf[hypothesis].get('date')} — druhý = nová hypotéza")
         wf[hypothesis] = {**wf[hypothesis], "retry": (today or date.today()).isoformat()}
