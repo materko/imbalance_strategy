@@ -24,6 +24,7 @@ Pri `none` sa engine nebalí — parita s Pine / C# sa nemení. Stratégie s vla
 
 from __future__ import annotations
 
+import copy
 from collections import deque
 from dataclasses import dataclass, replace
 from enum import Enum
@@ -109,6 +110,7 @@ class EntryConfirmEngine:
         self._tr: list[float] = []
         self._wait: tuple[OrderIntent, int, list] | None = None    #: (vstup stratégie, index baru signálu, jeho kresba)
         self._dropped: set[str] = set()
+        self._wait_geo: list = []                                   #: kresba signálu s geometriou z jeho baru
         self._idx = -1
 
     def __getattr__(self, name: str) -> Any:   # inst, required_history, warmup, final_drawings…
@@ -175,6 +177,9 @@ class EntryConfirmEngine:
                     if self._wait is not None:
                         self._drop(out)                      # nový signál nahrádza čakajúci
                     self._wait, fresh = (o, self._idx, objs), True
+                    # kópie s geometriou z baru signálu: sklad kresieb mení objekty na mieste (DrawUpdate x2_ms),
+                    # C# EntryLayers ich nemení — šírka uvoľneného boxu musí byť z baru signálu v oboch
+                    self._wait_geo = [copy.copy(x) for x in objs]
                 else:
                     out.drawings = [d for d in out.drawings if not any(d is x for x in objs)]
                     self._dropped.add(o.order_id)
@@ -193,7 +198,7 @@ class EntryConfirmEngine:
                 if entry is not None:
                     orders.append(entry)
                     out.drawings = [d for d in out.drawings if not any(d is x for x in objs)]
-                    out.drawings += released(objs, bar.time, entry.plan)   # kresba na potvrdzovaciu sviečku
+                    out.drawings += released(self._wait_geo, bar.time, entry.plan)   # kresba na potvrdzovaciu sviečku
                     self._wait = None
                 else:
                     self._drop(out)

@@ -54,6 +54,8 @@ from .mtkemasbtc import SPEC as MTKEMASBTC_SPEC
 from .mtkemasbtcnet import SPEC as MTKEMASBTCNET_SPEC
 from .wprnet import SPEC as WPRNET_SPEC
 from .voltbreaknet import SPEC as VOLTBREAKNET_SPEC
+from .orb15net import SPEC as ORB15NET_SPEC
+from .onbiasorbnet import SPEC as ONBIASORBNET_SPEC
 from .sigmamgcnet import SPEC as SIGMAMGCNET_SPEC
 from .sigmanet import SPEC as SIGMANET_SPEC
 from .orb15 import SPEC as ORB15_SPEC
@@ -251,6 +253,7 @@ STRATEGIES: dict[str, StrategySpec] = _registry((
     MTKEMASBTCNET_SPEC,
     WPRNET_SPEC,
     VOLTBREAKNET_SPEC,
+    ONBIASORBNET_SPEC,
     SIGMAMGCNET_SPEC,
     SIGMANET_SPEC,
     ORB15_SPEC,
@@ -258,6 +261,7 @@ STRATEGIES: dict[str, StrategySpec] = _registry((
     ORB15MGC_SPEC,
     MTKORB_SPEC,
     MTKORBNET_SPEC,
+    ORB15NET_SPEC,
     IBSENTRYMYM_SPEC,
     NOAMYM_SPEC,
     WPRMYM_SPEC,

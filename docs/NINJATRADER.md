@@ -51,6 +51,8 @@ signálmi zhodnými s ňou; vo webapp sú to obyčajné stratégie pod Freqtrade
 | **`fibomgcnet`** | `fibomgc` (Fibo 1.0 MGC) | `tradebot/strategies/fibo/ports/csharp` | `deploy/ninjatrader/FiboMgcNet.cs` |
 | **`sdeurnet`** | `sdeur` (SD ZÓNY EURUSD) | `tradebot/strategies/sdeur/ports/csharp` | `deploy/ninjatrader/SdEurNet.cs` |
 | **`spravynet`** | `spravy` (SPRÁVY — zlato po správach USA; kalendár `SpravyCalendar.cs` vygenerovaný z `calendar.json`) | `tradebot/strategies/spravy/ports/csharp` | `deploy/ninjatrader/SpravyNet.cs` |
+| **`onbiasorbnet`** | `onbiasorb` (Overnight Bias ORB) | `tradebot/strategies/onbiasorb/ports/csharp` | `deploy/ninjatrader/OnBiasOrbNet.cs` |
+| **`orb15net`** | `orb15` (ORB 15/5 1.0, MNQ; ten istý `Orb15Engine` ako `mtkorbnet`; profil kroku 10 `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1`) | `tradebot/strategies/orb15/ports/csharp` | `deploy/ninjatrader/Orb15Net.cs` |
 
 Ku každej je aj Expert Advisor pre MetaTrader 5 (`deploy/mt5/<Meno>.mq5`). Nastavenia `ibsentry`, `vwaporb`, `vwapadx`, `noa`, `tks`, `ibsentryes`, `nyvaes`, `fibomgc` a `sdeur`,
 ktoré prešli smernicou testovania, majú C# kópiu v `tester/profiles/SMERNICE_CS_<názov>_<n>.json` (vlastný prefix — export rannej úlohy

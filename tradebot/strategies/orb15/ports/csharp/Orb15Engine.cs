@@ -1,4 +1,4 @@
-// `Orb15Engine` - ORB 15/5 1.0 s jadrom v C# (zatial pod klucom MTK ORB na zlate). Zrkadlo
+// `Orb15Engine` - ORB 15/5 1.0 s jadrom v C# (kluc MTK ORB na zlate `mtkorbnet`, predloha `orb15net` na konci suboru). Zrkadlo
 // `tradebot/strategies/orb15/engine.py`; s Python enginom sa porovnava bar po bare, na rovnost (ordery, kresby, koniec seansy).
 //
 // Cas = otvorenie baru v New Yorku. Na kazdom uzavretom bare:
@@ -358,6 +358,16 @@ namespace TradeBot.Strategies.Orb15Net
             else if (cfg.allowShort && bar.Close < _orLow && !shortWickBad && !_shortsBlocked)
                 Enter(o, bar, idx, false, bar.Close, OrderType.Market);
             return o;
+        }
+    }
+
+    /// <summary>ORB 15/5 1.0 (predloha `orb15`, MNQ) - ten isty engine, vlastny kluc kvoli profilom a nasadeniu (7. 12. 2026).</summary>
+    [TradeBotEngine("orb15net", "ORB 15/5 1.0 (C# jadro)")]
+    public sealed class Orb15NetEngine : Orb15Engine
+    {
+        public Orb15NetEngine(Dictionary<string, object> config, InstrumentSpec inst, int chartTfMinutes)
+            : base(config, inst, chartTfMinutes)
+        {
         }
     }
 }

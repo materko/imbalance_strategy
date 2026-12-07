@@ -24,14 +24,14 @@ TradingView / video / zadanie ──► tradebot/strategies/<key>  (Python predl
 
 ## Stratégie
 
-V registry je **154 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty). Úplný
+V registry je **156 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty). Úplný
 zoznam s popisom a počtom parametrov: [docs/STRATEGIE.md](docs/STRATEGIE.md); ako sa
 pridáva ďalšia, kontrakt enginu a definícia hotového tamtiež. Webapp ich triedi podľa trhu
 a typu (`STRATEGIA_TRH_TYP` v [`settings.js`](tester/webapp/static/js/settings.js)):
 
 | trh | trendové | skalpovacie | rangeové | **LIVE** (C# jadro → NT8, MT5) |
 |---|---|---|---|---|
-| **NASDAQ** (MNQ, NAS100) | `structure` `orb` `range` `breakout` `trendlines` `vwapadx` `voltbreak` `onbiasorb` `vwapop` `vwaporb` `jss` `fibo` `mag7` `dailyopen` `noa` `tks` `nocpon` `nb` `ivb` `orb15` `flashorb` `sigma` `mtkemas` | `ibs` `ibszones` `ibsentry` `ibsfvg` `fvgpolarity` `silverbullet` `m2mnq` `nqprec` `mtkzone` | `gap` `sdzone` `divergence` `liquidity` `vwapdrift` `crt` `svp` `percoco` `fpc` `sweepfvg` `sweepengulf` `varev` `lliq` `tmr` `wpr` | `ibsnet` `orbnet` `ibsentrynet` `vwaporbnet` `vwapadxnet` `noanet` `tksnet` `sigmanet` `voltbreaknet` `wprnet` `mtkzonenet` (päť z nich aj ako `…eod`) `mtkemasnet` |
+| **NASDAQ** (MNQ, NAS100) | `structure` `orb` `range` `breakout` `trendlines` `vwapadx` `voltbreak` `onbiasorb` `vwapop` `vwaporb` `jss` `fibo` `mag7` `dailyopen` `noa` `tks` `nocpon` `nb` `ivb` `orb15` `flashorb` `sigma` `mtkemas` | `ibs` `ibszones` `ibsentry` `ibsfvg` `fvgpolarity` `silverbullet` `m2mnq` `nqprec` `mtkzone` | `gap` `sdzone` `divergence` `liquidity` `vwapdrift` `crt` `svp` `percoco` `fpc` `sweepfvg` `sweepengulf` `varev` `lliq` `tmr` `wpr` | `ibsnet` `orbnet` `ibsentrynet` `vwaporbnet` `vwapadxnet` `noanet` `tksnet` `sigmanet` `voltbreaknet` `onbiasorbnet` `orb15net` `wprnet` `mtkzonenet` (päť z nich aj ako `…eod`) `mtkemasnet` |
 | **ZLATO** (MGC) | `fibomgc` `spravy` `ivbmgc` `noamgc` `tksmgc` `mtkorb` `orb15mgc` `flashorbmgc` `sigmamgc` `mtkemasmgc` | `ibsentrymgc` `fvgpolaritymgc` `scalp3mamgc` `m2mgc` `nqprecmgc` | `lliqmgc` `tmrmgc` `wprmgc` | `fibomgcnet` `spravynet` `sigmamgcnet` `noamgcnet` `mtkorbnet` `tksmgcnet` `mtkemasmgcnet` |
 | **S&P 500** (ES) | `nyvaes` `ivbes` `noaes` `tkses` `orb15es` `flashorbes` `sigmaes` `mtkemases` | `ibsentryes` `m2` `nqpreces` | `lliqes` `tmres` `wpres` | `ibsentryesnet` `nyvaesnet` `noaesnet` `tksesnet` `mtkemasesnet` |
 | **DOW** (MYM) | `noamym` `tksmym` `sigmamym` `nocponmym` `mtkemasmym` | `ibsentrymym` | `wprmym` `sweepengulfmym` `tmrmym` `lliqmym` | `ibsentrymymnet` `noamymnet` `wprmymnet` `sigmamymnet` `tksmymnet` `mtkemasmymnet` |
@@ -165,8 +165,15 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-06)
+## Kde sme (2026-12-07)
 
+- **Overnight Bias ORB v C# jadre (7. 12. 2026):** `onbiasorbnet` (prepis `onbiasorb`, `tradebot/strategies/onbiasorb/ports/csharp`)
+  po 🟡 v kroku 10 SMERNICE V2 (`legacy-onbiasorb`); parita bar po bare s Pythonom, profil `PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1`
+  (ten z kroku 10), šablóny NT8 / MT5 — naživo zatiaľ nenasadená.
+- **ORB 15/5 1.0 v C# jadre (7. 12. 2026):** `orb15net` (ten istý `Orb15Engine` ako `mtkorbnet`, `tradebot/strategies/orb15/ports/csharp`)
+  po 🟡 v kroku 10 SMERNICE V2 (`legacy-orb15`); parita bar po bare s Pythonom (`tester/tests/test_csharp_parity_orb15net.py`),
+  profil `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1` z kroku 10 bez zmeny hodnôt, šablóny NT8 / MT5 — naživo zatiaľ nenasadená.
+  Uvoľnená kresba potvrdenia vstupu (`entry_confirm`) má v Pythone šírku z baru signálu ako v C#.
 - **§15 smernice (6. 12. 2026):** ladia sa všetky rodiny — aj legacy (NOA, IBS …) smú ísť ako nová hypotéza od
   `ZAKLAD_<TRH>` (legacy profily ostávajú krokom 10), aj rodiny vyradené 5. 12. (bez bonusu); strop 10 nových hypotéz
   za štvrťrok je zrušený (prísnosť drží k_eff + BHY). N rodiny je v hlavičke a automat ho ukáže ako informáciu
