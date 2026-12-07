@@ -270,7 +270,7 @@ tester/
 │   ├── api/                 REST routers: runs, chart, profiles, sweeps, hyperopt, matrix, analytics,
 │   │                        diversify, prop/paper, native C# runs, Initial Balance, hub, live, git
 │   ├── cli/                 `python -m tester.webapp.cli` — run, sweep, hyperopt, matrix, analysis, history, remote
-│   ├── static/              the page: index.html, styles, js/
+│   ├── static/              the page: index.html, styles, js/, vendor/ (Lightweight Charts)
 │   ├── runner.py, command.py, results.py, mc_worker.py   queue, Freqtrade command, results, emulator worker
 │   ├── store.py, index.py   one directory per run; sqlite index of the history
 │   ├── archive.py, prune.py archiving old runs (`cli archive`), trimming runs to what belongs in git

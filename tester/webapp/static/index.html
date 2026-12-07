@@ -744,9 +744,11 @@
     <div id="live-session-meta" class="muted small" hidden></div>
     <div id="live-detail-error" class="error" hidden></div>
     <div id="live-cards" class="cards"></div>
+    <div id="live-panel" class="tv-panel">
     <div id="live-layers" class="pc-layers"></div>
     <div id="live-chart" class="pair-chart"></div>
     <div id="live-chart-note" class="muted small pc-note"></div>
+    </div>
     <div class="cols">
       <div><h3>Posledné zámery enginu <span class="muted small">— ordery</span></h3>
         <div class="scroll"><table id="live-orders" class="runs"><thead><tr>
@@ -927,6 +929,7 @@
     <div id="chart" class="chart"></div>
 
     <h3>Graf páru <span id="pc-title" class="muted"></span></h3>
+    <div id="pc-panel" class="tv-panel">
     <div class="pc-toolbar">
       <button id="pc-start" class="ghost" title="začiatok obdobia behu">|◀</button>
       <button id="pc-prev" class="ghost" title="o okno dozadu">◀</button>
@@ -942,6 +945,7 @@
     <div id="pc-layers" class="pc-layers"></div>
     <div id="pair-chart" class="pair-chart"></div>
     <div id="pc-note" class="muted small pc-note"></div>
+    </div>
     <div class="cols">
       <div><h3>Odchýlky od Pine defaultov</h3><div id="detail-overrides"></div></div>
       <div><h3>Dôvody výstupu</h3><div id="detail-exits"></div></div>
@@ -990,6 +994,8 @@
 <script src="/static/js/queue_hub.js"></script>
 <script src="/static/js/history.js"></script>
 <script src="/static/js/montecarlo.js"></script>
+<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="/static/js/tvchart.js"></script>
 <script src="/static/js/chart.js"></script>
 <script src="/static/js/live.js"></script>
 <script src="/static/js/git.js"></script>

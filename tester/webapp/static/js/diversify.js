@@ -533,7 +533,7 @@ function dvCharts() {
       { type: "scatter", mode: "lines", name: "prepad", x, y: dd, line: { color: RED, width: 1 }, fill: "tozeroy", fillcolor: "rgba(242,54,69,0.15)", hovertemplate: "%{y:,.0f} $" },
     ], layout({ height: 260 }), cfg);
   }
-  dvLiveCharts(layout, cfg);
+  dvLiveCharts();
 }
 
 function dvLogRows() {
@@ -735,30 +735,30 @@ function dvLiveHtml() {
   return h;
 }
 
-function dvLiveCharts(layout, cfg) {
+function dvLiveCharts() {
   if (!dv.result) return;
+  const ms = s => Date.parse(s);
   for (const L of dvLiveList(dv.result.parts)) {
     const { p, v, k } = L, el = $(`#dv-lv-${k}`);
     if (!el || !v.chart) continue;
-    const C = v.chart, traces = [];
-    const candles = (bars, name, up, down) => ({
-      type: "candlestick", name, x: bars.map(b => b[0]), open: bars.map(b => b[1]), high: bars.map(b => b[2]),
-      low: bars.map(b => b[3]), close: bars.map(b => b[4]), increasing: { line: { color: up, width: 1 } },
-      decreasing: { line: { color: down, width: 1 } }, hoverinfo: "x+y" });
-    if (C.before.length) traces.push(candles(C.before, "história (stiahnuté)", "#8fa3ad", "#5c6f78"));
-    if ((C.before_live || []).length) traces.push(candles(C.before_live, "živé dáta pred behom", "#74c0fc", "#4263eb"));
-    if (C.after.length) traces.push(candles(C.after, "živý beh", GREEN, RED));
+    const C = v.chart, bars = [];
+    const add = (rows, uc, dc) => { for (const b of rows) bars.push({ t: ms(b[0]), o: b[1], h: b[2], l: b[3], c: b[4], uc, dc }); };
+    add(C.before, "#8fa3ad", "#5c6f78");             // história (stiahnuté)
+    add(C.before_live || [], "#74c0fc", "#4263eb");  // živé dáta pred behom
+    add(C.after, GREEN, RED);                        // živý beh
+    bars.sort((a, b) => a.t - b.t);
+    const shapes = [];
     const marks = (trs, name, filled, color) => {
-      const pts = [];
       for (const t of trs) {
-        if (t.open && t.entry != null) pts.push([t.open, t.entry, t.dir === "long" ? "triangle-up" : "triangle-down", `${name}: vstup ${t.dir}`]);
-        if (t.close && t.exit != null) pts.push([t.close, t.exit, "x-thin", `${name}: výstup ${t.reason || ""} ${dvMoney(t.pnl)}`]);
+        if (t.open && t.entry != null) {
+          shapes.push({ t: "mark", x: ms(t.open), y: t.entry, sym: t.dir === "long" ? "up" : "down", c: color, size: filled ? 11 : 14,
+            open: !filled, tip: `${esc(name)}: vstup ${esc(t.dir)}<br>${dvNum(t.entry, 2)}` });
+        }
+        if (t.close && t.exit != null) {
+          shapes.push({ t: "mark", x: ms(t.close), y: t.exit, sym: "x", c: color, size: filled ? 10 : 12,
+            tip: `${esc(name)}: výstup ${esc(t.reason || "")} ${dvMoney(t.pnl)}<br>${dvNum(t.exit, 2)}` });
+        }
       }
-      if (!pts.length) return;
-      traces.push({ type: "scatter", mode: "markers", name, x: pts.map(q => q[0]), y: pts.map(q => q[1]), text: pts.map(q => q[3]),
-                    hovertemplate: "%{text}<br>%{y:,.2f}<extra></extra>",
-                    marker: { symbol: pts.map(q => q[2] + (filled || q[2] === "x-thin" ? "" : "-open")), size: filled ? 11 : 14,
-                              color, line: { width: 2, color } } });
     };
     // obchody backtestu v okne grafu pred hranicou (keď história siaha až sem)
     const first = [C.before, C.before_live || []].filter(x => x.length).map(x => x[0][0]).sort()[0] || v.boundary;
@@ -768,13 +768,13 @@ function dvLiveCharts(layout, cfg) {
     marks(v.real || [], "naživo", true, dvColor(p.i));
     marks(v.sim || [], "simulácia", false, "#e8590c");
     const end = v.end || (C.after.length ? C.after[C.after.length - 1][0] : v.boundary);
-    Plotly.newPlot(el, traces, layout({
-      height: 460, hovermode: "closest",
-      xaxis: { showgrid: false, rangeslider: { visible: false }, type: "date" }, yaxis: { side: "right", zeroline: false },
-      shapes: [{ type: "rect", xref: "x", yref: "paper", x0: v.boundary, x1: end, y0: 0, y1: 1, fillcolor: "rgba(232,89,12,0.06)", line: { width: 0 } },
-               { type: "line", xref: "x", yref: "paper", x0: v.boundary, x1: v.boundary, y0: 0, y1: 1, line: { color: "#e8590c", width: 2 } }],
-      annotations: [{ x: v.boundary, y: 1, xref: "x", yref: "paper", text: "← história · živý beh →", showarrow: false, yanchor: "bottom",
-                      font: { size: 11, color: "#e8590c" } }],
-    }), cfg);
+    shapes.unshift({ t: "bg", x1: ms(v.boundary), x2: ms(end), c: "rgba(232,89,12,0.06)" },
+      { t: "vline", x: ms(v.boundary), c: "#e8590c", w: 2, tx: "← história · živý beh →" });
+    el.style.height = "460px";
+    const h = tvChart(el, { title: pairShort((v.history && v.history.pair) || "") });
+    tvSetBars(h, bars);
+    tvSetShapes(h, shapes);
+    if (bars.length) h.chart.timeScale().fitContent();
   }
 }
+

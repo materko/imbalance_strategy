@@ -39,7 +39,7 @@ export default [
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "script",
-      globals: { ...globals.browser, ...shared, Plotly: "readonly" },
+      globals: { ...globals.browser, ...shared, Plotly: "readonly", LightweightCharts: "readonly" },
     },
     rules: {
       // zdieľané mená sú v globals aj deklarované vo svojom súbore — to nie je redeklarácia

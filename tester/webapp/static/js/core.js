@@ -45,6 +45,8 @@ let lastEquityChart = null;  // { series, res } z posledného drawChart() — na
  *  vykreslení — pri prepnutí témy treba znova zavolať to, čo ich naposledy nakreslilo. */
 function redrawThemedCharts() {
   if (pc.last) renderPairChart(pc.last.candles, pc.last.objects);
+  if (lv.snap) renderLiveChart(lv.snap);
+  tvRetheme();
   if (lastEquityChart) drawChart(lastEquityChart.series, lastEquityChart.res);
   if (mc.lastBe) drawBeChart(mc.lastBe, mc.lastFeePct);
   if (mc.lastDd) drawDdChart(mc.lastDd);

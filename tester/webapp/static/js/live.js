@@ -12,7 +12,7 @@
 // sťahuje znova len pri zmene behu. Bez EventSource alebo po chybe streamu sa karta vráti
 // k pôvodnému pollingu každých 5 s (a stream skúsi znova o minútu). Mimo karty sa nič nepýta.
 // Graf: sviečky z `bar`, kresby z `draw` zlúčené podľa `id` (update mení pole, delete
-// maže) a nakreslené tým istým `objectTraces` ako graf behu, vyplnenia ako značky.
+// maže) a nakreslené tým istým `objectShapes` ako graf behu, vyplnenia ako značky.
 // Behy: každý štart stratégie je nová session; výber „Beh" v detaile načíta snapshot so
 // `session=` (celý beh, do 5000 barov). Ukončený beh sa neobnovuje, živý áno.
 // Účty a nasadenia (fáza 2b, dole v súbore) idú vždy na hub cez proxy webapp.
@@ -38,8 +38,9 @@ const lv = {
   snap: null, seq: 0, chartTimer: null, chartAt: 0,   // odložené prekreslenie grafu (`liveChartSoon`)
   sse: null, sseFailedAt: 0, cursor: 0, snapCursor: 0, deployTimer: null,   // stream (SSE) a kurzory zrkadla
   session: "", sessions: [], sessionsKey: "", // vybraný beh ("" = aktuálny naprieč behmi) a zoznam behov inštancie
-  strategy: null, L: null, layers: {},       // kontext kresieb pre objectTraces (ako `pc` pri behu)
+  strategy: null, L: null, layers: {},       // kontext kresieb pre objectShapes (ako `pc` pri behu)
   fills: {},                                  // id inštancie → { after, fills: [], dirs: {} } (prírastkovo)
+  chartKey: null,                             // inštancia:beh, ktorej okno graf ukazuje (zmena = nové okno)
   showStale: false,                           // ukázať aj staré inštancie (bez nasadenia, ticho > LIVE_STALE_DAYS)
 };
 
@@ -721,43 +722,34 @@ function liveMergeDrawings(drawEvents) {
   return [...objs.values()];
 }
 
-function liveFillTraces(snap) {
+function liveFillShapes(snap) {
   if (!lv.layers.fills) return [];
   const dirs = (lv.fills[snap.instance.id] || {}).dirs || {};
-  const entry = { type: "scatter", mode: "markers", x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name: "Vstup",
-    marker: { symbol: [], size: 11, color: [], line: { color: "#fff", width: 1 } } };
-  const exit = { type: "scatter", mode: "markers", x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name: "Výstup",
-    marker: { symbol: "x", size: 9, color: BLUE, line: { width: 0 } } };
-  for (const f of snap.fills) {
+  return snap.fills.map(f => {
     const dir = dirs[f.id] || 0;
-    const txt = `<b>${f.side === "in" ? "VSTUP" : "VÝSTUP"}</b> ${esc(f.id)}${f.exit ? " · " + esc(f.exit) : ""}<br>${fmtPrice(f.price)} × ${f.qty} · ${utc(f.ft)}${f.ready ? "" : " · ready=false"}`;
-    if (f.side === "in") {
-      entry.x.push(utc(f.ft)); entry.y.push(f.price); entry.text.push(txt);
-      entry.marker.symbol.push(dir < 0 ? "triangle-down" : (dir > 0 ? "triangle-up" : "diamond"));
-      entry.marker.color.push(dir < 0 ? RED : (dir > 0 ? GREEN : BLUE));
-    } else { exit.x.push(utc(f.ft)); exit.y.push(f.price); exit.text.push(txt); }
-  }
-  return [entry, exit];
+    const tip = `<b>${f.side === "in" ? "VSTUP" : "VÝSTUP"}</b> ${esc(f.id)}${f.exit ? " · " + esc(f.exit) : ""}<br>${fmtPrice(f.price)} × ${f.qty} · ${utc(f.ft)}${f.ready ? "" : " · ready=false"}`;
+    if (f.side !== "in") return { t: "mark", x: f.ft, y: f.price, sym: "x", c: BLUE, size: 9, tip };
+    return { t: "mark", x: f.ft, y: f.price, sym: dir < 0 ? "down" : (dir > 0 ? "up" : "diamond"),
+      c: dir < 0 ? RED : (dir > 0 ? GREEN : BLUE), size: 11, ring: "#fff", tip };
+  });
 }
 
 /** Posuny SL/TP (`order` `a:"modify"`) ako malé stupienky na čase baru: SL plný, TP dutý. */
-function liveModifyTraces(snap) {
+function liveModifyShapes(snap) {
   if (!lv.layers.modify) return [];
-  const mk = (name, symbol) => ({ type: "scatter", mode: "markers", x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name,
-    marker: { symbol, size: 9, color: LIVE_MODIFY_COLOR, line: { color: LIVE_MODIFY_COLOR, width: 1.5 } } });
-  const sl = mk("SL", "line-ew"), tp = mk("TP", "line-ew-open");
+  const out = [];
   for (const o of snap.orders) {
     if (o.a !== "modify") continue;
     const p = o.p || {};
-    const txt = `<b>POSUN</b> ${esc(o.id)}${o.r ? " · " + esc(o.r) : ""}<br>SL ${liveNum(p.sl)} · TP ${liveNum(p.tp)} · ${utc(o.bt)}`;
-    if (p.sl !== null && p.sl !== undefined) { sl.x.push(utc(o.bt)); sl.y.push(p.sl); sl.text.push(txt); }
-    if (p.tp !== null && p.tp !== undefined) { tp.x.push(utc(o.bt)); tp.y.push(p.tp); tp.text.push(txt); }
+    const tip = `<b>POSUN</b> ${esc(o.id)}${o.r ? " · " + esc(o.r) : ""}<br>SL ${liveNum(p.sl)} · TP ${liveNum(p.tp)} · ${utc(o.bt)}`;
+    if (p.sl !== null && p.sl !== undefined) out.push({ t: "mark", x: o.bt, y: p.sl, sym: "tick", c: LIVE_MODIFY_COLOR, size: 9, tip });
+    if (p.tp !== null && p.tp !== undefined) out.push({ t: "mark", x: o.bt, y: p.tp, sym: "tick", open: true, c: LIVE_MODIFY_COLOR, size: 9, tip });
   }
-  return [sl, tp];
+  return out;
 }
 
 /** Prekreslenie grafu po udalosti zo streamu: zlúči sa do jedného za `LIVE_CHART_MIN_MS`. Dávka udalostí
- *  (backlog po opätovnom pripojení, rýchly trh) inak volala Plotly pri každej správe (audit N-FE-5).
+ *  (backlog po opätovnom pripojení, rýchly trh) inak prekresľovala graf pri každej správe (audit N-FE-5).
  *  Kreslí sa snapshot platný v čase kreslenia, takže medzitým prepnutá inštancia nedostane cudzie dáta. */
 function liveChartSoon() {
   if (lv.chartTimer) return;
@@ -770,29 +762,31 @@ function liveChartSoon() {
 }
 
 function renderLiveChart(snap) {
-  const el = $("#live-chart"), bars = snap.bars;
-  if (!bars.length) { el.innerHTML = `<div class="muted" style="padding:16px">Zatiaľ žiadny bar — engine ešte nič neuzavrel.</div>`; return; }
+  const bars = snap.bars;
+  const h = tvChart($("#live-chart"), { fullscreen: $("#live-panel") });
+  h.title = snap.instance.symbol || "";
+  if (!bars.length) {
+    tvSetBars(h, []); tvSetShapes(h, []); lv.chartKey = null;
+    tvMessage(h, "Zatiaľ žiadny bar — engine ešte nič neuzavrel.");
+    return;
+  }
   const tfMs = Math.max(1, Number(snap.instance.tf) || 1) * 60e3;
   const candles = { t: bars.map(b => b.bt), o: bars.map(b => b.o), h: bars.map(b => b.h), l: bars.map(b => b.l), c: bars.map(b => b.c) };
   const from = candles.t[0], to = candles.t[candles.t.length - 1] + tfMs;
   const ctx = { L: lv.L, layers: lv.layers, to };
   const objects = liveMergeDrawings(snap.draw);
-  const { traces, shapes } = objectTraces(objects, ctx);
-  let lo = Math.min(...candles.l), hi = Math.max(...candles.h);
-  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-  const pad = (hi - lo) * 0.05 || 1, grid = chartGridColor();
   const posuny = snap.orders.filter(o => o.a === "modify").length;
   $("#live-chart-note").textContent = `${bars.length} barov · ${objects.length} objektov · ${snap.fills.length} fillov`
     + `${posuny ? ` · ${posuny} posunov SL/TP` : ""} ${snap.session ? `v behu ${snap.session}` : "v okne"}`;
-  // vybraný beh sa ukáže celý; „aktuálny" posledných 200 barov (zvyšok je za posunom)
-  const okno = snap.session ? from : Math.max(from, to - 200 * tfMs);
-  Plotly.react(el, [...traces, ...candleTraces(candles, objects, ctx, snap.instance.symbol), ...liveFillTraces(snap), ...liveModifyTraces(snap)], {
-    height: 640, margin: { l: 10, r: 70, t: 8, b: 36 }, template: plotlyTemplate(), dragmode: "pan", hovermode: "closest",
-    showlegend: false, shapes, uirevision: `${snap.instance.id}:${snap.session || ""}`,   // pan/zoom prežije obnovu (stream aj polling); zmena behu ho vráti
-    xaxis: { type: "date", range: [utc(okno), utc(to)], rangeslider: { visible: false }, showgrid: true, gridcolor: grid },
-    yaxis: { side: "right", range: [lo - pad, hi + pad], showgrid: true, gridcolor: grid, fixedrange: false, autorange: true },
-    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-  }, { displaylogo: false, responsive: true, scrollZoom: true, modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines"] });
+  tvSetBars(h, candleBars(candles, objects, ctx));
+  tvSetShapes(h, [...objectShapes(objects, ctx), ...liveFillShapes(snap), ...liveModifyShapes(snap)]);
+  // Vybraný beh sa ukáže celý, „aktuálny" posledných 200 barov. Posun a zoom prežijú obnovu
+  // (stream aj polling); iná inštancia alebo iný beh okno vráti.
+  const key = `${snap.instance.id}:${snap.session || ""}`;
+  if (lv.chartKey !== key) {
+    lv.chartKey = key;
+    tvSetVisible(h, snap.session ? from : Math.max(from, to - 200 * tfMs), to);
+  }
 }
 
 function liveDir(o) { const d = Number(o.dir ?? (o.p && o.p.dir)); return d > 0 ? "long" : (d < 0 ? "short" : "—"); }

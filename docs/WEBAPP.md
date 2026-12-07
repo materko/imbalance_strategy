@@ -452,8 +452,10 @@ a červená pri strate; hover ukáže ceny, čas, dôvod výstupu a PnL.
 Ovládanie: šípky posúvajú okno, „prvý obchod" a klik na riadok v zozname obchodov
 naň graf skočí, `okno` mení dĺžku (4 h – týždeň), `TF` je auto (3m, pri širšom okne
 hrubší, aby to bolo max. 6 000 sviečok) alebo ručne, `skoč na` je dátum a čas
-začiatku okna. Ťahanie myšou posúva, koliesko zoomuje; keď vyjdeš z načítaného okna,
-dotiahne sa ďalšie. Zaškrtávacie polia vypínajú vrstvy (počet v zátvorke je za celý
+začiatku okna. Graf je TradingView Lightweight Charts a ovláda sa ako TradingView: ťahanie myšou
+posúva, koliesko zoomuje, ťahanie cenovej alebo časovej osi mení mierku. Keď vyjdeš z načítaných
+dát, dotiahnu sa ďalšie. Tlačidlo ⛶ v rohu grafu dá graf aj s nástrojmi na celú obrazovku, Esc
+ho vráti. Legenda vľavo hore ukáže OHLC a objem sviečky pod krížom. Zaškrtávacie polia vypínajú vrstvy (počet v zátvorke je za celý
 beh) a voľba sa pamätá v prehliadači. Časy sú UTC.
 
 Pod tým odchýlky od Pine defaultov (s Pine hodnotou vedľa), dôvody výstupu, Monte Carlo
@@ -744,8 +746,8 @@ sú zbalené, klik na hlavičku účtu ho rozbalí / zbalí („rozbaliť všetk
 nesie súhrn účtu, takže zbalený účet ukáže to podstatné aj bez riadkov: počty podľa stavu (+ tester, chýbajúce
 dáta), počet inštancií, rôzne symboly / TF / stratégie / profily / stroje / agentov (nad limit „+N“, celé v tooltipe),
 najčerstvejší bar, pozíciu z fillov a u brokera po symboloch („MNQ +2 · MES −1“ / flat; „?“ a ≠ ako v riadkoch)
-a súčet fillov dnes. Klik na riadok inštancie otvorí detail: Plotly sviečky z posledných 500 barov, kresby
-enginu zlúčené podľa `id` (tie isté vrstvy a štýly ako graf behu — `objectTraces` z
+a súčet fillov dnes. Klik na riadok inštancie otvorí detail: sviečky z posledných 500 barov (graf TradingView, `tvchart.js`), kresby
+enginu zlúčené podľa `id` (tie isté vrstvy a štýly ako graf behu — `objectShapes` z
 `chart.js`), vyplnenia ako značky (▲ long, ▼ short, × výstup), tabuľky posledných orderov a
 fillov (posun SL/TP otvorenej pozície je riadok „posun SL/TP“ a oranžový stupienok na grafe),
 poznámky adaptéra a posledná štatistika enginu. Detail aj zoznam sa obnovujú každých
@@ -855,7 +857,7 @@ z feather súborov po oknách, orezanie kresieb na okno), `gitsync.py`,
 `app.py` (FastAPI: `create_app` poskladá routery), `api/` (REST API po oblastiach — `runs`, `sweeps`,
 `hyperopt`, `analytics*`, `matrix`, `hub`, `chart`, `profiles`, `meta`, `catalog`, `git`, `prop_paper`, `ib`; každý modul má
 `build(ctx)` a zdieľaný stav dostane cez `api/context.py::AppContext`; modely požiadaviek sú v `api/models.py`,
-overenie zadania behu v `api/settings.py`), `static/` (stránka bez frameworku, Plotly z CDN; skripty v `static/js/` sú klasické, nie
+overenie zadania behu v `api/settings.py`), `static/` (stránka bez frameworku, Plotly z CDN, grafy so sviečkami na TradingView Lightweight Charts zo `static/vendor/`; skripty v `static/js/` sú klasické, nie
 moduly — zdieľajú globálny priestor a poradie načítania v `index.html` je poradie závislostí:
 `core.js` prvý, `main.js` s `init()` posledný; `test_webapp_js.py` stráži, že je každý načítaný
 a žiadne globálne meno nie je v dvoch súboroch).

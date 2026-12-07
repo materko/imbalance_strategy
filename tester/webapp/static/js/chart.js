@@ -5,10 +5,9 @@
 // Graf páru s kresbami enginu
 //
 // Sviečky idú z feather súborov po oknách (/api/candles), kresby behu (zóny, TP/SL
-// boxy, štítky…) z chart.json.gz orezané na okno (/api/runs/<id>/chart). Boxy a
-// čiary sa kreslia ako scatter trace na skupinu štýlov (nie plotly shapes — tých
-// by boli tisíce a graf by sa zasekával); pásy seáns sú shapes, tých je pár.
-// Časy sú UTC: Plotly ignoruje časové pásmo v reťazci, tak mu dávame UTC text.
+// boxy, štítky…) z chart.json.gz orezané na okno (/api/runs/<id>/chart). Kreslí ich
+// graf TradingView Lightweight Charts (tvchart.js). Načíta sa okno a jedna jeho šírka
+// na každú stranu, takže posun v rámci nich nič nenačítava. Časy sú UTC.
 // --------------------------------------------------------------------------- //
 
 // Vrstvy grafu (prepínače) a názvy druhov kresieb dodáva stratégia cez /api/meta
@@ -36,10 +35,10 @@ const MAX_CANDLES = 6000;  // rovnaké ako server (tradebot/webapp/chart.py)
 const DASH = { dotted: "dot", dashed: "dash" };
 
 const pc = { rec: null, trades: [], runFrom: 0, runTo: 0, from: 0, to: 0, tf: "auto", layers: {}, meta: null, last: null,
-  seq: 0, bound: false, relayoutTimer: null, quietUntil: 0, strategy: DEFAULT_STRATEGY, L: null };
+  seq: 0, relayoutTimer: null, strategy: DEFAULT_STRATEGY, L: null,
+  lf: 0, lt: 0, loadedTf: null };  // lf–lt: načítané dáta (okno + jeho šírka na každú stranu)
 
 const utc = ms => new Date(ms).toISOString().slice(0, 19).replace("T", " ");
-const parseUtc = s => Date.parse(String(s).replace(" ", "T").replace(/(\.\d+)?$/, "Z"));
 const fmtPrice = v => Number(v).toLocaleString("en-US", { maximumFractionDigits: 6 });
 
 function layerPrefsKey() { return `tradebot.layers.${pc.strategy}`; }
@@ -158,10 +157,14 @@ function chooseTf(span) {
 function setWindow(from, to) {
   if (!(to > from)) return;
   pc.from = Math.round(from); pc.to = Math.round(to);
+  showWindow();
+  loadPairChart();
+}
+
+function showWindow() {
   const preset = SPANS.find(([, ms]) => Math.abs(ms - (pc.to - pc.from)) < 60e3);
   $("#pc-span").value = preset ? String(preset[1]) : "";
   $("#pc-window").textContent = `${utc(pc.from).slice(0, 16)} → ${utc(pc.to).slice(0, 16)}`;
-  loadPairChart();
 }
 
 function jumpToTrade(t) {
@@ -193,8 +196,9 @@ function renderLayerToggles() {
 async function loadPairChart() {
   const seq = ++pc.seq;
   const el = $("#pair-chart"); el.classList.add("loading");
-  const tf = chooseTf(pc.to - pc.from);
-  const q = `from=${pc.from}&to=${pc.to}`;
+  const span = pc.to - pc.from, lf = pc.from - span, lt = pc.to + span;
+  const tf = chooseTf(lt - lf);
+  const q = `from=${lf}&to=${lt}`;
   try {
     const [candles, chart] = await Promise.all([
       api(`/api/candles?pair=${encodeURIComponent(pc.rec.settings.pair)}&tf=${tf}&${q}`),
@@ -203,12 +207,13 @@ async function loadPairChart() {
     if (seq !== pc.seq) return;
     if (chart.meta && !pc.meta) { pc.meta = chart.meta; renderLayerToggles(); }
     pc.last = { candles, objects: chart.objects };
+    pc.lf = lf; pc.lt = lt; pc.loadedTf = tf;
     $("#pc-status").textContent = `${tf} · ${candles.t.length} sviečok · ${chart.objects.length} objektov` +
       (candles.truncated ? " · okno orezané, zvoľ hrubší TF" : "");
     renderPairChart(candles, chart.objects);
   } catch (e) {
     if (seq !== pc.seq) return;
-    el.innerHTML = `<div class="error">${esc(e.message)}</div>`;
+    tvMessage(pairChart(), e.message);
   } finally { if (seq === pc.seq) el.classList.remove("loading"); }
 }
 
@@ -254,63 +259,39 @@ function chartColor(c) {
 }
 
 /**
- * Kresby → Plotly trace. `c` je kontext grafu: `L` (vrstvy z `layersFor`), `layers`
- * (zapnuté vrstvy) a `to` (pravý okraj okna pre boxy s `er`). Predvolene stav grafu
- * behu (`pc`); karta Live si podáva vlastný, aby ten istý kód kreslil aj živé kresby.
+ * Kresby enginu → tvary grafu (`tvDraw` v tvchart.js). `c` je kontext grafu: `L` (vrstvy z `layersFor`),
+ * `layers` (zapnuté vrstvy) a `to` (pravý okraj dát pre boxy s `er`). Karta Live si podáva vlastný
+ * kontext, aby ten istý kód kreslil aj živé kresby.
  */
-function objectTraces(objects, c = pc) {
-  const groups = new Map(), shapes = [];
-  const group = (key, init) => { let g = groups.get(key); if (!g) { g = init(); groups.set(key, g); } return g; };
+function objectShapes(objects, c) {
+  const out = [];
   for (const o of objects) {
     const layer = c.L.byKind[o.k];  // druh mimo vrstiev sa kreslí vždy
     if (layer && !c.layers[layer]) continue;
-    if (c.L.hollow.has(o.k)) continue;  // kreslí sa ako dutá sviečka, viď candleTraces
-    const name = (c.L.layers.find(l => l.id === layer) || {}).title || o.k;
-    const desc = describe(o, c.L);
-    if (o.t === "bg") {
-      shapes.push({ type: "rect", xref: "x", yref: "paper", layer: "below", x0: utc(o.x1), x1: utc(o.x2), y0: 0, y1: 1, fillcolor: chartColor(o.c), line: { width: 0 } });
-    } else if (o.t === "box") {
-      const fill = chartColor(o.fc) || "rgba(0,0,0,0)", bc = chartColor(o.bc), dash = DASH[o.bs] || "solid", w = o.bw ?? 1;
-      const g = group(`box|${fill}|${bc}|${dash}|${w}`, () => ({ type: "scatter", mode: "lines", fill: "toself", fillcolor: fill,
-        line: { color: bc, width: w, dash }, x: [], y: [], text: [], hoverinfo: "text", hoveron: "points", showlegend: false, name }));
-      const x2 = o.er ? Math.max(o.x2, c.to) : o.x2;
-      g.x.push(utc(o.x1), utc(x2), utc(x2), utc(o.x1), utc(o.x1), null);
-      g.y.push(o.y1, o.y1, o.y2, o.y2, o.y1, null);
-      g.text.push(desc, desc, desc, desc, desc, "");
+    if (c.L.hollow.has(o.k)) continue;  // kreslí sa ako dutá sviečka, viď candleBars
+    const tip = describe(o, c.L);
+    if (o.t === "bg") out.push({ t: "bg", x1: o.x1, x2: o.x2, c: chartColor(o.c) });
+    else if (o.t === "box") {
+      out.push({ t: "box", x1: o.x1, x2: o.er ? Math.max(o.x2, c.to) : o.x2, y1: o.y1, y2: o.y2,
+        fc: chartColor(o.fc) || null, bc: chartColor(o.bc) || null, dash: DASH[o.bs] || "", w: o.bw ?? 1, tip });
     } else if (o.t === "line") {
-      const c = chartColor(o.c), dash = DASH[o.s] || "solid", w = o.w ?? 1;
-      const g = group(`line|${c}|${dash}|${w}`, () => ({ type: "scatter", mode: "lines", line: { color: c, width: w, dash },
-        x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name }));
-      g.x.push(utc(o.x1), utc(o.x2), null); g.y.push(o.y1, o.y2, null); g.text.push(desc, desc, "");
+      out.push({ t: "line", x1: o.x1, y1: o.y1, x2: o.x2, y2: o.y2, c: chartColor(o.c), dash: DASH[o.s] || "", w: o.w ?? 1, tip });
     } else if (o.t === "label") {
-      const bubble = !!o.bg;
-      const g = group(`label|${o.ab ? 1 : 0}|${bubble ? 1 : 0}`, () => {
-        const t = { type: "scatter", mode: bubble ? "markers+text" : "text",
-          x: [], y: [], text: [], hovertext: [], hoverinfo: "text", showlegend: false, name,
-          textposition: o.ab ? "top center" : "bottom center", textfont: { size: 10, color: [] } };
-        // Plotly neznesie `marker: undefined` (validácia robí `"line" in marker`), tak kľúč len keď treba.
-        if (bubble) t.marker = { symbol: o.ab ? "triangle-down" : "triangle-up", size: 8, color: [] };
-        return t;
-      });
-      g.x.push(utc(o.x)); g.y.push(o.y); g.text.push(esc(o.tx || "").replace(/\n/g, "<br>"));
-      g.textfont.color.push(chartColor(bubble ? o.bg : o.c)); g.hovertext.push(desc);
-      if (bubble) g.marker.color.push(chartColor(o.bg));
+      out.push({ t: "label", x: o.x, y: o.y, tx: o.tx || "", ab: !!o.ab, tri: !!o.bg, c: chartColor(o.bg || o.c), tip });
     }
   }
-  return { traces: [...groups.values()], shapes };
+  return out;
 }
 
 /**
- * Sviečky. Imbalance sviečky (Pine ich vybledne a označí boxom na tele) idú do vlastného
- * trace s priehľadnou výplňou — dutá sviečka s obrysom vo farbe imbalance (zelená bull,
- * tehlová bear). Plotly počíta šírku sviečky naprieč všetkými candlestick trace na osi,
- * takže duté sviečky sú rovnako široké ako ostatné. Na hrubšom TF sa označí sviečka,
+ * Sviečky pre `tvSetBars`. Imbalance sviečky (Pine ich vybledne a označí boxom na tele) sú duté
+ * s obrysom vo farbe imbalance (zelená bull, tehlová bear). Na hrubšom TF sa označí sviečka,
  * do ktorej imbalance 3m sviečka časovo patrí.
  */
-function candleTraces(candles, objects, c = pc, name = pc.rec && pc.rec.settings.pair) {
+function candleBars(candles, objects, c) {
   const marks = new Map();  // index sviečky -> farba obrysu
+  const t = candles.t;
   if (c.L.hollow.size) {
-    const t = candles.t;
     for (const o of objects) {
       if (!c.L.hollow.has(o.k) || o.t !== "box") continue;
       const layer = c.L.byKind[o.k];
@@ -320,95 +301,54 @@ function candleTraces(candles, objects, c = pc, name = pc.rec && pc.rec.settings
       if (idx >= 0 && (idx + 1 >= t.length || o.x1 < t[idx + 1])) marks.set(idx, chartColor(o.bc));
     }
   }
-  const base = (name, inc, dec, fill) => ({ type: "candlestick", x: [], open: [], high: [], low: [], close: [], name, showlegend: false, whiskerwidth: 0.3,
-    increasing: { line: { color: inc, width: 1 }, fillcolor: fill || inc }, decreasing: { line: { color: dec, width: 1 }, fillcolor: fill || dec } });
-  const normal = base(name, GREEN, RED);
-  const hollow = new Map();
-  for (let i = 0; i < candles.t.length; i++) {
-    let tr = normal;
-    const col = marks.get(i);
-    if (col) {
-      tr = hollow.get(col);
-      if (!tr) { tr = base("Dutá sviečka", col, col, "rgba(0,0,0,0)"); hollow.set(col, tr); }
-    }
-    tr.x.push(utc(candles.t[i])); tr.open.push(candles.o[i]); tr.high.push(candles.h[i]); tr.low.push(candles.l[i]); tr.close.push(candles.c[i]);
+  const bars = [];
+  for (let i = 0; i < t.length; i++) {
+    bars.push({ t: t[i], o: candles.o[i], h: candles.h[i], l: candles.l[i], c: candles.c[i],
+      v: candles.v ? candles.v[i] : null, hc: marks.get(i) || null });
   }
-  return [normal, ...hollow.values()];
+  return bars;
 }
 
-function tradeTraces() {
+/** Obchody behu v načítaných dátach: vstup (trojuholník), výstup (krížik) a bodkovaná čiara medzi nimi. */
+function tradeShapes() {
   if (!pc.layers.trades) return [];
-  const inWin = pc.trades.filter(t => Date.parse(t.close_date || t.open_date) >= pc.from && Date.parse(t.open_date) <= pc.to);
-  if (!inWin.length) return [];
   const cur = (pc.rec.result || {}).stake_currency || "USDT";
-  const entry = { type: "scatter", mode: "markers", x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name: "Vstup",
-    marker: { symbol: [], size: 11, color: [], line: { color: "#fff", width: 1 } } };
-  const exit = { type: "scatter", mode: "markers", x: [], y: [], text: [], hoverinfo: "text", showlegend: false, name: "Výstup",
-    marker: { symbol: "x", size: 9, color: [], line: { width: 0 } } };
-  const win = { type: "scatter", mode: "lines", x: [], y: [], hoverinfo: "skip", showlegend: false, line: { color: GREEN, width: 1.5, dash: "dot" } };
-  const loss = { type: "scatter", mode: "lines", x: [], y: [], hoverinfo: "skip", showlegend: false, line: { color: RED, width: 1.5, dash: "dot" } };
-  for (const t of inWin) {
-    const long = !t.is_short, good = (t.profit_abs || 0) >= 0;
-    const txt = `<b>${long ? "LONG" : "SHORT"}</b> ${esc(t.enter_tag || "")}<br>vstup ${fmtPrice(t.open_rate)} · ${utc(Date.parse(t.open_date)).slice(0, 16)}` +
-      `<br>výstup ${fmtPrice(t.close_rate)} · ${utc(Date.parse(t.close_date)).slice(0, 16)} · ${esc(t.exit_reason || "")}` +
+  const out = [];
+  for (const t of pc.trades) {
+    const open = Date.parse(t.open_date), close = Date.parse(t.close_date || t.open_date);
+    if (close < pc.lf || open > pc.lt) continue;
+    const long = !t.is_short, good = (t.profit_abs || 0) >= 0, col = good ? GREEN : RED;
+    const tip = `<b>${long ? "LONG" : "SHORT"}</b> ${esc(t.enter_tag || "")}<br>vstup ${fmtPrice(t.open_rate)} · ${utc(open).slice(0, 16)}` +
+      `<br>výstup ${fmtPrice(t.close_rate)} · ${utc(close).slice(0, 16)} · ${esc(t.exit_reason || "")}` +
       `<br>PnL ${Number(t.profit_abs).toFixed(2)} ${cur} (${(t.profit_ratio * 100).toFixed(2)} %)`;
-    entry.x.push(utc(Date.parse(t.open_date))); entry.y.push(t.open_rate); entry.text.push(txt);
-    entry.marker.symbol.push(long ? "triangle-up" : "triangle-down"); entry.marker.color.push(long ? GREEN : RED);
-    exit.x.push(utc(Date.parse(t.close_date))); exit.y.push(t.close_rate); exit.text.push(txt); exit.marker.color.push(good ? GREEN : RED);
-    const ln = good ? win : loss;
-    ln.x.push(utc(Date.parse(t.open_date)), utc(Date.parse(t.close_date)), null); ln.y.push(t.open_rate, t.close_rate, null);
+    out.push({ t: "line", top: true, x1: open, y1: t.open_rate, x2: close, y2: t.close_rate, c: col, dash: "dot", w: 1.5, tip });
+    out.push({ t: "mark", x: open, y: t.open_rate, sym: long ? "up" : "down", c: long ? GREEN : RED, size: 11, ring: "#fff", tip });
+    out.push({ t: "mark", x: close, y: t.close_rate, sym: "x", c: col, size: 9, tip });
   }
-  return [win, loss, entry, exit];
+  return out;
 }
 
-/** Stĺpce objemu na vlastnej osi pod sviečkami; farba podľa smeru sviečky. */
-function volumeTrace(candles) {
-  if (!pc.layers.volume || !candles.v || !candles.v.length) return null;
-  const up = "rgba(16,185,129,0.55)", down = "rgba(239,68,68,0.55)";
-  return { type: "bar", x: candles.t.map(utc), y: candles.v, yaxis: "y2", name: "Objem", showlegend: false,
-    marker: { color: candles.c.map((c, i) => (c >= candles.o[i] ? up : down)), line: { width: 0 } },
-    hovertemplate: "objem %{y:,.0f}<extra></extra>" };
-}
+function pairChart() { return tvChart($("#pair-chart"), { fullscreen: $("#pc-panel") }); }
 
 function renderPairChart(candles, objects) {
-  const el = $("#pair-chart");
-  const { traces, shapes } = objectTraces(objects);
-  let lo = Math.min(...candles.l), hi = Math.max(...candles.h);
-  if (!Number.isFinite(lo)) { lo = 0; hi = 1; }
-  const pad = (hi - lo) * 0.05 || 1;
-  const grid = chartGridColor();
-  const vol = volumeTrace(candles);
-  Plotly.react(el, [...traces, ...candleTraces(candles, objects), ...tradeTraces(), ...(vol ? [vol] : [])], {
-    height: 640, margin: { l: 10, r: 70, t: 8, b: 36 }, template: plotlyTemplate(), dragmode: "pan", hovermode: "closest",
-    showlegend: false, shapes, bargap: 0.15,
-    xaxis: { type: "date", range: [utc(pc.from), utc(pc.to)], rangeslider: { visible: false }, showgrid: true, gridcolor: grid },
-    yaxis: { side: "right", range: [lo - pad, hi + pad], showgrid: true, gridcolor: grid, fixedrange: false,
-      domain: vol ? [0.2, 1] : [0, 1] },
-    yaxis2: { side: "right", domain: [0, 0.17], showgrid: false, fixedrange: true, rangemode: "tozero",
-      tickfont: { size: 9 }, nticks: 3, visible: !!vol },
-    paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
-  }, { displaylogo: false, responsive: true, scrollZoom: true, modeBarButtonsToRemove: ["select2d", "lasso2d", "autoScale2d", "toggleSpikelines"] });
-  pc.quietUntil = Date.now() + 400;
-  if (!pc.bound) {
-    pc.bound = true;
-    el.on("plotly_relayout", ev => {
-      // Len skutočný pan/zoom používateľa: ten má vždy oba kraje osi x. Autosize,
-      // dvojklik (autorange) a echo nášho vlastného rozsahu sa ignorujú, inak by sa
-      // graf po každom vykreslení načítaval znova a okno by rástlo samo.
-      if (Date.now() < pc.quietUntil || ev.autosize || !("xaxis.range[0]" in ev) || !("xaxis.range[1]" in ev)) return;
-      const a = parseUtc(ev["xaxis.range[0]"]), b = parseUtc(ev["xaxis.range[1]"]);
-      if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return;
-      if (Math.abs(a - pc.from) < 1000 && Math.abs(b - pc.to) < 1000) return;
-      const cur = pc.to - pc.from, span = b - a;
-      // Posun v rámci načítaného okna netreba načítavať; von z okna alebo výrazný zoom áno.
-      if (a >= pc.from && b <= pc.to && span > cur * 0.45) return;
-      // Jeden krok nesmie okno zväčšiť viac než 4× — poistka proti slučke.
-      const limit = cur * 4;
-      const mid = (a + b) / 2, half = Math.min(span, limit) / 2;
-      clearTimeout(pc.relayoutTimer);
-      pc.relayoutTimer = setTimeout(() => setWindow(mid - half, mid + half), 250);
-    });
-  }
+  const h = pairChart();
+  h.title = pc.rec.settings.pair;
+  const ctx = { L: pc.L, layers: pc.layers, to: pc.lt };
+  tvSetBars(h, candleBars(candles, objects, ctx), !!pc.layers.volume && !!(candles.v && candles.v.length));
+  tvSetShapes(h, [...objectShapes(objects, ctx), ...tradeShapes()]);
+  tvSetVisible(h, pc.from, pc.to);
+  h.rangeCb = pairRangeChanged;
+}
+
+/** Posun alebo zoom používateľa: okno sa len prepíše; dáta sa načítajú, keď okno vyjde z načítaných
+ *  dát alebo keď zoom chce iný TF. */
+function pairRangeChanged(a, b) {
+  if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return;
+  pc.from = Math.round(a); pc.to = Math.round(b);
+  showWindow();
+  clearTimeout(pc.relayoutTimer);
+  if (pc.from >= pc.lf && pc.to <= pc.lt && chooseTf(3 * (pc.to - pc.from)) === pc.loadedTf) return;
+  pc.relayoutTimer = setTimeout(loadPairChart, 300);
 }
 
 function closeDetail() {
