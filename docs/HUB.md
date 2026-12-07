@@ -263,8 +263,8 @@ hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hub
   nezadá ho znova. Reštart hubu na nový kód na výpočty `smernica` nečaká; agent výsledok odovzdá po reštarte.
 - Chyba (žiadny headless agent, sieť, git) nechá úlohu bežať s chybou na karte Hub; automat krok zopakuje o 10 minút.
 - Trezor B sa otvorí raz. Otvorený trezor bez behu znamená ⏳ „rozhoduje používateľ“; automat ho znova neotvorí.
-- Koniec: `done` (všetky kroky), `fail` (❌), `stop` (⏳). Zadávateľ dostane správu do Telegramu hubu, stav vidí
-  na karte Hub a v `python -m tester.smernica tasks`. ✅ podpisuje len používateľ (`python -m tester.register sign`).
+- Koniec: `done` (všetky kroky), `fail` (❌), `stop` (⏳). Stav vidí zadávateľ na karte Hub a v `python -m tester.smernica tasks`. ✅ podpisuje len používateľ (`python -m tester.register sign`).
+  Správa do Telegramu hubu je od 7. 12. 2026 predvolene vypnutá; zapne ju `TRADEBOT_HUB_SMERNICA_TELEGRAM=1` v prostredí hubu.
 - Zrušenie: `POST /api/smernica/{id}/cancel?by=` (zadávateľ alebo správca). Automat zruší bežiaci výpočet a zastaví
   sa; zápisy v registri ostávajú.
 

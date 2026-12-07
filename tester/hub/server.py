@@ -56,6 +56,7 @@ v tom istom súbore): mutácie len s hlavným tokenom, agent si svoj diel berie 
 from __future__ import annotations
 
 import json
+import os
 import re
 import zlib
 from typing import Any
@@ -582,6 +583,10 @@ def create_hub_app(state: HubState | None = None, live_store: LiveStore | None =
     # -- automat smernice (§13 bod 6, tester.hub.smernica) ------------------- #
 
     def _notify(text: str) -> None:
+        # Správy automatu smernice do Telegramu sú predvolene vypnuté (používateľ 7. 12. 2026); stav úloh ukáže
+        # karta Hub a `python -m tester.smernica tasks`. Zapnúť: TRADEBOT_HUB_SMERNICA_TELEGRAM=1.
+        if os.environ.get("TRADEBOT_HUB_SMERNICA_TELEGRAM", "0").strip().lower() not in ("1", "true", "yes", "on"):
+            return
         host = getattr(state, "plugins", None)
         notifier = getattr(host, "notifier", None)
         if notifier is not None and notifier.enabled:
