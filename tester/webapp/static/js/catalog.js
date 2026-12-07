@@ -19,7 +19,7 @@ const CAT_STAV = {
 const CAT_STAV_RANK = { "✅": 0, "🟡": 1, "⏳": 2, "⚠": 3, "❌": 4 };
 function catStage(f) {
   const st = f.profiles.map(p => (p.v2 || {}).stav).filter(Boolean);
-  return st.length ? st.sort((a, b) => CAT_STAV_RANK[a] - CAT_STAV_RANK[b])[0] : "";
+  return st.length ? st.sort((a, b) => CAT_STAV_RANK[a] - CAT_STAV_RANK[b])[0] : ((f.hyp || {}).stav || "");
 }
 /** Najlepší PF v2 rodiny na L — druhý kľúč poradia podľa stavu (haircut je podľa §13 len informácia); rok A ani
  *  trezor nie. */
@@ -205,7 +205,8 @@ function catCard(f) {
   const kpi = (label, val, cls = "", tip = "") => `<div class="cat-kpi"${tip ? ` title="${esc(tip)}"` : ""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
   const st = CAT_STAV[catStage(f)];
   const badges = catLiveBadges(f) + catTaskBadge(f)
-    + (st ? `<span class="cat-badge ${st[1]}" title="${esc(st[2])}">${esc(st[0])}</span>`
+    + (st ? `<span class="cat-badge ${st[1]}" title="${esc(f.hyp && !f.profiles.some(p => (p.v2 || {}).stav)
+        ? `hypotéza ${f.hyp.hypothesis}: ${f.hyp.reason}` : st[2])}">${esc(st[0])}</span>`
       : '<span class="cat-badge port" title="stav SMERNICE V2 nie je spočítaný (python -m tester.robust … --save)">— nezmerané</span>');
   const ports = f.ports.length ? `<div class="cat-ports small muted">C# porty: ${f.ports.map(p =>
     `<button type="button" class="linkish" data-cat-open="${esc(p.key)}">${esc(p.key)}</button>`).join(", ")}</div>` : "";

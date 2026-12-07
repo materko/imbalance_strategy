@@ -103,6 +103,24 @@
    "ZAKLAD_MGC",
    "PRESIEL_SMERNICAMI_Fibo_1_0_MGC_1"
   ],
+  "onbiasorbnet": [
+   "ZAKLAD_MNQ",
+   "ZAKLAD_ES",
+   "ZAKLAD_MYM",
+   "ZAKLAD_MGC",
+   "ZAKLAD_6E",
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1"
+  ],
+  "orb15net": [
+   "ZAKLAD_MNQ",
+   "ZAKLAD_ES",
+   "ZAKLAD_MYM",
+   "ZAKLAD_MGC",
+   "ZAKLAD_6E",
+   "ZAKLAD_BTC",
+   "PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1"
+  ],
   "voltbreaknet": [
    "ZAKLAD_MNQ",
    "ZAKLAD_ES",

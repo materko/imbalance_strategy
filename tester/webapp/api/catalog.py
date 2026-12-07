@@ -203,6 +203,34 @@ def monte_carlo(key: str) -> dict[str, float]:
     return {}
 
 
+
+def hypothesis_states() -> dict[str, dict[str, Any]]:
+    """Najlepší stav hypotéz automatu smernice za Python predlohu (`<trh>-<kľúč>[-r2|-p16…]` v registri, bez legacy-*)
+    — pre stratégie bez profilu so stavom, aby karta ukázala výsledok testov namiesto „nezmerané“."""
+    import json as _json
+
+    from tradebot.core.paths import REGISTER_DIR
+
+    out: dict[str, dict[str, Any]] = {}
+    for md in sorted(REGISTER_DIR.glob("*.md")):
+        h = md.stem
+        m = re.match(r"(?:mnq|es|mgc|mym|btc|6e)-([a-z0-9_]+?)(?:-(?:r\d+|p\d+|l))*$", h)
+        js = md.with_suffix(".jsonl")
+        if not m or not js.exists():
+            continue
+        last = None
+        for line in js.read_text(encoding="utf-8").splitlines():
+            if '"event": "status"' in line:
+                last = line
+        if not last:
+            continue
+        ev = _json.loads(last)
+        st = ev.get("status")
+        cur = out.get(m.group(1))
+        if st and (cur is None or STAV_RANK.get(st, 9) < STAV_RANK.get(cur["stav"], 9)):
+            out[m.group(1)] = {"stav": st, "hypothesis": h, "reason": ev.get("reason") or ""}
+    return out
+
 def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[dict[str, Any]]:
     """Karta za každú stratégiu registry. `load_run(id)` vráti celý záznam behu (so `series`),
     `load_trades(id)` jeho obchody (na „kde zatvára v R“; bez neho sa nepočíta)."""
@@ -211,6 +239,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
         by_strategy.setdefault(strategy_of(rec), []).append(rec)
 
     out = []
+    hyp = hypothesis_states()
     for key in vyber.ordered(list(STRATEGIES)):
         spec = STRATEGIES[key]
         runs = by_strategy.get(key, [])
@@ -250,8 +279,16 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
                         "equity": equity_curve(load_run(best["id"])),
                         **(realized_r(load_trades(best["id"])) if load_trades else {})}
         stavy = [p["v2"]["stav"] for p in profiles if p["v2"]["stav"]]
+        h = None
+        if not stavy:   # kópia (…net, …eod, trhová) berie hypotézy svojej Python predlohy
+            for k in (getattr(spec, "base_key", None), getattr(spec, "logic_of", None), key,
+                      re.sub(r"(neteod|net|eod|es|mgc|mym|btc|eur|mnq)+$", "", key)):
+                if k and k in hyp:
+                    h = hyp[k]
+                    break
         out.append({
-            "stav": min(stavy, key=lambda s: STAV_RANK.get(s, 9)) if stavy else None,
+            "stav": min(stavy, key=lambda s: STAV_RANK.get(s, 9)) if stavy else (h or {}).get("stav"),
+            "hyp": h,
             "key": key, "title": spec.title, "csharp": spec.csharp_dir is not None, "selected": vyber.selected(key),
             "default_timeframe": spec.default_timeframe, "has_explainer": spec.explainer_path.is_file(),
             "lead": explainer_lead(spec.explainer()),
