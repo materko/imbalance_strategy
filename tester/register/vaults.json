@@ -1122,6 +1122,36 @@
           "units": 2
         }
       },
+      "opened": [
+        {
+          "config_id": "bc76e09a305234b7",
+          "date": "2026-12-07",
+          "economic": false,
+          "few_trades": true,
+          "header_git": null,
+          "hypothesis": "mgc-spravy-r2",
+          "keys": [
+            "spravy"
+          ],
+          "limits": {
+            "vault_pf_green": 1.15,
+            "vault_pf_min": 1.1,
+            "vault_trades_green": 200.0,
+            "vault_trades_min": 150.0,
+            "wf_pf_min": 1.15,
+            "wf_positive_min": 0.75,
+            "wfe_min": 0.5
+          },
+          "regime_measured": true,
+          "regime_other": true,
+          "run": "20261207-062627-a2069b",
+          "run_token": "3ab8411bcaba445ca8666b6ca113da6f",
+          "run_token_used": "2026-12-07T06:26:27+00:00",
+          "studies_vault": [],
+          "timerange": "20200101-20230101",
+          "vault": "B"
+        }
+      ],
       "peeks": [
         {
           "date": "2026-12-05",
