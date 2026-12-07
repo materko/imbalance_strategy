@@ -1144,6 +1144,22 @@
           },
           "regime_measured": true,
           "regime_other": true,
+          "result": {
+            "dd95_r": 12.678046419267062,
+            "k": 52,
+            "no_sl": 0,
+            "pf": 0.9061732438185689,
+            "reasons": [
+              "69 obchodov < 150"
+            ],
+            "risk_pct": 0.39438252824200165,
+            "run": "20261207-062627-a2069b",
+            "status": "⏳",
+            "t": -0.27102779701647933,
+            "t_req": 4.20440930045308,
+            "t_req_method": "BHY",
+            "trades": 69
+          },
           "run": "20261207-062627-a2069b",
           "run_token": "3ab8411bcaba445ca8666b6ca113da6f",
           "run_token_used": "2026-12-07T06:26:27+00:00",
