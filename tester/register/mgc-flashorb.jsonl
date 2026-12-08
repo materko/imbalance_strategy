@@ -1,0 +1,1 @@
+{"event": "step1", "key": "flashorb", "lookahead": {"bars": 3670, "cuts": 10, "diffs": [], "error": null, "signal_bars": 31, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/flashorb/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-08T23:01:46+00:00", "window": "20250710-20250904"}
