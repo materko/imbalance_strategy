@@ -1,0 +1,1 @@
+{"event": "step1", "key": "ibsentry", "lookahead": {"bars": 18266, "cuts": 10, "diffs": [], "error": null, "signal_bars": 48, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/ibsentry/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-08T23:42:44+00:00", "window": "20210806-20211001"}
