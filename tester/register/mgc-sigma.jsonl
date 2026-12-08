@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sigma", "lookahead": {"bars": 11010, "cuts": 10, "diffs": [], "error": null, "signal_bars": 87, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sigma/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-08T22:15:42+00:00", "window": "20250710-20250904"}
