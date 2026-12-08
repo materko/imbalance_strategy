@@ -1,0 +1,1 @@
+{"event": "step1", "key": "scalp3ma", "lookahead": {"bars": 11010, "cuts": 10, "diffs": [], "error": null, "signal_bars": 40, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/scalp3ma/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-08T22:34:58+00:00", "window": "20250710-20250904"}
