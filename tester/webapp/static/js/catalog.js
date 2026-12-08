@@ -1,6 +1,6 @@
 /* TradeBot Backtester — karta Stratégie: katalóg stratégií s profilmi a najlepším behom.
- * Dáta z /api/catalog (stratégia → profily po skupinách + najlepší beh z histórie). C# porty
- * (`tksnet`, `tksneteod`) sa zlučujú do karty predlohy (`baseStrategyKey`), trh a typ je
+ * Dáta z /api/catalog (stratégia → profily po skupinách + najlepší beh z histórie). Každá stratégia má
+ * vlastnú kartu, C# porty (`tksnet`, `tksneteod`) sa do karty predlohy nezlučujú, trh a typ je
  * `strategyClass` zo settings.js — ten istý, ktorý triedi výber stratégie vo formulári. */
 "use strict";
 
@@ -8,7 +8,7 @@ const cat = { data: null, deployments: [], smernica: [], market: "", type: "", s
   state: "", drawer: null, tab: "all" };
 
 /** Stav podľa SMERNICE V2 (U9/U10): počíta ho skript z registra (`tester.robust … --save` -> `_robust.status`),
- *  webapp ho len ukazuje. Stav rodiny = najlepší stav jej profilov; nezmeraná rodina = „—“. */
+ *  webapp ho len ukazuje. Stav stratégie = najlepší stav jej profilov, inak jej hypotéz; nezmeraná = „—“. */
 const CAT_STAV = {
   "✅": ["✅ schválená", "on", "brány, trezor a podpis používateľa v registri"],
   "🟡": ["🟡 demo", "new", "rozhodujúce brány prešli (bez trezoru, legacy alebo zo štúdie) — demo, malá veľkosť"],
@@ -60,21 +60,15 @@ function catLiveBadges(f) {
   ].join("");
 }
 
-/** Stratégie zlúčené do rodín: predloha + jej C# porty. Profily rodiny sú spolu (s kľúčom
- *  stratégie, ku ktorej patria), najlepší beh je najlepší z celej rodiny. */
+/** Karta za každú stratégiu (kľúč) s jej profilmi, najlepším behom a stavom. Stav = najlepší stav profilov,
+ *  inak stav hypotéz automatu z registra (`hyp` zo servera). */
 function catFamilies(rows) {
-  // stratégie z výberu webapp (C# jadro zo stránky výsledkov, `selected`) a ostatné sa do rodiny nespájajú — ostatné idú dole
+  // Každá stratégia (kľúč) má vlastnú kartu — C# porty a kópie pre iný trh sa do karty predlohy nezlučujú
+  // (používateľ 8. 12. 2026); karta predlohy ich len vymenuje ako odkazy.
   const sel = r => r.selected !== false;
-  const keys = [new Set(rows.filter(r => !sel(r)).map(r => r.key)), new Set(rows.filter(sel).map(r => r.key))];
-  const fam = new Map();
-  for (const r of rows) {
-    const base = keys[+sel(r)].has(baseStrategyKey(r.key)) ? baseStrategyKey(r.key) : r.key;
-    if (!fam.has(base)) fam.set(base, { key: base, members: [] });
-    fam.get(base).members.push(r);
-  }
-  return [...fam.values()].map(f => {
-    const head = f.members.find(m => m.key === f.key) || f.members[0];
-    const ports = f.members.filter(m => m.key !== f.key);
+  return rows.map(r => ({ key: r.key, members: [r] })).map(f => {
+    const head = f.members[0];
+    const ports = rows.filter(m => m.key !== f.key && baseStrategyKey(m.key) === f.key);
     const profiles = f.members.flatMap(m => m.profiles.map(p => ({ ...p, strategy: m.key })));
     const best = f.members.map(m => m.best && { ...m.best, strategy: m.key })
       .filter(Boolean).sort((a, b) => catScore(b) - catScore(a))[0] || null;
@@ -93,7 +87,7 @@ function catFamilies(rows) {
     const tasks = cat.smernica.filter(t => memberKeys.has(t.key) && (t.status === "queued" || t.status === "running"));
     return {
       deps, running, stopped, tasks,
-      key: f.key, title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
+      key: f.key, hyp: head.hyp || null, title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
       ports, profiles, best, counts, market, type,
       live: ports.some(p => p.csharp) || head.csharp,
       runs: f.members.reduce((s, m) => s + (m.runs || 0), 0),
