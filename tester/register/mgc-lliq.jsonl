@@ -1,0 +1,1 @@
+{"event": "step1", "key": "lliq", "lookahead": {"bars": 11010, "cuts": 10, "diffs": [], "error": null, "signal_bars": 21, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/lliq/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-08T22:27:25+00:00", "window": "20250710-20250904"}
