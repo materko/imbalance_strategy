@@ -1,0 +1,1 @@
+{"event": "step1", "key": "nocpon", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 15, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/nocpon/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-08T23:34:58+00:00", "window": "20220806-20221001"}
