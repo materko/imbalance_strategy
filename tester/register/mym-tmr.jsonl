@@ -1,0 +1,1 @@
+{"event": "step1", "key": "tmr", "lookahead": {"bars": 3664, "cuts": 7, "diffs": [], "error": null, "signal_bars": 3, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/tmr/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-08T23:26:13+00:00", "window": "20220806-20221001"}
