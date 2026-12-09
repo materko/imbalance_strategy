@@ -1,6 +1,6 @@
 """FPC 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Fpc_Signal.py`. Na grafe stačí Data1 (1m).
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/fpc/platforms/multicharts/Fpc_Signal.py`. Na grafe stačí Data1 (1m).
 """
 
 from __future__ import annotations

@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, TmrBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="tmrbtc",
+    web_market="BTC",
+    style="RANGEOVÉ",
     title="T-MEAN REVERSION 1.0 (BTC)",
     config_cls=TmrBtcConfig,
     profile_dir=CONFIG_DIR,

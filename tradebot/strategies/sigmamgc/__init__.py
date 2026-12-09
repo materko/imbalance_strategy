@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, SigmaMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="sigmamgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="SIGMA BREAKOUT 1.0 (MGC)",
     config_cls=SigmaMgcConfig,
     profile_dir=CONFIG_DIR,

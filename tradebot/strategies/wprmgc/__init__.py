@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, WprMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="wprmgc",
+    web_market="ZLATO",
+    style="RANGEOVÉ",
     title="WILLIAMS %R LONG 1.0 (MGC)",
     config_cls=WprMgcConfig,
     profile_dir=CONFIG_DIR,

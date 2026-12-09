@@ -30,6 +30,8 @@ from .meta import (
 
 SPEC = StrategySpec(
     key="orb",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="ORB — Opening Range Breakout",
     config_cls=ORBConfig,
     profile_dir=CONFIG_DIR,

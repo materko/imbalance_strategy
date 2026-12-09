@@ -27,6 +27,8 @@ from .meta import (
 
 SPEC = StrategySpec(
     key="demo_breakout",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Demo Donchian Breakout",
     config_cls=DemoBreakoutConfig,
     profile_dir=CONFIG_DIR,

@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, FlashorbBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="flashorbbtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="FLASH TRIGGER ORB 1.0 (BTC)",
     config_cls=FlashorbBtcConfig,
     profile_dir=CONFIG_DIR,

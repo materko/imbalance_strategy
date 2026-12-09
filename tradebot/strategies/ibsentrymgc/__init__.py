@@ -19,6 +19,8 @@ _GF = "🧭 Filter trendu a volatility (len MGC)"
 SPEC = replace(
     BASE_SPEC,
     key="ibsentrymgc",
+    web_market="ZLATO",
+    style="SKALPOVACIE",
     title="IBS EZ MGC",
     config_cls=IBSEntryMgcConfig,
     profile_dir=CONFIG_DIR,

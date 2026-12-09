@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="sdeur",
+    web_market="EURUSD",
+    style="RANGEOVÉ",
     title="SD ZÓNY EURUSD 1.0",
     config_cls=SdEurConfig,
     profile_dir=CONFIG_DIR,

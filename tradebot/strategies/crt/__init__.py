@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="crt",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="CRT + TBS 1.0",
     config_cls=CrtConfig,
     profile_dir=CONFIG_DIR,

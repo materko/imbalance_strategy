@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, MtkZoneEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="mtkzoneeur",
+    web_market="EURUSD",
+    style="SKALPOVACIE",
     title="MTK ZONE (6E)",
     config_cls=MtkZoneEurConfig,
     profile_dir=CONFIG_DIR,

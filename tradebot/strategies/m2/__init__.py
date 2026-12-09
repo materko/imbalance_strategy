@@ -15,6 +15,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="m2",
+    web_market="S&P 500",
+    style="SKALPOVACIE",
     title="M2",
     config_cls=M2Config,
     profile_dir=CONFIG_DIR,

@@ -1,6 +1,6 @@
 """FLASH TRIGGER ORB 1.0 (MGC) vo Freqtrade — tie isté signály ako `FlashorbStrategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/FlashorbMgcStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

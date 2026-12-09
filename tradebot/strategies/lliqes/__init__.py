@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, LliqEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="lliqes",
+    web_market="S&P 500",
+    style="RANGEOVÉ",
     title="LONDON LIQUIDITY IFVG 1.0 (ES)",
     config_cls=LliqEsConfig,
     profile_dir=CONFIG_DIR,

@@ -7,19 +7,17 @@ metódy nevidí a odmietne kompiláciu ("No required methods found").
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 
 import pytest
 
 from tradebot.strategies import STRATEGIES
 
 REQUIRED = {"GetInputs", "GetInputValue", "SetInputValue", "Create", "StartCalc", "CalcBar", "StopCalc", "Destroy"}
-TEMPLATES = Path("deploy/multicharts")
 
 
 @pytest.mark.parametrize("spec", list(STRATEGIES.values()), ids=lambda s: s.key)
 def test_sablona_ma_vsetky_metody_studie_v_triede(spec):
-    src = (TEMPLATES / spec.multicharts_template).read_text(encoding="utf-8")
+    src = spec.multicharts_template_path.read_text(encoding="utf-8")
     tree = ast.parse(src)
     classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
     assert len(classes) == 1, "v šablóne má byť práve jedna trieda (MultiCharts ju hľadá podľa mena študie)"
@@ -43,7 +41,7 @@ def test_sablona_ibs_sa_da_naimportovat_a_deleguje(monkeypatch):
     clr.AddReference = lambda name: None
     for name in ("clr", "System", "System.Drawing", "PowerLanguage"):
         monkeypatch.setitem(sys.modules, name, clr if name == "clr" else types.ModuleType(name))
-    src = (TEMPLATES / STRATEGIES["ibs"].multicharts_template).read_text(encoding="utf-8")
+    src = STRATEGIES["ibs"].multicharts_template_path.read_text(encoding="utf-8")
     ns: dict = {}
     exec(compile(src, "IBS_Signal.py", "exec"), ns)
     study = ns["IBS"]()

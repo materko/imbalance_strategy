@@ -54,6 +54,7 @@ Write-Host "Instalujem lokalny balik tradebot (editovatelne)..."
 if ($LASTEXITCODE -ne 0) { throw "instalacia tradebot zlyhala" }
 
 Write-Host ""
+& $py -m tradebot.adapters.freqtrade.shims   # shimy strategii pre resolver Freqtradu (z registry)
 & $py -m freqtrade --version
 & $py -m pytest $repo -q
 

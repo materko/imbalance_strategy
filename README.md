@@ -24,21 +24,25 @@ TradingView / video / zadanie ──► tradebot/strategies/<key>  (Python predl
 
 ## Stratégie
 
-V registry je **159 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty). Úplný
-zoznam s popisom a počtom parametrov: [docs/STRATEGIE.md](docs/STRATEGIE.md); ako sa
-pridáva ďalšia, kontrakt enginu a definícia hotového tamtiež. Webapp ich triedi podľa trhu
-a typu (`STRATEGIA_TRH_TYP` v [`settings.js`](tester/webapp/static/js/settings.js)):
+Úplný zoznam s popisom a počtom parametrov: [docs/STRATEGIE.md](docs/STRATEGIE.md); ako sa pridáva ďalšia,
+kontrakt enginu a definícia hotového tamtiež. Nová stratégia je len adresár `tradebot/strategies/<key>/`
+(registry ju nájde samo, obaly pre platformy sú v jej `platforms/`). Webapp ich triedi podľa trhu a typu, ktoré
+si stratégia píše sama v `SPEC` (`web_market`, `style`). Tabuľku nižšie vyrába `python -m tradebot.strategies.tables`:
+
+<!-- strategie:start -->
+V registry je **159 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty).
 
 | trh | trendové | skalpovacie | rangeové | **LIVE** (C# jadro → NT8, MT5) |
 |---|---|---|---|---|
-| **NASDAQ** (MNQ, NAS100) | `structure` `orb` `range` `breakout` `trendlines` `vwapadx` `voltbreak` `onbiasorb` `vwapop` `vwaporb` `jss` `fibo` `mag7` `dailyopen` `noa` `tks` `nocpon` `nb` `ivb` `orb15` `orbgap` `nyrange` `ema821` `flashorb` `sigma` `mtkemas` | `ibs` `ibszones` `ibsentry` `ibsfvg` `fvgpolarity` `silverbullet` `m2mnq` `nqprec` `mtkzone` | `gap` `sdzone` `divergence` `liquidity` `vwapdrift` `crt` `svp` `percoco` `fpc` `sweepfvg` `sweepengulf` `varev` `lliq` `tmr` `wpr` | `ibsnet` `orbnet` `ibsentrynet` `vwaporbnet` `vwapadxnet` `noanet` `tksnet` `sigmanet` `voltbreaknet` `onbiasorbnet` `orb15net` `wprnet` `mtkzonenet` (päť z nich aj ako `…eod`) `mtkemasnet` |
-| **ZLATO** (MGC) | `fibomgc` `spravy` `ivbmgc` `noamgc` `tksmgc` `mtkorb` `orb15mgc` `flashorbmgc` `sigmamgc` `mtkemasmgc` | `ibsentrymgc` `fvgpolaritymgc` `scalp3mamgc` `m2mgc` `nqprecmgc` | `lliqmgc` `tmrmgc` `wprmgc` | `fibomgcnet` `spravynet` `sigmamgcnet` `noamgcnet` `mtkorbnet` `tksmgcnet` `mtkemasmgcnet` |
-| **S&P 500** (ES) | `nyvaes` `ivbes` `noaes` `tkses` `orb15es` `flashorbes` `sigmaes` `mtkemases` | `ibsentryes` `m2` `nqpreces` | `lliqes` `tmres` `wpres` | `ibsentryesnet` `nyvaesnet` `noaesnet` `tksesnet` `mtkemasesnet` |
-| **DOW** (MYM) | `noamym` `tksmym` `sigmamym` `nocponmym` `mtkemasmym` | `ibsentrymym` | `wprmym` `sweepengulfmym` `tmrmym` `lliqmym` | `ibsentrymymnet` `noamymnet` `wprmymnet` `sigmamymnet` `tksmymnet` `mtkemasmymnet` |
-| **BTC** (BTCUSDT.P) | `noabtc` `tksbtc` `dailyopenbtc` `onbiasorbbtc` `flashorbbtc` `rangebtc` `mtkemasbtc` | `silverbulletbtc` | `tmrbtc` `sweepengulfbtc` | `noabtcnet` `tksbtcnet` `mtkemasbtcnet` |
-| **EURUSD** (6E) | `tkseur` `spravyeur` | `scalp3ma` `m2eur` `mtkzoneeur` `silverbulleteur` `ibsentryeur` | `sdeur` `asiasweep` `asiasweepeur` `lliqeur` `wpreur` `sweepengulfeur` | `sdeurnet` `tkseurnet` `spravyeurnet` |
+| **NASDAQ** (MNQ, NAS100) | `breakout` `dailyopen` `demo_breakout` `ema821` `fibo` `flashorb` `ivb` `jss` `mag7` `mtkemas` `nb` `noa` `nocpon` `nyrange` `onbiasorb` `orb` `orb15` `orbgap` `range` `sigma` `structure` `tks` `trendlines` `voltbreak` `vwapadx` `vwapop` `vwaporb` | `fvgpolarity` `ibs` `ibsentry` `ibsfvg` `ibszones` `m2mnq` `mtkzone` `nqprec` `silverbullet` | `crt` `divergence` `fpc` `gap` `liquidity` `lliq` `percoco` `sdzone` `svp` `sweepengulf` `sweepfvg` `tmr` `varev` `vwapdrift` `wpr` | `ibsentrynet` `ibsentryneteod` `ibsnet` `mtkemasnet` `mtkzonenet` `noanet` `noaneteod` `onbiasorbnet` `orb15net` `orbnet` `sigmanet` `tksnet` `tksneteod` `voltbreaknet` `vwapadxnet` `vwapadxneteod` `vwaporbnet` `vwaporbneteod` `wprnet` |
+| **ZLATO** (MGC) | `fibomgc` `flashorbmgc` `ivbmgc` `mtkemasmgc` `mtkorb` `noamgc` `orb15mgc` `sigmamgc` `spravy` `tksmgc` | `fvgpolaritymgc` `ibsentrymgc` `m2mgc` `nqprecmgc` `scalp3mamgc` | `lliqmgc` `tmrmgc` `wprmgc` | `fibomgcnet` `mtkemasmgcnet` `mtkorbnet` `noamgcnet` `sigmamgcnet` `spravynet` `tksmgcnet` |
+| **S&P 500** (ES) | `flashorbes` `ivbes` `mtkemases` `noaes` `nyvaes` `orb15es` `sigmaes` `tkses` | `ibsentryes` `m2` `nqpreces` | `lliqes` `tmres` `wpres` | `ibsentryesnet` `mtkemasesnet` `noaesnet` `nyvaesnet` `tksesnet` |
+| **DOW** (MYM) | `mtkemasmym` `noamym` `nocponmym` `sigmamym` `tksmym` | `ibsentrymym` | `lliqmym` `sweepengulfmym` `tmrmym` `wprmym` | `ibsentrymymnet` `mtkemasmymnet` `noamymnet` `sigmamymnet` `tksmymnet` `wprmymnet` |
+| **BTC** (BTCUSDT.P) | `dailyopenbtc` `flashorbbtc` `mtkemasbtc` `noabtc` `onbiasorbbtc` `rangebtc` `tksbtc` | `silverbulletbtc` | `sweepengulfbtc` `tmrbtc` | `mtkemasbtcnet` `noabtcnet` `tksbtcnet` |
+| **EURUSD** (6E) | `spravyeur` `tkseur` | `ibsentryeur` `m2eur` `mtkzoneeur` `scalp3ma` `silverbulleteur` | `asiasweep` `asiasweepeur` `lliqeur` `sdeur` `sweepengulfeur` `wpreur` | `sdeurnet` `spravyeurnet` `tkseurnet` |
+<!-- strategie:end -->
 
-Mimo trhov je len ukážková `demo_breakout`. Staré kľúče `ibsninja`, `orbninja` a
+Staré kľúče `ibsninja`, `orbninja` a
 `trendline` sú aliasy (`tradebot.strategies.ALIASES`), história sa neprepisuje.
 
 Každá stratégia sa píše **pre oba Python enginy** (Freqtrade aj emulátor MultiCharts) a má
@@ -156,7 +160,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 | | |
 |---|---|
-| [`tradebot/`](tradebot) | celý produkt — `core/` runtime (Python, prepis do C# v `ports/csharp/`), `strategies/<key>/` jeden sebestačný balík na stratégiu (Python kód, prepisy v `ports/<jazyk>/`, profily, dokumenty), `adapters/` (Freqtrade, MultiCharts, most do C#, NinjaTrader, MT5), `live/` telemetria a nasadenie |
+| [`tradebot/`](tradebot) | celý produkt — `core/` runtime (Python, prepis do C# v `ports/csharp/`), `strategies/<key>/` jeden sebestačný balík na stratégiu (Python kód, prepisy v `ports/<jazyk>/`, šablóny pre platformy v `platforms/`, profily, dokumenty), `adapters/` (Freqtrade, MultiCharts, most do C#, NinjaTrader, MT5), `live/` telemetria a nasadenie |
 | [`tester/`](tester) | Tester — webapp, hub a agenti, analytika, importy dát; jeho dáta v gite: `runs/`, `profiles/`, `archive/`, `sweeps/`, `analytics/` |
 | [`deploy/`](deploy), [`docker/`](docker) | čo sa inštaluje do platforiem (Freqtrade, MultiCharts, NinjaTrader, MT5, agent) a kontajnery |
 | [`data/`](data) | všetky dáta — v gite `archive/` (sviečky po rokoch zo zdrojov) a `live/` (uzavreté mesiace z naživo), ostatné sa dopočíta lokálne |
@@ -165,13 +169,20 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-07)
+## Kde sme (2026-12-09)
 
+- **Stratégia = len jej adresár (9. 12. 2026):** registry si balíky `tradebot/strategies/<key>/` nájde samo, trh a typ
+  pre webapp sú v `SPEC` (`web_market`, `style`; tabuľka `STRATEGIA_TRH_TYP` v `settings.js` zrušená), šablóny pre
+  MultiCharts, NinjaTrader 8 a MT5 sú v `platforms/<platforma>/` balíka (z `deploy/` presunuté), shimy pre Freqtrade
+  generuje `tester.ftrun` z registry (necommitujú sa) a nový C# port opíše paritu v `parity.json`
+  (`test_csharp_parity_packages.py`).
+  Tabuľku stratégií v README vyrába `python -m tradebot.strategies.tables`. Je to príprava na oddelenie aplikácie od
+  toho, čo menia testeri (stratégie, smernica, dáta).
 - **Overnight Bias ORB v C# jadre (7. 12. 2026):** `onbiasorbnet` (prepis `onbiasorb`, `tradebot/strategies/onbiasorb/ports/csharp`)
   po 🟡 v kroku 10 SMERNICE V2 (`legacy-onbiasorb`); parita bar po bare s Pythonom, profil `PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1`
   (ten z kroku 10), šablóny NT8 / MT5 — naživo zatiaľ nenasadená.
 - **ORB 15/5 1.0 v C# jadre (7. 12. 2026):** `orb15net` (ten istý `Orb15Engine` ako `mtkorbnet`, `tradebot/strategies/orb15/ports/csharp`)
-  po 🟡 v kroku 10 SMERNICE V2 (`legacy-orb15`); parita bar po bare s Pythonom (`tester/tests/test_csharp_parity_orb15net.py`),
+  po 🟡 v kroku 10 SMERNICE V2 (`legacy-orb15`); parita bar po bare s Pythonom (`tradebot/strategies/orb15net/parity.json`),
   profil `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1` z kroku 10 bez zmeny hodnôt, šablóny NT8 / MT5 — naživo zatiaľ nenasadená.
   Uvoľnená kresba potvrdenia vstupu (`entry_confirm`) má v Pythone šírku z baru signálu ako v C#.
 - **§15 smernice (6. 12. 2026):** ladia sa všetky rodiny — aj legacy (NOA, IBS …) smú ísť ako nová hypotéza od

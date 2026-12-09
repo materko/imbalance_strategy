@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, IvbEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="ivbes",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="IVB 1.0 (ES)",
     config_cls=IvbEsConfig,
     profile_dir=CONFIG_DIR,

@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, DailyOpenBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="dailyopenbtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="DAILY OPEN 1.0 (BTC)",
     config_cls=DailyOpenBtcConfig,
     profile_dir=CONFIG_DIR,

@@ -23,6 +23,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="vwapdrift",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="VWAP Session 1.0",
     config_cls=VwapDriftConfig,
     profile_dir=CONFIG_DIR,

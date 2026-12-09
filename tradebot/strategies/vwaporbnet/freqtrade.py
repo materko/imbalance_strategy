@@ -3,7 +3,7 @@
 Generický `TradebotStrategyBase` volá engine cez kontrakt `on_bar`; že za ním je C#
 (`tradebot.adapters.csharp.CSharpEngine`), nevie a vedieť nemusí. `tradeDirection` -> `can_short` sa dedí.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapOrbNetStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, AsiaSweepEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="asiasweepeur",
+    web_market="EURUSD",
+    style="RANGEOVÉ",
     title="ASIA SWEEP 1.0 (6E)",
     config_cls=AsiaSweepEurConfig,
     profile_dir=CONFIG_DIR,

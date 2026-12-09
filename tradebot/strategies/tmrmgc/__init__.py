@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TmrMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="tmrmgc",
+    web_market="ZLATO",
+    style="RANGEOVÉ",
     title="T-MEAN REVERSION 1.0 (MGC)",
     config_cls=TmrMgcConfig,
     profile_dir=CONFIG_DIR,

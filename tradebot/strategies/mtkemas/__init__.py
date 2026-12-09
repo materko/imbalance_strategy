@@ -14,6 +14,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="mtkemas",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="MTK EMAS 1.0",
     config_cls=MtkEmasConfig,
     profile_dir=CONFIG_DIR,

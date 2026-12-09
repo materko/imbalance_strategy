@@ -54,12 +54,14 @@ Bez obmedzení. Platia len konvencie repozitára:
 - Pred pushom musí prejsť lint, ktorý na GitHube púšťa `.github/workflows/lint.yml`: `ruff check .`
   (pravidlá v `pyproject.toml`), ESLint skriptov webapp (`tester/webapp/eslint.config.mjs`, príkaz
   v jeho hlavičke) a preklad C# jadra (`python -m tradebot.adapters.csharp.build --force`).
-- Nová stratégia = balík `tradebot/strategies/<key>/` + riadok v registry; celý postup,
+- Nová stratégia = balík `tradebot/strategies/<key>/` (registry ho nájde samo, nič mimo adresára); celý postup,
   kontrakt enginu a definícia hotového sú v [docs/STRATEGIE.md](docs/STRATEGIE.md).
   Popisy parametrov pre formulár sú v `params.py` pri stratégii; **Pine zdroj sa robí
   len na vyžiadanie** a formulár na ňom nezávisí.
-  Každá nová stratégia dostane vo webapp **trh a typ** (NASDAQ / ZLATO / S&P 500 × trendová / skalpovacia /
-  rangeová, `STRATEGIA_TRH_TYP` v `tester/webapp/static/js/settings.js`); prepis do C# jadra ide sám do **LIVE** toho trhu.
+  Nová stratégia je **len adresár** `tradebot/strategies/<key>/`: registry ju nájde samo, **trh a typ** vo webapp
+  (NASDAQ / ZLATO / S&P 500 / DOW / BTC / EURUSD × trendová / skalpovacia / rangeová) píše v `SPEC` (`web_market`,
+  `style`), šablóny pre platformy má v `platforms/<platforma>/`, C# port opíše paritu v `parity.json`; prepis do C#
+  jadra ide sám do **LIVE** toho trhu. Tabuľku v README obnoví `python -m tradebot.strategies.tables`.
   Jadro a adaptéry nesmú poznať konkrétnu stratégiu menom — všetko ide cez `StrategySpec`.
   Stratégia sa píše **pre oba enginy naraz** (Freqtrade aj MultiCharts) a hotová je až
   so **základnou analytikou a posudkom**: `python -m tester.webapp.cli checkup --strategy
@@ -130,7 +132,7 @@ Bez obmedzení. Platia len konvencie repozitára:
 - **README.md je výklad repozitára a musí sedieť.** Pri každej významnej zmene — nová stratégia
   (aj C# prepis), platforma, adaptér, služba hubu / plugin, zdroj dát, nový dokument do rozcestníka
   alebo zmena stavu v „Kde sme" — uprav README v tom istom commite: tabuľku stratégií (počet a
-  zaradenie podľa `STRATEGIA_TRH_TYP`), rozcestník, mapu repozitára a dátum v „Kde sme". Pred
+  zaradenie podľa `web_market` / `style` — `python -m tradebot.strategies.tables`), rozcestník, mapu repozitára a dátum v „Kde sme". Pred
   koncom úlohy si over, že README neopisuje stav, ktorý zmena práve zrušila.
 - **Čo kam patrí, určuje [docs/DIRECTORIES.md](docs/DIRECTORIES.md).** Koreň repozitára má pevný zoznam
   položiek (nový adresár v koreni len zmenou DIRECTORIES.md a README); všetko o jednej stratégii

@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, Orb15MgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="orb15mgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="ORB 15/5 1.0 (MGC)",
     config_cls=Orb15MgcConfig,
     profile_dir=CONFIG_DIR,

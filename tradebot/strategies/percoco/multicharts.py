@@ -1,6 +1,6 @@
 """Craig Percoco 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Percoco_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/percoco/platforms/multicharts/Percoco_Signal.py`.
 15m sa skladá z barov grafu, na grafe stačí Data1.
 """
 

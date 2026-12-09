@@ -14,6 +14,9 @@ from .hyperopt import NyVaHyperopt
 from .meta import FEATURES, INTENTIONAL_DEFAULT_DIFFS, KIND_TITLES, LAYERS, PARAM_NOTES, REMOVED_INPUTS
 from .params import GROUPS, PARAMS
 
+#: Mimo registry od 25. 10. 2026 (neprešla smernicou), balík ostáva ako logika pre iné stratégie.
+REGISTERED = False
+
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="nyva",

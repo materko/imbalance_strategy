@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="lliq",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="LONDON LIQUIDITY IFVG 1.0",
     config_cls=LliqConfig,
     profile_dir=CONFIG_DIR,

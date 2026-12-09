@@ -2,7 +2,7 @@
 
 Logika je prepis `tradebot/strategies/mtkzone` do C# (`tradebot/strategies/mtkzone/ports/csharp`) nad generickým
 C# jadrom (obaly vstupov `EntryLayers.cs`) a skladaním vyšších TF z IBS Entry Zone (`TimeframeAggregator`).
-To isté jadro spúšťajú NinjaTrader 8 (`deploy/ninjatrader/MtkZoneNet.cs`), MetaTrader 5 (`deploy/mt5/MtkZoneNet.mq5`)
+To isté jadro spúšťajú NinjaTrader 8 (`tradebot/strategies/mtkzonenet/platforms/ninjatrader/MtkZoneNet.cs`), MetaTrader 5 (`tradebot/strategies/mtkzonenet/platforms/mt5/MtkZoneNet.mq5`)
 aj Freqtrade a emulátor MultiCharts cez most `tradebot/adapters/csharp`.
 
 Zhodu signálov aj kresieb bar po bare stráži `tester/tests/test_csharp_parity_mtkzone.py`.

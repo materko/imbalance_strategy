@@ -1,6 +1,6 @@
 """Scalping 3MA (MGC) vo Freqtrade — tie isté signály ako `Scalp3MaStrategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/Scalp3MaMgcStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

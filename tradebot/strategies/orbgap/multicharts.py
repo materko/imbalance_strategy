@@ -1,6 +1,6 @@
 """ORB GAP & GO 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/OrbGap_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/orbgap/platforms/multicharts/OrbGap_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

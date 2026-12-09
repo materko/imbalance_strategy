@@ -53,7 +53,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
-from tradebot.core.paths import LIVE_MT5_DIR, LIVE_SECRETS, MT5_DIR
+from tradebot.core.paths import LIVE_MT5_DIR, LIVE_SECRETS, platform_templates
 
 from . import secrets
 from ..routes import MT5_IDENTITY
@@ -97,9 +97,10 @@ EXECUTOR_EXPERT = "TradeBotExecutor"
 
 
 def templates(deploy_dir: Path | None = None) -> dict[str, str]:
-    """Kľúč enginu → názov šablóny EA (`ibsnet` → `IBSNet`) z `#define TRADEBOT_ENGINE_KEY` v `deploy/mt5/*.mq5`."""
+    """Kľúč enginu → názov šablóny EA (`ibsnet` → `IBSNet`) z `#define TRADEBOT_ENGINE_KEY` v šablónach EA
+    (`tradebot/strategies/<kľúč>/platforms/mt5/*.mq5` a `deploy/mt5/`); `deploy_dir` = len tento adresár (testy)."""
     out: dict[str, str] = {}
-    for src in sorted((deploy_dir or MT5_DIR).glob("*.mq5")):
+    for src in (sorted(deploy_dir.glob("*.mq5")) if deploy_dir else platform_templates("mt5", "*.mq5")):
         try:
             m = _KEY_RE.search(src.read_text(encoding="utf-8", errors="replace"))
         except OSError:
@@ -509,7 +510,7 @@ class Mt5Driver(Driver):
         self._log(account, "heslo uložené (DPAPI)")
 
     def template_for(self, strategy: str) -> tuple[str, str]:
-        """`(názov EA, cesta v profile)` pre kľúč enginu — z `deploy/mt5/*.mq5`, nie z tabuľky v kóde."""
+        """`(názov EA, cesta v profile)` pre kľúč enginu — zo šablón EA (`platforms/mt5/*.mq5`), nie z tabuľky v kóde."""
         if self._templates is None:
             self._templates = templates(self.deploy_dir)
         from tradebot.strategies import canonical_key
@@ -517,7 +518,7 @@ class Mt5Driver(Driver):
         key = canonical_key(strategy) or strategy
         name = self._templates.get(key)
         if not name:
-            raise ValueError(f"stratégia {strategy!r} nemá šablónu EA v deploy/mt5 (známe: {sorted(self._templates)})")
+            raise ValueError(f"stratégia {strategy!r} nemá šablónu EA v platforms/mt5 (známe: {sorted(self._templates)})")
         return name, f"Experts\\TradeBot\\{name}.ex5"
 
     def profile_path(self, deployment: Deployment) -> Path:

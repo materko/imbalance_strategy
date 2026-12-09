@@ -1,6 +1,6 @@
 """CRT + TBS v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Crt_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/crt/platforms/multicharts/Crt_Signal.py`.
 TF rangu sa skladá z barov grafu, takže na grafe stačí Data1.
 """
 

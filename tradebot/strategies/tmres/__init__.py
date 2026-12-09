@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TmrEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="tmres",
+    web_market="S&P 500",
+    style="RANGEOVÉ",
     title="T-MEAN REVERSION 1.0 (ES)",
     config_cls=TmrEsConfig,
     profile_dir=CONFIG_DIR,

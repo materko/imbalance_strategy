@@ -26,6 +26,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="vwaporb",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="VWAP ORB 1.5",
     config_cls=VwapOrbConfig,
     profile_dir=CONFIG_DIR,

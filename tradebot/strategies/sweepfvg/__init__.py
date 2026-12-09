@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="sweepfvg",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="SWEEP FVG 1.0 — výber LQ, CHoCH / BOS, FVG",
     config_cls=SweepFvgConfig,
     profile_dir=CONFIG_DIR,

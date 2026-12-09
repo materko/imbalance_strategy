@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, M2MGCConfig
 SPEC = replace(
     BASE_SPEC,
     key="m2mgc",
+    web_market="ZLATO",
+    style="SKALPOVACIE",
     title="M2 (MGC)",
     config_cls=M2MGCConfig,
     profile_dir=CONFIG_DIR,

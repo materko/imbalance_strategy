@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, NoaMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="noamym",
+    web_market="DOW",
+    style="TRENDOVÉ",
     title="NOA 1.0 (MYM)",
     config_cls=NoaMymConfig,
     profile_dir=CONFIG_DIR,

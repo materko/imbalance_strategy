@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="noa",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="NOA 1.0 — Noise Area (Concretum)",
     config_cls=NoaConfig,
     profile_dir=CONFIG_DIR,

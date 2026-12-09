@@ -10,6 +10,8 @@ from .config import CONFIG_DIR, MtkEmasEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="mtkemases",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="MTK EMAS 1.0 (ES)",
     config_cls=MtkEmasEsConfig,
     profile_dir=CONFIG_DIR,

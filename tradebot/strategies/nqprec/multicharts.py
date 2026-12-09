@@ -1,6 +1,6 @@
 """NQ PRECISION 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Nqprec_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/nqprec/platforms/multicharts/Nqprec_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

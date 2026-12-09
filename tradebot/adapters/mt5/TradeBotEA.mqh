@@ -4,7 +4,7 @@
 //| Zrkadlo `tradebot/adapters/ninjatrader/TradeBotStrategy.cs`: kazdy uzavrety bar grafu ide do        |
 //| engine-u (`TradeBot.dll`, staticka fasada `TradeBot.Core.StaticHost`), engine vrati JSON s ordermi, |
 //| kresbami a udalostami a adapter ich vykona cez CTrade. Strategiu adapter nepozna menom - kluc mu   |
-//| da sablona (`deploy/mt5/<Meno>.mq5`) cez TRADEBOT_ENGINE_KEY.                                     |
+//| da sablona (`tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5`) cez TRADEBOT_ENGINE_KEY.                                     |
 //|                                                                                                   |
 //| Overene: preklad, beh v Strategy Testeri (signaly 1:1 s Testerom), kreslenie na zivom grafe.        |
 //| Neoverene: zivy trh s tikmi, shorty, netting ucet (napisany; tester bezi v rezime uctu = hedging). |

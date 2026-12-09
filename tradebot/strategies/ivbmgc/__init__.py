@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, IvbMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="ivbmgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="IVB 1.0 (MGC)",
     config_cls=IvbMgcConfig,
     profile_dir=CONFIG_DIR,

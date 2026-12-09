@@ -20,6 +20,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="liquidity",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="Liquidity — likvidita, sweep a cesta k nej",
     config_cls=LiquidityConfig,
     profile_dir=CONFIG_DIR,

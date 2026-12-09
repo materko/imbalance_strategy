@@ -13,7 +13,6 @@ import pytest
 
 from tradebot.core import DrawKind, load_profile
 from tradebot.strategies import STRATEGIES, get_spec
-from tradebot.strategies.base import REPO
 
 SPECS = list(STRATEGIES.values())
 IDS = [s.key for s in SPECS]
@@ -100,13 +99,26 @@ def test_layers_and_features_reference_real_things(spec):
             seen.add(name)
 
 
-@pytest.mark.parametrize("spec", SPECS, ids=IDS)
-def test_freqtrade_shim_exists_with_matching_class(spec):
-    """Freqtrade resolver berie len triedu, ktorej __module__ == názov súboru v user_data/strategies."""
-    assert spec.freqtrade_class
-    shim = REPO / "deploy" / "freqtrade" / "user_data" / "strategies" / f"{spec.freqtrade_class}.py"
-    assert shim.exists(), f"{spec.key}: chýba shim {shim}"
-    assert f"class {spec.freqtrade_class}(" in shim.read_text(encoding="utf-8")
+def test_freqtrade_shimy_z_registry_nacita_resolver_freqtradu(tmp_path):
+    """Resolver Freqtradu chce v `user_data/strategies/` súbor s doslovným `class <Meno>(` a triedou, ktorej
+    `__module__` je meno súboru. Shimy generuje `tradebot.adapters.freqtrade.shims` z registry (necommitujú sa) —
+    každú stratégiu musí skutočný resolver nájsť; generátor zmaže len svoje staré súbory, cudzie nechá."""
+    pytest.importorskip("freqtrade")
+    from freqtrade.resolvers.strategy_resolver import StrategyResolver
+
+    from tradebot.adapters.freqtrade.base import TradebotStrategyBase
+    from tradebot.adapters.freqtrade.shims import MARKER, ensure
+
+    (tmp_path / "Stara.py").write_text(MARKER + "\nclass Stara:\n    pass\n", encoding="utf-8")
+    (tmp_path / "Vlastna.py").write_text("class Vlastna:\n    pass\n", encoding="utf-8")
+    res = ensure(tmp_path)
+    assert res["removed"] == ["Stara.py"] and (tmp_path / "Vlastna.py").exists()
+    assert ensure(tmp_path) == {"written": [], "removed": []}          # druhý beh nič neprepisuje
+    for spec in SPECS:
+        assert spec.freqtrade_class, spec.key
+        cls, _ = StrategyResolver._search_object(tmp_path, object_name=spec.freqtrade_class)
+        assert cls is not None, f"{spec.key}: resolver nenašiel {spec.freqtrade_class}"
+        assert cls.__module__ == spec.freqtrade_class and issubclass(cls, TradebotStrategyBase)
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=IDS)
@@ -118,7 +130,7 @@ def test_multicharts_signal_class_and_template(spec):
     mod = importlib.import_module(f"tradebot.strategies.{spec.key}.multicharts")
     cls = getattr(mod, spec.multicharts_class)
     assert cls.STRATEGY_KEY == spec.key
-    template = REPO / "deploy" / "multicharts" / spec.multicharts_template
+    template = spec.multicharts_template_path
     assert template.exists(), f"{spec.key}: chýba šablóna {template}"
     assert spec.multicharts_class in template.read_text(encoding="utf-8")
 

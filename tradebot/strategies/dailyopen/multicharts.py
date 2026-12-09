@@ -1,6 +1,6 @@
 """DAILY OPEN v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/DailyOpen_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/dailyopen/platforms/multicharts/DailyOpen_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

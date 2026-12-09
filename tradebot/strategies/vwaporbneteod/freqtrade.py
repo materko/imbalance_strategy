@@ -1,6 +1,6 @@
 """VWAP ORB 1.5 (C# jadro EOD) vo Freqtrade — adaptér nad C# jadrom, tie isté signály ako `VwapOrbNetStrategy` + koniec dňa 15:59 NY.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapOrbNetEodStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

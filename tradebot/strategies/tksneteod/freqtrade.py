@@ -1,6 +1,6 @@
 """TKS 1.0 (C# jadro EOD) vo Freqtrade — adaptér nad C# jadrom, tie isté signály ako `TksNetStrategy` + koniec dňa 15:59 NY.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/TksNetEodStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

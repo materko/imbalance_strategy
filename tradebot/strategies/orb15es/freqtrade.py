@@ -1,6 +1,6 @@
 """ORB 15/5 1.0 (ES) vo Freqtrade — tie isté signály ako `Orb15Strategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/Orb15EsStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

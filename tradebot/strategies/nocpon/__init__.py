@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="nocpon",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="NOC + PONDELOK 1.0",
     config_cls=NocPonConfig,

@@ -3,7 +3,7 @@
 Všetko ostatné (engine cez DataFrame, `tb_*` stĺpce, SL/TP/veľkosť z plánu, trailing,
 export kresieb) je generické v `tradebot.adapters.freqtrade.base`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/BreakoutStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
 """ASIA SWEEP 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/AsiaSweep_Signal.py`. Na grafe stačí Data1.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/asiasweep/platforms/multicharts/AsiaSweep_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

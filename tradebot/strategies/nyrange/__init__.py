@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="nyrange",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="NY RANGE 1.0 (kanál)",
     config_cls=NyRangeConfig,
     profile_dir=CONFIG_DIR,

@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="dailyopen",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="DAILY OPEN 1.0",
     config_cls=DailyOpenConfig,
     profile_dir=CONFIG_DIR,

@@ -529,51 +529,11 @@ function smerniceKeys() { return new Set((state.meta && state.meta.smernice_stra
 function inSmernice(key) { return smerniceKeys().has(key); }
 /** Výber stratégie po trhoch (používateľ 21. 10. 2026, EURUSD 26. 10.): NASDAQ, ZLATO, S&P 500, EURUSD (fialové priečinky), v každom
  *  TRENDOVÉ / SKALPOVACIE / RANGEOVÉ a LIVE = stratégie prepísané do C# jadra, nachystané na NinjaTrader a MT5.
- *  NOVÁ STRATÉGIA = riadok sem: trh (na čo je ladená) a typ. C# port (`s.csharp`) sa zaradí sám do LIVE trhu
- *  svojej predlohy (`ibsentryneteod` → `ibsentry`). Čo tu nie je, ukáže sa v OSTATNÉ. */
+ *  Trh a typ píše stratégia sama v `SPEC` (`web_market`, `style` v `tradebot/strategies/<key>/__init__.py`), server ich
+ *  posiela v `state.meta.strategies`; tu sa nič nedopisuje. C# port (`s.csharp`) sa zaradí sám do LIVE trhu svojej
+ *  predlohy (`ibsentryneteod` → `ibsentry`). Stratégia bez trhu sa ukáže v OSTATNÉ. */
 const TRHY = ["NASDAQ", "ZLATO", "S&P 500", "DOW", "BTC", "EURUSD"];
 const TYPY = ["TRENDOVÉ", "SKALPOVACIE", "RANGEOVÉ"];
-const STRATEGIA_TRH_TYP = {
-  // NASDAQ — trendové: prieraz, pokračovanie trendu, momentum dňa
-  structure: ["NASDAQ", "TRENDOVÉ"], orb: ["NASDAQ", "TRENDOVÉ"], range: ["NASDAQ", "TRENDOVÉ"],
-  breakout: ["NASDAQ", "TRENDOVÉ"], trendlines: ["NASDAQ", "TRENDOVÉ"], vwapadx: ["NASDAQ", "TRENDOVÉ"],
-  voltbreak: ["NASDAQ", "TRENDOVÉ"], onbiasorb: ["NASDAQ", "TRENDOVÉ"], vwapop: ["NASDAQ", "TRENDOVÉ"],
-  vwaporb: ["NASDAQ", "TRENDOVÉ"], jss: ["NASDAQ", "TRENDOVÉ"], fibo: ["NASDAQ", "TRENDOVÉ"],
-  mag7: ["NASDAQ", "TRENDOVÉ"], dailyopen: ["NASDAQ", "TRENDOVÉ"], noa: ["NASDAQ", "TRENDOVÉ"],
-  tks: ["NASDAQ", "TRENDOVÉ"], nocpon: ["NASDAQ", "TRENDOVÉ"], nyvaes: ["S&P 500", "TRENDOVÉ"],
-  nb: ["NASDAQ", "TRENDOVÉ"], demo_breakout: ["NASDAQ", "TRENDOVÉ"],   // ukážková Donchian Breakout (docs/STRATEGIE.md)
-  // NASDAQ — skalpovacie: malý cieľ, obchod na minúty
-  ibs: ["NASDAQ", "SKALPOVACIE"], ibszones: ["NASDAQ", "SKALPOVACIE"], ibsentry: ["NASDAQ", "SKALPOVACIE"], mtkzone: ["NASDAQ", "SKALPOVACIE"],
-  ibsfvg: ["NASDAQ", "SKALPOVACIE"], scalp3ma: ["EURUSD", "SKALPOVACIE"], fvgpolarity: ["NASDAQ", "SKALPOVACIE"],
-  silverbullet: ["NASDAQ", "SKALPOVACIE"],
-  // NASDAQ — rangeové: návrat do rozsahu, otočka po výbere likvidity, férová cena
-  gap: ["NASDAQ", "RANGEOVÉ"], sdzone: ["NASDAQ", "RANGEOVÉ"], divergence: ["NASDAQ", "RANGEOVÉ"],
-  liquidity: ["NASDAQ", "RANGEOVÉ"], vwapdrift: ["NASDAQ", "RANGEOVÉ"], crt: ["NASDAQ", "RANGEOVÉ"],
-  svp: ["NASDAQ", "RANGEOVÉ"], percoco: ["NASDAQ", "RANGEOVÉ"], fpc: ["NASDAQ", "RANGEOVÉ"],
-  sweepfvg: ["NASDAQ", "RANGEOVÉ"], sweepengulf: ["NASDAQ", "RANGEOVÉ"], varev: ["NASDAQ", "RANGEOVÉ"],
-  // ZLATO
-  ibsentrymgc: ["ZLATO", "SKALPOVACIE"],
-  ibsentryes: ["S&P 500", "SKALPOVACIE"],
-  m2: ["S&P 500", "SKALPOVACIE"], m2mnq: ["NASDAQ", "SKALPOVACIE"], m2mgc: ["ZLATO", "SKALPOVACIE"], m2eur: ["EURUSD", "SKALPOVACIE"], ivb: ["NASDAQ", "TRENDOVÉ"],
-  // roboquant šablóny (týždeň 31. 10. 2026): MNQ, ES, MGC
-  orb15: ["NASDAQ", "TRENDOVÉ"], orb15net: ["NASDAQ", "TRENDOVÉ"], orbgap: ["NASDAQ", "TRENDOVÉ"], nyrange: ["NASDAQ", "TRENDOVÉ"], orb15es: ["S&P 500", "TRENDOVÉ"], orb15mgc: ["ZLATO", "TRENDOVÉ"], flashorb: ["NASDAQ", "TRENDOVÉ"], flashorbes: ["S&P 500", "TRENDOVÉ"], flashorbmgc: ["ZLATO", "TRENDOVÉ"], sigma: ["NASDAQ", "TRENDOVÉ"], sigmaes: ["S&P 500", "TRENDOVÉ"], sigmamgc: ["ZLATO", "TRENDOVÉ"], nqprec: ["NASDAQ", "SKALPOVACIE"], nqpreces: ["S&P 500", "SKALPOVACIE"], nqprecmgc: ["ZLATO", "SKALPOVACIE"], lliq: ["NASDAQ", "RANGEOVÉ"], lliqes: ["S&P 500", "RANGEOVÉ"], lliqmgc: ["ZLATO", "RANGEOVÉ"], tmr: ["NASDAQ", "RANGEOVÉ"], ema821: ["NASDAQ", "TRENDOVÉ"], tmres: ["S&P 500", "RANGEOVÉ"], tmrmgc: ["ZLATO", "RANGEOVÉ"], wpr: ["NASDAQ", "RANGEOVÉ"], wpres: ["S&P 500", "RANGEOVÉ"], wprmgc: ["ZLATO", "RANGEOVÉ"], ivbes: ["S&P 500", "TRENDOVÉ"], ivbmgc: ["ZLATO", "TRENDOVÉ"], noaes: ["S&P 500", "TRENDOVÉ"], noamgc: ["ZLATO", "TRENDOVÉ"], mtkorb: ["ZLATO", "TRENDOVÉ"],
-  // BTC (BTCUSDT.P Binance futures, 13. 11. 2026: výber podľa štúdia grafu, ladenie odznova + smernica)
-  noabtc: ["BTC", "TRENDOVÉ"], dailyopenbtc: ["BTC", "TRENDOVÉ"], onbiasorbbtc: ["BTC", "TRENDOVÉ"], flashorbbtc: ["BTC", "TRENDOVÉ"], silverbulletbtc: ["BTC", "SKALPOVACIE"], rangebtc: ["BTC", "TRENDOVÉ"], tmrbtc: ["BTC", "RANGEOVÉ"], sweepengulfbtc: ["BTC", "RANGEOVÉ"],
-  // DOW (Micro Dow MYM, 12. 11. 2026: ladenie odznova + smernica)
-  ibsentrymym: ["DOW", "SKALPOVACIE"], noamym: ["DOW", "TRENDOVÉ"], wprmym: ["DOW", "RANGEOVÉ"], sweepengulfmym: ["DOW", "RANGEOVÉ"], tmrmym: ["DOW", "RANGEOVÉ"], lliqmym: ["DOW", "RANGEOVÉ"], sigmamym: ["DOW", "TRENDOVÉ"], nocponmym: ["DOW", "TRENDOVÉ"],
-  fvgpolaritymgc: ["ZLATO", "SKALPOVACIE"],
-  scalp3mamgc: ["ZLATO", "SKALPOVACIE"],
-  fibomgc: ["ZLATO", "TRENDOVÉ"], spravy: ["ZLATO", "TRENDOVÉ"],
-  // TKS 1.0 (NQ Kompas) na ďalších trhoch (17. 11. 2026: Kompas je pomerový, ladenie odznova + smernica)
-  tkses: ["S&P 500", "TRENDOVÉ"], tksmgc: ["ZLATO", "TRENDOVÉ"], tksmym: ["DOW", "TRENDOVÉ"], tksbtc: ["BTC", "TRENDOVÉ"], tkseur: ["EURUSD", "TRENDOVÉ"],
-  spravyeur: ["EURUSD", "TRENDOVÉ"],
-  // MTK EMAS 1.0 (26. 11. 2026, štúdia kĺzavých priemerov Mac mini: multitrhová, 1h–4h, len longy + EMA 200)
-  mtkemas: ["NASDAQ", "TRENDOVÉ"], mtkemasmgc: ["ZLATO", "TRENDOVÉ"], mtkemases: ["S&P 500", "TRENDOVÉ"], mtkemasmym: ["DOW", "TRENDOVÉ"], mtkemasbtc: ["BTC", "TRENDOVÉ"],
-  // EURUSD (Euro FX futures 6E, CFD EURUSD)
-  sdeur: ["EURUSD", "RANGEOVÉ"], asiasweep: ["EURUSD", "RANGEOVÉ"],
-  // EURUSD (6E, 15. 11. 2026: ladenie 2016–2021/9 + smernica po BTC, päť referenčných okien ako čisté overenie)
-  asiasweepeur: ["EURUSD", "RANGEOVÉ"], mtkzoneeur: ["EURUSD", "SKALPOVACIE"], lliqeur: ["EURUSD", "RANGEOVÉ"], silverbulleteur: ["EURUSD", "SKALPOVACIE"], wpreur: ["EURUSD", "RANGEOVÉ"], ibsentryeur: ["EURUSD", "SKALPOVACIE"], sweepengulfeur: ["EURUSD", "RANGEOVÉ"],
-};
 /** Záznam starého auditu stratégie (tester/audit.json); webapp z neho berie len príznak C# jadra. Kľúč C# portu
  *  (`ibsentrynet`) berie audit predlohy. */
 function auditOf(k) {
@@ -586,11 +546,23 @@ function baseStrategyKey(k) {
   const s = ((state.meta && state.meta.strategies) || []).find(x => x.key === k);
   return (s && s.base_key) || k;
 }
-/** [trh, typ] stratégie; C# porty → [trh predlohy, "LIVE"]; nezaradené → ["OSTATNÉ", null]. */
+/** Záznam stratégie zo servera (`StrategySpec.public()`), alebo null. */
+function strategyInfo(k) {
+  return ((state.meta && state.meta.strategies) || []).find(x => x.key === k) || null;
+}
+/** [trh, typ] stratégie zo `SPEC` (`web_market`, `style`); bez trhu → ["OSTATNÉ", null]. */
+function strategyMarketType(k) {
+  const s = strategyInfo(k);
+  return s && s.web_market ? [s.web_market, s.style || null] : ["OSTATNÉ", null];
+}
+/** [trh, typ] pre priečinky výberu; C# porty → [trh predlohy, "LIVE"]; nezaradené → ["OSTATNÉ", null]. */
 function strategyClass(k) {
-  const s = ((state.meta && state.meta.strategies) || []).find(x => x.key === k);
-  if (s && s.csharp) return [(STRATEGIA_TRH_TYP[baseStrategyKey(k)] || ["NASDAQ"])[0], "LIVE"];
-  return STRATEGIA_TRH_TYP[k] || ["OSTATNÉ", null];
+  const s = strategyInfo(k);
+  if (s && s.csharp) {
+    const base = strategyInfo(baseStrategyKey(k));
+    return [(base && base.web_market) || "NASDAQ", "LIVE"];
+  }
+  return strategyMarketType(k);
 }
 const STRATEGY_FOLDERS = [
   ...TRHY.map(m => ({ name: m, market: true, showEmpty: true, match: k => strategyClass(k)[0] === m,

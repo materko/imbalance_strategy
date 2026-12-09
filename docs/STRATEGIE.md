@@ -9,9 +9,10 @@ poradí, čo si smie stratégia určiť sama a kedy je hotová.
 1. Stratégia sa píše **pre oba enginy naraz** — Freqtrade aj MultiCharts. Nie je to
    práca navyše: logika je jedna a adaptéry sú tenké
    ([nižšie](#oba-enginy-nie-je-odporúčanie-ale-podmienka)).
-2. Jadro ani adaptéry sa novou stratégiou **nesmú dotknúť**. Všetko, čo o sebe stratégia
-   potrebuje povedať, hovorí cez `StrategySpec` v registry. Keď sa zdá, že to inak nejde,
-   je to chyba v návrhu spec-u, nie dôvod siahnuť do `tradebot/core`.
+2. Jadro ani adaptéry sa novou stratégiou **nesmú dotknúť** — a nič mimo jej adresára
+   `tradebot/strategies/<key>/` tiež nie (registry, zaradenie vo webapp, obaly pre platformy aj parita C# sú
+   v balíku; od 8. 12. 2026). Všetko, čo o sebe stratégia potrebuje povedať, hovorí cez `StrategySpec`.
+   Keď sa zdá, že to inak nejde, je to chyba v návrhu spec-u, nie dôvod siahnuť do `tradebot/core`.
 3. Stratégia bez **základnej analytiky a posudku** nie je hotová
    ([nižšie](#analytika-a-posudok-bez-nich-to-nie-je-hotové)). Kód, ktorý beží, ešte nie
    je odpoveď na otázku, či to k niečomu je.
@@ -47,13 +48,13 @@ poradí, čo si smie stratégia určiť sama a kedy je hotová.
 | `ibsentrynet` | IBS Entry Zone (C# jadro) | 135 | prepis `ibsentry` do C# nad IBSNet (zóny z FVG/IFVG, synchronizovaná detekcia) — natívne v NinjaTraderi a MT5, pod Freqtrade cez most; signály zhodné s `ibsentry` bar po bare ([NINJATRADER.md](NINJATRADER.md)) |
 | `ibsentrymgc` | IBS EZ MGC | 135 | IBS Entry Zone na zlate (MGC) bez zásahu do `ibsentry`: tá istá logika a parametre (`replace` SPEC-u), vlastné profily s bodovými a tickovými prahmi v násobkoch ATR (prepočet z IBS EZ 1 cez medián ATR 3m MNQ 9,74 bodu); MGC 3m |
 | `ibsentryes` | IBS EZ ES | 135 | IBS Entry Zone na S&P 500 futures (ES) bez zásahu do `ibsentry`: kópia IBS EZ MGC (tá istá logika, filter trendu a volatility), profily s prahmi v ATR (prepočet z IBS EZ 1 cez medián ATR 3m MNQ 9,74); ES 3m |
-| `ibsentryesnet` | IBS EZ ES (C# jadro) | 0 | C# jadro IBS Entry Zone (`IbsEntryEsEngine`, `[TradeBotEngine("ibsentryesnet")]`) + filter trendu / volatility z `EntryLayers`, profil `PRESIEL_SMERNICAMI_IBS_EZ_ES_1` (smernica kroky 1–8); NinjaTrader `deploy/ninjatrader/IBSEntryEsNet.cs`, MT5 `deploy/mt5/IBSEntryEsNet.mq5`; parita `tester/tests/test_csharp_parity_es.py`; ES / MES 3m |
+| `ibsentryesnet` | IBS EZ ES (C# jadro) | 0 | C# jadro IBS Entry Zone (`IbsEntryEsEngine`, `[TradeBotEngine("ibsentryesnet")]`) + filter trendu / volatility z `EntryLayers`, profil `PRESIEL_SMERNICAMI_IBS_EZ_ES_1` (smernica kroky 1–8); NinjaTrader `tradebot/strategies/ibsentryesnet/platforms/ninjatrader/IBSEntryEsNet.cs`, MT5 `tradebot/strategies/ibsentryesnet/platforms/mt5/IBSEntryEsNet.mq5`; parita `tester/tests/test_csharp_parity_es.py`; ES / MES 3m |
 | `fvgpolaritymgc` | FVG POLARITY (MGC) | 0 | FVG POLARITY na zlate (MGC) bez zásahu do `fvgpolarity`: tá istá logika (`replace` SPEC-u), 2 najlepšie profily z víkendového hľadania na MGC (WK 161 RR 1,13 a WK 221 RR 0,9; testované bez nákladov), ostatné zmazané; vo webapp ZLATO › SKALPOVACIE |
 | `scalp3mamgc` | Scalping 3MA (MGC) | 0 | Scalping 3MA na zlate (MGC) bez zásahu do `scalp3ma` (`replace` SPEC-u); 4 profily z víkendového hľadania v zisku všetkých 5 rokov (bez nákladov); vo webapp ZLATO › SKALPOVACIE |
 | `fibomgc` | Fibo 1.0 (MGC) | 0 | Fibo 1.0 na zlate (MGC) bez zásahu do `fibo` (`replace` SPEC-u); 2 profily z víkendového hľadania v zisku všetkých 5 rokov (bez nákladov); vo webapp ZLATO › TRENDOVÉ |
-| `fibomgcnet` | Fibo 1.0 MGC (C# jadro) | 0 | prepis `fibo` do C# (`tradebot/strategies/fibo/ports/csharp`, `[TradeBotEngine("fibomgcnet")]`), profily `PRESIEL_SMERNICAMI_Fibo_1_0_MGC_1–10` zo smernice (riziko 500 $); NinjaTrader `deploy/ninjatrader/FiboMgcNet.cs`, MT5 `deploy/mt5/FiboMgcNet.mq5`; parita `tester/tests/test_csharp_parity_mgc.py`; MGC 3m |
+| `fibomgcnet` | Fibo 1.0 MGC (C# jadro) | 0 | prepis `fibo` do C# (`tradebot/strategies/fibo/ports/csharp`, `[TradeBotEngine("fibomgcnet")]`), profily `PRESIEL_SMERNICAMI_Fibo_1_0_MGC_1–10` zo smernice (riziko 500 $); NinjaTrader `tradebot/strategies/fibomgcnet/platforms/ninjatrader/FiboMgcNet.cs`, MT5 `tradebot/strategies/fibomgcnet/platforms/mt5/FiboMgcNet.mq5`; parita `tester/tests/test_csharp_parity_mgc.py`; MGC 3m |
 | `sdeur` | SD ZÓNY EURUSD 1.0 | 0 | zadanie používateľa 26. 10. 2026 (Euro FX futures 6E, „najpodstatnejšia je kvalita zón“): supply / demand zóny na vyššom TF `zoneTF` (default 1 h, skladá sa z grafu) — báza 1–`baseMaxBars` sviečok na extréme `extremeBars` sviečok, odchod aspoň `depMin` ATR do `depMaxBars` sviečok bez prerazenia bázy (zóna platí až od toho zavretia, žiadny pohľad dopredu), kvalita z času vzniku (`formStartH`–`formEndH`, noc) a výšky zóny; limitka na bližšej hrane (alebo `entryDepthPct` % hĺbky) na najbližšiu nedotknutú zónu len v okne vstupu (Londýn 2:00–11:00 NY), prvý dotyk mimo okna zónu minie, stop za vzdialenejšou hranou + `slBuffer` + 1 tick, cieľ RR, najdlhšie `maxHoldHours`; 6E 5m |
-| `sdeurnet` | SD ZÓNY EURUSD (C# jadro) | 0 | prepis `sdeur` do C# (`tradebot/strategies/sdeur/ports/csharp`, `[TradeBotEngine("sdeurnet")]`), riziko 500 $; NinjaTrader `deploy/ninjatrader/SdEurNet.cs`, MT5 `deploy/mt5/SdEurNet.mq5`; parita `tester/tests/test_csharp_parity_6e.py`; 6E / M6E 5m |
+| `sdeurnet` | SD ZÓNY EURUSD (C# jadro) | 0 | prepis `sdeur` do C# (`tradebot/strategies/sdeur/ports/csharp`, `[TradeBotEngine("sdeurnet")]`), riziko 500 $; NinjaTrader `tradebot/strategies/sdeurnet/platforms/ninjatrader/SdEurNet.cs`, MT5 `tradebot/strategies/sdeurnet/platforms/mt5/SdEurNet.mq5`; parita `tester/tests/test_csharp_parity_6e.py`; 6E / M6E 5m |
 | `nb` | NB 1.0 — prieraz konsolidácie v smere H4 (SMA 10 / 20) | 0 | podľa videa TradeCZ s traderkou Nikolou (KBCvpjMWd5A), zadanie 28. 10. 2026: trend na vyššom TF `htfTF` (H4, skladá sa z grafu) = SMA `smaFast` nad / pod `smaSlow` (voliteľne aj zavretie za rýchlou), konsolidácia = posledných `consBars` sviečok grafu so šírkou `consMinWidth`–`consMaxWidth` ATR, stop order za jej hranou v smere trendu (vstup hneď pri prieraze), keď aj na grafe je cena za oboma SMA a rýchla za pomalou; stop za opačnou hranou + `slBuffer` + 1 tick, cieľ RR (3), vstup len keď je najbližší swing vyššieho TF v smere obchodu aspoň `roomMinR` R od vstupu; okno vstupu a dni v týždni (New York); MNQ / ES 15m |
 | `m2` | M2 (METODA 2) | 0 | podklady používateľa 28. 10. 2026 (`METODA_2.pdf`, `LTA - metoda2.pdf`, `m2 - advanced`): M2 long = posledná negatívna sviečka (zavretie pod 50 % rozsahu, farba nerozhoduje) pred pohybom hore, potvrdená neskoršou sviečkou, ktorej celé telo je nad jej high; limitka na high M2, stop pod low M2 − `slTicks`, cieľ RR (2); short zrkadlovo z poslednej pozitívnej sviečky; filter trendu z advanced: EMA 20 / 200 / 300 / 600 / 1200 zoradené; setup zanikne zavretím za stopom, novšou potvrdenou M2 alebo po `limitMaxBars`; časti s order flow (absorpcia, delta, VPOC sviečky) sa z OHLCV urobiť nedajú; ES 1m |
 | `m2mnq` | M2 (MNQ) | 0 | M2 na Nasdaqu bez zásahu do `m2` (`replace` SPEC-u, `logic_of="m2"`), profil MNQ 1m; vo webapp NASDAQ › SKALPOVACIE |
@@ -72,18 +73,18 @@ poradí, čo si smie stratégia určiť sama a kedy je hotová.
 | `ema821` | EMA 8 / 21 CROSS 1.0 | 0 | zadanie používateľa (25. 11. 2026): 15m sviečka zavrie cez EMA 8 → market v jej smere, stop pevne na EMA 21 baru signálu (ak je na ochrannej strane, inak obchod nie), cieľ 2 R, kým beží obchod nové signály nie; voliteľne okno NY, min./max. stop v ATR; MNQ 15m |
 | `tmr` (+ `es`, `mgc`) | T-MEAN REVERSION 1.0 | 0 | roboquant šablóna (31. 10. 2026): po červenom piatku (deň UTC) long v pondelok 17:00 UTC, výstup v stredu 20:00 UTC; bez stopu (poistka `stopPct`, 0 = 10 %); ~20–25 obchodov za rok; MNQ / ES / MGC 15m |
 | `wpr` (+ `es`, `mgc`) | WILLIAMS %R LONG 1.0 | 0 | roboquant šablóna (31. 10. 2026, sama port Pine v6): len long, %R(14) pod −90, nový vstup až po návrate nad −90, výstup zavretím nad high predošlej sviečky a / alebo %R ≥ −30; bez stopu (poistka `stopPct`); MNQ / ES / MGC 15m |
-| `sigmanet` / `sigmamgcnet` | SIGMA BREAKOUT 1.0 (C# jadro) / MGC | 0 | prepis `sigma` do C# (`tradebot/strategies/sigma/ports/csharp`, jedna logika, dva kľúče), profily `PRESIEL_SMERNICAMI_SIGMA_MNQ_1–3` a `…_MGC_1–7` (trieda A auditu, Sortino ≥ 2); NinjaTrader `deploy/ninjatrader/SigmaNet.cs`, `SigmaMgcNet.cs`, MT5 `deploy/mt5/…mq5`; parita `tester/tests/test_csharp_parity_sigma.py` |
+| `sigmanet` / `sigmamgcnet` | SIGMA BREAKOUT 1.0 (C# jadro) / MGC | 0 | prepis `sigma` do C# (`tradebot/strategies/sigma/ports/csharp`, jedna logika, dva kľúče), profily `PRESIEL_SMERNICAMI_SIGMA_MNQ_1–3` a `…_MGC_1–7` (trieda A auditu, Sortino ≥ 2); NinjaTrader a MT5 v `platforms/` oboch balíkov; parita `tester/tests/test_csharp_parity_sigma.py` |
 | `…mym` / `…mymnet` | kópie na Micro Dow (MYM, trh DOW) | 0 | `ibsentrymym`, `noamym`, `wprmym`, `sweepengulfmym`, `tmrmym`, `lliqmym`, `sigmamym`, `nocponmym` = logika predlohy s profilmi `mym_databento_*` (12. 11. 2026, ladenie odznova); C# `ibsentrymymnet`, `noamymnet`, `wprmymnet`, `sigmamymnet` nad tými istými enginmi; parita `tester/tests/test_csharp_parity_mym.py` |
 | `…btc` / `noabtcnet` | kópie na BTCUSDT.P (Binance futures, trh BTC) | 0 | `noabtc`, `dailyopenbtc`, `onbiasorbbtc`, `flashorbbtc`, `silverbulletbtc`, `rangebtc`, `tmrbtc`, `sweepengulfbtc` = logika predlohy s profilmi `btcusdt_binance_*` (13. 11. 2026, predloha z MNQ prepočítaná na volatilitu BTC, ladenie odznova, poplatok maker 0,02 %); C# `noabtcnet` nad enginom NOA; parita `tester/tests/test_csharp_parity_btc.py` |
 | `…eur` | kópie na 6E (CME Euro FX, trh EURUSD) | 0 | `asiasweepeur`, `mtkzoneeur`, `lliqeur`, `silverbulleteur`, `wpreur`, `ibsentryeur` (profil z IBS EZ MYM, prahy v ATR), `sweepengulfeur` = logika predlohy s profilmi `6e_databento_*` (15. 11. 2026, tickové prahy z MNQ ×0,12, ladenie 2016–2021/9 na čistých dátach 6E, päť referenčných okien ako čisté overenie); C# až keď prejdú smernicou |
 | `tks…` / `tks…net` | TKS 1.0 na ES, MGC, MYM, BTC a 6E | 0 | `tkses`, `tksmgc`, `tksmym`, `tksbtc`, `tkseur` = logika `tks` (NQ Kompas je pomerový; škála tlaku 90. percentil 1m 2019–2025 vychádza na všetkých trhoch ako na MNQ, 0,128–0,136, preto sa kód nemení) s profilmi `<trh>_3m` = východisko TKS 1 z MNQ (17. 11. 2026, ladenie odznova + smernica); seansa Kompasu `sessOpenMin` / `sessCloseMin` (rozšírenie portu, predvolene 9:30–16:00 NY ako Pine): 6E Londýn 3:00–11:30, MGC 8:20–13:30; C# `tksesnet`, `tksmgcnet`, `tksmymnet`, `tksbtcnet`, `tkseurnet` nad `TksEngine` (`TksMarketEngines.cs`); parita `tester/tests/test_csharp_parity_tks.py` |
-| `mtkorbnet` | MTK ORB MGC (C# jadro) | 0 | prepis `orb15` do C# (`tradebot/strategies/orb15/ports/csharp`) s rozšíreniami MTK ORB (`gapFilter`, `maxOrWidthMult`, `firstBreakOnly`, `entryAtLevel` — stop order na hranici OR); profily `PRESIEL_SMERNICAMI_MTK_ORB_MGC_1–3` (12. 11. 2026); NinjaTrader `deploy/ninjatrader/MtkOrbNet.cs`, MT5 `deploy/mt5/MtkOrbNet.mq5`; parita `tester/tests/test_csharp_parity_mtkorb.py` |
-| `orb15net` | ORB 15/5 1.0 (C# jadro) | 0 | prepis `orb15` do C# — ten istý `Orb15Engine` ako `mtkorbnet` (`tradebot/strategies/orb15/ports/csharp`), po 🟡 v kroku 10 SMERNICE V2 (`legacy-orb15`); profil `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1` (krok 10, hodnoty 1 : 1); NinjaTrader `deploy/ninjatrader/Orb15Net.cs`, MT5 `deploy/mt5/Orb15Net.mq5`; parita `tester/tests/test_csharp_parity_orb15net.py`; MNQ 15m |
-| `onbiasorbnet` | Overnight Bias ORB (C# jadro) | 0 | prepis `onbiasorb` do C# (`tradebot/strategies/onbiasorb/ports/csharp`; priemerný ATR z Volt Break, ADX `Dmi` z IBSNet, predhistória z dát pred behom) po 🟡 v kroku 10 SMERNICE V2 (`legacy-onbiasorb`), profil `PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1` (sha256 z `krok10_profily.json`); NinjaTrader `deploy/ninjatrader/OnBiasOrbNet.cs`, MT5 `deploy/mt5/OnBiasOrbNet.mq5`; parita `tester/tests/test_csharp_parity_onbiasorb.py`; MNQ 5m |
-| `voltbreaknet` | Volt Break (C# jadro) | 0 | prepis `voltbreak` do C# (`tradebot/strategies/voltbreak/ports/csharp`, aj priemerný ATR zo seáns / denných sviečok a predhistória z dát pred behom), profily `PRESIEL_SMERNICAMI_Volt_Break_1–10`; NinjaTrader `deploy/ninjatrader/VoltBreakNet.cs`, MT5 `deploy/mt5/VoltBreakNet.mq5`; parita `tester/tests/test_csharp_parity_voltbreak.py`; MNQ 1h |
-| `wprnet` | WILLIAMS %R LONG 1.0 (C# jadro) | 0 | prepis `wpr` do C# (`tradebot/strategies/wpr/ports/csharp`), profily `PRESIEL_SMERNICAMI_WILLIAMS_R_MNQ_1–4` (jediná rangeová stratégia triedy A); NinjaTrader `deploy/ninjatrader/WprNet.cs`, MT5 `deploy/mt5/WprNet.mq5`; parita `tester/tests/test_csharp_parity_wpr.py`; MNQ 1m |
+| `mtkorbnet` | MTK ORB MGC (C# jadro) | 0 | prepis `orb15` do C# (`tradebot/strategies/orb15/ports/csharp`) s rozšíreniami MTK ORB (`gapFilter`, `maxOrWidthMult`, `firstBreakOnly`, `entryAtLevel` — stop order na hranici OR); profily `PRESIEL_SMERNICAMI_MTK_ORB_MGC_1–3` (12. 11. 2026); NinjaTrader `tradebot/strategies/mtkorbnet/platforms/ninjatrader/MtkOrbNet.cs`, MT5 `tradebot/strategies/mtkorbnet/platforms/mt5/MtkOrbNet.mq5`; parita `tester/tests/test_csharp_parity_mtkorb.py` |
+| `orb15net` | ORB 15/5 1.0 (C# jadro) | 0 | prepis `orb15` do C# — ten istý `Orb15Engine` ako `mtkorbnet` (`tradebot/strategies/orb15/ports/csharp`), po 🟡 v kroku 10 SMERNICE V2 (`legacy-orb15`); profil `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1` (krok 10, hodnoty 1 : 1); NinjaTrader `tradebot/strategies/orb15net/platforms/ninjatrader/Orb15Net.cs`, MT5 `tradebot/strategies/orb15net/platforms/mt5/Orb15Net.mq5`; parita `tradebot/strategies/orb15net/parity.json`; MNQ 15m |
+| `onbiasorbnet` | Overnight Bias ORB (C# jadro) | 0 | prepis `onbiasorb` do C# (`tradebot/strategies/onbiasorb/ports/csharp`; priemerný ATR z Volt Break, ADX `Dmi` z IBSNet, predhistória z dát pred behom) po 🟡 v kroku 10 SMERNICE V2 (`legacy-onbiasorb`), profil `PRESIEL_SMERNICAMI_Overnight_Bias_ORB_1` (sha256 z `krok10_profily.json`); NinjaTrader `tradebot/strategies/onbiasorbnet/platforms/ninjatrader/OnBiasOrbNet.cs`, MT5 `tradebot/strategies/onbiasorbnet/platforms/mt5/OnBiasOrbNet.mq5`; parita `tester/tests/test_csharp_parity_onbiasorb.py`; MNQ 5m |
+| `voltbreaknet` | Volt Break (C# jadro) | 0 | prepis `voltbreak` do C# (`tradebot/strategies/voltbreak/ports/csharp`, aj priemerný ATR zo seáns / denných sviečok a predhistória z dát pred behom), profily `PRESIEL_SMERNICAMI_Volt_Break_1–10`; NinjaTrader `tradebot/strategies/voltbreaknet/platforms/ninjatrader/VoltBreakNet.cs`, MT5 `tradebot/strategies/voltbreaknet/platforms/mt5/VoltBreakNet.mq5`; parita `tester/tests/test_csharp_parity_voltbreak.py`; MNQ 1h |
+| `wprnet` | WILLIAMS %R LONG 1.0 (C# jadro) | 0 | prepis `wpr` do C# (`tradebot/strategies/wpr/ports/csharp`), profily `PRESIEL_SMERNICAMI_WILLIAMS_R_MNQ_1–4` (jediná rangeová stratégia triedy A); NinjaTrader `tradebot/strategies/wprnet/platforms/ninjatrader/WprNet.cs`, MT5 `tradebot/strategies/wprnet/platforms/mt5/WprNet.mq5`; parita `tester/tests/test_csharp_parity_wpr.py`; MNQ 1m |
 | `spravy` | SPRÁVY 3.0 | 0 | výskum 29. 10. 2026 (MGC 2021–2026, 12 typov červených správ USA, kalendár `tradebot/strategies/spravy/calendar.json` v čase New York, prevod na UTC pre každý deň — posuny času USA vs. SK): **8 pravidiel** `r1…r8` (správa, režim trend / fade, noha od – do aj pred správou, vstup, držanie, stop × noha, cieľ RRR `rNRR`, nedosiahnutý = výstup v čase) a prepínače `use<TYP>`, ktoré správy obchodovať; predvolene FOMC proti driftu hodinu pred správou (bez cieľa), CPI a JOLTS proti prvej hodine (bez cieľa), PPI proti prvým 15 min (stop za extrémom, 1 : 3, 3 h), PCE v smere nohy 15 → 60 (bez cieľa); pevný počet kontraktov; opravy kalendára `newsAdd` / `newsSkip`; MGC 5m |
-| `spravynet` | SPRÁVY (C# jadro) | 0 | prepis `spravy` do C# (`tradebot/strategies/spravy/ports/csharp`, `[TradeBotEngine("spravynet")]`), kalendár `SpravyCalendar.cs` vygenerovaný z `calendar.json` (`python -m tradebot.strategies.spravy.calendar --cs`, zhodu stráži test); NinjaTrader `deploy/ninjatrader/SpravyNet.cs`, MT5 `deploy/mt5/SpravyNet.mq5`; parita `tester/tests/test_csharp_parity_spravy.py` aj cez posun času USA / SK; MGC 5m / XAUUSD |
+| `spravynet` | SPRÁVY (C# jadro) | 0 | prepis `spravy` do C# (`tradebot/strategies/spravy/ports/csharp`, `[TradeBotEngine("spravynet")]`), kalendár `SpravyCalendar.cs` vygenerovaný z `calendar.json` (`python -m tradebot.strategies.spravy.calendar --cs`, zhodu stráži test); NinjaTrader `tradebot/strategies/spravynet/platforms/ninjatrader/SpravyNet.cs`, MT5 `tradebot/strategies/spravynet/platforms/mt5/SpravyNet.mq5`; parita `tester/tests/test_csharp_parity_spravy.py` aj cez posun času USA / SK; MGC 5m / XAUUSD |
 | `jss` | JSS 1.0 — BOS a SD zóna | 56 | BOS / CHoCH na TF štruktúry (skladá sa z grafu), SD zóna na začiatku nohy, ktorá swing prerazila (posledná opačná sviečka / báza pred impulzom); prvý návrat: limitka na hranu zóny alebo IBS imbalance / pin bar na grafe (nižší TF); stop za zónou (+ATR, +body), cieľ RR alebo extrém nohy |
 | `crt` | CRT + TBS 1.0 | 50 | Candle Range Theory s Turtle Body Soup: sviečka vyššieho TF (4h, skladá sa z grafu) je range, ďalšia jednu stranu vyberie (telom / knôtom), po návrate do rangu vstup model 1 / CISD / MSS + FVG; stop za extrém výberu, cieľ stred alebo opačný koniec rangu alebo RR |
 | `scalp3ma` | Scalping 3MA + RSI + fraktál 1.0 | 47 | podľa videa Money Knowledge: trend podľa troch SMMA (20 / 60 / 200), RSI nad / pod 50, Williamsov fraktál ako potvrdenie; stop v bodoch (5 pipov) / ATR / za fraktál, cieľ RR 2, posun stopu na vstup, výstup pri RSI cez 50 |
@@ -96,7 +97,7 @@ poradí, čo si smie stratégia určiť sama a kedy je hotová.
 | `nocpon` | NOC + PONDELOK 1.0 | 0 | štrukturálny jav Nasdaqu z prieskumu 18. 10. 2026: long `nightEntryH:M` (15:55 NY) → `nightExitH:M` (3:00 NY) ďalší obchodný deň (piatok → pondelok) a v pondelok `monEntryH:M` (9:30) → `monExitH:M` (15:55, keď vtedy platí noc, pozícia sa predĺži), oboje len keď je denné zavretie (`closeRefH:M`) nad SMA `smaLen` denných zavretí (pondelok: piatkové); SMA sa predpĺňa z 5m dát pred behom (`add_seeded`); noci v dňoch `rollFromDay`–`rollToDay` štvrťročných mesiacov vynechané (skok medzi kontraktmi v spojitých dátach); výstup v čase, voliteľná poistka `stopPct`; MNQ 5m |
 | `nyva` | NY VA BREAKOUT 1.0 (len logika) | 0 | **mimo registry od 25. 10. 2026** — na MNQ neprešla smernicou (odložený rok PF ~1,03); balík ostáva ako logika pre `nyvaes`, `nyvaesnet` (C#) a `nyvashape`: fixed range volume profile 9:30–10:30 NY, prieraz nad VAH / pod VAL, stop za POC, cieľ RR |
 | `nyvaes` | NY VA BREAKOUT ES | 0 | logika `nyva` (`logic_of`) na S&P 500 futures ES; vlastné profily, NQ verzia sa nemení; ES 3m |
-| `nyvaesnet` | NY VA BREAKOUT ES (C# jadro) | 0 | prepis `nyva` do C# (`tradebot/strategies/nyva/ports/csharp`, `[TradeBotEngine("nyvaesnet")]`), profily `PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1–5` zo smernice; NinjaTrader `deploy/ninjatrader/NyVaEsNet.cs`, MT5 `deploy/mt5/NyVaEsNet.mq5`; parita `tester/tests/test_csharp_parity_es.py`; ES / MES 3m |
+| `nyvaesnet` | NY VA BREAKOUT ES (C# jadro) | 0 | prepis `nyva` do C# (`tradebot/strategies/nyva/ports/csharp`, `[TradeBotEngine("nyvaesnet")]`), profily `PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_1–5` zo smernice; NinjaTrader `tradebot/strategies/nyvaesnet/platforms/ninjatrader/NyVaEsNet.cs`, MT5 `tradebot/strategies/nyvaesnet/platforms/mt5/NyVaEsNet.mq5`; parita `tester/tests/test_csharp_parity_es.py`; ES / MES 3m |
 | `nyvashape` | NY VA SHAPE (mimo registry) | 0 | **mimo registry od 25. 10. 2026** — podmienka tvaru profilu P / b na MNQ ani ES nezlepšila WR ani PF; logika ostáva v `nyva` (`useShape`, predvolene vypnuté) |
 | `sweepfvg` | SWEEP FVG 1.0 — výber LQ, CHoCH / BOS, FVG | 0 | zadanie používateľa (10. 10. 2026, nákres): likvidita z výrazných swingov 15m / 1h (skladá sa z grafu, rovnaké vrcholy / dná sa zlúčia), jej výber (prerazenie, voliteľne zavretie späť), do `breakMaxBars` barov CHoCH alebo BOS v protismere (zavretie / knôt za posledným swingom grafu pred extrémom výberu), najbližší signifikantný FVG (≥ `fvgMinAtr` ATR) z pohybu od extrému po zlom, limitka na jeho okraji čaká `entryMaxBars` barov, SL za extrém výberu + rezerva, TP RR / body / najbližšia likvidita; stav sa predpĺňa z dát pred behom (`add_seeded`); MNQ 5m |
 | `sweepengulf` | SWEEPING ENGULF 1.0 (LuxAlgo video) | 0 | video LuxAlgo „I Backtested This Viral Trading Strategy“ (oxZj1kSye-g): sviečka vyberie low (high) predošlej a zavrie za jej high (low) — pohltí ju (`engulfMode` range / body), predošlá sviečka smerom manipulácie (`prevCandle`), market na zavretí, kým beží obchod nové signály nie, stop za extrém signálnej sviečky alebo `atrMult` × ATR, cieľ `rrRatio` × stop; filter EMA 200, typ príkazu a potvrdenie sú spoločné obaly; MNQ 4h |
@@ -155,7 +156,8 @@ tradebot/
                         StrategyConfig (báza configu + load_profile), Engine protokol + EngineOutput,
                         OrderIntent/StateEvent/MarketContext, TradePlan, DrawCommand + DrawKind registr
   strategies/
-    __init__.py         STRATEGIES = {"ibs": …, "structure": …, "demo_breakout": …, "divergence": …}, get_spec(), spec_for_config()
+    __init__.py         STRATEGIES — nájde každý podbalík so SPEC sám (abecedne), get_spec(), spec_for_config()
+    tables.py           tabuľka stratégií v README z registry (python -m tradebot.strategies.tables)
     base.py             StrategySpec (popis stratégie), ChartLayer (vrstva grafu)
     hyperopt.py         StrategyHyperopt — čo o ladení vie stratégia (báza)
     <key>/              jedna stratégia (viď checklist nižšie) — vrátane jej configs/ a docs/
@@ -164,8 +166,7 @@ tradebot/
   adapters/csharp/      most do C# jadra: CSharpEngine, csharp_engine_factory, preklad tradebot/core/ports/csharp/
   adapters/ninjatrader/ TradeBotStrategy.cs (generická NinjaScript stratégia) + inštalácia
   webapp/               tester: výber stratégie, formulár z popisov stratégie, história, graf s vrstvami
-deploy/freqtrade/user_data/strategies/<FreqtradeTrieda>.py   shim (Freqtrade resolver)
-deploy/multicharts/<Nazov>_Signal.py                          šablóna študie
+deploy/freqtrade/user_data/strategies/<Trieda>.py   shim pre resolver Freqtradu — generovaný z registry, necommituje sa
 docs/profily_archiv/<key>/                                    archivované profily
 tester/runs/, tester/profiles/                                história behov a profily testerov
 ```
@@ -183,6 +184,10 @@ tradebot/strategies/moja/
   hyperopt.py        čo o ladení vieme: odporúčania, varovania, väzby, FEATURE_PARAMS
   freqtrade.py       trieda nad TradebotStrategyBase (obvykle 5 riadkov)
   multicharts.py     trieda nad TradebotSignal (obvykle 3 riadky)
+  platforms/multicharts/Moja_Signal.py   šablóna študie pre PowerLanguage .NET Editor
+  platforms/ninjatrader/MojaNet.cs       (len C# port) stratégia pre graf NinjaTradera
+  platforms/mt5/MojaNet.mq5              (len C# port) Expert Advisor MetaTraderu 5
+  parity.json        (len C# port) parita proti Python predlohe — viď „Stratégia s jadrom v C#“
   configs/           profily stratégie (JSON)
   docs/sources/      Pine zdroj — LEN keď o neho niekto požiada
   docs/ANALYTIKA.md  generovaná analytika + posudok (viď nižšie)
@@ -340,7 +345,7 @@ cenové polia prepočítané pomerom ATR; vyrába ich `docs/audity/2026-11-27-sm
 (cenové polia stratégie treba dopísať do jeho `PRICE_FIELDS` a domovský trh do `domov.json`). Stratégia pre **jeden
 trh** (kópia `<predloha><trh>` alebo zadanie len pre jeden trh) má v `StrategySpec` pole `market="MGC"` (a pod.),
 default `ZAKLAD_<trh>` a len tento jeden základ; ostatné majú všetkých šesť. Stráži to
-`tradebot/tests/test_config.py::test_single_market_strategies_have_only_own_zaklad` (aj proti `STRATEGIA_TRH_TYP`).
+`tradebot/tests/test_config.py::test_single_market_strategies_have_only_own_zaklad` (aj proti `web_market`).
 
 ### 6. Adaptéry (oba)
 
@@ -356,13 +361,16 @@ class MojaSignal(TradebotSignal):
     STRATEGY_KEY = "moja"
 ```
 
-Plus dva súbory mimo balíka, ktoré sú len ukazovatele:
+Plus šablóna študie v balíku (ukazovateľ, žiadna logika):
 
-- `deploy/freqtrade/user_data/strategies/MojaStrategy.py` — prázdna podtrieda (Freqtrade
-  resolver berie len triedu, ktorej `__module__` je názov súboru).
-- `deploy/multicharts/Moja_Signal.py` — šablóna študie: trieda **bez rodiča**, metódy
+- `platforms/multicharts/Moja_Signal.py` — šablóna študie: trieda **bez rodiča**, metódy
   (`Create`, `CalcBar`, …) priamo v nej, delegujú na `MojaSignal`. Kompilátor MultiCharts
   x Python zdedené metódy nevidí; stráži to `test_multicharts_templates.py`.
+
+Shim pre Freqtrade nepíšeš: `tradebot.adapters.freqtrade.shims` vygeneruje `deploy/freqtrade/user_data/strategies/
+<freqtrade_class>.py` s prázdnou podtriedou (resolver chce v súbore doslova `class <Meno>(` a `__module__` = meno
+súboru) pre každú stratégiu z registry. Robí to `tester.ftrun` pred každým behom a setup; súbory sa necommitujú.
+Holý `freqtrade` (Docker) potrebuje najprv `python -m tradebot.adapters.freqtrade.shims`.
 
 Háky vo Freqtrade sú voliteľné a väčšina stratégií nepotrebuje ani jeden:
 `_after_profile` (napr. `can_short` z parametra), `_feed_informative`, `custom_exit`.
@@ -370,8 +378,10 @@ Trailing nie je hák: generický `_trailing_stop` ho berie z plánu obchodu.
 
 ### 7. Registry
 
-`tradebot/strategies/__init__.py`: import a riadok do `STRATEGIES`. V `__init__.py`
-balíka najprv `from . import drawing` (registrácia druhov musí byť prvá), potom `SPEC`.
+Nič sa nedopisuje: `tradebot/strategies/__init__.py` pri importe prejde podbalíky a vezme každý `SPEC`
+(kľúč musí byť meno adresára). Balík, ktorý je len logikou pre iné stratégie, má `REGISTERED = False` (`nyva`).
+V `__init__.py` balíka najprv `from . import drawing` (registrácia druhov musí byť prvá), potom `SPEC` aj so
+zaradením vo webapp (`web_market`, `style` — nižšie).
 
 ### 8. Testy
 
@@ -464,7 +474,17 @@ neho stále `on_bar() -> EngineOutput`. Testy parity parametrov čítajú pri ta
 (`cfg.pole`) a `test_csharp_core.py` stráži, že C# config má každé pole s rovnakým defaultom —
 aj `fixedQty`, `qty` a `skipOverRisk` (číta ich `EntrySizingEngine` v `EntryLayers.cs`, stratégia nie).
 Do C# parity pridaj variant so `skipOverRisk` a rizikom, pri ktorom strop časť vstupov vynechá.
-Vzory sú `ibsnet` a `orbnet`; celé pravidlá, most a NinjaTrader adaptér: [NINJATRADER.md](NINJATRADER.md).
+Obaly pre platformy dá port do svojho balíka: `platforms/ninjatrader/<Meno>.cs` a `platforms/mt5/<Meno>.mq5`
+(skopíruj ich zo susedného portu a zmeň meno, kľúč a profil; inštalátory ich zbierajú zo všetkých balíkov). Paritu
+bar po bare opíše `parity.json` v balíku portu — `tester/tests/test_csharp_parity_packages.py` ju nájde sám a port bez
+nej neprejde:
+
+```json
+{"python": "orb15", "market": "mnq", "from": "2021-01-01", "to": "2021-04-01",
+ "profiles": ["PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1", "ZAKLAD_MNQ"]}
+```
+
+Vzory sú `ibsnet` a `orbnet` (parita `orb15net`); celé pravidlá, most a NinjaTrader adaptér: [NINJATRADER.md](NINJATRADER.md).
 
 ## Informatívny timeframe
 
@@ -494,20 +514,23 @@ prestane niečo znamenať.
 
 Výber stratégie vo webapp má fialové priečinky podľa trhu — **NASDAQ**, **ZLATO**, **S&P 500**, **EURUSD** — a v každom
 **TRENDOVÉ**, **SKALPOVACIE**, **RANGEOVÉ** a **LIVE** (nakoniec **OSTATNÉ** pre to, čo nie je ladené na žiadny z trhov).
-Zaradenie je v `tester/webapp/static/js/settings.js`, tabuľka `STRATEGIA_TRH_TYP`:
+Zaradenie píše stratégia sama v `SPEC` (webapp ho dostane zo servera, `settings.js` sa nemení):
 
-* **každá nová stratégia** dostane riadok `kľúč: [trh, typ]` — trh = na čo je ladená (NQ / MNQ → NASDAQ, GC / MGC →
-  ZLATO, ES / MES → S&P 500, 6E / EURUSD → EURUSD), typ podľa logiky: **trendová** (prieraz, pokračovanie trendu, momentum dňa),
+* **každá nová stratégia** má `web_market="NASDAQ"` a `style="TRENDOVÉ"` (a pod.) — trh = na čo je ladená (NQ / MNQ →
+  NASDAQ, GC / MGC → ZLATO, ES / MES → S&P 500, MYM → DOW, BTC → BTC, 6E / EURUSD → EURUSD; povolené hodnoty
+  `WEB_MARKETS` a `STYLES` v `tradebot/strategies/base.py`), typ podľa logiky: **trendová** (prieraz, pokračovanie trendu, momentum dňa),
   **skalpovacia** (malý cieľ, obchod na minúty), **rangeová** (návrat do rozsahu, otočka po výbere likvidity, férová cena);
 * **prepis do C# jadra** (`s.csharp`, aj EOD kópia) sa zaradí sám do **LIVE** trhu svojej predlohy — LIVE sú stratégie
-  nachystané na NinjaTrader a MT5. Nový trh (napr. DOW) = položka v `TRHY`.
+  nachystané na NinjaTrader a MT5. Nový trh = položka vo `WEB_MARKETS` aj v `TRHY` webapp (zmena aplikácie).
+* tabuľku v README obnoví `python -m tradebot.strategies.tables` (vývojár alebo zlúčenie vetvy testera).
 
 ## Kedy je hotová
 
 | # | čo | ako to overiť |
 |---|---|---|
-| 1 | balík, registry, popisy parametrov, shim, šablóna, vysvetlivka `docs/VYSVETLIVKA.md` | `pytest tradebot/tests/test_registry.py` |
-| 1c | zaradenie vo webapp: trh a typ v `STRATEGIA_TRH_TYP` (viď vyššie) | výber stratégie vo webapp |
+| 1 | balík so `SPEC`, popisy parametrov, šablóna `platforms/multicharts/`, vysvetlivka `docs/VYSVETLIVKA.md` | `pytest tradebot/tests/test_registry.py` |
+| 1c | zaradenie vo webapp: `web_market` a `style` v `SPEC` (viď vyššie) | `pytest tester/tests/test_webapp_audit_1109.py`, výber stratégie vo webapp |
+| 1d | C# port: `platforms/ninjatrader/`, `platforms/mt5/`, `parity.json` | `pytest tester/tests/test_csharp_parity_packages.py` |
 | 1b | každé pole formulára kód naozaj číta, inertné a zrušené sú deklarované | `pytest tradebot/tests/test_param_parity.py` |
 | 2 | config sedí s Pine (ak Pine je) | `pytest tester/tests/test_pine_parity.py` |
 | 3 | logika enginu | vlastný test na syntetických baroch |

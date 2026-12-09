@@ -1,6 +1,6 @@
 """NOC + PONDELOK v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/NocPon_Signal.py`. Na grafe stačí Data1 (5m).
+Šablóna: `tradebot/strategies/nocpon/platforms/multicharts/NocPon_Signal.py`. Na grafe stačí Data1 (5m).
 """
 
 from __future__ import annotations

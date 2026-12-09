@@ -1,6 +1,6 @@
 """Overnight Bias ORB (C# jadro) vo Freqtrade — tie isté signály ako `OnBiasOrbStrategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/OnBiasOrbNetStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

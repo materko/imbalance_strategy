@@ -18,6 +18,8 @@ from .params import GROUPS, PARAMS
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="voltbreak",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Volt Break",
     config_cls=VoltBreakConfig,
     profile_dir=CONFIG_DIR,

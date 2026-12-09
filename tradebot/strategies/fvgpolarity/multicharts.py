@@ -1,6 +1,6 @@
 """FVG POLARITY v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/FvgPolarity_Signal.py`. Na grafe stačí Data1 (15m).
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/fvgpolarity/platforms/multicharts/FvgPolarity_Signal.py`. Na grafe stačí Data1 (15m).
 """
 
 from __future__ import annotations

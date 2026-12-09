@@ -43,7 +43,7 @@ Analytika po zmene: `.venv/bin/python -m tester.webapp.cli checkup --strategy sp
 (a to isté so `spravynet`), potom posudok v `tradebot/strategies/<kľúč>/docs/ANALYTIKA.md`.
 
 ## 4. Nasadenie naživo
-- C# jadro `spravynet`: NinjaTrader 8 `deploy/ninjatrader/SpravyNet.cs`, MetaTrader 5 `deploy/mt5/SpravyNet.mq5` (postup docs/NINJATRADER.md, docs/MT5.md).
+- C# jadro `spravynet`: NinjaTrader 8 `tradebot/strategies/spravynet/platforms/ninjatrader/SpravyNet.cs`, MetaTrader 5 `tradebot/strategies/spravynet/platforms/mt5/SpravyNet.mq5` (postup docs/NINJATRADER.md, docs/MT5.md).
 - Najprv `git pull` a `python -m tradebot.adapters.csharp.build --force`, potom profil `spravynet/configs/mgc_databento_5m.json` (alebo `…_riziko500`).
 - Stratégia počíta v UTC, na časovom pásme platformy nezáleží. V dôvode obchodu je čas SK aj NY a číslo pravidla
   („FOMC 19:00 SK / 14:00 NY · pravidlo 1: PRED short …“).

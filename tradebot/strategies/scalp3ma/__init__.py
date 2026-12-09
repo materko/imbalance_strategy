@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="scalp3ma",
+    web_market="EURUSD",
+    style="SKALPOVACIE",
     title="Scalping 3MA + RSI + fraktál 1.0",
     config_cls=Scalp3MaConfig,
     profile_dir=CONFIG_DIR,

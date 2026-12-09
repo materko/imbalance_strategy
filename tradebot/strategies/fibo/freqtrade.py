@@ -1,6 +1,6 @@
 """Fibo vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/FiboStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 TF swingov si engine skladá z barov grafu sám (predhistóriu dostane seedom).
 """
 

@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, SweepEngulfMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="sweepengulfmym",
+    web_market="DOW",
+    style="RANGEOVÉ",
     title="SWEEPING ENGULF 1.0 (MYM)",
     config_cls=SweepEngulfMymConfig,
     profile_dir=CONFIG_DIR,

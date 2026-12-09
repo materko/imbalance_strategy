@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, IBSEntryEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="ibsentryeur",
+    web_market="EURUSD",
+    style="SKALPOVACIE",
     title="IBS EZ 6E",
     config_cls=IBSEntryEurConfig,
     profile_dir=CONFIG_DIR,

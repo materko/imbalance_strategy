@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TksEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="tkseur",
+    web_market="EURUSD",
+    style="TRENDOVÉ",
     title="TKS 1.0 (6E)",
     config_cls=TksEurConfig,
     profile_dir=CONFIG_DIR,

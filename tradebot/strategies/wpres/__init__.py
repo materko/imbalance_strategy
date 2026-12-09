@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, WprEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="wpres",
+    web_market="S&P 500",
+    style="RANGEOVÉ",
     title="WILLIAMS %R LONG 1.0 (ES)",
     config_cls=WprEsConfig,
     profile_dir=CONFIG_DIR,

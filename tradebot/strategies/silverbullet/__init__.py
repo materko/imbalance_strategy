@@ -15,6 +15,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="silverbullet",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="Silver Bullet 1.0 (ICT) — 10–11 NY, sweep, FVG",
     config_cls=SilverBulletConfig,

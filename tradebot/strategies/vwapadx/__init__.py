@@ -18,6 +18,8 @@ from .params import GROUPS, PARAMS
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="vwapadx",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="VWAP ADX Pullback",
     config_cls=VwapAdxConfig,
     profile_dir=CONFIG_DIR,

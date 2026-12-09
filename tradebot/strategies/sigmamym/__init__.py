@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, SigmaMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="sigmamym",
+    web_market="DOW",
+    style="TRENDOVÉ",
     title="SIGMA BREAKOUT 1.0 (MYM)",
     config_cls=SigmaMymConfig,
     profile_dir=CONFIG_DIR,

@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="percoco",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="Craig Percoco 1.0",
     config_cls=PercocoConfig,
     profile_dir=CONFIG_DIR,

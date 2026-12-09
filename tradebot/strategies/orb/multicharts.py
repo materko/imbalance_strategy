@@ -1,6 +1,6 @@
 """ORB v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/ORB_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/orb/platforms/multicharts/ORB_Signal.py`.
 Stratégia nemá informatívny TF, takže na grafe stačí Data1.
 """
 

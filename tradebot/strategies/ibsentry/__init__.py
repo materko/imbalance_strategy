@@ -24,6 +24,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="ibsentry",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="IBS Entry Zone",
     config_cls=IBSEntryZoneConfig,
     profile_dir=CONFIG_DIR,

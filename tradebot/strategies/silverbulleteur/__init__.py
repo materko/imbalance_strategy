@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, SilverBulletEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="silverbulleteur",
+    web_market="EURUSD",
+    style="SKALPOVACIE",
     title="Silver Bullet 1.0 (6E)",
     config_cls=SilverBulletEurConfig,
     profile_dir=CONFIG_DIR,

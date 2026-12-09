@@ -10,6 +10,8 @@ from .config import CONFIG_DIR, MtkEmasBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="mtkemasbtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="MTK EMAS 1.0 (BTC)",
     config_cls=MtkEmasBtcConfig,
     profile_dir=CONFIG_DIR,

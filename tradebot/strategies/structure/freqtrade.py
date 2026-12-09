@@ -1,6 +1,6 @@
 """Market Structure vo Freqtrade — nad generickým adaptérom len smer obchodov.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/StructureStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

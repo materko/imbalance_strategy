@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, M2EURConfig
 SPEC = replace(
     BASE_SPEC,
     key="m2eur",
+    web_market="EURUSD",
+    style="SKALPOVACIE",
     title="M2 (6E)",
     config_cls=M2EURConfig,
     profile_dir=CONFIG_DIR,

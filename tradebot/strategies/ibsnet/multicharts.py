@@ -2,7 +2,7 @@
 
 Emulátor MultiCharts vo webapp s ňou beží ako s každou inou stratégiou. Živá študia
 v MultiCharts potrebuje v jeho Pythone pythonnet alebo Mono; natívny domov tejto
-stratégie je NinjaTrader (`deploy/ninjatrader/`).
+stratégie je NinjaTrader (`tradebot/strategies/<kľúč>/platforms/ninjatrader/`).
 """
 
 from __future__ import annotations

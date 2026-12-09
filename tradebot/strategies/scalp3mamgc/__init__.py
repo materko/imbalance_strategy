@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, Scalp3MaMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="scalp3mamgc",
+    web_market="ZLATO",
+    style="SKALPOVACIE",
     title="Scalping 3MA (MGC)",
     config_cls=Scalp3MaMgcConfig,
     profile_dir=CONFIG_DIR,

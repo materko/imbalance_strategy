@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TmrMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="tmrmym",
+    web_market="DOW",
+    style="RANGEOVÉ",
     title="T-MEAN REVERSION 1.0 (MYM)",
     config_cls=TmrMymConfig,
     profile_dir=CONFIG_DIR,

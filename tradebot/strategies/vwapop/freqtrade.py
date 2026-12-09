@@ -1,6 +1,6 @@
 """VWAP OP vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapOpStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 VWAP a HTF ATR si engine skladá z barov grafu sám a VWAP sa každý deň začína od nuly,
 takže nepotrebuje informatívny TF ani seeding.
 """

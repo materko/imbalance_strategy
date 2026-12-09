@@ -1,6 +1,6 @@
 """VWAP ADX Pullback (C# jadro) vo Freqtrade — adaptér nad C# jadrom. Len long.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapAdxNetStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

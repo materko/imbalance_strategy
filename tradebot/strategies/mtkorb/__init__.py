@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, MtkOrbConfig
 SPEC = replace(
     BASE_SPEC,
     key="mtkorb",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="MTK ORB (MGC)",
     config_cls=MtkOrbConfig,
     profile_dir=CONFIG_DIR,

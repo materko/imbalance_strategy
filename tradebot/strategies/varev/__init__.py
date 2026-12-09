@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="varev",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="VALUE AREA REVERSION 1.0 (Fabio Valentini)",
     config_cls=VaRevConfig,

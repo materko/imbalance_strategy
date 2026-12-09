@@ -46,7 +46,7 @@ from typing import Any, Callable
 
 from tradebot.adapters.csharp.build import BuildError, core_dirs, ensure_built, find_compiler, sources, strategy_dirs
 from tradebot.core.config import load_profile
-from tradebot.core.paths import CSHARP_DIR, NINJATRADER_DIR
+from tradebot.core.paths import CSHARP_DIR, platform_templates
 from tradebot.core.version import repo_version
 from tradebot.strategies import STRATEGIES
 
@@ -107,7 +107,7 @@ def csharp_strategies():
 def check_sources() -> list[Path]:
     """Všetko, čo NinjaTrader po `install` prekladá: jadro, adaptér, AddOn, šablóny."""
     core = sources(core_dirs())
-    templates = sorted(NINJATRADER_DIR.glob("*.cs"))
+    templates = platform_templates("ninjatrader", "*.cs")
     return [*core, ADAPTER_FILE, *ADDON_FILES, VIEW_FILE, *templates]
 
 
@@ -123,7 +123,7 @@ def check(nt_dir: Path, *, say: Callable[[str], None] = print) -> None:
     # `install` už `NinjaTrader.Custom.dll` tie isté typy obsahuje: typ definovaný v prekladanej
     # assembly má prednosť (len varovanie CS0436), kým dva referencované by bola chyba.
     files = check_sources()
-    templates = sorted(NINJATRADER_DIR.glob("*.cs"))
+    templates = platform_templates("ninjatrader", "*.cs")
     with tempfile.TemporaryDirectory() as tmp:
         cmd = [*find_compiler(), "-nologo", "-codepage:65001", "-nowarn:0436", "-target:library",
                f"-out:{Path(tmp) / 'nt_check.dll'}",
@@ -212,7 +212,7 @@ def install(nt_dir: Path, extra_profiles: list[str], *, say: Callable[[str], Non
     shutil.copy2(VIEW_FILE, custom / "Indicators" / VIEW_FILE.name)
     for stale in STALE_TEMPLATES:   # šablóny spred premenovania by sa preložili, ale ich kľúč už engine nepozná
         (custom / "Strategies" / stale).unlink(missing_ok=True)
-    templates = sorted(NINJATRADER_DIR.glob("*.cs"))
+    templates = platform_templates("ninjatrader", "*.cs")
     for t in templates:
         shutil.copy2(t, custom / "Strategies" / t.name)
     n = export_profiles(nt_dir, extra_profiles)

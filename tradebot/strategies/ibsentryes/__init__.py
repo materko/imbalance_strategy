@@ -19,6 +19,8 @@ _GF = "🧭 Filter trendu a volatility (len ES)"
 SPEC = replace(
     BASE_SPEC,
     key="ibsentryes",
+    web_market="S&P 500",
+    style="SKALPOVACIE",
     title="IBS EZ ES",
     config_cls=IBSEntryEsConfig,
     profile_dir=CONFIG_DIR,

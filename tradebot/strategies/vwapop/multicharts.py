@@ -1,6 +1,6 @@
 """VWAP OP v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/VwapOp_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/vwapop/platforms/multicharts/VwapOp_Signal.py`.
 HTF sviečky (VWAP aj drift) sa skladajú z barov grafu, takže na grafe stačí Data1 —
 so skutočným objemom burzy (CME futures), inak je VWAP len odhad.
 """

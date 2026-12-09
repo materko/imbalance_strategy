@@ -1,6 +1,6 @@
 """Range Breakout v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Range_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/range/platforms/multicharts/Range_Signal.py`.
 Stratégia nemá informatívny TF, takže na grafe stačí Data1.
 """
 

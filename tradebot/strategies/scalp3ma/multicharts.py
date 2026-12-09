@@ -1,6 +1,6 @@
 """Scalping 3MA + RSI + fraktál v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Scalp3Ma_Signal.py`. Na grafe stačí Data1.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/scalp3ma/platforms/multicharts/Scalp3Ma_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

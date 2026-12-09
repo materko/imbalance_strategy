@@ -5,7 +5,7 @@ kresieb) je v `tradebot.adapters.freqtrade.base`. Tu je: HTF sviečky detekčné
 hyperopt priestor, zavretie na konci seansy a timeout limitky. Trailing je generický
 (`TradebotStrategyBase._trailing_stop` z `TradePlan.trailing`).
 Freqtrade resolver berie len triedu, ktorej `__module__` == názov súboru, preto
-existuje shim `deploy/freqtrade/user_data/strategies/IBSImbalanceStrategy.py`.
+pre ňu `tradebot.adapters.freqtrade.shims` vygeneruje `deploy/freqtrade/user_data/strategies/IBSImbalanceStrategy.py`.
 """
 
 from __future__ import annotations

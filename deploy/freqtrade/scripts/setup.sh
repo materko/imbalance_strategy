@@ -54,6 +54,7 @@ echo "Instalujem lokalny balik tradebot (editovatelne)..."
 "$PY" -m pip install -e "$REPO[dev,csharp]"   # csharp = pythonnet, most do C# jadra strategii
 
 echo ""
+"$PY" -m tradebot.adapters.freqtrade.shims   # shimy strategii pre resolver Freqtradu (z registry)
 "$PY" -m freqtrade --version
 "$PY" -m pytest "$REPO" -q
 

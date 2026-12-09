@@ -18,6 +18,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="fvgpolarity",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="FVG POLARITY",
     config_cls=FvgPolarityConfig,
     profile_dir=CONFIG_DIR,

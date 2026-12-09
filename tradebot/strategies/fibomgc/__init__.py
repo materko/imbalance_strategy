@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, FiboMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="fibomgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="Fibo 1.0 (MGC)",
     config_cls=FiboMgcConfig,
     profile_dir=CONFIG_DIR,

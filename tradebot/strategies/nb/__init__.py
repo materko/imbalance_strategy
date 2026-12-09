@@ -15,6 +15,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="nb",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="NB 1.0 — prieraz konsolidácie v smere H4 (SMA 10 / 20)",
     config_cls=NbConfig,
     profile_dir=CONFIG_DIR,

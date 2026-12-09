@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, LliqEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="lliqeur",
+    web_market="EURUSD",
+    style="RANGEOVÉ",
     title="LONDON LIQUIDITY IFVG 1.0 (6E)",
     config_cls=LliqEurConfig,
     profile_dir=CONFIG_DIR,

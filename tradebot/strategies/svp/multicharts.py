@@ -1,6 +1,6 @@
 """Volume Profile POC v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Svp_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/svp/platforms/multicharts/Svp_Signal.py`.
 Profil sa počíta z barov grafu, na grafe stačí Data1.
 """
 

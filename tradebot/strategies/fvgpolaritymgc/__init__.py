@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, FvgPolarityMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="fvgpolaritymgc",
+    web_market="ZLATO",
+    style="SKALPOVACIE",
     title="FVG POLARITY (MGC)",
     config_cls=FvgPolarityMgcConfig,
     profile_dir=CONFIG_DIR,

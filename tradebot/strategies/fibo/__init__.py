@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="fibo",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Fibo 1.0",
     config_cls=FiboConfig,
     profile_dir=CONFIG_DIR,

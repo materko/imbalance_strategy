@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, M2MNQConfig
 SPEC = replace(
     BASE_SPEC,
     key="m2mnq",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="M2 (MNQ)",
     config_cls=M2MNQConfig,
     profile_dir=CONFIG_DIR,

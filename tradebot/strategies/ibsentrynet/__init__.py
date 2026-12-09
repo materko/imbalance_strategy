@@ -5,8 +5,8 @@ Logika je prepis `tradebot/strategies/ibsentry` do C# (`tradebot/strategies/ibse
 to, čo pridáva predloha: zóny z veľkých imbalance (FVG, IFVG) z 5m/15m/30m/1h (`Fvg.cs`) a detekcia SD zón
 synchronizovaná s dátami ako v `ibszones` (`HtfFeeder` so `ZoneSync`). To isté jadro spúšťajú:
 
-* **NinjaTrader 8** — `tradebot/adapters/ninjatrader`, šablóna `deploy/ninjatrader/IBSEntryNet.cs`;
-* **MetaTrader 5** — `tradebot/adapters/mt5`, šablóna `deploy/mt5/IBSEntryNet.mq5`;
+* **NinjaTrader 8** — `tradebot/adapters/ninjatrader`, šablóna `tradebot/strategies/ibsentrynet/platforms/ninjatrader/IBSEntryNet.cs`;
+* **MetaTrader 5** — `tradebot/adapters/mt5`, šablóna `tradebot/strategies/ibsentrynet/platforms/mt5/IBSEntryNet.mq5`;
 * **Freqtrade** a emulátor MultiCharts cez most `tradebot/adapters/csharp` (webapp, história, analytika).
 
 Parametre, profily a kresby sú zhodné s IBS Entry Zone; zhodu signálov bar po bare stráži

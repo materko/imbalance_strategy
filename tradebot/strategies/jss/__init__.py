@@ -19,6 +19,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="jss",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="JSS 1.0 — BOS a SD zóna",
     config_cls=JssConfig,
     profile_dir=CONFIG_DIR,

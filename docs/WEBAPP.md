@@ -157,7 +157,7 @@ ostatné stratégie sú celkom dole, každá len s najviac 3 profilmi s analytik
 1–3 zo stránky, `"dole"` v súbore); ostatné profily ostávajú na disku. Bez súboru webapp ukáže všetko.
 
 Úvodná karta (adresa bez `#`; ostatné karty majú `#new`, `#history`…) je katalóg: každá stratégia
-registry ako karta s trhom a typom (`STRATEGIA_TRH_TYP`, to isté, čo triedi výber stratégie vo formulári),
+registry ako karta s trhom a typom (`web_market` a `style` zo `SPEC` stratégie, to isté, čo triedi výber stratégie vo formulári),
 krivkou a číslami **najlepšieho behu** z histórie (zisk, PF, RR, winrate, drawdown, break-even poplatok)
 a jedným profilom **naj** — nasadený naživo, inak podľa stavu z registra a PF v2 na L. Vedľa najlepšieho behu
 je riadok **register** naj profilu: PF v2 na L, roky L s PF > 1 (treba ⌈2/3⌉), obchody za rok (priemer a najmenší

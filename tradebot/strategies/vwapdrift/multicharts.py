@@ -1,6 +1,6 @@
 """Drift VWAP v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/VwapDrift_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/vwapdrift/platforms/multicharts/VwapDrift_Signal.py`.
 15m sviečky VWAP sa skladajú z barov grafu, takže na grafe stačí Data1 — so skutočným
 objemom burzy (CME futures), inak je VWAP len odhad.
 """

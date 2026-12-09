@@ -1,6 +1,6 @@
 """FLASH TRIGGER ORB 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Flashorb_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/flashorb/platforms/multicharts/Flashorb_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

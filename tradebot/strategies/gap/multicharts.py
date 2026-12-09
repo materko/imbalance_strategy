@@ -1,6 +1,6 @@
 """Gap Fill v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Gap_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/gap/platforms/multicharts/Gap_Signal.py`.
 Stratégia nemá informatívny TF, takže na grafe stačí Data1.
 """
 

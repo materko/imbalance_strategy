@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="orbgap",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="ORB GAP & GO 1.0",
     config_cls=OrbGapConfig,
     profile_dir=CONFIG_DIR,

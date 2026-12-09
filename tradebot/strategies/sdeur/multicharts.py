@@ -1,6 +1,6 @@
 """SD ZÓNY EURUSD v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/SdEur_Signal.py`. Na grafe stačí Data1 (zóny sa skladajú zo sviečok grafu).
+Šablóna: `tradebot/strategies/sdeur/platforms/multicharts/SdEur_Signal.py`. Na grafe stačí Data1 (zóny sa skladajú zo sviečok grafu).
 """
 
 from __future__ import annotations

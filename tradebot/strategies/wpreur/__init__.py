@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, WprEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="wpreur",
+    web_market="EURUSD",
+    style="RANGEOVÉ",
     title="WILLIAMS %R LONG 1.0 (6E)",
     config_cls=WprEurConfig,
     profile_dir=CONFIG_DIR,

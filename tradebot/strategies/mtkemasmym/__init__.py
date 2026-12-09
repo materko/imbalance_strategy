@@ -10,6 +10,8 @@ from .config import CONFIG_DIR, MtkEmasMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="mtkemasmym",
+    web_market="DOW",
+    style="TRENDOVÉ",
     title="MTK EMAS 1.0 (MYM)",
     config_cls=MtkEmasMymConfig,
     profile_dir=CONFIG_DIR,

@@ -40,8 +40,8 @@ Potom v MultiCharts:
 1. **PowerLanguage .NET Editor**
 2. **File → New → Signal**, jazyk **Python**, názov **rovnaký ako trieda v šablóne**
    (`IBS`, `DemoBreakout`) — MultiCharts hľadá triedu podľa mena študie
-3. Vlož obsah šablóny z [`deploy/multicharts/`](../deploy/multicharts)
-   (`IBS_Signal.py`, `DemoBreakout_Signal.py`) — trieda, ktorá len deleguje na balík
+3. Vlož obsah šablóny z `tradebot/strategies/<kľúč>/platforms/multicharts/`
+   (`ibs/platforms/multicharts/IBS_Signal.py`, `demo_breakout/platforms/multicharts/DemoBreakout_Signal.py`) — trieda, ktorá len deleguje na balík
    `tradebot` (MultiCharts vyžaduje metódy `Create`/`CalcBar` priamo v triede študie,
    zdedené nevidí); profil nastav v `PROFILE` (názov alebo cesta). Skompiluj (F7).
 4. Na graf pridaj **Data1** = graf TF (napr. MNQ 3m) a, ak stratégia potrebuje informatívny

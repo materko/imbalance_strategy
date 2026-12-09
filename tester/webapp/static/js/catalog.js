@@ -92,7 +92,7 @@ function catFamilies(rows) {
       live: ports.some(p => p.csharp) || head.csharp,
       runs: f.members.reduce((s, m) => s + (m.runs || 0), 0),
       lastRun: f.members.map(m => m.last_run || "").sort().pop() || "",
-      kind: (STRATEGIA_TRH_TYP[baseStrategyKey(f.key)] || [])[1] || "",
+      kind: strategyMarketType(baseStrategyKey(f.key))[1] || "",
       other: !sel(head),
     };
   });

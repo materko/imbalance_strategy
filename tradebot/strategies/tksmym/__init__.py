@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TksMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="tksmym",
+    web_market="DOW",
+    style="TRENDOVÉ",
     title="TKS 1.0 (MYM)",
     config_cls=TksMymConfig,
     profile_dir=CONFIG_DIR,

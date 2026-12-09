@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="wpr",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="WILLIAMS %R LONG 1.0",
     config_cls=WprConfig,
     profile_dir=CONFIG_DIR,

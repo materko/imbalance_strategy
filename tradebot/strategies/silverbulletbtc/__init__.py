@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, SilverBulletBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="silverbulletbtc",
+    web_market="BTC",
+    style="SKALPOVACIE",
     title="Silver Bullet 1.0 (BTC)",
     config_cls=SilverBulletBtcConfig,
     profile_dir=CONFIG_DIR,

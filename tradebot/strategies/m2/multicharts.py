@@ -1,6 +1,6 @@
 """M2 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/M2_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/m2/platforms/multicharts/M2_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

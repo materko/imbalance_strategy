@@ -1,6 +1,6 @@
 """EMA 8 / 21 CROSS 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Ema821_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/ema821/platforms/multicharts/Ema821_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

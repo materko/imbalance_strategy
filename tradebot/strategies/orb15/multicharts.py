@@ -1,6 +1,6 @@
 """ORB 15/5 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Orb15_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/orb15/platforms/multicharts/Orb15_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

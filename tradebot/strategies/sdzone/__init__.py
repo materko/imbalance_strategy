@@ -21,6 +21,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="sdzone",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="SD Zones — supply/demand z bázy a impulzu",
     config_cls=SDZoneConfig,
     profile_dir=CONFIG_DIR,

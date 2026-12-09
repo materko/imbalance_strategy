@@ -15,6 +15,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="sweepengulf",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="SWEEPING ENGULF 1.0 (LuxAlgo video)",
     config_cls=SweepEngulfConfig,
     profile_dir=CONFIG_DIR,

@@ -13,6 +13,11 @@ from ..core.types import InstrumentSpec
 #: Koreň repozitára (deploy/, docs/).
 REPO = Path(__file__).resolve().parents[2]
 
+#: Zaradenie stratégie vo webapp (`StrategySpec.web_market` × `StrategySpec.style`): priečinky výberu stratégie,
+#: katalóg a tabuľky v README. C# port (`csharp_dir`) ide do priečinka LIVE trhu svojej predlohy.
+WEB_MARKETS = ("NASDAQ", "ZLATO", "S&P 500", "DOW", "BTC", "EURUSD")
+STYLES = ("TRENDOVÉ", "SKALPOVACIE", "RANGEOVÉ")
+
 
 @dataclass(frozen=True)
 class ChartLayer:
@@ -98,6 +103,10 @@ class StrategySpec:
     #: `6E` alebo `BTC`. Testuje sa len na ňom a má len jeden základný profil `ZAKLAD_<trh>` (SMERNICA V2,
     #: krok 3a bod 8). `None` = stratégia pre všetky trhy.
     market: str | None = None
+    #: Zaradenie vo webapp: trh (`WEB_MARKETS`, na čo je stratégia ladená) a typ (`STYLES`). Bez neho je stratégia
+    #: v priečinku OSTATNÉ. Píše sa v `SPEC` stratégie, nie v kóde webapp (docs/STRATEGIE.md).
+    web_market: str | None = None
+    style: str | None = None
     #: Kľúč stratégie, ktorej Python kód táto stratégia používa ako svoju logiku (engine,
     #: state machine, zóny). Varianty ako IBSZones majú vlastný len ten kúsok, v ktorom sa
     #: od predlohy líšia — polia configu číta kód TAMTOHO balíka. Statická kontrola
@@ -111,7 +120,7 @@ class StrategySpec:
     prior_session: bool = False
     freqtrade_class: str = ""
     multicharts_class: str = ""
-    #: názov šablóny študie v deploy/multicharts/ (kopíruje sa do PowerLanguage editora)
+    #: názov šablóny študie v `platforms/multicharts/` balíka stratégie (kopíruje sa do PowerLanguage editora)
     multicharts_template: str = ""
     #: informatívne TF, ktoré adaptér musí dodať (Freqtrade informative pairs, MC Data2)
     informative_tfs: Callable[[StrategyConfig], list[str]] | None = None
@@ -126,6 +135,10 @@ class StrategySpec:
         """Polia veľkosti pozície (`SizingFields`) majú všetky stratégie — popis a závislosť
         `fixedQty → qty` dostane formulár odtiaľto, ak ich stratégia nepopísala sama. Skupina je
         tá, v ktorej má stratégia riziko na obchod."""
+        if self.web_market is not None and self.web_market not in WEB_MARKETS:
+            raise ValueError(f"{self.key}: web_market {self.web_market!r} nie je z {WEB_MARKETS}")
+        if self.style is not None and self.style not in STYLES:
+            raise ValueError(f"{self.key}: style {self.style!r} nie je z {STYLES}")
         meta = self.param_meta
         risk = meta.get(self.risk_field) or {}
         group = risk.get("group") or (self.param_groups[-1] if self.param_groups else "")
@@ -134,6 +147,18 @@ class StrategySpec:
             object.__setattr__(self, "param_meta", {**meta, **missing})
         if not any("qty" in f.get("params", ()) for f in self.features):
             object.__setattr__(self, "features", (*self.features, dict(SIZING_FEATURE)))
+
+    @property
+    def platform_dir(self) -> Path:
+        """Obaly stratégie pre platformy — `tradebot/strategies/<key>/platforms/<platforma>/` (`core.paths`)."""
+        from ..core.paths import PLATFORMS_SUBDIR, STRATEGIES_DIR
+
+        return STRATEGIES_DIR / self.key / PLATFORMS_SUBDIR
+
+    @property
+    def multicharts_template_path(self) -> Path:
+        """Šablóna študie pre PowerLanguage .NET Editor (`platforms/multicharts/<Meno>_Signal.py`)."""
+        return self.platform_dir / "multicharts" / self.multicharts_template
 
     @property
     def explainer_path(self) -> Path:
@@ -158,4 +183,7 @@ class StrategySpec:
             "csharp": self.csharp_dir is not None,
             # predloha prepisu (`ibsnet` → `ibs`) — stránka podľa nej berie audit a trh, z mena ju neháda
             "base_key": self.base_key,
+            # zaradenie vo výbere stratégie a v katalógu (trh × typ); C# port berie trh predlohy
+            "web_market": self.web_market,
+            "style": self.style,
         }

@@ -70,9 +70,10 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 ### Known deviations (to be removed)
 
 - **Platform glue inside strategies.** Every strategy package still carries `freqtrade.py`,
-  `multicharts.py` and `hyperopt.py` (a few lines each, mostly just the key), and `deploy/`
-  carries a template per strategy (`deploy/multicharts/*_Signal.py`,
-  `deploy/freqtrade/user_data/strategies/*.py`). The adapters should derive them from
+  `multicharts.py` and `hyperopt.py` (a few lines each, mostly just the key), and
+  `platforms/<platform>/` carries its wrappers (MultiCharts study template, NinjaTrader strategy, MT5 EA). Since
+  8. 12. 2026 they live in the strategy package, not in `deploy/`, and the Freqtrade shims are generated from the
+  registry (`tradebot.adapters.freqtrade.shims`, not committed); the adapters should still derive them from
   `StrategySpec`.
 - **`--engine freqtrade|multicharts`** names a platform. It should become `--platform`, the
   language of a run `--runtime python|csharp`, with the old switch kept as an alias.
@@ -124,11 +125,11 @@ Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
 
 | I have… | it goes to |
 |---|---|
-| a new strategy | `tradebot/strategies/<key>/` + a line in the registry ([STRATEGIE.md](STRATEGIE.md)) |
+| a new strategy | `tradebot/strategies/<key>/` only — the registry discovers it, market/style for the web app are in its `SPEC`, platform wrappers in its `platforms/`, C# parity in its `parity.json` ([STRATEGIE.md](STRATEGIE.md)) |
 | a brief for a strategy that is yet to be built | `tradebot/strategies/<key>/docs/ZADANIE.md` |
 | a tuning project for one strategy (sweeps, candidates, findings) | `tradebot/strategies/<key>/docs/projekt/` |
 | Pine source, TradingView settings screenshots | `tradebot/strategies/<key>/docs/sources/`, `…/docs/tradingview/` |
-| a C# port of a strategy | `tradebot/strategies/<original key>/ports/csharp/` + for now a thin `<key>net` package and wrappers in `deploy/ninjatrader/`, `deploy/mt5/` |
+| a C# port of a strategy | `tradebot/strategies/<original key>/ports/csharp/` + for now a thin `<key>net` package with its wrappers in `platforms/ninjatrader/`, `platforms/mt5/` and `parity.json` |
 | a profile that belongs to the repository (golden, starting point) | `tradebot/strategies/<key>/configs/` |
 | a tester's own profile | `tester/profiles/` (the "Uložiť ako profil" button) |
 | candles from a new source | `data/archive/tester/<source>/` via an importer, never by hand |
@@ -207,9 +208,10 @@ C# 5, no NuGet: compiled by `csc.exe` from .NET Framework, by Mono and by NinjaT
 
 ```
 strategies/
-├── __init__.py          STRATEGIES (61 keys) and ALIASES (ibsninja, orbninja, trendline)
+├── __init__.py          STRATEGIES (discovered: every sub-package with a SPEC) and ALIASES (ibsninja, orbninja, trendline)
 ├── base.py              StrategySpec — how a strategy describes itself to the core and adapters
 ├── hyperopt.py          shared hyperopt helpers
+├── tables.py            the strategy table in README, generated from the registry
 └── <key>/               one package per strategy:
     ├── __init__.py      exports the SPEC for the registry
     ├── config.py        the strategy config (Pine defaults; PORT_ONLY_FIELDS for extensions outside Pine)
@@ -218,6 +220,8 @@ strategies/
     ├── meta.py, drawing.py   metadata for the web app; what the strategy draws
     ├── freqtrade.py, multicharts.py, hyperopt.py   platform glue and hyperopt space (to move to adapters/)
     ├── ta/, htf.py, data.py  strategy-specific indicators, higher-TF feeder, extra symbols (where needed)
+    ├── platforms/       wrappers installed into platforms: multicharts/<Name>_Signal.py, ninjatrader/<Name>.cs, mt5/<Name>.mq5
+    ├── parity.json      (C# ports) bar-by-bar parity against the Python original (tester/tests/test_csharp_parity_packages.py)
     ├── configs/         profiles that belong to the repository (golden, starting points)
     ├── docs/
     │   ├── VYSVETLIVKA.md    what the strategy does, in plain words

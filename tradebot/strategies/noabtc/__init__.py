@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, NoaBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="noabtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="NOA 1.0 (BTC)",
     config_cls=NoaBtcConfig,
     profile_dir=CONFIG_DIR,

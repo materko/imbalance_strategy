@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, NyVaEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="nyvaes",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="NY VA BREAKOUT ES",
     config_cls=NyVaEsConfig,
     profile_dir=CONFIG_DIR,

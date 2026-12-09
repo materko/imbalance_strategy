@@ -7,7 +7,7 @@
 
 Konkrétna stratégia je podtrieda so `STRATEGY_KEY` (viď `tradebot/strategies/ibs/freqtrade.py`)
 a prepíše len to, čo je jej vlastné: hyperopt priestor, plnenie HTF, trailing, výstup na
-konci seansy. Freqtrade resolver navyše vyžaduje shim vo `user_data/strategies/<Trieda>.py`.
+konci seansy. Freqtrade resolver navyše vyžaduje shim v `user_data/strategies/` (generuje ho `shims.py` z registry).
 
 Nastavenia stratégie sa berú z profilu (`tradebot/strategies/<stratégia>/configs/*.json` alebo cesta),
 **nie** z Freqtrade configu. Profil sa volí cez `TRADEBOT_PROFILE` v prostredí.

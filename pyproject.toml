@@ -45,7 +45,7 @@ ignore = ["E402", "E702", "E741", "E731"]
 
 [tool.ruff.lint.per-file-ignores]
 # Signály MultiCharts: `from PowerLanguage import *` je predpísaný vzor študie
-"deploy/multicharts/*.py" = ["F403", "F405"]
+"tradebot/strategies/*/platforms/multicharts/*.py" = ["F403", "F405"]
 
 [tool.pytest.ini_options]
 # tradebot/tests = produkt, tester/tests = nastroje Testera a porovnavacie (golden) testy

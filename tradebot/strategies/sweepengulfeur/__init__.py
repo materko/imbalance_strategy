@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, SweepEngulfEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="sweepengulfeur",
+    web_market="EURUSD",
+    style="RANGEOVÉ",
     title="SWEEPING ENGULF 1.0 (6E)",
     config_cls=SweepEngulfEurConfig,
     profile_dir=CONFIG_DIR,

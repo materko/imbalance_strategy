@@ -21,6 +21,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="ibsfvg",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="IBS FVG + IFVG",
     config_cls=IBSFvgConfig,
     profile_dir=CONFIG_DIR,

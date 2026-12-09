@@ -1,6 +1,6 @@
 """NB v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Nb_Signal.py`. Na grafe stačí Data1 (vyšší TF sa skladá zo sviečok grafu).
+Šablóna: `tradebot/strategies/nb/platforms/multicharts/Nb_Signal.py`. Na grafe stačí Data1 (vyšší TF sa skladá zo sviečok grafu).
 """
 
 from __future__ import annotations

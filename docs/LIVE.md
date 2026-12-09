@@ -468,7 +468,7 @@ Poradie okolo control súboru je vec bezpečnosti, lebo adaptéry berú **chýba
   ini `[Common] Login/Server[/Password z DPAPI, po prihlásení sa z ini zmaže]`, `[Charts] ProfileLast=tradebot`,
   `[Experts] AllowLiveTrading=1 AllowDllImport=1 Enabled=1`; viac grafov na účte = vygenerovaný
   **profil grafov** terminálu (`MQL5\Profiles\Charts\tradebot\chartNN.chr` + `order.wnd`, UTF-16 s BOM,
-  so symbolom, periódou a EA s inputmi; šablóna EA z `deploy/mt5/*.mq5`, magic z id nasadenia). Overené
+  so symbolom, periódou a EA s inputmi; šablóna EA z `tradebot/strategies/*/platforms/mt5/*.mq5`, magic z id nasadenia). Overené
   28. 9. 2026: terminál profil otvorí cez `ProfileLast` v `/config:` ini (žiadny `/profile:` prepínač ani
   Supervisor EA netreba), profil reštart prežije (terminál si ho pri vypnutí prepíše, driver ho porovnáva
   podľa obsahu, nie textu). Zmena množiny grafov = slušný reštart terminálu; režim, názov profilu aj nové

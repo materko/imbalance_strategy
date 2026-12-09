@@ -1,0 +1,8 @@
+{
+  "_comment": "Parita C# portu orb15net proti Python predlohe orb15 bar po bare (tester/tests/test_csharp_parity_packages.py): profil kroku 10 SMERNICE V2 a ZAKLAD_MNQ, tri mesiace L trhu MNQ.",
+  "python": "orb15",
+  "market": "mnq",
+  "from": "2021-01-01",
+  "to": "2021-04-01",
+  "profiles": ["PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1", "ZAKLAD_MNQ"]
+}

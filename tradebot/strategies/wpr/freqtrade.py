@@ -1,6 +1,6 @@
 """WILLIAMS %R LONG 1.0 vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/WprStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

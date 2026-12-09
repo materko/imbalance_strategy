@@ -1,6 +1,6 @@
 """Divergenčná stratégia vo Freqtrade — nad generickým adaptérom len smer obchodov.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/DivergenceStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 
 Dvojstupňový trailing (`TwoStageTrailing`) je v pláne obchodu a uplatní ho generická
 báza (`TradebotStrategyBase._trailing_stop`) — `stop_price` je polymorfný.

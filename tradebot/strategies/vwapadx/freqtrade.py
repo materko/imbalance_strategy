@@ -1,6 +1,6 @@
 """VWAP ADX vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapAdxStrategy.py`. Len long.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`). Len long.
 """
 
 from __future__ import annotations

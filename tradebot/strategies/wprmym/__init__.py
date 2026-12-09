@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, WprMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="wprmym",
+    web_market="DOW",
+    style="RANGEOVÉ",
     title="WILLIAMS %R LONG 1.0 (MYM)",
     config_cls=WprMymConfig,
     profile_dir=CONFIG_DIR,

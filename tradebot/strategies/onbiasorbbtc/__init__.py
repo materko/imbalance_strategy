@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, OnBiasOrbBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="onbiasorbbtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="Overnight Bias ORB (BTC)",
     config_cls=OnBiasOrbBtcConfig,
     profile_dir=CONFIG_DIR,

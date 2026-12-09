@@ -22,6 +22,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="mag7",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
     title="SPX sila 1.0",
     config_cls=Mag7Config,

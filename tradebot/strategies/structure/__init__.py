@@ -30,6 +30,8 @@ from .meta import (
 
 SPEC = StrategySpec(
     key="structure",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Market Structure BOS / CHoCH",
     config_cls=StructureConfig,
     profile_dir=CONFIG_DIR,

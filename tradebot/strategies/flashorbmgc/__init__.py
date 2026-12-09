@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, FlashorbMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="flashorbmgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="FLASH TRIGGER ORB 1.0 (MGC)",
     config_cls=FlashorbMgcConfig,
     profile_dir=CONFIG_DIR,

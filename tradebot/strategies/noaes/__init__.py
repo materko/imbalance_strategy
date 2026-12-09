@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, NoaEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="noaes",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="NOA 1.0 (ES)",
     config_cls=NoaEsConfig,
     profile_dir=CONFIG_DIR,

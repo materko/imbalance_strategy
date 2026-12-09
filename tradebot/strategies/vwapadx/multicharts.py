@@ -1,6 +1,6 @@
 """VWAP ADX v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/VwapAdx_Signal.py`. Na grafe stačí Data1 (1m) so skutočným objemom.
+Šablóna: `tradebot/strategies/vwapadx/platforms/multicharts/VwapAdx_Signal.py`. Na grafe stačí Data1 (1m) so skutočným objemom.
 """
 
 from __future__ import annotations

@@ -4,7 +4,7 @@ Logika je prepis `tradebot/strategies/ibs` do C# (`tradebot/strategies/ibs/ports
 generickým C# jadrom (`tradebot/core/ports/csharp/TradeBot.Core`). To isté jadro spúšťajú dva adaptéry:
 
 * **NinjaTrader 8** natívne — `tradebot/adapters/ninjatrader` (NinjaScript), šablóna
-  `deploy/ninjatrader/IBSNet.cs`;
+  `tradebot/strategies/ibsnet/platforms/ninjatrader/IBSNet.cs`;
 * **Freqtrade** cez most `tradebot/adapters/csharp` — preto sa tu zvyšku TradeBota javí
   ako každá iná stratégia (webapp, história, analytika, hyperopt).
 

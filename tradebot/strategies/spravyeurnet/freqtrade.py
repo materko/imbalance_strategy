@@ -1,6 +1,6 @@
 """SPRÁVY EUR/USD (C# jadro) vo Freqtrade — engine beží v C# cez most.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/SpravyEurNetStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

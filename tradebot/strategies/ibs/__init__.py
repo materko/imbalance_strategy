@@ -30,6 +30,8 @@ from .zones import SdPattern, Zone, ZoneBook, ZoneSource, detect_sd_pattern, sna
 
 SPEC = StrategySpec(
     key="ibs",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="IBS Imbalance Breakout",
     config_cls=IBSConfig,
     profile_dir=CONFIG_DIR,

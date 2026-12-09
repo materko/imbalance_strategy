@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, SpravyEurConfig
 SPEC = replace(
     BASE_SPEC,
     key="spravyeur",
+    web_market="EURUSD",
+    style="TRENDOVÉ",
     title="SPRÁVY (EUR/USD)",
     config_cls=SpravyEurConfig,
     profile_dir=CONFIG_DIR,

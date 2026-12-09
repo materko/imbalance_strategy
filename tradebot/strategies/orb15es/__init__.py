@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, Orb15EsConfig
 SPEC = replace(
     BASE_SPEC,
     key="orb15es",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="ORB 15/5 1.0 (ES)",
     config_cls=Orb15EsConfig,
     profile_dir=CONFIG_DIR,

@@ -18,6 +18,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="range",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Range Breakout — konsolidácia a jej prerazenie",
     config_cls=RangeConfig,
     profile_dir=CONFIG_DIR,

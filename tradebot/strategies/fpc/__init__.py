@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="fpc",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="FPC 1.0 — férová cena",
     config_cls=FpcConfig,
     profile_dir=CONFIG_DIR,

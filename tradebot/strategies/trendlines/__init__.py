@@ -20,6 +20,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="trendlines",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Trendlines — prerazenie trendovky",
     config_cls=TrendlineConfig,
     profile_dir=CONFIG_DIR,

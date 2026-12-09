@@ -1,6 +1,6 @@
 """Drift VWAP vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/VwapDriftStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 15m sviečky VWAP si engine skladá z barov grafu sám a VWAP sa každý deň začína od nuly,
 takže nepotrebuje informatívny TF ani seeding.
 """

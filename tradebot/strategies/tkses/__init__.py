@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TksEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="tkses",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="TKS 1.0 (ES)",
     config_cls=TksEsConfig,
     profile_dir=CONFIG_DIR,

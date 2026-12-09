@@ -24,7 +24,8 @@ v termináli (File > Open an Account), raz.
 
     TradeBot.dll                       -> <MQL5>/Libraries/            (.NET import; musí byť tu, nie vedľa EA)
     TradeBotEA.mqh, TradeBotJson.mqh, TradeBotDraw.mqh, TradeBotExecutor.mqh -> <MQL5>/Include/TradeBot/
-    deploy/mt5/<Meno>.mq5              -> <MQL5>/Experts/TradeBot/   (aj TradeBotExecutor, docs/ROUTING.md)
+    tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5 a deploy/mt5/TradeBotExecutor.mq5 (docs/ROUTING.md)
+                                       -> <MQL5>/Experts/TradeBot/
     TradeBotImport.mq5                 -> <MQL5>/Scripts/TradeBot/        (Custom symbol z CSV)
     TradeBotSpreadExport.mq5           -> <MQL5>/Scripts/TradeBot/        (spread z histórie tikov, SMERNICA V2 U3)
     presets/*.set                      -> <MQL5>/Presets/ (skripty), <MQL5>/Profiles/Tester/ (EA v testeri)
@@ -58,7 +59,7 @@ from pathlib import Path
 
 from tradebot.adapters.csharp.build import BuildError, ensure_built
 from tradebot.core.config import load_profile
-from tradebot.core.paths import CSHARP_DLL, MT5_DIR
+from tradebot.core.paths import CSHARP_DLL, platform_templates
 from tradebot.core.version import repo_version
 from tradebot.strategies import STRATEGIES
 
@@ -366,7 +367,7 @@ def install(mql5: Path, extra_profiles: list[str], *, say=print, version: str | 
         shutil.copy2(ADAPTER_DIR / name, inc / name)
     experts = mql5 / "Experts" / "TradeBot"
     experts.mkdir(parents=True, exist_ok=True)
-    templates = sorted(MT5_DIR.glob("*.mq5"))
+    templates = platform_templates("mt5", "*.mq5")
     for t in templates:
         shutil.copy2(t, experts / t.name)
     scripts = mql5 / "Scripts" / "TradeBot"

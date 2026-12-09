@@ -27,6 +27,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="divergence",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="Divergence — divergencie indikátorov v smere supertrendu",
     config_cls=DivergenceConfig,
     profile_dir=CONFIG_DIR,

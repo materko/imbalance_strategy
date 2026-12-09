@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, NqprecMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="nqprecmgc",
+    web_market="ZLATO",
+    style="SKALPOVACIE",
     title="NQ PRECISION 1.0 (MGC)",
     config_cls=NqprecMgcConfig,
     profile_dir=CONFIG_DIR,

@@ -17,6 +17,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="vwapop",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="VWAP OP",
     config_cls=VwapOpConfig,
     profile_dir=CONFIG_DIR,

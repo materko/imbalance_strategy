@@ -1,6 +1,6 @@
 """SIGMA BREAKOUT 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Sigma_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/sigma/platforms/multicharts/Sigma_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

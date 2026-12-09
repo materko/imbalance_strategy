@@ -1,6 +1,6 @@
 """Divergenčná stratégia v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Divergence_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/divergence/platforms/multicharts/Divergence_Signal.py`.
 Vyššie TF si engine skladá z barov grafu, takže na grafe stačí Data1.
 """
 

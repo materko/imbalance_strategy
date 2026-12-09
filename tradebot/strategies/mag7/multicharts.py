@@ -1,6 +1,6 @@
 """Mag7 + SPX sila v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Mag7_Signal.py`. Symboly sily číta feeder z 1m skladu sviečok, ktorý
+Šablóna: `tradebot/strategies/mag7/platforms/multicharts/Mag7_Signal.py`. Symboly sily číta feeder z 1m skladu sviečok, ktorý
 živá študia na počítači s MultiCharts nemá — tam sila nevznikne (emulátor vo webapp áno).
 """
 

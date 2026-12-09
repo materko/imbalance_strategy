@@ -1,6 +1,6 @@
 """NY VA BREAKOUT ES vo Freqtrade — tie isté signály ako `NyVaStrategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/NyVaEsStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

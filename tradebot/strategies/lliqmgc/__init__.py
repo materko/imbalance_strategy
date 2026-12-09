@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, LliqMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="lliqmgc",
+    web_market="ZLATO",
+    style="RANGEOVÉ",
     title="LONDON LIQUIDITY IFVG 1.0 (MGC)",
     config_cls=LliqMgcConfig,
     profile_dir=CONFIG_DIR,

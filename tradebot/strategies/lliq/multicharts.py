@@ -1,6 +1,6 @@
 """LONDON LIQUIDITY IFVG 1.0 v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Lliq_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/lliq/platforms/multicharts/Lliq_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

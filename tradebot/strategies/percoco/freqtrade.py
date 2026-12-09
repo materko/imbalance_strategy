@@ -1,6 +1,6 @@
 """Craig Percoco 1.0 vo Freqtrade — nad generickým adaptérom nič navyše.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/PercocoStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 15m sa skladá z barov grafu.
 """
 

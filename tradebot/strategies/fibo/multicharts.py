@@ -1,6 +1,6 @@
 """Fibo v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Fibo_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/fibo/platforms/multicharts/Fibo_Signal.py`.
 TF swingov sa skladá z barov grafu, takže na grafe stačí Data1.
 """
 

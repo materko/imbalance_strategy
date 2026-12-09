@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="mtkzone",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="MTK ZONE (SD zóny z volume)",
     config_cls=MtkZoneConfig,
     profile_dir=CONFIG_DIR,

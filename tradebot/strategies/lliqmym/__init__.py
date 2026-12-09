@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, LliqMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="lliqmym",
+    web_market="DOW",
+    style="RANGEOVÉ",
     title="LONDON LIQUIDITY IFVG 1.0 (MYM)",
     config_cls=LliqMymConfig,
     profile_dir=CONFIG_DIR,

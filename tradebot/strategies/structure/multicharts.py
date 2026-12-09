@@ -1,6 +1,6 @@
 """Market Structure v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna pre PowerLanguage .NET Editor: `deploy/multicharts/Structure_Signal.py`.
+Šablóna pre PowerLanguage .NET Editor: `tradebot/strategies/structure/platforms/multicharts/Structure_Signal.py`.
 Stratégia nemá informatívny TF, takže na grafe stačí Data1.
 """
 

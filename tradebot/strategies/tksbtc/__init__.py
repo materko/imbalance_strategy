@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TksBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="tksbtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="TKS 1.0 (BTC)",
     config_cls=TksBtcConfig,
     profile_dir=CONFIG_DIR,

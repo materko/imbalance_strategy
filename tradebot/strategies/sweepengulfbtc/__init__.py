@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, SweepEngulfBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="sweepengulfbtc",
+    web_market="BTC",
+    style="RANGEOVÉ",
     title="SWEEPING ENGULF 1.0 (BTC)",
     config_cls=SweepEngulfBtcConfig,
     profile_dir=CONFIG_DIR,

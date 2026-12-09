@@ -234,18 +234,18 @@ def test_single_market_strategies_have_only_own_zaklad():
 
 
 def test_single_market_matches_webapp_market_and_copy_suffix():
-    """`market` sedí so zaradením vo webapp (`STRATEGIA_TRH_TYP`) a kópia `<predloha><trh>[net|eod]` ho musí mať —
-    inak by nová kópia so šiestimi ZAKLAD ticho prešla ako stratégia pre všetky trhy."""
+    """`market` sedí so zaradením vo webapp (`StrategySpec.web_market`, C# port berie trh predlohy) a kópia
+    `<predloha><trh>[net|eod]` ho musí mať — inak by nová kópia so šiestimi ZAKLAD ticho prešla ako stratégia pre
+    všetky trhy."""
     import re
     from tradebot.strategies import STRATEGIES
-    js = (Path(__file__).resolve().parents[2] / "tester/webapp/static/js/settings.js").read_text(encoding="utf-8")
-    web = dict(re.findall(r'(\w+): \["([^"]+)", "[^"]+"\]', js))
     title = {"MNQ": "NASDAQ", "ES": "S&P 500", "MYM": "DOW", "MGC": "ZLATO", "BTC": "BTC", "6E": "EURUSD"}
     suffix = {"mnq": "MNQ", "es": "ES", "mym": "MYM", "mgc": "MGC", "btc": "BTC", "eur": "6E"}
     for key, spec in STRATEGIES.items():
-        web_key = spec.base_key if spec.base_key and key not in web else key
-        if spec.market and web_key in web:
-            assert web[web_key] == title[spec.market], (key, web[web_key], spec.market)
+        base = STRATEGIES.get(spec.base_key) if spec.csharp_dir and spec.base_key else None
+        web = (base.web_market if base else None) or spec.web_market
+        if spec.market and web:
+            assert web == title[spec.market], (key, web, spec.market)
         base = re.sub(r"(neteod|net|eod)$", "", key)
         for s, m in suffix.items():
             if base.endswith(s) and len(base) > len(s) and key not in {"ibszones", "trendlines"}:

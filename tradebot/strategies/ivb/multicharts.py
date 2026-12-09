@@ -1,6 +1,6 @@
 """IVB v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Ivb_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/ivb/platforms/multicharts/Ivb_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

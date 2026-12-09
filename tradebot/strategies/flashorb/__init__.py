@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="flashorb",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="FLASH TRIGGER ORB 1.0",
     config_cls=FlashorbConfig,
     profile_dir=CONFIG_DIR,

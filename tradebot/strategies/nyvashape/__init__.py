@@ -11,6 +11,9 @@ from dataclasses import replace
 from ..nyva import SPEC as BASE_SPEC
 from .config import CONFIG_DIR, NyVaShapeConfig
 
+#: Mimo registry od 25. 10. 2026 (neprešla smernicou), balík ostáva ako logika pre iné stratégie.
+REGISTERED = False
+
 SPEC = replace(
     BASE_SPEC,
     key="nyvashape",

@@ -1,6 +1,6 @@
 """Fibo 1.0 MGC (C# jadro) vo Freqtrade — tie isté signály ako `FiboStrategy`.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/FiboMgcStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

@@ -21,6 +21,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="breakout",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="Breakout — prerazenie prvej sviečky NY openu",
     config_cls=BreakoutConfig,
     profile_dir=CONFIG_DIR,

@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, TksMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="tksmgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="TKS 1.0 (MGC)",
     config_cls=TksMgcConfig,
     profile_dir=CONFIG_DIR,

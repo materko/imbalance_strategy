@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, SigmaEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="sigmaes",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="SIGMA BREAKOUT 1.0 (ES)",
     config_cls=SigmaEsConfig,
     profile_dir=CONFIG_DIR,

@@ -2,7 +2,7 @@
 
 Logika je prepis `tradebot/strategies/vwapadx` do C# (`tradebot/strategies/vwapadx/ports/csharp`) nad generickým
 C# jadrom (seansový VWAP `SessionVwap.cs`, obaly vstupov `EntryLayers.cs`) a ADX z IBSNet (`Dmi`). To isté jadro
-spúšťajú NinjaTrader 8 (`deploy/ninjatrader/VwapAdxNet.cs`), MetaTrader 5 (`deploy/mt5/VwapAdxNet.mq5`) aj
+spúšťajú NinjaTrader 8 (`tradebot/strategies/vwapadxnet/platforms/ninjatrader/VwapAdxNet.cs`), MetaTrader 5 (`tradebot/strategies/vwapadxnet/platforms/mt5/VwapAdxNet.mq5`) aj
 Freqtrade a emulátor MultiCharts cez most `tradebot/adapters/csharp`.
 
 Parametre, profily a kresby sú zhodné s VWAP ADX Pullback; zhodu signálov bar po bare stráži

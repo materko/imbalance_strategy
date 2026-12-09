@@ -1,6 +1,6 @@
 """SPRÁVY v MultiCharts — študia nad generickým `TradebotSignal`.
 
-Šablóna: `deploy/multicharts/Spravy_Signal.py`. Na grafe stačí Data1.
+Šablóna: `tradebot/strategies/spravy/platforms/multicharts/Spravy_Signal.py`. Na grafe stačí Data1.
 """
 
 from __future__ import annotations

@@ -19,6 +19,8 @@ _GF = "🧭 Filter trendu a volatility (len MYM)"
 SPEC = replace(
     BASE_SPEC,
     key="ibsentrymym",
+    web_market="DOW",
+    style="SKALPOVACIE",
     title="IBS EZ MYM",
     config_cls=IBSEntryMymConfig,
     profile_dir=CONFIG_DIR,

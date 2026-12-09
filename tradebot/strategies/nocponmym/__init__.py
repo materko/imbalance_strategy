@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, NocPonMymConfig
 SPEC = replace(
     BASE_SPEC,
     key="nocponmym",
+    web_market="DOW",
+    style="TRENDOVÉ",
     title="NOC + PONDELOK 1.0 (MYM)",
     config_cls=NocPonMymConfig,
     profile_dir=CONFIG_DIR,

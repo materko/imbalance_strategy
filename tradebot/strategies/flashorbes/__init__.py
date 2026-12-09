@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, FlashorbEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="flashorbes",
+    web_market="S&P 500",
+    style="TRENDOVÉ",
     title="FLASH TRIGGER ORB 1.0 (ES)",
     config_cls=FlashorbEsConfig,
     profile_dir=CONFIG_DIR,

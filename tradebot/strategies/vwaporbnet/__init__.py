@@ -4,8 +4,8 @@ Logika je prepis `tradebot/strategies/vwaporb` do C# (`tradebot/strategies/vwapo
 (`tradebot/strategies/orb/ports/csharp`) a generickým C# jadrom (`tradebot/core/ports/csharp/TradeBot.Core`, seansový VWAP
 `SessionVwap.cs`, obaly vstupov `EntryLayers.cs`). To isté jadro spúšťajú:
 
-* **NinjaTrader 8** — `tradebot/adapters/ninjatrader`, šablóna `deploy/ninjatrader/VwapOrbNet.cs`;
-* **MetaTrader 5** — `tradebot/adapters/mt5`, šablóna `deploy/mt5/VwapOrbNet.mq5`;
+* **NinjaTrader 8** — `tradebot/adapters/ninjatrader`, šablóna `tradebot/strategies/vwaporbnet/platforms/ninjatrader/VwapOrbNet.cs`;
+* **MetaTrader 5** — `tradebot/adapters/mt5`, šablóna `tradebot/strategies/vwaporbnet/platforms/mt5/VwapOrbNet.mq5`;
 * **Freqtrade** a emulátor MultiCharts cez most `tradebot/adapters/csharp` (webapp, história, analytika).
 
 Parametre, profily a kresby sú zhodné s VWAP ORB; zhodu signálov bar po bare stráži

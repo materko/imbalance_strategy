@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="spravy",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="SPRÁVY 3.0",
     config_cls=SpravyConfig,
     profile_dir=CONFIG_DIR,

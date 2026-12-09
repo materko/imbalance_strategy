@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, RangeBtcConfig
 SPEC = replace(
     BASE_SPEC,
     key="rangebtc",
+    web_market="BTC",
+    style="TRENDOVÉ",
     title="Range Breakout (BTC)",
     config_cls=RangeBtcConfig,
     profile_dir=CONFIG_DIR,

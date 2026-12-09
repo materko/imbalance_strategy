@@ -6,11 +6,11 @@ data/live/                         uzavreté mesiace sviečok a obchodov z naži
 data/tester/<zdroj>/<trh>/         pracovná podoba archívu — gitignored
 data/quotemanager/<zdroj>/         ASCII exporty na import do QuoteManagera — gitignored
 deploy/freqtrade/                  čo potrebuje Freqtrade: configy búrz, skripty, user_data
-deploy/multicharts/                čo potrebuje MultiCharts: šablóny štúdií, setup
-deploy/ninjatrader/                čo potrebuje NinjaTrader 8: šablóny stratégií, inštalácia
-deploy/mt5/                        čo potrebuje MetaTrader 5: šablóny Expert Advisorov nad C# jadrom
+deploy/multicharts/                čo potrebuje MultiCharts: setup
+deploy/mt5/                        čo potrebuje MetaTrader 5: EA exekútora, štartovacie ini
 tradebot/core/ports/csharp/              C# runtime (NinjaTrader natívne, MT5 cez .NET import, Freqtrade cez most)
 tradebot/strategies/<kľúč>/ports/csharp/ C# implementácia stratégie vedľa jej Python predlohy
+tradebot/strategies/<kľúč>/platforms/    obaly stratégie pre platformy (multicharts/, ninjatrader/, mt5/)
 tester/runs/, tester/profiles/     história behov a configy testerov — v gite (bez kresieb)
 tester/sweeps/                     výsledky mriežok, matíc a overení hyperoptu — v gite
 tester/runs/.charts/               kresby behov pre graf, prepočítané na vyžiadanie — gitignored
@@ -48,7 +48,7 @@ __all__ = [
     "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST", "rolls_file",
     "QUOTEMANAGER_DATA", "NINJATRADER_DATA",
     "DEPLOY_DIR", "FREQTRADE_DIR", "FREQTRADE_USER_DIR", "BACKTEST_RESULTS",
-    "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR",
+    "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR", "PLATFORMS_SUBDIR", "platform_templates",
     "STRATEGIES_DIR", "CSHARP_DIR", "CSHARP_BIN", "CSHARP_DLL", "CSHARP_HOST", "PLATFORM_CODE",
     "TESTER_DIR", "FAULTSIM_DIR", "FAULTSIM_EXE", "RUNS_DIR", "PROFILES_DIR", "STRATEGY_AUDIT", "TMP_PROFILES", "ANALYTICS_DIR",
     "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR",
@@ -104,21 +104,40 @@ LIVE_INSTANCES = LIVE_DATA / "instances"
 DEPLOY_DIR = REPO / "deploy"
 
 FREQTRADE_DIR = DEPLOY_DIR / "freqtrade"
-#: `--userdir` Freqtradu: shim stratégie pre resolver, hyperopt loss, výsledky, logy.
+#: `--userdir` Freqtradu: shimy stratégií pre resolver (`strategies/<Trieda>.py`, generuje
+#: `tradebot.adapters.freqtrade.shims`, necommitujú sa), hyperopt loss,
+#: výsledky, logy.
 #: Sviečky tu **nie sú** — tie idú cez `--datadir`.
 FREQTRADE_USER_DIR = FREQTRADE_DIR / "user_data"
 BACKTEST_RESULTS = FREQTRADE_USER_DIR / "backtest_results"
 
 MULTICHARTS_DIR = DEPLOY_DIR / "multicharts"
-#: Čo potrebuje NinjaTrader 8: šablóny stratégií (NinjaScript) a inštalácia do `bin/Custom`.
+#: Spoločné súbory NinjaTradera 8 mimo stratégií (dnes žiadne: šablóny stratégií sú v ich balíkoch).
 NINJATRADER_DIR = DEPLOY_DIR / "ninjatrader"
-#: Čo potrebuje MetaTrader 5: šablóny Expert Advisorov (MQL5) — inštalácia do `MQL5/Experts`.
+#: Spoločné súbory MetaTraderu 5 mimo stratégií: EA exekútora (`TradeBotExecutor.mq5`) a štartovacie `ini/`.
 MT5_DIR = DEPLOY_DIR / "mt5"
+#: Obaly stratégie pre platformy ležia v jej balíku: `tradebot/strategies/<kľúč>/platforms/<platforma>/` (šablóna
+#: študie MultiCharts `<Meno>_Signal.py`, stratégia NinjaTradera `<Meno>.cs`, Expert Advisor MT5 `<Meno>.mq5`).
+#: Nová stratégia tak nemení nič v `deploy/` — testeri píšu len do adresára stratégie (8. 12. 2026).
+PLATFORMS_SUBDIR = "platforms"
 
 # -- C# jadro ---------------------------------------------------------------- #
 
 #: Balíky stratégií; C# implementácia stratégie je v `<kľúč>/ports/csharp/` vedľa Python predlohy.
 STRATEGIES_DIR = REPO / "tradebot" / "strategies"
+
+
+def platform_templates(platform: str, pattern: str) -> list[Path]:
+    """Šablóny pre platformu (`multicharts`, `ninjatrader`, `mt5`): spoločné z `deploy/<platforma>/` a obaly všetkých
+    stratégií z `tradebot/strategies/*/platforms/<platforma>/`, zoradené podľa mena súboru. Platforma ich inštaluje
+    do jedného adresára, preto dve rovnomenné šablóny sú chyba, nie tiché prepísanie."""
+    found = [*(DEPLOY_DIR / platform).glob(pattern), *STRATEGIES_DIR.glob(f"*/{PLATFORMS_SUBDIR}/{platform}/{pattern}")]
+    seen: dict[str, Path] = {}
+    for f in found:
+        if f.name in seen:
+            raise ValueError(f"šablóna {f.name} pre {platform} je dvakrát: {seen[f.name]} a {f}")
+        seen[f.name] = f
+    return [seen[n] for n in sorted(seen)]
 #: Parametre plnenia fill v2 (SMERNICA V2 §3, `tradebot.core.fill`) — tick, náklad a sklz futures, spread CFD.
 FILL_V2_FILE = REPO / "tradebot" / "core" / "fill_v2.json"
 #: C# runtime (`TradeBot.Core`, `TradeBot.Backtest`, `TradeBot.Host`) vedľa Python runtime v `tradebot/core` —
@@ -134,7 +153,8 @@ CSHARP_HOST = CSHARP_BIN / "TradeBot.Host.exe"
 #: a porty stratégií, ich preklad, adaptéry a šablóny. Commit, ktorý mení len iné veci (webapp, hub, Python),
 #: kód na platforme nezastará (`tester.hub.gitcode.has_platform_code`).
 PLATFORM_CODE = ("tradebot/core/ports/csharp", "tradebot/strategies/*/ports/csharp/*", "tradebot/adapters/csharp",
-                 "tradebot/adapters/ninjatrader", "tradebot/adapters/mt5", "deploy/ninjatrader", "deploy/mt5")
+                 "tradebot/adapters/ninjatrader", "tradebot/adapters/mt5", "deploy/ninjatrader", "deploy/mt5",
+                 "tradebot/strategies/*/platforms/ninjatrader/*", "tradebot/strategies/*/platforms/mt5/*")
 
 # -- Tester (webapp) -------------------------------------------------------- #
 

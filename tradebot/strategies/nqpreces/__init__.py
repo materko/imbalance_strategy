@@ -14,6 +14,8 @@ from .config import CONFIG_DIR, NqprecEsConfig
 SPEC = replace(
     BASE_SPEC,
     key="nqpreces",
+    web_market="S&P 500",
+    style="SKALPOVACIE",
     title="NQ PRECISION 1.0 (ES)",
     config_cls=NqprecEsConfig,
     profile_dir=CONFIG_DIR,

@@ -1,6 +1,6 @@
 """IBS EZ ES (C# jadro) vo Freqtrade — tie isté signály ako `IBSEntryNetStrategy`, profil pre ES.
 
-Shim pre resolver: `deploy/freqtrade/user_data/strategies/IBSEntryEsNetStrategy.py`.
+Shim pre resolver vygeneruje `tradebot.adapters.freqtrade.shims` (`deploy/freqtrade/user_data/strategies/`).
 """
 
 from __future__ import annotations

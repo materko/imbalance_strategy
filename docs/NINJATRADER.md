@@ -19,10 +19,10 @@ tradebot/core/ports/csharp/TradeBot.Backtest/             natívny backtest v C#
                                       python -m tester.compare.csharp_backtest), rok 3m za 0,15–0,9 s
         │
         ├── tradebot/adapters/ninjatrader/TradeBotStrategy.cs   adaptér NinjaTrader (NinjaScript, managed ordery)
-        │       └── deploy/ninjatrader/<Meno>.cs                šablóna stratégie pre graf (3 riadky)
+        │       └── tradebot/strategies/<kľúč>/platforms/ninjatrader/<Meno>.cs   šablóna stratégie pre graf (3 riadky)
         │
         ├── tradebot/adapters/mt5/TradeBotEA.mqh                adaptér MetaTrader 5 (MQL5 nad TradeBot.dll) — docs/MT5.md
-        │       └── deploy/mt5/<Meno>.mq5                       šablóna Expert Advisora (2 define + include)
+        │       └── tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5          šablóna Expert Advisora (2 define + include)
         │
         └── tradebot/adapters/csharp/                           adaptér Freqtrade nad C# jadrom = most
                 └── tradebot/strategies/<kľúč>/                 Python balík stratégie: config, popisy, SPEC
@@ -33,28 +33,28 @@ signálmi zhodnými s ňou; vo webapp sú to obyčajné stratégie pod Freqtrade
 
 | kľúč | predloha | C# | NinjaTrader šablóna |
 |---|---|---|---|
-| **`ibsnet`** | `ibs` (IBS Imbalance Breakout) | `tradebot/strategies/ibs/ports/csharp` | `deploy/ninjatrader/IBSNet.cs` |
-| **`orbnet`** | `orb` (Opening Range Breakout) | `tradebot/strategies/orb/ports/csharp` | `deploy/ninjatrader/ORBNet.cs` |
-| **`ibsentrynet`** | `ibsentry` (IBS Entry Zone) | `tradebot/strategies/ibsentry/ports/csharp` (dedí z `IbsNet`) | `deploy/ninjatrader/IBSEntryNet.cs` |
-| **`vwaporbnet`** | `vwaporb` (VWAP ORB 1.5) | `tradebot/strategies/vwaporb/ports/csharp` (dedí z `OrbNet`) | `deploy/ninjatrader/VwapOrbNet.cs` |
-| **`vwapadxnet`** | `vwapadx` (VWAP ADX Pullback) | `tradebot/strategies/vwapadx/ports/csharp` (ADX z `IbsNet`) | `deploy/ninjatrader/VwapAdxNet.cs` |
-| **`noanet`** | `noa` (NOA 1.0, Noise Area) | `tradebot/strategies/noa/ports/csharp` | `deploy/ninjatrader/NoaNet.cs` |
-| **`tksnet`** | `tks` (TKS 1.0, NQ Kompas) | `tradebot/strategies/tks/ports/csharp` | `deploy/ninjatrader/TksNet.cs` |
-| **`ibsentryneteod`** | `ibsentrynet` + EOD 15:59 NY | `tradebot/strategies/ibsentry/ports/csharp/IbsEntryEodEngine.cs` | `deploy/ninjatrader/IBSEntryNetEod.cs` |
-| **`vwaporbneteod`** | `vwaporbnet` + EOD 15:59 NY | `tradebot/strategies/vwaporb/ports/csharp/VwapOrbEodEngine.cs` | `deploy/ninjatrader/VwapOrbNetEod.cs` |
-| **`vwapadxneteod`** | `vwapadxnet` + EOD 15:59 NY | `tradebot/strategies/vwapadx/ports/csharp/VwapAdxEodEngine.cs` | `deploy/ninjatrader/VwapAdxNetEod.cs` |
-| **`noaneteod`** | `noanet` + EOD 15:59 NY | `tradebot/strategies/noa/ports/csharp/NoaEodEngine.cs` | `deploy/ninjatrader/NoaNetEod.cs` |
-| **`tksneteod`** | `tksnet` + EOD 15:59 NY | `tradebot/strategies/tks/ports/csharp/TksEodEngine.cs` | `deploy/ninjatrader/TksNetEod.cs` |
-| **`mtkemasnet`** (+ `mtkemasmgcnet`, `mtkemasesnet`, `mtkemasmymnet`, `mtkemasbtcnet`) | `mtkemas` (MTK EMAS 1.0, kĺzavé priemery) | `tradebot/strategies/mtkemas/ports/csharp` | `deploy/ninjatrader/MtkEmas*Net.cs` |
-| **`ibsentryesnet`** | `ibsentryes` (IBS EZ ES, S&P 500) | `tradebot/strategies/ibsentry/ports/csharp/IbsEntryEsEngine.cs` | `deploy/ninjatrader/IBSEntryEsNet.cs` |
-| **`nyvaesnet`** | `nyvaes` (NY VA BREAKOUT ES) | `tradebot/strategies/nyva/ports/csharp` | `deploy/ninjatrader/NyVaEsNet.cs` |
-| **`fibomgcnet`** | `fibomgc` (Fibo 1.0 MGC) | `tradebot/strategies/fibo/ports/csharp` | `deploy/ninjatrader/FiboMgcNet.cs` |
-| **`sdeurnet`** | `sdeur` (SD ZÓNY EURUSD) | `tradebot/strategies/sdeur/ports/csharp` | `deploy/ninjatrader/SdEurNet.cs` |
-| **`spravynet`** | `spravy` (SPRÁVY — zlato po správach USA; kalendár `SpravyCalendar.cs` vygenerovaný z `calendar.json`) | `tradebot/strategies/spravy/ports/csharp` | `deploy/ninjatrader/SpravyNet.cs` |
-| **`onbiasorbnet`** | `onbiasorb` (Overnight Bias ORB) | `tradebot/strategies/onbiasorb/ports/csharp` | `deploy/ninjatrader/OnBiasOrbNet.cs` |
-| **`orb15net`** | `orb15` (ORB 15/5 1.0, MNQ; ten istý `Orb15Engine` ako `mtkorbnet`; profil kroku 10 `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1`) | `tradebot/strategies/orb15/ports/csharp` | `deploy/ninjatrader/Orb15Net.cs` |
+| **`ibsnet`** | `ibs` (IBS Imbalance Breakout) | `tradebot/strategies/ibs/ports/csharp` | `tradebot/strategies/ibsnet/platforms/ninjatrader/IBSNet.cs` |
+| **`orbnet`** | `orb` (Opening Range Breakout) | `tradebot/strategies/orb/ports/csharp` | `tradebot/strategies/orbnet/platforms/ninjatrader/ORBNet.cs` |
+| **`ibsentrynet`** | `ibsentry` (IBS Entry Zone) | `tradebot/strategies/ibsentry/ports/csharp` (dedí z `IbsNet`) | `tradebot/strategies/ibsentrynet/platforms/ninjatrader/IBSEntryNet.cs` |
+| **`vwaporbnet`** | `vwaporb` (VWAP ORB 1.5) | `tradebot/strategies/vwaporb/ports/csharp` (dedí z `OrbNet`) | `tradebot/strategies/vwaporbnet/platforms/ninjatrader/VwapOrbNet.cs` |
+| **`vwapadxnet`** | `vwapadx` (VWAP ADX Pullback) | `tradebot/strategies/vwapadx/ports/csharp` (ADX z `IbsNet`) | `tradebot/strategies/vwapadxnet/platforms/ninjatrader/VwapAdxNet.cs` |
+| **`noanet`** | `noa` (NOA 1.0, Noise Area) | `tradebot/strategies/noa/ports/csharp` | `tradebot/strategies/noanet/platforms/ninjatrader/NoaNet.cs` |
+| **`tksnet`** | `tks` (TKS 1.0, NQ Kompas) | `tradebot/strategies/tks/ports/csharp` | `tradebot/strategies/tksnet/platforms/ninjatrader/TksNet.cs` |
+| **`ibsentryneteod`** | `ibsentrynet` + EOD 15:59 NY | `tradebot/strategies/ibsentry/ports/csharp/IbsEntryEodEngine.cs` | `tradebot/strategies/ibsentryneteod/platforms/ninjatrader/IBSEntryNetEod.cs` |
+| **`vwaporbneteod`** | `vwaporbnet` + EOD 15:59 NY | `tradebot/strategies/vwaporb/ports/csharp/VwapOrbEodEngine.cs` | `tradebot/strategies/vwaporbneteod/platforms/ninjatrader/VwapOrbNetEod.cs` |
+| **`vwapadxneteod`** | `vwapadxnet` + EOD 15:59 NY | `tradebot/strategies/vwapadx/ports/csharp/VwapAdxEodEngine.cs` | `tradebot/strategies/vwapadxneteod/platforms/ninjatrader/VwapAdxNetEod.cs` |
+| **`noaneteod`** | `noanet` + EOD 15:59 NY | `tradebot/strategies/noa/ports/csharp/NoaEodEngine.cs` | `tradebot/strategies/noaneteod/platforms/ninjatrader/NoaNetEod.cs` |
+| **`tksneteod`** | `tksnet` + EOD 15:59 NY | `tradebot/strategies/tks/ports/csharp/TksEodEngine.cs` | `tradebot/strategies/tksneteod/platforms/ninjatrader/TksNetEod.cs` |
+| **`mtkemasnet`** (+ `mtkemasmgcnet`, `mtkemasesnet`, `mtkemasmymnet`, `mtkemasbtcnet`) | `mtkemas` (MTK EMAS 1.0, kĺzavé priemery) | `tradebot/strategies/mtkemas/ports/csharp` | `tradebot/strategies/mtkemas*net/platforms/ninjatrader/MtkEmas*Net.cs` |
+| **`ibsentryesnet`** | `ibsentryes` (IBS EZ ES, S&P 500) | `tradebot/strategies/ibsentry/ports/csharp/IbsEntryEsEngine.cs` | `tradebot/strategies/ibsentryesnet/platforms/ninjatrader/IBSEntryEsNet.cs` |
+| **`nyvaesnet`** | `nyvaes` (NY VA BREAKOUT ES) | `tradebot/strategies/nyva/ports/csharp` | `tradebot/strategies/nyvaesnet/platforms/ninjatrader/NyVaEsNet.cs` |
+| **`fibomgcnet`** | `fibomgc` (Fibo 1.0 MGC) | `tradebot/strategies/fibo/ports/csharp` | `tradebot/strategies/fibomgcnet/platforms/ninjatrader/FiboMgcNet.cs` |
+| **`sdeurnet`** | `sdeur` (SD ZÓNY EURUSD) | `tradebot/strategies/sdeur/ports/csharp` | `tradebot/strategies/sdeurnet/platforms/ninjatrader/SdEurNet.cs` |
+| **`spravynet`** | `spravy` (SPRÁVY — zlato po správach USA; kalendár `SpravyCalendar.cs` vygenerovaný z `calendar.json`) | `tradebot/strategies/spravy/ports/csharp` | `tradebot/strategies/spravynet/platforms/ninjatrader/SpravyNet.cs` |
+| **`onbiasorbnet`** | `onbiasorb` (Overnight Bias ORB) | `tradebot/strategies/onbiasorb/ports/csharp` | `tradebot/strategies/onbiasorbnet/platforms/ninjatrader/OnBiasOrbNet.cs` |
+| **`orb15net`** | `orb15` (ORB 15/5 1.0, MNQ; ten istý `Orb15Engine` ako `mtkorbnet`; profil kroku 10 `PRESIEL_SMERNICAMI_ORB_15_5_MNQ_1`) | `tradebot/strategies/orb15/ports/csharp` | `tradebot/strategies/orb15net/platforms/ninjatrader/Orb15Net.cs` |
 
-Ku každej je aj Expert Advisor pre MetaTrader 5 (`deploy/mt5/<Meno>.mq5`). Nastavenia `ibsentry`, `vwaporb`, `vwapadx`, `noa`, `tks`, `ibsentryes`, `nyvaes`, `fibomgc` a `sdeur`,
+Ku každej je aj Expert Advisor pre MetaTrader 5 (`tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5`). Nastavenia `ibsentry`, `vwaporb`, `vwapadx`, `noa`, `tks`, `ibsentryes`, `nyvaes`, `fibomgc` a `sdeur`,
 ktoré prešli smernicou testovania, majú C# kópiu v `tester/profiles/SMERNICE_CS_<názov>_<n>.json` (vlastný prefix — export rannej úlohy
 on Mac mini maže len `PRESIEL_SMERNICAMI_*`, ktoré sám nevyrobil)
 (webapp ich ukáže v priečinku SMERNICE, karta Live ich ponúkne na nasadenie). VWAP ORB v C# nemá stop
@@ -634,7 +634,10 @@ Návrh (čaká na súhlas používateľa, správanie naživo sa bez neho nemení
    enginu cez háčiky zhodné s Pythonom (`BreakAllowed`, `StopLevel`, `TargetLevel`, `SpawnExtraZones`…).
 2. `tradebot/strategies/<kľúč>/` ako každá iná stratégia ([STRATEGIE.md](STRATEGIE.md)), len
    `engine_factory=csharp_engine_factory("kľúč")` a `csharp_dir=…`; `engine.py` v Pythone nie je.
-3. `deploy/ninjatrader/<Meno>.cs` — potomok `TradeBotStrategy` s `EngineKey`.
+3. `tradebot/strategies/<kľúč>/platforms/ninjatrader/<Meno>.cs` — potomok `TradeBotStrategy` s `EngineKey`
+   (inštalátor zbiera šablóny zo všetkých balíkov, `core.paths.platform_templates`).
 4. Keď má stratégia Python predlohu, porovnaj ju cez `tester.compare.csharp_parity --python … --csharp …`
-   (aj s profilmi, ktoré prešli smernicou — vzor `test_csharp_parity_vwaporb.py`).
-5. `deploy/mt5/<Meno>.mq5` — dva `#define` a `#include` (inštalátor aj driver ich berú z adresára).
+   a opíš paritu v `tradebot/strategies/<kľúč>/parity.json` (predloha, trh, okno, profily — aj tie, ktoré prešli
+   smernicou); `tester/tests/test_csharp_parity_packages.py` ju nájde sám a C# port bez nej neprejde (vzor `orb15net`).
+5. `tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5` — dva `#define` a `#include` (inštalátor aj driver ich
+   berú zo všetkých balíkov).

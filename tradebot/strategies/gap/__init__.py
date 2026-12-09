@@ -28,6 +28,8 @@ from .params import GROUPS, PARAMS
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
     key="gap",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
     title="Gap Fill — výplň otváracej medzery",
     config_cls=GapConfig,
     profile_dir=CONFIG_DIR,

@@ -10,7 +10,8 @@ tradebot/core/ports/csharp/TradeBot.Core/StaticHost.cs        statická fasáda 
 tradebot/adapters/mt5/TradeBotEA.mqh      generický Expert Advisor (bary → engine → JSON → CTrade), export signálov
 tradebot/adapters/mt5/TradeBotJson.mqh    minimálny JSON parser (MQL5 JSON nečíta)
 tradebot/adapters/mt5/TradeBotDraw.mqh    DrawCommand → objekty grafu (zóny, čiary, popisky, pozadie, update, delete)
-deploy/mt5/<Meno>.mq5                     šablóna EA: TRADEBOT_ENGINE_KEY + default profil + include
+tradebot/strategies/<kľúč>/platforms/mt5/<Meno>.mq5   šablóna EA: TRADEBOT_ENGINE_KEY + default profil + include
+deploy/mt5/TradeBotExecutor.mq5           EA exekútora (smerovanie orderov z NT, docs/ROUTING.md)
 tradebot/adapters/mt5/TradeBotImport.mq5  skript: Custom symbol z CSV 1m sviečok skladu (UTC)
 tradebot/adapters/mt5/presets/*.set       parametre skriptu a EA (tester, kreslenie, živý beh)
 deploy/mt5/ini/*.ini                      štartovacie ini terminálu: import symbolu, beh v Strategy Testeri, živý beh bez človeka
@@ -359,7 +360,7 @@ Driver generuje `MQL5\Profiles\Charts\tradebot\chartNN.chr` + `order.wnd` presne
 terminál build 6230 sám ukladá (UTF-16 LE s BOM, CRLF; `<chart>` hlavička so `symbol`, `period_type`/`period_size`
 — 0 = minúty, 1 = hodiny, 2 = dni —, `<expert>` s `name`, `path=Experts\TradeBot\<Šablóna>.ex5`, `expertmode=5` (pri `AllowLiveTrading=0` `4`)
 a `<inputs>`, `<window>` s indikátorom `Main`), jeden súbor na nasadenie. Šablóna EA sa berie z
-`#define TRADEBOT_ENGINE_KEY` v `deploy/mt5/*.mq5` (`ibsnet` → `IBSNet`), inputy z `input` deklarácií
+`#define TRADEBOT_ENGINE_KEY` v šablónach `tradebot/strategies/*/platforms/mt5/*.mq5` (`ibsnet` → `IBSNet`), inputy z `input` deklarácií
 v `TradeBotEA.mqh`, cez ne `presets/<Šablóna>_live.set` (posun servera `InpServerGmtOffsetMin=0` = zistí sa zo servera…)
 a nakoniec to, čo určuje driver: `InpProfile=<profil nasadenia>`, `InpMagic` deterministicky z id nasadenia
 (`magic_for`, sha256 → 100 000 … 2·10⁹), `InpTelemetry=true`, `InpExportSignals=false`, screenshot vypnutý.

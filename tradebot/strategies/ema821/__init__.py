@@ -15,6 +15,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="ema821",
+    web_market="NASDAQ",
+    style="TRENDOVÉ",
     title="EMA 8 / 21 CROSS 1.0",
     config_cls=Ema821Config,
     profile_dir=CONFIG_DIR,

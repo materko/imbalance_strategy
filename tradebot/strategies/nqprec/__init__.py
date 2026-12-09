@@ -16,6 +16,8 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     key="nqprec",
+    web_market="NASDAQ",
+    style="SKALPOVACIE",
     title="NQ PRECISION 1.0",
     config_cls=NqprecConfig,
     profile_dir=CONFIG_DIR,

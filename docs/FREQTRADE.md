@@ -114,7 +114,9 @@ PY -m freqtrade backtesting \
 > ([WEBAPP.md](WEBAPP.md)).
 
 Stratégia je v [`tradebot/adapters/freqtrade/strategy.py`](../tradebot/adapters/freqtrade/strategy.py);
-súbor v `user_data/strategies/` je len shim pre resolver. Profil sa prepína cez
+súbor v `user_data/strategies/` je len shim pre resolver — generuje ho z registry
+`python -m tradebot.adapters.freqtrade.shims` (robí to sám `tester.ftrun` pred každým behom aj setup; necommituje sa).
+Profil sa prepína cez
 `TRADEBOT_PROFILE` (názov z `tradebot/strategies/<stratégia>/configs/` alebo cesta k JSON):
 
 ```bash
@@ -227,7 +229,8 @@ docker compose -f docker/docker-compose.yml run --rm tests
 DAYS=60 docker compose -f docker/docker-compose.yml run --rm download
 DAYS=60 docker compose -f docker/docker-compose.yml run --rm download-coinbase
 
-# backtest
+# backtest (holý freqtrade — backtest aj bot nižšie: shimy najprv vyrob na hostiteľovi, user_data je pripojený)
+python -m tradebot.adapters.freqtrade.shims
 docker compose -f docker/docker-compose.yml run --rm backtest
 
 # bot (toto sa nasadzuje na server)

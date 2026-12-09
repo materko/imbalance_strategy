@@ -34,6 +34,8 @@ deploy/freqtrade/user_data/models/
 !/data/archive/
 !/data/live/
 deploy/freqtrade/user_data/strategies/*.json
+# shimy stratégií pre resolver generuje tradebot.adapters.freqtrade.shims z registry (tester.ftrun, setup)
+deploy/freqtrade/user_data/strategies/*.py
 deploy/freqtrade/user_data/hyperopt.lock
 
 # HTML reporty z `python -m tester.report` - generovane, nie zdroj

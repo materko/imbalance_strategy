@@ -15,6 +15,8 @@ from .config import CONFIG_DIR, NoaMgcConfig
 SPEC = replace(
     BASE_SPEC,
     key="noamgc",
+    web_market="ZLATO",
+    style="TRENDOVÉ",
     title="NOA 1.0 (MGC)",
     config_cls=NoaMgcConfig,
     profile_dir=CONFIG_DIR,
