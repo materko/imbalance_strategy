@@ -265,7 +265,7 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
                       peek: bool = False, keys: Sequence[str] = (), note: str = "", root: Path | None = None,
                       local_peeks: bool = True, consume: bool = False, config: str | None = None,
                       lock_committed: Any = None, home_config: str | None = None,
-                      run_id: str | None = None) -> dict[str, Any] | None:
+                      run_id: str | None = None, run_config: str | None = None) -> dict[str, Any] | None:
     """Overí beh, ktorý prišiel zvonka (webapp API, hub), **sám** — `register_info` z klienta sa neberie na slovo
     (41_C3 C3-6). `info` = {hypothesis, vault, year_a, other_market, peek_id} z `cli run`:
 
@@ -275,7 +275,12 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
       `consume=True` (jediné miesto zaradenia behu, `BacktestRunner.submit`) ho označí ako použité, takže jedno
       spálenie = jeden beh (prehratie starého behu nové pozretie potrebuje); `local_peeks=False` (hub: iný klon)
       ho prijme a vráti, aby si ho volajúci zapísal sám,
-    - inak obyčajný beh = `guard_run` (s `peek` zapíše spálenie)."""
+    - inak obyčajný beh = `guard_run` (s `peek` zapíše spálenie).
+
+    `config` = odtlačok parametrov, ako ich beh zadal (tak ho počíta aj otvorenie, `cli run`), a porovnáva sa s ním;
+    `run_config` = odtlačok parametrov, s ktorými beh naozaj pobeží (riziko testu §17 natvrdo, `BacktestRunner.submit`)
+    a s ktorými sa uloží — ten ide do udalosti `vault_run` / `year_a_run` / `published_run`, lebo vyhodnotenie ho
+    počíta z parametrov uloženého behu. None = `config`."""
     info = info or {}
     hyp = info.get("hypothesis")
     if info.get("vault") or info.get("year_a") or info.get("published"):
@@ -326,15 +331,15 @@ def check_run_request(timerange: str | None, pair: str | None, info: dict[str, A
             save_vaults(data, root)                   # najprv zámok: zlyhaný zápis token nespáli (49_A F8)
             if info.get("vault"):
                 row = append_event(hyp, "vault_run", {"market": market_of(pair), "vault": info["vault"], "run": run_id,
-                                                      "timerange": timerange, "config_id": config or o.get("config_id"),
+                                                      "timerange": timerange, "config_id": run_config or config or o.get("config_id"),
                                                       "keys": o.get("keys")}, root)
             elif info.get("published"):
                 row = append_event(hyp, "published_run", {"market": market_of(pair), "run": run_id,
-                                                          "timerange": timerange, "config_id": config or o.get("config_id"),
+                                                          "timerange": timerange, "config_id": run_config or config or o.get("config_id"),
                                                           "keys": o.get("keys")}, root)
             else:
                 row = append_event(hyp, "year_a_run", {"run": run_id, "timerange": timerange,
-                                                       "config_id": config or o.get("config_id")}, root)
+                                                       "config_id": run_config or config or o.get("config_id")}, root)
             _ledger_add({"kind": "run", "hypothesis": hyp, "lock": _lock_key(info, pair), "run_token": o["run_token"],
                          "run": run_id, "time": o["run_token_used"], "event_row": row}, root)
         return None

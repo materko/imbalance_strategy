@@ -149,13 +149,16 @@ SEARCH_TAGS = ("sweep", "matrix", "plateau", "hyperopt", "hyperopt_run", "checku
 
 
 def period_guard(settings: dict[str, Any], *, params: dict[str, Any] | None = None, run_id: str | None = None,
-                 trusted_hub: bool = False) -> None:
+                 trusted_hub: bool = False, stored_params: dict[str, Any] | None = None) -> None:
     """Jediné miesto zábrany obdobia pre **každý** beh webapp (`BacktestRunner.submit`, 41_C3 C3-17): hľadanie cez
     `hyperopt.search_problem` (obdobie aj okná hyperoptu len v L), ostatné behy cez `register.check_run_request`
     (trezor / rok A len s jednorazovým tokenom otvorenia viazaným na konfiguráciu, 8c / hypotéza / pozretie
     `peek_id` overené proti registru; token aj pozretie sa tu spotrebujú a beh trezoru / roka A sa zapíše ako
     `vault_run` / `year_a_run` pod `run_id`). `trusted_hub` = parameter volania z agenta hubu (C3-18), nie značka
-    v `settings`. Endpointy môžu odmietnuť skôr (422), ale zabudnúť to nemôžu. `PeriodRefused` je `ValueError`."""
+    v `settings`. Endpointy môžu odmietnuť skôr (422), ale zabudnúť to nemôžu. `PeriodRefused` je `ValueError`.
+
+    `params` = parametre, ako ich beh zadal (väzba na otvorenie trezoru / roka A a krok 10 sa porovnáva s nimi),
+    `stored_params` = s ktorými pobeží a uloží sa (`run_params`: riziko testu §17) — ich odtlačok ide do udalosti behu."""
     from .. import hyperopt as ho, register as rg
 
     tr, pair = settings.get("timerange"), settings.get("pair")
@@ -175,10 +178,21 @@ def period_guard(settings: dict[str, Any], *, params: dict[str, Any] | None = No
         home = info.get("other_market")
         rg.check_run_request(tr, pair, info, consume=True, run_id=run_id,
                              config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"), params),
+                             run_config=rg.config_of(settings.get("strategy"), pair, settings.get("timeframe"),
+                                                     stored_params) if stored_params is not None else None,
                              home_config=rg.config_of(settings.get("strategy"), rg.norm_market(home),
                                                       settings.get("timeframe"), params) if home else None)
     except rg.RegisterError as exc:
         raise PeriodRefused(str(exc)) from exc
+
+
+def run_params(params: dict[str, Any], settings: dict[str, Any]) -> dict[str, Any]:
+    """Parametre, s ktorými beh naozaj pobeží a zapíše sa (`params` už po `effective_params`): pri fill v2 riziko
+    testu natvrdo (`TEST_RISK_DOLLAR`, §17 smernice), pri fill v1 bez zmeny. Jediné miesto pravidla pre webapp —
+    `submit` aj hľadanie hotových behov (analytika) ho berú odtiaľto, aby sa uložený beh dal spoznať."""
+    if str(settings.get("fill") or "v2") != "v1":
+        return with_test_risk(params, params)
+    return params
 
 
 class BacktestRunner(HyperoptJobMixin):
@@ -237,9 +251,8 @@ class BacktestRunner(HyperoptJobMixin):
         # a beh si zapíše celý efektívny config — nie len to, čo poslal formulár
         if self._refuse:
             raise RunnerClosed(f"{self._refuse} — beh zadaj o chvíľu znova")
-        params = effective_params(params, settings.get("strategy") or DEFAULT_STRATEGY)
-        if str(settings.get("fill") or "v2") != "v1":   # test podľa smernice: riziko natvrdo (`TEST_RISK_DOLLAR`)
-            params = with_test_risk(params, params)
+        asked = effective_params(params, settings.get("strategy") or DEFAULT_STRATEGY)
+        params = run_params(asked, settings)
         check_market_rules(settings["pair"], params)
         settings = {**settings, "instrument": instrument_for_pair(settings["pair"])}
         teraz = datetime.now(timezone.utc)
@@ -253,7 +266,9 @@ class BacktestRunner(HyperoptJobMixin):
             if self._refuse:   # `close` prišiel počas validácie — beh by po reštarte zanikol bez stopy
                 raise RunnerClosed(f"{self._refuse} — beh zadaj o chvíľu znova")
             # zábrana obdobia až s id behu: beh trezoru / roka A sa pri prijatí zapíše do registra pod týmto id
-            period_guard(settings, params=params, run_id=run_id, trusted_hub=trusted_hub)
+            # väzba na otvorenie trezoru / roka A z parametrov, ako prišli (tak ju počíta otvorenie); do registra
+            # ide odtlačok tých, s ktorými beh pobeží a uloží sa (riziko testu §17)
+            period_guard(settings, params=asked, run_id=run_id, trusted_hub=trusted_hub, stored_params=params)
             job = Job(id=run_id, params=params, settings=settings, note=note, user=user)
             self.jobs[job.id] = job
             self.order.append(job.id)
