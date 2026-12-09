@@ -17,7 +17,8 @@ from tradebot.core.types import INSTRUMENTS
 from tradebot.core.paths import TEST_PROFILES_DIR  # noqa: E402
 from tester import engines
 from tester.hyperopt import build_plan, overrides
-from tester.native_hyperopt import UNUSABLE, NativeRunner, config_json, loss_of, run_search, summary_of, verify
+from tester.native_hyperopt import (UNUSABLE, NativeRunner, config_json, loss_of, run_search, summary_of,
+                                    uses_test_risk, verify)
 
 INST = INSTRUMENTS["nas100_dukascopy"]
 WINDOW = "20250101-20250401"
@@ -45,7 +46,7 @@ def test_batch_on_threads_matches_single_runs_and_python(runner):
     plan = _plan()
     cfg, _ = load_profile(TEST_PROFILES_DIR / "orbnet" / "configs" / "nas100_dukascopy_3m.json", strategy="orbnet", engine=engines.MULTICHARTS)
     points = [{"hp_rrRatio": rr, "hp_tradeDirection": d} for rr in (0.5, 1.0, 2.5, 4.0) for d in ("Both", "Long only")]
-    configs = [config_json(cfg.to_dict(), type(cfg), plan, p) for p in points]
+    configs = [config_json(cfg.to_dict(), type(cfg), plan, p, uses_test_risk(runner)) for p in points]
     batch = runner.run(configs, WINDOW)
     singles = [runner.run([c], WINDOW)[0] for c in configs]
     assert batch == singles                                   # vlákna nič nezdieľajú ani nemenia
@@ -148,8 +149,8 @@ def test_worker_processes_match_in_process_threads(runner):
     """Pracovné procesy `TradeBot.Host.exe` (predvolené) = vlákna cez pythonnet, bit po bite."""
     plan = _plan()
     cfg, _ = load_profile(TEST_PROFILES_DIR / "orbnet" / "configs" / "nas100_dukascopy_3m.json", strategy="orbnet", engine=engines.MULTICHARTS)
-    configs = [config_json(cfg.to_dict(), type(cfg), plan, {"hp_rrRatio": rr, "hp_tradeDirection": "Both"})
-               for rr in (0.75, 1.5, 3.0)]
+    configs = [config_json(cfg.to_dict(), type(cfg), plan, {"hp_rrRatio": rr, "hp_tradeDirection": "Both"},
+                           uses_test_risk(runner)) for rr in (0.75, 1.5, 3.0)]
     assert runner.mode == "processes"
     with NativeRunner("orbnet", INST, 3, FEE, threads=2, mode="threads", fill=None) as inproc:
         assert runner.run(configs, WINDOW) == inproc.run(configs, WINDOW)

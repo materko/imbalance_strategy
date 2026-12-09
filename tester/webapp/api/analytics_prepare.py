@@ -13,7 +13,7 @@ from tradebot.strategies import STRATEGIES
 
 from .. import chart as chart_data, profiles as user_profiles
 from ... import engines
-from ..runner import REPO, available_pairs, default_params, instrument_for_pair
+from ..runner import REPO, available_pairs, default_params, effective_params, instrument_for_pair, run_params
 from ..store import strategy_of
 from .common import clean_user
 from .context import AppContext
@@ -84,8 +84,15 @@ def build(ctx: AppContext) -> APIRouter:
         for w in okna:
             if not TIMERANGE_RE.match(w):
                 raise HTTPException(422, f"okno {w!r} musí byť YYYYMMDD-YYYYMMDD")
-        norm = an.normalized_params({"settings": {"strategy": strategy}, "params": params})
-        config_key = an.config_key({"settings": {"strategy": strategy}, "params": params})
+        # hotové aj čakajúce behy nesú parametre, s ktorými bežia (riziko testu §17, `run_params`) — tak sa s nimi
+        # porovnáva aj zadanie
+        vzor = run_settings(RunRequest(params=params, pair=req.pair, strategy=strategy, timeframe=req.timeframe,
+                                       timerange=okna[0], fee=setup.get("fee"), wallet=setup.get("wallet") or 10000,
+                                       timeframe_detail=setup.get("detail", "1m") or None, engine=engine,
+                                       profile=req.profile or None)) if okna else {}
+        ulozene = run_params(effective_params(params, strategy), vzor)
+        norm = an.normalized_params({"settings": {"strategy": strategy}, "params": ulozene})
+        config_key = an.config_key({"settings": {"strategy": strategy}, "params": ulozene})
 
         hotove: dict[str, dict[str, Any]] = {}
         for rec in store.all():

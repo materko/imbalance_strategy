@@ -99,6 +99,10 @@ def run_csharp(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
     key = getattr(spec.engine_factory, "csharp_key", None)
     if key is None:
         raise SystemExit(f"{strategy}: stratégia nemá C# jadro")
+    if fill is not None:   # ako `emulate` a `NativeRunner`: test s fill v2 má riziko natvrdo (`TEST_RISK_DOLLAR`, §17)
+        from tradebot.core.entry_sizing import test_risk_config
+
+        cfg = test_risk_config(cfg)
     raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()), instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)),
                                      str(engines.one_minute_file(inst)), int(tf),
                                      -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),

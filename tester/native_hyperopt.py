@@ -207,10 +207,19 @@ def _suggest(trial: Any, plan: Plan) -> dict[str, Any]:
     return out
 
 
-def config_json(base: dict[str, Any], cfg_cls: type, plan: Plan, params: dict[str, Any]) -> str:
+def uses_test_risk(runner: Any) -> bool:
+    """Riziko testu (`TEST_RISK_DOLLAR`, §17 smernice) platí len pri fill v2 — ako v `NativeRunner` a `emulate`."""
+    return getattr(runner, "fill_mode", "v2") != "v1"
+
+
+def config_json(base: dict[str, Any], cfg_cls: type, plan: Plan, params: dict[str, Any],
+                test_risk: bool = True) -> str:
     """Config epochy: profil + hodnoty plánu + väzby stratégie (`constrain`) — ako `hyperplan.apply`.
-    Väzba RR hypotézy (`plan.meta["rr"]`) mimo 0,5–2,0 = ValueError: konfigurácia sa nespustí."""
-    cfg = test_risk_config(cfg_cls.from_dict({**base, **overrides(plan, params)}))   # riziko testu natvrdo
+    Väzba RR hypotézy (`plan.meta["rr"]`) mimo 0,5–2,0 = ValueError: konfigurácia sa nespustí.
+    `test_risk` (fill v2, `uses_test_risk`) = riziko testu natvrdo; pri fill v1 ostáva riziko profilu."""
+    cfg = cfg_cls.from_dict({**base, **overrides(plan, params)})
+    if test_risk:
+        cfg = test_risk_config(cfg)
     knowledge(get_spec(plan.strategy)).constrain(cfg)
     d = cfg.to_dict()
     if (problem := rr_problem(plan, d)):
@@ -512,7 +521,7 @@ def run_search(runner: NativeRunner, plan: Plan, profile: str | None, timerange:
         configs: list[str | None] = []
         for p in params:
             try:
-                configs.append(config_json(base, type(cfg), plan, p))
+                configs.append(config_json(base, type(cfg), plan, p, uses_test_risk(runner)))
             except (ValueError, TypeError) as exc:   # config kombináciu odmietol
                 configs.append(None)
                 log(f"  epocha zamietnutá configom: {exc}")
@@ -575,7 +584,7 @@ def _plateau_select(found: list[Epoch], plan: Plan, base: dict[str, Any], cfg_cl
     for _e, body in okolia:
         for b in body:
             try:
-                b["config"] = config_json(base, cfg_cls, plan, b["params"])
+                b["config"] = config_json(base, cfg_cls, plan, b["params"], uses_test_risk(ev.runner))
             except (ValueError, TypeError):
                 b["config"] = None
     ev.run([b["config"] for _e, body in okolia for b in body if b["config"] is not None], okna)
@@ -649,7 +658,7 @@ def walk_forward(runner: NativeRunner, plan: Plan, profile: str | None, windows:
             fold.update(params=None, train_loss=None, result=None, edge=None)
             folds.append(fold)
             continue
-        cj = config_json(cfg.to_dict(), type(cfg), plan, s.best.params)
+        cj = config_json(cfg.to_dict(), type(cfg), plan, s.best.params, uses_test_risk(runner))
         res = runner.run_many([(cj, test)])[0]
         summ = run_summary(runner, res, wallet) if "error" not in res else None
         if keep_trades:
@@ -736,7 +745,7 @@ def verify(runner: NativeRunner, plan: Plan, profile: str | None, params: dict[s
     """Parametre na referenčných oknách (jedna dávka) — záznamy v tvare, aký čaká `hyperopt.verdict`."""
     spec = runner.spec
     cfg, _ = load_profile(profile or spec.default_profile, strategy=spec.key, engine=engines.MULTICHARTS)
-    cj = config_json(cfg.to_dict(), type(cfg), plan, params)
+    cj = config_json(cfg.to_dict(), type(cfg), plan, params, uses_test_risk(runner))
     ladene = [tuned] if isinstance(tuned, str) else list(tuned)
     okna = list(windows) + [w for w in ladene if w not in windows]
     out = []
