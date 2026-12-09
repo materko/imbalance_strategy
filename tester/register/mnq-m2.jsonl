@@ -1,0 +1,1 @@
+{"event": "step1", "key": "m2", "lookahead": {"bars": 54960, "cuts": 10, "diffs": [], "error": null, "signal_bars": 1877, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/m2/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-09T01:11:28+00:00", "window": "20220806-20221001"}
