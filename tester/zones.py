@@ -1,7 +1,7 @@
 """Zóny repozitára — čo smie meniť tester a čo je aplikácia (docs/ZONY.md).
 
-Tester píše vlastné stratégie (`tradebot/strategies/<key>/`), púšťa behy a mení smernicu; všetko ostatné
-je aplikácia a mení ju developer. Ktoré cesty patria testerovi, hovorí jediný súbor `tester/zones.json`
+Tester mení stratégie (`tradebot/strategies/<key>/`, aj ich C# porty), smernicu, profily a púšťa behy; platformu
+a framework (jadro, C# runtime, adaptéry, webapp, hub, deploy) mení developer. Ktoré cesty patria testerovi, hovorí jediný súbor `tester/zones.json`
 (`ZONES_FILE`) — ten je sám aplikácia, takže si ho tester nerozšíri.
 
 Kontrolu volá:
@@ -11,7 +11,7 @@ Kontrolu volá:
 - git hook `pre-push` klonu testera (`install-hook`, `tester/githooks/pre-push`): odmietne push skôr,
   než ho odmietne GitHub;
 - hook Claude Code `PreToolUse` (`claude-hook`, `.claude/settings.json`): v klone s rolou `tester`
-  nedovolí nástrojom Edit/Write zapísať súbor aplikácie.
+  nedovolí nástrojom Edit/Write zapísať súbor platformy alebo frameworku.
 
 Lokálne hooky sú len pohodlie — rolu klonu (`.ibs-role`) si tester vie prepísať. Strážcom je GitHub:
 do `main` pushuje len developer a deploy kľúč hubu, testeri cez svoju vetvu a Action.
@@ -67,29 +67,17 @@ def _match(pattern: str, path: str) -> bool:
     return len(pat) == len(parts)
 
 
-def _strategy_key(path: str) -> str | None:
-    parts = path.split("/")
-    if len(parts) >= 4 and parts[0] == "tradebot" and parts[1] == "strategies":
-        return parts[2]
-    return None
-
-
 def zone_of(path: str, zones: dict[str, Any] | None = None) -> str:
     """`tester` alebo `app` pre cestu relatívnu ku koreňu repozitára."""
     zones = zones or load()
     p = _norm(path)
-    if _strategy_key(p) in set(zones.get("protected_strategies", ())):
-        return APP
     return TESTER if any(_match(pat, p) for pat in zones.get(TESTER, ())) else APP
 
 
 def _reason(path: str, zones: dict[str, Any]) -> str:
-    key = _strategy_key(path)
-    if key and key in set(zones.get("protected_strategies", ())):
-        return f"stratégia `{key}` beží naživo (C# port alebo jeho predloha) — mení ju developer"
     if path in zones.get("generated_blocks", {}):
         return "súbor aplikácie; tester v ňom smie meniť len vygenerovaný blok"
-    return "aplikácia — mení ju developer"
+    return "platforma / framework — mení ju developer"
 
 
 def _without_block(text: str, start: str, end: str) -> str:
@@ -157,8 +145,8 @@ def _report(found: list[Violation], what: str) -> str:
     lines += [f"  {v}" for v in found[:50]]
     if len(found) > 50:
         lines.append(f"  … a ďalších {len(found) - 50}")
-    lines.append("Tester smie meniť vlastné stratégie v tradebot/strategies/<key>/, smernicu, register, "
-                 "behy a profily. Zmenu aplikácie pošli developerovi.")
+    lines.append("Tester smie meniť stratégie v tradebot/strategies/<key>/, smernicu, register, profily "
+                 "a behy. Zmenu platformy alebo frameworku pošli developerovi.")
     return "\n".join(lines)
 
 
@@ -200,9 +188,9 @@ def _claude_hook(stdin: str) -> int:
     found = violations([rel], lambda p: _show("HEAD", p), lambda p: None)
     if not found:
         return 0
-    print(f"Režim TESTER (CLAUDE.md): {found[0]}. Tester smie meniť len vlastné stratégie "
-          "v tradebot/strategies/<key>/, smernicu, register, behy a profily (tester/zones.json). "
-          "Zmenu aplikácie navrhni používateľovi pre developera, nezapisuj ju.", file=sys.stderr)
+    print(f"Režim TESTER (CLAUDE.md): {found[0]}. Tester smie meniť len stratégie "
+          "v tradebot/strategies/<key>/, smernicu, register, profily a behy (tester/zones.json). "
+          "Zmenu platformy alebo frameworku navrhni používateľovi pre developera, nezapisuj ju.", file=sys.stderr)
     return 2
 
 

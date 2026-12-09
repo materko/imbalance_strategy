@@ -1,25 +1,28 @@
 # Zóny repozitára: čo mení tester a čo je aplikácia
 
-Testeri píšu vlastné stratégie, púšťajú behy a menia smernicu. Aplikáciu (jadro, adaptéry, webapp, hub,
-stratégie, ktoré idú naživo) mení len developer. Ktoré cesty patria testerovi, hovorí jediný súbor
+Testeri menia stratégie (aj tie, ktoré idú naživo, aj ich C# porty), smernicu a profily a púšťajú behy.
+Platformu a framework (jadro, C# runtime, adaptéry platforiem, webapp, hub, automat smernice, `deploy/`) mení len
+developer. Ktoré cesty patria testerovi, hovorí jediný súbor
 [`tester/zones.json`](../tester/zones.json). Ten je sám aplikácia, takže si ho tester nerozšíri.
 
 ## Čo smie tester meniť
 
 | cesta | čo to je |
 |---|---|
-| `tradebot/strategies/<key>/` | vlastná stratégia: kód, `SPEC`, profily, `platforms/`, `ports/`, `docs/`, testy v `tests/` |
+| `tradebot/strategies/<key>/` | stratégia: kód, `SPEC`, profily v `configs/`, `platforms/`, C# port v `ports/`, `docs/`, testy v `tests/` |
 | `docs/SMERNICA_TESTOVANIA.md` | smernica testovania |
 | `tester/register/` | hlavičky hypotéz, pokusy, trezory |
 | `tester/runs/`, `tester/sweeps/`, `tester/archive/`, `tester/analytics/` | história behov, mriežky, archív, analytiky |
-| `tester/profiles/` | vlastné profily |
+| `tester/profiles/`, `docs/profily_archiv/` | vlastné profily, archív skúšaných profilov |
 | `docs/merania/` | datované merania |
 | `README.md`, len blok medzi `<!-- strategie:start -->` a `<!-- strategie:end -->` | tabuľka stratégií (`python -m tradebot.strategies.tables`) |
 
-Všetko ostatné je aplikácia. Aj stratégia z `protected_strategies` je aplikácia, hoci leží v
-`tradebot/strategies/`. Sú to stratégie, ktoré idú naživo: C# porty (`…net`, `…eod`) a ich Python predlohy
-(`ibs`, `tks`, `noa`…). Zmena predlohy znamená tú istú zmenu v C# a paritu, takže ich mení developer.
-Nový C# port do zoznamu pridá developer; kým ho tam nedá, padá `tester/tests/test_zones.py`.
+Všetko ostatné je platforma a framework: `tradebot/core/` (aj C# runtime `core/ports/csharp/`), `tradebot/adapters/`,
+`tradebot/live/`, súbory priamo v `tradebot/strategies/` (registry, `base.py`), `tester/` okrem dát vyššie (webapp, hub,
+automat smernice `tester/smernica/`), `deploy/`, `docker/`, príručky v `docs/`, `CLAUDE.md`, `.github/`.
+
+Zmena stratégie, ktorá ide naživo, potrebuje tú istú zmenu v jej C# porte a paritu bar po bare
+(`python -m tester.compare.csharp_parity`, docs/STRATEGIE.md). Zóny to nevynucujú — stráži to parita.
 
 Zónu cesty povie `python -m tester.zones zone <cesta>…`.
 

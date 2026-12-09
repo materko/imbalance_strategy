@@ -173,7 +173,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 ## Kde sme (2026-12-09)
 
 - **Zóny testerov (9. 12. 2026; [docs/ZONY.md](docs/ZONY.md)):** `tester/zones.json` určuje, čo smie tester meniť
-  (vlastné stratégie, smernica, register, behy, profily); stratégie, ktoré idú naživo, sú aplikácia. Kontrola
+  (stratégie aj s C# portami, smernica, register, profily, behy); platforma a framework sú len pre developera. Kontrola
   `python -m tester.zones`, Action `tester-merge` zlúči vetvu `tester/<meno>` do `main`, git hook `pre-push` a hook
   Claude Code u testera. Pravidlo pre `main` na GitHube a Push webapp do vetvy testera ešte nie sú zapnuté.
 - **Stratégia = len jej adresár (9. 12. 2026):** registry si balíky `tradebot/strategies/<key>/` nájde samo, trh a typ

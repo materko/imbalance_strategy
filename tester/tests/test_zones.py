@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from tester import zones
-from tradebot.core.paths import REPO, ZONES_FILE
+from tradebot.core.paths import REPO
 
 ZONES = zones.load()
 
@@ -39,8 +39,16 @@ def test_vzor_cesty(pattern, path, ok):
     ("docs/SMERNICA_TESTOVANIA.md", "tester"),
     ("docs/merania/2026-12-09-nova.md", "tester"),
     ("tradebot\\strategies\\nova\\config.py", "tester"),
-    ("tradebot/strategies/ibs/engine.py", "app"),            # golden + C# predloha (ibsnet)
-    ("tradebot/strategies/ibsnet/__init__.py", "app"),       # C# port
+    ("tradebot/strategies/ibs/engine.py", "tester"),         # aj stratégia, ktorá ide naživo
+    ("tradebot/strategies/ibs/ports/csharp/IbsEngine.cs", "tester"),   # C# port stratégie
+    ("tradebot/strategies/ibsnet/__init__.py", "tester"),
+    ("tradebot/strategies/ibs/configs/golden_binance_btcusdt_3m.json", "tester"),
+    ("docs/profily_archiv/ibs/nas100_dukas_3m.json", "tester"),
+    ("tradebot/core/ports/csharp/TradeBot.Core/Engine.cs", "app"),    # C# runtime
+    ("tradebot/live/drivers/mt5.py", "app"),
+    ("deploy/mt5/TradeBotExecutor.mq5", "app"),
+    ("tester/hub/server.py", "app"),
+    ("tester/smernica/driver.py", "app"),                    # automat smernice je framework
     ("tradebot/strategies/__init__.py", "app"),
     ("tradebot/strategies/base.py", "app"),
     ("tradebot/core/engine.py", "app"),
@@ -57,20 +65,6 @@ def test_vzor_cesty(pattern, path, ok):
 ])
 def test_zona_cesty(path, zone):
     assert zones.zone_of(path, ZONES) == zone
-
-
-def test_naziva_chranene_su_vsetky_c_sharp_porty_a_ich_predlohy():
-    """Stratégia, ktorá ide naživo (C# port, jeho predloha), je aplikácia. Nový C# port pridá developer
-    do `protected_strategies` v tester/zones.json."""
-    from tradebot.strategies import STRATEGIES
-
-    live = {k for k, s in STRATEGIES.items() if s.csharp_dir}
-    live |= {s.base_key for s in STRATEGIES.values() if s.csharp_dir and s.base_key}
-    live |= {s.logic_of for s in STRATEGIES.values() if s.csharp_dir and s.logic_of}
-    missing = sorted(live - set(ZONES["protected_strategies"]))
-    assert not missing, f"doplň do protected_strategies v {ZONES_FILE.name}: {missing}"
-    stale = sorted(k for k in ZONES["protected_strategies"] if not (REPO / "tradebot/strategies" / k).is_dir())
-    assert not stale, f"protected_strategies bez adresára stratégie: {stale}"
 
 
 def test_readme_smie_tester_menit_len_v_tabulke_strategii():
@@ -121,10 +115,10 @@ def test_vetva_testera_len_s_vlastnou_strategiou_a_behmi_prejde(repo):
 def test_vetva_testera_so_zmenou_aplikacie_neprejde(repo):
     _git(repo, "switch", "-q", "-c", "tester/peter")
     _commit(repo, {"tradebot/strategies/nova/engine.py": "n\n", "tester/webapp/app.py": "b\n",
-                   "tradebot/strategies/ibs/engine.py": "f\n"}, "zasah")
+                   "tradebot/strategies/ibs/engine.py": "f\n", "tradebot/core/engine.py": "c\n"}, "zasah")
     found = zones.check_range("main", "HEAD", repo, ZONES)
-    assert sorted(v.path for v in found) == ["tester/webapp/app.py", "tradebot/strategies/ibs/engine.py"]
-    assert "naživo" in next(v.reason for v in found if v.path.endswith("ibs/engine.py"))
+    assert sorted(v.path for v in found) == ["tester/webapp/app.py", "tradebot/core/engine.py"]
+    assert all("developer" in v.reason for v in found)
 
 
 def test_zmeny_aplikacie_z_main_zlucene_do_vetvy_testera_sa_nepocitaju(repo):
@@ -155,7 +149,8 @@ def test_pre_push_developer_nekontroluje_tester_ano(repo, monkeypatch, capsys):
 
 @pytest.mark.parametrize("role,path,code", [
     ("tester", REPO / "tester/webapp/runner.py", 2),
-    ("tester", REPO / "tradebot/strategies/ibs/engine.py", 2),
+    ("tester", REPO / "tradebot/core/engine.py", 2),
+    ("tester", REPO / "tradebot/strategies/ibs/engine.py", 0),
     ("tester", REPO / "tradebot/strategies/nova_strategia/engine.py", 0),
     ("tester", REPO / "docs/SMERNICA_TESTOVANIA.md", 0),
     ("tester", Path(tempfile.gettempdir()) / "mimo_repa.txt", 0),

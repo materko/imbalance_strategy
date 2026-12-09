@@ -140,8 +140,8 @@ Bez obmedzení. Platia len konvencie repozitára:
   do `docs/` len príručky naprieč stratégiami a datované `merania/`, `audity/`, `prieskum/`.
 - Commity v štýle histórie: slovenská veta v imperatíve, čo a prečo.
 - **Zóny repozitára** ([docs/ZONY.md](docs/ZONY.md)): čo smie tester meniť, je v `tester/zones.json`; vetvy `tester/<meno>`
-  zlúči do `main` Action `tester-merge` len vtedy, keď menia len tieto zóny (`python -m tester.zones check`). Stratégia,
-  ktorá ide naživo (C# port a jeho predloha), je v `protected_strategies` — nový C# port tam pridaj (stráži `test_zones.py`).
+  zlúči do `main` Action `tester-merge` len vtedy, keď menia len tieto zóny (`python -m tester.zones check`): stratégie
+  (aj C# porty), smernicu, register, profily a behy. Platforma a framework sú len pre developera.
 - Backtesty, ktoré majú byť v histórii webapp, spúšťaj cez `python -m tester.webapp.cli run`
   (holý Freqtrade CLI ich do `runs/` nezapíše) — inak je to jedno.
 - Viac strojov: jeden hub (`python -m tester.hub serve`, verejná adresa, token), agenti
@@ -193,14 +193,14 @@ výsledky cez GitHub. Podrobnosti: [docs/WEBAPP.md](docs/WEBAPP.md).
    na 1m grafe: limity `*MaxBars` sú v baroch.
 3. **Ku každému behu napíš `--note`**, čo testuje. Bez poznámky je história na nič.
 4. **Testerov klon nie je vývojová vetva.** Čo smie tester meniť, určuje `tester/zones.json` ([docs/ZONY.md](docs/ZONY.md)):
-   vlastné stratégie v `tradebot/strategies/<key>/` (nie tie, čo idú naživo), smernicu, register, behy a profily;
-   kód stratégie ide `git push origin HEAD:tester/<meno>` a do `main` ho zlúči Action. Hook Claude Code zápis do
-   aplikácie zastaví — vtedy zmenu len navrhni. Neupravuj `tradebot/core`, adaptéry ani profily
-   v `tradebot/strategies/<stratégia>/configs`, pokiaľ ťa o to výslovne nepožiadajú. Parametre sa menia cez `--set`
-   alebo vo formulári, nie v kóde. Do gitu idú len dáta testera: história behov (`tester/runs/`)
-   a vlastné profily (`tester/profiles/`). Vlastný profil si tester uloží tlačidlom
+   stratégie v `tradebot/strategies/<key>/` (kód, C# port, profily v `configs/`), smernicu, register, profily a behy;
+   kód stratégie ide `git push origin HEAD:tester/<meno>` a do `main` ho zlúči Action. Platformu a framework
+   (`tradebot/core`, adaptéry, `tradebot/live`, webapp, hub, automat smernice, `deploy/`) neupravuj — hook Claude Code
+   zápis zastaví, vtedy zmenu len navrhni pre developera. Zmena stratégie, ktorá ide naživo, potrebuje tú istú zmenu
+   v jej C# porte a paritu. Parametre na jeden beh sa menia cez `--set` alebo vo formulári.
+   Vlastný profil si tester uloží tlačidlom
    **Uložiť ako profil** — z formulára (aj so zvoleným TF) alebo z detailu behu; tam sa
-   dá aj premenovať a zmazať. Profily repozitára v `tradebot/strategies/<stratégia>/configs/` sa nemenia.
+   dá aj premenovať a zmazať.
    Vlastné profily neprepisuj skriptom zo skôr načítanej kópie (napr. hromadne titulky): klon sa
    medzitým aktualizuje a zápis by vrátil novšie hodnoty. Push ich síce doplní z gitu
    ([docs/WEBAPP.md](docs/WEBAPP.md)), ale profil čítaj až tesne pred zápisom.

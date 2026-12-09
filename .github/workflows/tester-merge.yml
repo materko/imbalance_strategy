@@ -1,5 +1,5 @@
 # Vetvy testerov `tester/<meno>`: kontrola zón (tester/zones.json, docs/ZONY.md) a lint, potom zlúčenie do main.
-# Tester smie meniť len vlastné stratégie, smernicu, register, behy a profily. Zmena mimo nich sa nezlúči
+# Tester smie meniť stratégie (aj C# porty), smernicu, register, profily a behy, nie platformu a framework. Zmena mimo nich sa nezlúči
 # a job vypíše súbory (GitHub o neúspešnom behu pošle testerovi e-mail).
 #
 # Do main zlučuje deploy kľúč TESTER_MERGE_SSH_KEY (secret repozitára; kľúč má zápis a výnimku v pravidle
