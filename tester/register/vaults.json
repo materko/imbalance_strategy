@@ -2208,8 +2208,56 @@
   },
   "version": 1,
   "wf": {
+    "6e-ibsentry": {
+      "date": "2026-12-09"
+    },
+    "6e-lliq": {
+      "date": "2026-12-09"
+    },
+    "6e-m2": {
+      "date": "2026-12-09"
+    },
+    "6e-mtkzone": {
+      "date": "2026-12-09"
+    },
     "6e-sdeur": {
       "date": "2026-12-06"
+    },
+    "6e-silverbullet": {
+      "date": "2026-12-09"
+    },
+    "6e-tks": {
+      "date": "2026-12-09"
+    },
+    "btc-demobreakout": {
+      "date": "2026-12-09"
+    },
+    "btc-flashorb": {
+      "date": "2026-12-09"
+    },
+    "btc-noa": {
+      "date": "2026-12-09"
+    },
+    "btc-onbiasorb": {
+      "date": "2026-12-09"
+    },
+    "btc-range": {
+      "date": "2026-12-09"
+    },
+    "btc-silverbullet": {
+      "date": "2026-12-09"
+    },
+    "btc-sweepengulf": {
+      "date": "2026-12-09"
+    },
+    "es-flashorb": {
+      "date": "2026-12-08"
+    },
+    "es-ibsentry": {
+      "date": "2026-12-08"
+    },
+    "es-ivb": {
+      "date": "2026-12-08"
     },
     "es-m2": {
       "date": "2026-12-06"
@@ -2220,12 +2268,24 @@
     "es-noa": {
       "date": "2026-12-06"
     },
+    "es-nqprec": {
+      "date": "2026-12-08"
+    },
+    "es-nyva": {
+      "date": "2026-12-09"
+    },
+    "es-orb15": {
+      "date": "2026-12-08"
+    },
     "es-structure-r2": {
       "date": "2026-12-06",
       "retry": "2026-12-06"
     },
     "es-structure-r2-p16": {
       "date": "2026-12-06"
+    },
+    "es-tks": {
+      "date": "2026-12-08"
     },
     "es-vwapop-r2": {
       "date": "2026-12-06",
@@ -2234,12 +2294,39 @@
     "es-vwapop-r2-p16": {
       "date": "2026-12-06"
     },
+    "mgc-flashorb": {
+      "date": "2026-12-09"
+    },
+    "mgc-fvgpolarity": {
+      "date": "2026-12-08"
+    },
+    "mgc-ibsentry": {
+      "date": "2026-12-08"
+    },
+    "mgc-lliq": {
+      "date": "2026-12-08"
+    },
+    "mgc-m2": {
+      "date": "2026-12-08"
+    },
     "mgc-mtkorb-p16": {
       "date": "2026-12-06"
+    },
+    "mgc-noa": {
+      "date": "2026-12-09"
+    },
+    "mgc-nqprec": {
+      "date": "2026-12-08"
+    },
+    "mgc-orb15": {
+      "date": "2026-12-08"
     },
     "mgc-spravy-r2": {
       "date": "2026-12-06",
       "retry": "2026-12-07"
+    },
+    "mgc-tks": {
+      "date": "2026-12-09"
     },
     "mnq-breakout": {
       "date": "2026-12-06"
@@ -2298,6 +2385,9 @@
     "mnq-ibsfvg-p16": {
       "date": "2026-12-06"
     },
+    "mnq-ibszones": {
+      "date": "2026-12-09"
+    },
     "mnq-ivb": {
       "date": "2026-12-06"
     },
@@ -2312,6 +2402,9 @@
     },
     "mnq-lliq-p16": {
       "date": "2026-12-06"
+    },
+    "mnq-m2": {
+      "date": "2026-12-09"
     },
     "mnq-mag7": {
       "date": "2026-12-06"
@@ -2336,6 +2429,9 @@
     },
     "mnq-nqprec-p16": {
       "date": "2026-12-06"
+    },
+    "mnq-nyrange": {
+      "date": "2026-12-09"
     },
     "mnq-onbiasorb-p16": {
       "date": "2026-12-06"
@@ -2417,6 +2513,21 @@
     },
     "mnq-wpr": {
       "date": "2026-12-06"
+    },
+    "mym-ibsentry": {
+      "date": "2026-12-09"
+    },
+    "mym-lliq": {
+      "date": "2026-12-09"
+    },
+    "mym-sigma": {
+      "date": "2026-12-09"
+    },
+    "mym-sweepengulf": {
+      "date": "2026-12-09"
+    },
+    "mym-tks": {
+      "date": "2026-12-09"
     },
     "noa-clanok": {
       "date": "2026-12-05"

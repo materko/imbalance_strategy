@@ -16,7 +16,8 @@ from tradebot.core.paths import TEST_PROFILES_DIR  # noqa: E402
 from tester import engines
 from tester.hyperopt import build_plan, verdict
 from tester.native import NativeRunner, summary_of
-from tester.native_hyperopt import (UNUSABLE, config_json, loss_of, run_search, verify, walk_forward)
+from tester.native_hyperopt import (UNUSABLE, config_json, loss_of, run_search, uses_test_risk, verify,
+                                    walk_forward)
 
 INST = INSTRUMENTS["nas100_dukascopy"]
 FEE = 0.0001
@@ -83,7 +84,7 @@ def test_walk_forward_tests_on_unseen_window(runner):
     assert [(f["train"], f["test"]) for f in wf.folds] == [([W1], W2), ([W2], W3)]
     cfg, _ = load_profile(TEST_PROFILES_DIR / "orbnet" / "configs" / "nas100_dukascopy_3m.json", strategy="orbnet", engine=engines.MULTICHARTS)
     for f in wf.folds:
-        res = runner.run([config_json(cfg.to_dict(), type(cfg), plan, f["hp"])], f["test"])[0]
+        res = runner.run([config_json(cfg.to_dict(), type(cfg), plan, f["hp"], uses_test_risk(runner))], f["test"])[0]
         assert summary_of(res, INST, FEE, 10000) == f["result"]
     assert wf.verdict.startswith("WALK-FORWARD") and len(wf.epochs) == 16
     assert {e.fold for e in wf.epochs} == {0, 1}

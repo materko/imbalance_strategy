@@ -180,6 +180,20 @@ def test_emulator_v2_je_horsi_nez_v1_a_v1_sa_nemeni():
     assert pnl(v2) <= pnl(v1) + 1e-9
 
 
+#: Poistný stop v % stratégií, ktoré stop nemajú (sigma, wpr: 0 = 10 % od vstupu; noa: 1 %). Pri riziku testu 1000 $
+#: (§17) by na futures aj 1 kontrakt stratil na takom stope viac (ES 1 % ≈ 3000 $), takže by okno nemalo ani jeden
+#: obchod a parita by nič neoverila; 0,2 % sa zmestí na každom trhu testu.
+_POISTNE_STOPY = ("slPct", "stopPct", "hardStopPct")
+
+
+def _poistny_stop(sp) -> dict:
+    from dataclasses import fields
+
+    default = {f.name: f.default for f in fields(sp.config_cls)}
+    # `slPct` / `stopPct` len pri 0 (inde, napr. onbiasorb, je `slPct` % rozpätia, nie poistka)
+    return {n: 0.2 for n in _POISTNE_STOPY if n in default and (default[n] == 0.0 or n == "hardStopPct")}
+
+
 def _v2_cases() -> list[tuple]:
     """Všetky C# stratégie (`[TradeBotEngine]`) na svojom trhu (bez trhu = MNQ) plus CFD US100, US500, XAU, US30 a EURUSD
     (33_A A4). Okno obsahuje rolovanie (marec 2025), TF ≥ 1 h dlhšie, aby okno nebolo prázdne."""
@@ -197,7 +211,7 @@ def _v2_cases() -> list[tuple]:
         od, do = ("2024-04-01" if dlhe else "2025-01-01"), "2025-04-01"
         if k.startswith("vwaporb"):          # ZAKLAD_MNQ obchoduje riedko (8 obchodov za 2021)
             od, do = "2021-01-01", "2022-01-01"
-        out.append((k, None, trh.get(sp.market, "mnq_databento"), od, do, {}))
+        out.append((k, None, trh.get(sp.market, "mnq_databento"), od, do, _poistny_stop(sp)))
     out += [
         ("orbnet", None, "nas100_dukascopy", "2025-01-01", "2025-03-01", {}),
         ("ibsentrynet", "multicharts_mnq_3m", "nas100_dukascopy", "2022-01-01", "2022-03-01", {}),

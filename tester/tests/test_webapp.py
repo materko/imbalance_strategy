@@ -1463,9 +1463,12 @@ def test_analytics_prepare_pouzije_hotove_behy_a_zaradi_len_chybajuce_okna(tmp_p
     monkeypatch.setattr(app_mod.chart_data, "available_timeframes", lambda pair: ["3m"])
     monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2019-01-01", "to": "2026-09-10"}])
     store = RunStore(tmp_path)
-    # Pine defaulty, uložené len ako prázdne parametre (starší beh) - stále tá istá konfigurácia.
+    # Pine defaulty, uložené len ako prepísané kľúče - stále tá istá konfigurácia. Beh s fill v2 má v parametroch
+    # vždy riziko testu (§17, `runner.run_params`); beh s rizikom profilu (pred §17) by tá istá konfigurácia nebol.
+    from tradebot.core.entry_sizing import TEST_RISK_DOLLAR
+
     hotovy = _record("20260905-120000-aaaaaa", params={})
-    hotovy["params"] = {}
+    hotovy["params"] = {"maxLossDollar": TEST_RISK_DOLLAR}
     hotovy["settings"] = {**hotovy["settings"], "timeframe": "3m", "engine": "freqtrade", "profile": None,
                           "timerange": "20210908-20221001"}
     store.save(hotovy)
@@ -1530,7 +1533,9 @@ def test_analytics_prepare_planuje_aj_synteticke_dvojca(tmp_path: Path, monkeypa
     monkeypatch.setattr(app_mod.chart_data, "available_timeframes", lambda pair: ["3m"])
     monkeypatch.setattr("tester.webapp.api.analytics_prepare.available_pairs", lambda: [{"pair": "BTC/USDT:USDT", "from": "2019-01-01", "to": "2026-09-10"}])
     store = RunStore(tmp_path)
-    synt = _record("20260905-120000-aaaaaa")
+    from tradebot.core.entry_sizing import TEST_RISK_DOLLAR
+
+    synt = _record("20260905-120000-aaaaaa", params={"maxLossDollar": TEST_RISK_DOLLAR})   # ako ho uloží beh (§17)
     synt["settings"] = {**synt["settings"], "pair": "SYNTH/USDT:USDT", "timeframe": "3m", "engine": "freqtrade",
                         "timerange": "20210908-20221001"}
     store.save(synt)

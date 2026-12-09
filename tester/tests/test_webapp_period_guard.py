@@ -240,6 +240,12 @@ def test_druhy_beh_roka_a_odmietnuty(tmp_path, monkeypatch):
             "register_info": {"hypothesis": "h", "year_a": True, "run_token": y["run_token"]}}
     prvy = c.post("/api/runs", json=body)
     assert prvy.status_code == 200, prvy.text
+    # udalosť behu nesie odtlačok parametrov, s ktorými sa beh uloží (riziko testu §17), lebo vyhodnotenie roka A
+    # ho počíta z uloženého behu; otvorenie ostáva na zadaných parametroch
+    job = runner.job(prvy.json()["id"])
+    assert job.params["maxLossDollar"] == 1000.0
+    ev = rg.events("h", "year_a_run", tmp_path / "reg")[-1]
+    assert ev["config_id"] == rg.config_of("ibs", "BTC/USDT:USDT", "3m", job.params) != rg.config_of("ibs", "BTC/USDT:USDT", "3m", a)
     assert c.post("/api/runs", json=body).status_code == 422 and len(runner.snapshot()) == 1
     with pytest.raises(rg.RegisterError, match="raz"):
         rg.open_year_a("h", "x", tmp_path / "reg", committed=lambda p: True)
