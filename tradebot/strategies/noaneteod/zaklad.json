@@ -1,0 +1,10 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "bez_bodov",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/noaneteod/config.py — žiadne pole *Points/*Pts/*Ticks ani SIZE_FIELDS s jednotkou abs/ticks (prahy v ATR / % / R)",
+  "fixed_exit": "16:00 New York, pozícia z predošlého dňa sa zavrie na prvom bare seansy — tradebot/strategies/noa/engine.py:126 (_CLOSE_MIN :38, deň :116), C# tradebot/strategies/noa/ports/csharp/NoaEngine.cs:228 (CloseMin :26); navyše 15:59 New York (EodCloseEngine pre prop účty: posledný bar zatvárajúci sa najneskôr 15:59, zrušia sa aj čakajúce ordery) — tradebot/core/ports/csharp/TradeBot.Core/EodClose.cs:54 (CloseMin), obal :48 — tradebot/strategies/noa/ports/csharp/NoaEodEngine.cs"
+}

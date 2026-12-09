@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/fpc/config.py:16 „Video hovorí v bodoch NQ; stop a cieľ sú preto v bodoch ceny“ (body NQ = body MNQ)",
+  "price_fields": {
+    "contTP": "abs",
+    "contSL": "abs",
+    "bigBar": "abs",
+    "revTP": "abs",
+    "revSL": "abs",
+    "minDist": "abs",
+    "trendPts": "abs",
+    "maxDist": "abs",
+    "testTol": "abs"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "nízka",
+  "dokaz": "kópia/prepis `flashorb` — bodové defaulty zhodné s predlohou (2 polí), dedí: tradebot/strategies/flashorb/config.py:69-70 trailActivatePoints=50, trailBufferPoints=20 prevzaté z roboquant 07_Flash_Trigger_ORB.rs:62-66 (trh v šablóne neuvedený, sviečka 14:30 UTC = otvorenie NY); zaradenie NASDAQ; predvolene neaktívne (activateTrailing=False)",
+  "price_fields": {
+    "trailActivatePoints": "abs",
+    "trailBufferPoints": "abs"
+  }
+}

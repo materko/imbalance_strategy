@@ -1,0 +1,17 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/mtkzone/config.py:2 predloha Pine „VP SD ZÓNY 50“ (iCloud VOLUME-PROFILE/vp_sd_zony_50_strategia.pine:104 minImbSize=8 „(body)“, :117 pbMinRange=4); VP_SD_ZONY_POSTUP.md:37 „Výsledky (TradingView, MNQ1!)“",
+  "price_fields": {
+    "minImbSize": "abs",
+    "imbMaxDistTicks": "ticks",
+    "st2ConfTicks": "ticks",
+    "pbMinRange": "abs",
+    "slBufTicks": "ticks",
+    "maxRiskTicks": "ticks"
+  }
+}

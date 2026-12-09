@@ -1,0 +1,15 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "kópia/prepis `nyvaes` — bodové defaulty zhodné s predlohou (4 polí), dedí: defaulty dedí z nyva: tradebot/strategies/nyvaes/config.py:4 „stratégia na NQ (`nyva`) ostala bez zásahu“; nyva/config.py:108 slBufferTicks=4; Pine iCloud VOLUME-PROFILE/ny_va_breakout.pine:8 „Graf: NQ1! / MNQ1!“ (na ES sú 4 ticky tiež 1 bod)",
+  "price_fields": {
+    "vaMinPoints": "abs",
+    "vaMaxPoints": "abs",
+    "slBufferTicks": "ticks",
+    "maxSlPoints": "abs"
+  }
+}

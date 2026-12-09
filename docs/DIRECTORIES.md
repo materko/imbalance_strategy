@@ -226,6 +226,7 @@ strategies/
     ├── ta/, htf.py, data.py  strategy-specific indicators, higher-TF feeder, extra symbols (where needed)
     ├── platforms/       wrappers installed into platforms: multicharts/<Name>_Signal.py, ninjatrader/<Name>.cs, mt5/<Name>.mq5
     ├── parity.json      (C# ports) bar-by-bar parity against the Python original (tester/tests/test_csharp_parity_packages.py)
+    ├── zaklad.json      home market and price fields for the ZAKLAD_<market> profiles (SMERNICA V2 step 3a)
     ├── configs/         profiles that belong to the repository (golden, starting points)
     ├── docs/
     │   ├── VYSVETLIVKA.md    what the strategy does, in plain words

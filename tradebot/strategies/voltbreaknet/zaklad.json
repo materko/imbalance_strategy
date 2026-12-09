@@ -1,0 +1,13 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "kópia/prepis `voltbreak` — bodové defaulty zhodné s predlohou (0 polí), dedí: tradebot/strategies/voltbreak/config.py:84 „skript je písaný na NQ (20 $/bod) — tak sa TP 800 $ = 40 bodov aj na MNQ“; SKRYTÉ bodové prahy tpUsd/slUsd/usdPerPoint (40 / 75 bodov) mimo vzoru *Points a mimo SIZE_FIELDS",
+  "price_fields": {
+    "tpUsd": "usd",
+    "slUsd": "usd"
+  }
+}

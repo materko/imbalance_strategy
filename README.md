@@ -175,7 +175,9 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 - **Zóny testerov (9. 12. 2026; [docs/ZONY.md](docs/ZONY.md)):** `tester/zones.json` určuje, čo smie tester meniť
   (stratégie aj s C# portami, smernica, register, profily, behy); platforma a framework sú len pre developera. Kontrola
   `python -m tester.zones`, Action `tester-merge` zlúči vetvu `tester/<meno>` do `main`, git hook `pre-push` a hook
-  Claude Code u testera. Pravidlo pre `main` na GitHube a Push webapp do vetvy testera ešte nie sú zapnuté.
+  Claude Code u testera; Push webapp ide pri `"webapp_push": "branch"` do vetvy testera, beh zo zmeneného klonu má ⚠
+  (`framework_dirty`) a podklad profilov ZAKLAD je v `zaklad.json` stratégie (`domov.json` zrušený). Pravidlo pre `main`
+  na GitHube a prepínač `webapp_push` ešte nie sú zapnuté.
 - **Stratégia = len jej adresár (9. 12. 2026):** registry si balíky `tradebot/strategies/<key>/` nájde samo, trh a typ
   pre webapp sú v `SPEC` (`web_market`, `style`; tabuľka `STRATEGIA_TRH_TYP` v `settings.js` zrušená), šablóny pre
   MultiCharts, NinjaTrader 8 a MT5 sú v `platforms/<platforma>/` balíka (z `deploy/` presunuté), shimy pre Freqtrade

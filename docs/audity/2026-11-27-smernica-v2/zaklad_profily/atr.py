@@ -19,7 +19,7 @@ SER = {"mnq_databento": (f"{B}/databento/futures/MNQ_USD-1m", "2019-05-05", "202
        "mgc_databento": (f"{B}/databento/futures/MGC_USD-1m", "2023-01-01", "2025-09-03"),
        "6e_databento": (f"{B}/databento/futures/6E_USD-1m", "2016-01-03", "2021-09-30"),
        "btcusdt_binance": (f"{B}/binance/futures/BTC_USDT_USDT-1m-futures", "2019-09-08", "2022-09-30")}
-#: domovy z domov.json, ktoré majú bodové prahy
+#: domovské trhy so bodovými prahmi (`home` v tradebot/strategies/<key>/zaklad.json)
 HOMES = ("mnq_databento", "es_databento", "6e_databento")
 METODA = ("medián kĺzavého ATR(14) z denných sviečok (resample 1D UTC z 1m archívu, celé dni bez dier), "
           "px_* = medián denného zavretia; okno páru = prienik L; pod 1 rok každý trh na svojom L (rôzne okná), "

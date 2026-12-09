@@ -48,7 +48,7 @@ __all__ = [
     "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST", "rolls_file",
     "QUOTEMANAGER_DATA", "NINJATRADER_DATA",
     "DEPLOY_DIR", "FREQTRADE_DIR", "FREQTRADE_USER_DIR", "BACKTEST_RESULTS",
-    "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR", "PLATFORMS_SUBDIR", "platform_templates",
+    "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR", "PLATFORMS_SUBDIR", "ZAKLAD_JSON", "platform_templates",
     "STRATEGIES_DIR", "CSHARP_DIR", "CSHARP_BIN", "CSHARP_DLL", "CSHARP_HOST", "PLATFORM_CODE",
     "TESTER_DIR", "FAULTSIM_DIR", "FAULTSIM_EXE", "RUNS_DIR", "PROFILES_DIR", "STRATEGY_AUDIT", "TMP_PROFILES", "ANALYTICS_DIR",
     "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR", "ZONES_FILE", "ROLE_FILES", "TESTER_GITHOOKS",
@@ -120,6 +120,9 @@ MT5_DIR = DEPLOY_DIR / "mt5"
 #: študie MultiCharts `<Meno>_Signal.py`, stratégia NinjaTradera `<Meno>.cs`, Expert Advisor MT5 `<Meno>.mq5`).
 #: Nová stratégia tak nemení nič v `deploy/` — testeri píšu len do adresára stratégie (8. 12. 2026).
 PLATFORMS_SUBDIR = "platforms"
+#: Podklad stratégie pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a): domovský trh, cenové polia,
+#: koniec seansy v kóde — `tradebot/strategies/<key>/zaklad.json` (docs/STRATEGIE.md).
+ZAKLAD_JSON = "zaklad.json"
 
 # -- C# jadro ---------------------------------------------------------------- #
 

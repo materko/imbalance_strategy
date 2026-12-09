@@ -1,0 +1,15 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/vwapdrift/config.py:243 „Stop a cieľ v bodoch ceny (video na NQ: long 80 na 40, short 80 na 50)“; default z commitu 4636a1312",
+  "price_fields": {
+    "slPointsLong": "abs",
+    "tpPointsLong": "abs",
+    "slPointsShort": "abs",
+    "tpPointsShort": "abs"
+  }
+}

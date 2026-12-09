@@ -1,0 +1,20 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "vysoká",
+  "dokaz": "kópia/prepis `ibs` — bodové defaulty zhodné s predlohou (9 polí), dedí: tradebot/strategies/ibs/config.py:596-599 „sú ladené na MNQ a na {inst.symbol} nemusia dávať zmysel“; commit 09e09431f (vznik configu) „absolute point sizes off MNQ“; Pine imbalance_strategy_FULL.pine:212 tickDollarValue=0.5 (hodnota MNQ)",
+  "price_fields": {
+    "minImbSizePoints": "abs",
+    "pbMinRangePoints": "abs",
+    "engMinRangePoints": "abs",
+    "srClusterPoints": "abs",
+    "liqSweepMinWick": "abs",
+    "ewMinWavePoints": "abs",
+    "imbMaxDistTicks": "ticks",
+    "state2ConfirmTicks": "ticks",
+    "slBufferTicks": "ticks"
+  }
+}

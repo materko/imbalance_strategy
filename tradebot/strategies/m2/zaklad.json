@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "es_databento",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/m2/config.py:12 „trend (advanced, ES 1m)“; commit 61d88a5dd „ako `m2` (S&P 500), `m2mnq` (NASDAQ) a `m2mgc` (ZLATO)“; slTicks=1 (jediné tickové pole)",
+  "price_fields": {
+    "slTicks": "ticks"
+  }
+}

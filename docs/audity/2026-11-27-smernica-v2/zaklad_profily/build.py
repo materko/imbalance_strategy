@@ -1,84 +1,46 @@
 """Základné profily ZAKLAD_<TRH> pre každú stratégiu na 6 trhoch V2: predvolené hodnoty kódu, trh, TF, obdobie L.
 
-SMERNICA V2, krok 3a: cenové polia z výslovného zoznamu PRICE_FIELDS (nie z regexu mien) sa prepočítajú pomerom
-mediánu denného ATR(14) ATR_M / ATR_domov v pevnej cene trhu M. Domovský trh predvolených hodnôt je ručný zoznam
-s dôkazom `domov.json` (= `.nightsearch/kritika/25_B_domovsky_trh.json`, audit B 27. 11. 2026).
+SMERNICA V2, krok 3a: cenové polia z výslovného zoznamu (nie z regexu mien) sa prepočítajú pomerom mediánu
+denného ATR(14) ATR_M / ATR_domov v pevnej cene trhu M. Čo je stratégie, je v jej balíku v `zaklad.json`
+(`tradebot/strategies/<key>/zaklad.json`, docs/STRATEGIE.md): domovský trh predvolených hodnôt s dôkazom (`home`,
+`istota`, `dokaz`), cenové polia (`price_fields`: pole -> "abs" cena | "ticks" ticky trhu | "usd" $ cez usdPerPoint)
+a koniec seansy napevno v kóde (`fixed_exit`). Pôvodne `domov.json` (= `.nightsearch/kritika/25_B_domovsky_trh.json`,
+audit B 27. 11. 2026) a zoznamy v tomto súbore; do balíkov prenesené 9. 12. 2026, aby nová stratégia nemusela meniť
+nič mimo svojho adresára. Stratégia bez `zaklad.json` sa preskočí (jej ZAKLAD profily ostanú, ako sú).
 Spustenie z koreňa repozitára: `.venv/bin/python -I docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py --apply`.
 """
 import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, "/Users/martin/IBS")
+sys.path.insert(0, str(Path(__file__).resolve().parents[4]))   # koreň repozitára
 from tester.webapp import profiles as P  # noqa: E402
 from tradebot.core import config as C  # noqa: E402
+from tradebot.core.paths import STRATEGIES_DIR, ZAKLAD_JSON  # noqa: E402
 from tradebot.core.types import SizeSpec  # noqa: E402
 from tradebot.strategies import STRATEGIES  # noqa: E402
 
 HERE = Path(__file__).parent
-ATR = json.load(open(HERE / "atr.json"))
-DOMOV = json.load(open(HERE / "domov.json"))
+ATR = json.loads((HERE / "atr.json").read_text(encoding="utf-8"))
 MK = {"MNQ": ("mnq_databento", "20190505-20220930"), "ES": ("es_databento", "20150101-20250903"),
       "MYM": ("mym_databento", "20190602-20220930"), "MGC": ("mgc_databento", "20230101-20250903"),
       "6E": ("6e_databento", "20160103-20210930"), "BTC": ("btcusdt_binance", "20190908-20220930")}
 TICK = {"mnq_databento": .25, "es_databento": .25, "mym_databento": 1, "mgc_databento": .1, "6e_databento": .00005,
         "btcusdt_binance": .1}
 
-# ---- výslovný zoznam cenových polí (C4): pole -> "abs" (cena) | "ticks" (ticky trhu) | "usd" ($ cez usdPerPoint) ----
-_IBS = {"minImbSizePoints": "abs", "pbMinRangePoints": "abs", "engMinRangePoints": "abs", "srClusterPoints": "abs",
-        "liqSweepMinWick": "abs", "ewMinWavePoints": "abs", "imbMaxDistTicks": "ticks", "state2ConfirmTicks": "ticks",
-        "slBufferTicks": "ticks"}
-_IBSENTRY = {**_IBS, "fvgMinSize": "abs"}
-_TKS = {"slPoints": "abs", "maxSlPoints": "abs"}
-_FAM = {
-    ("ibs", "ibsnet", "ibszones"): _IBS,
-    ("ibsentry", "ibsentrymgc", "ibsentryes", "ibsentryesnet", "ibsentrynet", "ibsentryneteod", "ibsfvg",
-     "ibsentrymym", "ibsentrymymnet", "ibsentryeur"): _IBSENTRY,
-    ("vwapdrift",): {"slPointsLong": "abs", "tpPointsLong": "abs", "slPointsShort": "abs", "tpPointsShort": "abs"},
-    ("voltbreak", "voltbreaknet"): {"tpUsd": "usd", "slUsd": "usd"},
-    ("scalp3ma", "scalp3mamgc"): {"slPoints": "abs"},
-    ("svp",): {"rowTicks": "ticks", "slPoints": "abs"},
-    ("fvgpolarity", "fvgpolaritymgc"): {"fvgMinSize": "abs", "fvgMaxSize": "abs", "slPoints": "abs"},
-    ("fpc",): {"contTP": "abs", "contSL": "abs", "bigBar": "abs", "revTP": "abs", "revSL": "abs", "minDist": "abs",
-               "trendPts": "abs", "maxDist": "abs", "testTol": "abs"},
-    ("mag7",): {"slPts": "abs", "slOpenBuf": "abs", "minMove": "abs"},
-    ("asiasweep", "asiasweepeur"): {"vpRowTicks": "ticks"},
-    ("dailyopen", "dailyopenbtc"): {"breakPts": "abs", "slPts": "abs", "tpPts": "abs"},
-    ("tks", "tksnet", "tksneteod", "tkses", "tksmgc", "tksmym", "tksbtc", "tkseur", "tksesnet", "tksmgcnet",
-     "tksmymnet", "tksbtcnet", "tkseurnet"): _TKS,
-    ("nyvaes", "nyvaesnet"): {"vaMinPoints": "abs", "vaMaxPoints": "abs", "slBufferTicks": "ticks", "maxSlPoints": "abs"},
-    ("nb",): {"entryOffsetTicks": "ticks"},
-    ("m2", "m2mnq", "m2eur", "m2mgc"): {"slTicks": "ticks"},
-    ("orb15", "orb15es", "orb15mgc", "mtkorb", "mtkorbnet"): {"targetPoints": "abs"},
-    ("mtkzone", "mtkzonenet", "mtkzoneeur"): {"minImbSize": "abs", "imbMaxDistTicks": "ticks", "st2ConfTicks": "ticks",
-                                              "pbMinRange": "abs", "slBufTicks": "ticks", "maxRiskTicks": "ticks"},
-    ("flashorb", "flashorbes", "flashorbmgc", "flashorbbtc"): {"trailActivatePoints": "abs", "trailBufferPoints": "abs"},
-    ("sweepfvg",): {"tpPoints": "abs"},
-    # bodové pole len s defaultom 0 (vypnuté) — domov bez_bodov, nič sa neprepočíta
-    ("jss", "crt", "fibo", "fibomgc", "fibomgcnet"): {"slBufferPoints": "abs"},
-}
-PRICE_FIELDS = {k: f for ks, f in _FAM.items() for k in ks}
 # C5: predvolene zapnutý trailing alebo koniec seansy / dňa (bool zapnutý, alebo číslo > 0)
 EXIT_FLAGS = ("closeAtSessionEnd", "closeAtEnd", "useCloseAtEnd", "useEodClose", "flattenEod", "useEod", "enableTrailing",
               "trailVwap", "useTimeExit", "activateTrailing", "trailAtr", "useCloseAfter", "useExit", "useExitTime",
               "useTimeClose", "useCloseTime", "closeEOD")
-# Koniec seansy / dňa napevno v kóde, bez prepínača: {kľúč: "čas a súbor:riadok"} (nález C 28/N1, prechod všetkých
-# enginov 27. 11.: ostatné časové výstupy majú prepínač — useExitTime, useCloseTime, closeEOD, closeAtSessionEnd,
-# closeAtWindowEnd, flattenEod, useEod… — a sú v EXIT_FLAGS, ak sú predvolene zapnuté; tmr / nocpon / spravy majú
-# výstup v čase ako jadro pravidla, nie koniec seansy; maxHoldHours/maxHoldBars sú limity držania).
-_NOA = ("16:00 New York, pozícia z predošlého dňa sa zavrie na prvom bare seansy — tradebot/strategies/noa/engine.py:126 "
-        "(_CLOSE_MIN :38, deň :116), C# tradebot/strategies/noa/ports/csharp/NoaEngine.cs:228 (CloseMin :26)")
-_EOD = ("15:59 New York (EodCloseEngine pre prop účty: posledný bar zatvárajúci sa najneskôr 15:59, zrušia sa aj "
-        "čakajúce ordery) — tradebot/core/ports/csharp/TradeBot.Core/EodClose.cs:54 (CloseMin), obal :48")
-FIXED_EXITS: dict[str, str] = {
-    **{k: _NOA for k in ("noa", "noanet", "noaes", "noaesnet", "noamgc", "noamgcnet", "noamym", "noamymnet",
-                         "noabtc", "noabtcnet")},
-    "noaneteod": _NOA + "; navyše " + _EOD + " — tradebot/strategies/noa/ports/csharp/NoaEodEngine.cs",
-    "ibsentryneteod": _EOD + " — tradebot/strategies/ibsentry/ports/csharp/IbsEntryEodEngine.cs",
-    "tksneteod": _EOD + " — tradebot/strategies/tks/ports/csharp/TksEodEngine.cs",
-    "vwapadxneteod": _EOD + " — tradebot/strategies/vwapadx/ports/csharp/VwapAdxEodEngine.cs",
-    "vwaporbneteod": _EOD + " — tradebot/strategies/vwaporb/ports/csharp/VwapOrbEodEngine.cs",
-}
+# Koniec seansy / dňa napevno v kóde, bez prepínača, je v `fixed_exit` zaklad.json stratégie (nález C 28/N1,
+# prechod všetkých enginov 27. 11.: ostatné časové výstupy majú prepínač a sú v EXIT_FLAGS, ak sú predvolene zapnuté).
+UNITS = ("abs", "ticks", "usd")
+
+
+def zaklad(key: str) -> dict | None:
+    """`tradebot/strategies/<key>/zaklad.json`, alebo None, keď ho stratégia nemá."""
+    path = STRATEGIES_DIR / key / ZAKLAD_JSON
+    return json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
 
 
 def fmt(x):
@@ -166,16 +128,18 @@ def scale_usd(cfg, ufields, inst, ratio):
 
 def main():
     apply = "--apply" in sys.argv
-    assert set(DOMOV) == set(STRATEGIES), "domov.json musí mať všetky stratégie registra"
-    report = []
+    report, chyba = [], []
     for key, spec in STRATEGIES.items():
+        dom = zaklad(key)
+        if dom is None:
+            chyba.append(key)
+            continue
         dp = P.all_paths(key).get(spec.default_profile)
-        dd = json.loads(dp.read_text()) if dp else {}
+        dd = json.loads(dp.read_text(encoding="utf-8")) if dp else {}
         tf = dd.get("_timeframe") or spec.default_timeframe
         cfg = spec.config_cls()
-        dom = DOMOV[key]
         home, istota = dom["home"], dom["istota"]
-        fields = PRICE_FIELDS.get(key, {}) if home != "bez_bodov" else {}
+        fields = dom.get("price_fields", {}) if home != "bez_bodov" else {}
         exits = []
         for f in EXIT_FLAGS:
             v = getattr(cfg, f, None)
@@ -224,8 +188,8 @@ def main():
             if exits:
                 com.append(f"Default má zapnutý trailing / koniec seansy ({', '.join(exits)}): hlavička musí výslovne "
                            "povoliť, inak vypnúť (§0).")
-            if key in FIXED_EXITS:
-                com.append(f"Koniec seansy je v kóde bez prepínača ({FIXED_EXITS[key]}): hlavička ho prijme ako logiku "
+            if dom.get("fixed_exit"):
+                com.append(f"Koniec seansy je v kóde bez prepínača ({dom['fixed_exit']}): hlavička ho prijme ako logiku "
                            "hypotézy (§0).")
             if bad:
                 com.append(f"NEPLATNÝ ZÁKLAD bez zmeny kódu: {', '.join(bad)} — trh je pre hypotézu netestovateľný "
@@ -233,13 +197,15 @@ def main():
             prof = {"_title": f"ZÁKLAD · {m} {tf} · predvolené hodnoty kódu, bez ladenia · L {tr[:4]}–{tr[9:13]} (SMERNICA V2)",
                     "_strategy": key, "_instrument": inst, "_timeframe": tf, "_timerange": tr, "_comment": com,
                     **({"_engine_overrides": dd["_engine_overrides"]} if "_engine_overrides" in dd else {}), **prm}
-            out = Path("/Users/martin/IBS/tradebot/strategies") / key / "configs" / f"ZAKLAD_{m}.json"
+            out = STRATEGIES_DIR / key / "configs" / f"ZAKLAD_{m}.json"
             report.append((key, m, prm, bad, home, istota))
             if apply:
                 out.parent.mkdir(exist_ok=True)
-                out.write_text(json.dumps(prof, ensure_ascii=False, indent=2) + "\n")
+                out.write_bytes((json.dumps(prof, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
                 C.load_profile(out, strategy=key)   # musí sa dať načítať
     print("stratégií", len(STRATEGIES), "profilov", len(report))
+    if chyba:
+        print(f"bez {ZAKLAD_JSON} (preskočené, ich ZAKLAD profily sa nemenia):", ", ".join(chyba))
     print("s prepočítanými poľami:", sum(1 for r in report if r[2]))
     print("neplatné základy:", len([r for r in report if r[3]]))
     for r in report:

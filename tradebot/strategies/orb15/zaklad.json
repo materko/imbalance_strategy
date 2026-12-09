@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "mnq_databento",
+  "istota": "nízka",
+  "dokaz": "tradebot/strategies/orb15/config.py:2 „Pravidlá a defaulty z predlohy“ (roboquant 06_ORB_15m_5m_Breakout.rs:20 target_points default 40, trh v šablóne neuvedený); 40 bodov sedí na NQ, zaradenie NASDAQ; predvolene neaktívne (targetMode=0 = RR)",
+  "price_fields": {
+    "targetPoints": "abs"
+  }
+}

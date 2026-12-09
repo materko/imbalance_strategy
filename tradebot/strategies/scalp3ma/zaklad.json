@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "6e_databento",
+  "istota": "vysoká",
+  "dokaz": "tradebot/strategies/scalp3ma/config.py:13 „Video ukazuje EURUSD a hovorí o pipoch“; :130 slPoints=0.0005 abs = 5 pipov EURUSD (na MNQ by to bolo 0,0005 bodu); default slMode=ATR (:129), takže pole je predvolene neaktívne",
+  "price_fields": {
+    "slPoints": "abs"
+  }
+}

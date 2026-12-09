@@ -46,10 +46,16 @@ to robí sám, starší klon testera to spraví raz.
 
 ## Ako tester posiela zmeny
 
-- **Dáta (behy, profily, register):** tlačidlo **Push** vo webapp. Dnes ide priamo do `main`.
-- **Vlastná stratégia, smernica:** commit a `git push origin HEAD:tester/<meno>`. Action ju zlúči do `main`
-  do pár minút. Keď neprejde, GitHub pošle e-mail s odkazom na beh, kde sú súbory mimo zón.
-- **Zmena aplikácie:** opíše ju developerovi (issue, správa). Do vetvy testera nepatrí.
+- **Dáta (behy, profily, register):** tlačidlo **Push** vo webapp. Kým je v `tester/zones.json`
+  `"webapp_push": "main"`, ide priamo do `main`. S `"branch"` ide klon testera (rola iná než `developer`) do vetvy
+  `tester/<meno>` (meno z gitu, bez diakritiky) a hlavička webapp ukáže `tester/<meno> → main`. Push vtedy pošle aj
+  commity jeho stratégií a smernice, ale nie zmenu platformy alebo frameworku.
+- **Stratégia, smernica:** commit a buď Push vo webapp (pri `"branch"`), alebo `git push origin HEAD:tester/<meno>`.
+  Action ju zlúči do `main` do pár minút. Keď neprejde, GitHub pošle e-mail s odkazom na beh, kde sú súbory mimo zón.
+- **Zmena platformy alebo frameworku:** opíše ju developerovi (issue, správa). Do vetvy testera nepatrí.
+
+Beh spustený z klonu, v ktorom je necommitnutá zmena platformy alebo frameworku, nesie v `run.json` zoznam
+`framework_dirty` a detail behu ukáže ⚠ — taký beh sa nedá zopakovať z commitu, ktorý nesie (`repo_version`).
 
 ## Zapnutie na GitHube
 
@@ -59,13 +65,6 @@ Kým sa nezapne, kontrola beží len lokálne a Action len zlučuje. Nastavuje d
    Settings → Secrets → Actions ako `TESTER_MERGE_SSH_KEY`.
 2. **Pravidlo pre `main`:** Settings → Rules → Rulesets → nové pravidlo pre `main`, „Restrict updates“
    a „Block force pushes“. Bypass dostane správca repozitára a deploy kľúče (hub, `TESTER_MERGE_SSH_KEY`).
-3. **Push webapp do vetvy testera:** kým to nie je hotové, pravidlo pre `main` by zablokovalo aj Push dát
-   z webapp testera (zatiaľ ide do `main`). Treba ho najprv prepnúť na `tester/<meno>` (zostáva urobiť).
-
-## Čo ešte zostáva
-
-- Push webapp (`tester/webapp/gitsync.py`) pre rolu tester do `tester/<meno>` namiesto `main`.
-- Beh spustený z klonu so zmenenou aplikáciou označiť v histórii ⚠ (súbory mimo zón v `git status`).
-- Cenové polia profilov `ZAKLAD_<trh>` (`PRICE_FIELDS` v
-  `docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py`) presunúť do balíka stratégie. Dnes je to
-  posledný súbor mimo adresára, ktorý nová stratégia potrebuje.
+3. **Push webapp do vetvy testera:** v `tester/zones.json` nastaviť `"webapp_push": "branch"` a pushnúť do `main`
+   v tom istom čase ako pravidlo z bodu 2. Inak pravidlo zablokuje Push dát z webapp testera.
+4. **Klony vývojárov** musia mať `.ibs-role` = `developer`, inak aj ich webapp pushne do `tester/<meno>`.

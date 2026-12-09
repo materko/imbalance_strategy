@@ -1,0 +1,12 @@
+{
+  "_comment": [
+    "Podklad pre základné profily ZAKLAD_<trh> (SMERNICA V2 krok 3a, docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py): domovský trh predvolených hodnôt kódu s dôkazom a cenové polia, ktoré sa prepočítajú pomerom ATR (abs = cena, ticks = ticky trhu, usd = $ cez usdPerPoint).",
+    "Prenesené z domov.json a build.py (audit B 27. 11. 2026) 9. 12. 2026."
+  ],
+  "home": "6e_databento",
+  "istota": "stredná",
+  "dokaz": "tradebot/strategies/asiasweep/config.py:157 „Výška riadku profilu v tickoch (EURUSD: 10 tickov = 1 pip)“ vpRowTicks=10; webapp STRATEGIA_TRH_TYP asiasweep: EURUSD; jediné tickové pole, ostatné prahy v ATR",
+  "price_fields": {
+    "vpRowTicks": "ticks"
+  }
+}
