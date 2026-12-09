@@ -1,0 +1,1 @@
+{"event": "step1", "key": "demo_breakout", "lookahead": {"bars": 16128, "cuts": 10, "diffs": [], "error": null, "signal_bars": 773, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/demo_breakout/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-09T01:36:44+00:00", "window": "20220806-20221001"}
