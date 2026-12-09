@@ -1,0 +1,1 @@
+{"event": "step1", "key": "range", "lookahead": {"bars": 26880, "cuts": 10, "diffs": [], "error": null, "signal_bars": 120, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/range/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-09T00:55:47+00:00", "window": "20220806-20221001"}
