@@ -135,6 +135,18 @@ def _code_version() -> str:
     return repo_version()
 
 
+@lru_cache(maxsize=1)
+def _framework_dirty() -> tuple[str, ...]:
+    """Necommitnuté zmeny platformy a frameworku, s ktorými proces beží (docs/ZONY.md) — zistené raz ako
+    `_code_version`. Beh ich nesie v `framework_dirty`; webapp ho označí ⚠, lebo sa nedá zopakovať z commitu."""
+    try:
+        from tester.zones import dirty_framework
+
+        return tuple(dirty_framework())
+    except Exception:  # noqa: BLE001 - bez gitu / zón beh pobeží, len bez značky
+        return ()
+
+
 class RunnerClosed(ValueError):
     """Webapp sa vypína alebo reštartuje — nové behy sa neprijímajú (API z `ValueError` spraví 422 s textom)."""
 
@@ -607,6 +619,7 @@ class BacktestRunner(HyperoptJobMixin):
             "settings": job.settings,
             "params": job.params,
             "repo_version": _code_version() or None,
+            "framework_dirty": list(_framework_dirty()[:20]) or None,
             "error": job.error,
             "result": None,
             "series": None,

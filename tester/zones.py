@@ -133,6 +133,33 @@ def check_range(base: str, head: str = "HEAD", repo: Path = REPO,
     return violations(paths, lambda p: _show(old, p, repo), lambda p: _show(head, p, repo), zones)
 
 
+#: Adresáre so stovkami tisíc súborov dát — `git status` cez ne by trval, a sú to aj tak zóny testera.
+_DATA_DIRS = ("data", "tester/runs", "tester/archive", "tester/sweeps")
+
+
+def dirty_framework(repo: Path = REPO, zones: dict[str, Any] | None = None) -> list[str]:
+    """Necommitnuté zmeny platformy a frameworku v klone (upravené aj nové súbory mimo zón testera).
+    Beh z takého klonu sa nedá zopakovať z commitu, ktorý nesie (`repo_version`) — webapp ho označí ⚠."""
+    zones = zones or load()
+    excl = [f":(exclude){d}" for d in _DATA_DIRS]
+    r = _git("status", "--porcelain", "-z", "--untracked-files=all", "--", ".", *excl, repo=repo)
+    if r.returncode != 0:
+        return []
+    out, items = [], r.stdout.split("\0")
+    i = 0
+    while i < len(items):
+        entry = items[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        code, path = entry[:2], entry[3:]
+        if "R" in code or "C" in code:         # premenovanie: za ním ide pôvodná cesta
+            i += 1
+        if zone_of(path, zones) != TESTER:
+            out.append(_norm(path))
+    return sorted(out)
+
+
 def role(files: tuple[Path, ...] = ROLE_FILES) -> str | None:
     for f in files:
         if f.exists():

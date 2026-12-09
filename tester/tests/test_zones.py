@@ -186,3 +186,16 @@ def test_hooky_su_spustitelne_v_gite():
     out = _git(REPO, "ls-files", "-s", "tester/githooks")
     modes = dict(line.split()[0::3] for line in out.splitlines())
     assert modes and all(m == "100755" for m in modes), modes
+
+
+def test_zmeneny_framework_v_klone_najde_upravene_aj_nove_subory_mimo_zon(repo):
+    """Beh z takého klonu webapp označí ⚠ (`framework_dirty`): nedá sa zopakovať z commitu, ktorý nesie."""
+    assert zones.dirty_framework(repo, ZONES) == []
+    (repo / "tester/webapp/app.py").write_text("zmena\n", encoding="utf-8")
+    (repo / "tradebot/core").mkdir(parents=True)
+    (repo / "tradebot/core/novy.py").write_text("x\n", encoding="utf-8")
+    (repo / "tradebot/strategies/nova").mkdir(parents=True)
+    (repo / "tradebot/strategies/nova/engine.py").write_text("n\n", encoding="utf-8")   # zóna testera
+    (repo / "tester/runs/r1").mkdir(parents=True)
+    (repo / "tester/runs/r1/run.json").write_text("{}\n", encoding="utf-8")
+    assert zones.dirty_framework(repo, ZONES) == ["tester/webapp/app.py", "tradebot/core/novy.py"]

@@ -165,7 +165,8 @@ async function openRun(id) {
   const runStrategy = rec.settings.strategy || DEFAULT_STRATEGY;
   const runMeta = (await ensureStrategyMeta(runStrategy).catch(() => null)) || state.meta;
   $("#detail-title").textContent = `${(strategySpec(runStrategy) || {}).title || runStrategy} · ${rec.settings.pair} · ${rec.settings.timeframe || "3m"} · ${rec.settings.timerange}`;
-  $("#detail-meta").textContent = `${rec.id} · ${rec.user || ""} · ${(rec.created || "").replace("T", " ").slice(0, 16)} · profil ${rec.settings.profile || "(Pine)"} · poplatok ${rec.settings.fee != null ? (rec.settings.fee * 100).toFixed(3) + " %" : "—"} · peňaženka ${rec.settings.wallet} · engine ${rec.settings.engine || "freqtrade"}${rec.settings.exchange ? " (" + rec.settings.exchange + ")" : ""} · detail ${rec.settings.timeframe_detail || "bez"}${rec.repo_version ? " · kód " + rec.repo_version : ""}${rec.note ? " · " + rec.note : ""}`;
+  $("#detail-meta").textContent = `${rec.id} · ${rec.user || ""} · ${(rec.created || "").replace("T", " ").slice(0, 16)} · profil ${rec.settings.profile || "(Pine)"} · poplatok ${rec.settings.fee != null ? (rec.settings.fee * 100).toFixed(3) + " %" : "—"} · peňaženka ${rec.settings.wallet} · engine ${rec.settings.engine || "freqtrade"}${rec.settings.exchange ? " (" + rec.settings.exchange + ")" : ""} · detail ${rec.settings.timeframe_detail || "bez"}${rec.repo_version ? " · kód " + rec.repo_version : ""}${rec.framework_dirty?.length ? " · ⚠ upravená platforma/framework (" + rec.framework_dirty.length + " súborov) — beh sa nedá zopakovať z commitu" : ""}${rec.note ? " · " + rec.note : ""}`;
+  $("#detail-meta").title = rec.framework_dirty?.length ? "necommitnuté zmeny mimo zón testera (docs/ZONY.md):\n" + rec.framework_dirty.join("\n") : "";
   // Beh z mriežky sa dá otvoriť aj z histórie, takže musí byť vidieť, že je jej súčasťou
   // — a musí sa dať vrátiť späť na celú tabuľku.
   const znacka = (rec.settings.sweep || {}).id;
