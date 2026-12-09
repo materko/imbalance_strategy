@@ -1,0 +1,1 @@
+{"event": "step1", "key": "wpr", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 141, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/wpr/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-09T00:25:28+00:00", "window": "20210806-20211001"}
