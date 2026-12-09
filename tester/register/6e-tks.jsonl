@@ -1,0 +1,1 @@
+{"event": "step1", "key": "tks", "lookahead": {"bars": 18266, "cuts": 10, "diffs": [], "error": null, "signal_bars": 71, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/tks/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-09T00:32:32+00:00", "window": "20210806-20211001"}
