@@ -1,0 +1,75 @@
+# Vetvy testerov `tester/<meno>`: kontrola zón (tester/zones.json, docs/ZONY.md) a lint, potom zlúčenie do main.
+# Tester smie meniť len vlastné stratégie, smernicu, register, behy a profily. Zmena mimo nich sa nezlúči
+# a job vypíše súbory (GitHub o neúspešnom behu pošle testerovi e-mail).
+#
+# Do main zlučuje deploy kľúč TESTER_MERGE_SSH_KEY (secret repozitára; kľúč má zápis a výnimku v pravidle
+# pre main). Bez neho sa použije GITHUB_TOKEN — ten prejde len vtedy, keď main pravidlo ešte nemá.
+name: tester-merge
+
+on:
+  push:
+    branches: ["tester/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# zlúčenia do main po jednom; ďalší push tej istej vetvy počká
+concurrency:
+  group: tester-merge
+  cancel-in-progress: false
+
+env:
+  SPARSE: |
+    /*
+    !/data/*
+    !/tester/runs/*
+    !/tester/archive/*
+
+jobs:
+  zones:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: ${{ env.SPARSE }}
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Zmena len v zónach testera
+        run: python -m tester.zones check --base origin/main --head HEAD --github
+
+  lint:
+    uses: ./.github/workflows/lint.yml
+
+  merge:
+    needs: [zones, lint]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: ${{ env.SPARSE }}
+          sparse-checkout-cone-mode: false
+          ssh-key: ${{ secrets.TESTER_MERGE_SSH_KEY }}
+      - name: Zlúč do main
+        env:
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          git config user.name "TradeBot tester-merge"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for pokus in 1 2 3; do
+            git fetch -q origin main
+            git reset -q --hard origin/main
+            if git merge-base --is-ancestor "$SHA" HEAD; then echo "$BRANCH ($SHA) už je v main"; exit 0; fi
+            git merge --no-ff -q "$SHA" -m "Zlúč vetvu $BRANCH do main, lebo mení len zóny testera (tester/zones.json)"
+            if git push -q origin HEAD:main; then echo "zlúčené: $BRANCH -> main"; exit 0; fi
+            echo "main sa medzitým pohol — pokus $pokus znova"
+          done
+          exit 1

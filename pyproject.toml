@@ -49,4 +49,4 @@ ignore = ["E402", "E702", "E741", "E731"]
 
 [tool.pytest.ini_options]
 # tradebot/tests = produkt, tester/tests = nastroje Testera a porovnavacie (golden) testy
-testpaths = ["tradebot/tests", "tester/tests"]
+testpaths = ["tradebot/tests", "tester/tests", "tradebot/strategies"]   # + testy stratégie v <key>/tests/ (docs/ZONY.md)

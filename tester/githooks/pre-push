@@ -1,0 +1,12 @@
+#!/bin/sh
+# Klon testera: push len so zmenami v zónach testera (tester/zones.json, docs/ZONY.md).
+# Zapína ho `python -m tester.zones install-hook` (core.hooksPath); rola developer kontrolu preskočí.
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+for py in .venv/bin/python .venv/Scripts/python.exe; do
+    if [ -x "$py" ]; then
+        exec "$py" -m tester.zones pre-push "$@"
+    fi
+done
+echo "tester.zones: chýba .venv — push bez kontroly zón (GitHub ju aj tak spraví)" >&2
+exit 0

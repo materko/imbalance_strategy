@@ -1,0 +1,68 @@
+# Zóny repozitára: čo mení tester a čo je aplikácia
+
+Testeri píšu vlastné stratégie, púšťajú behy a menia smernicu. Aplikáciu (jadro, adaptéry, webapp, hub,
+stratégie, ktoré idú naživo) mení len developer. Ktoré cesty patria testerovi, hovorí jediný súbor
+[`tester/zones.json`](../tester/zones.json). Ten je sám aplikácia, takže si ho tester nerozšíri.
+
+## Čo smie tester meniť
+
+| cesta | čo to je |
+|---|---|
+| `tradebot/strategies/<key>/` | vlastná stratégia: kód, `SPEC`, profily, `platforms/`, `ports/`, `docs/`, testy v `tests/` |
+| `docs/SMERNICA_TESTOVANIA.md` | smernica testovania |
+| `tester/register/` | hlavičky hypotéz, pokusy, trezory |
+| `tester/runs/`, `tester/sweeps/`, `tester/archive/`, `tester/analytics/` | história behov, mriežky, archív, analytiky |
+| `tester/profiles/` | vlastné profily |
+| `docs/merania/` | datované merania |
+| `README.md`, len blok medzi `<!-- strategie:start -->` a `<!-- strategie:end -->` | tabuľka stratégií (`python -m tradebot.strategies.tables`) |
+
+Všetko ostatné je aplikácia. Aj stratégia z `protected_strategies` je aplikácia, hoci leží v
+`tradebot/strategies/`. Sú to stratégie, ktoré idú naživo: C# porty (`…net`, `…eod`) a ich Python predlohy
+(`ibs`, `tks`, `noa`…). Zmena predlohy znamená tú istú zmenu v C# a paritu, takže ich mení developer.
+Nový C# port do zoznamu pridá developer; kým ho tam nedá, padá `tester/tests/test_zones.py`.
+
+Zónu cesty povie `python -m tester.zones zone <cesta>…`.
+
+Testy vlastnej stratégie patria do `tradebot/strategies/<key>/tests/` (s `__init__.py`, pytest ich nájde sám).
+`tradebot/tests/` je aplikácia.
+
+## Kto to stráži
+
+| kde | čo robí | obísť sa dá? |
+|---|---|---|
+| Action [`tester-merge`](../.github/workflows/tester-merge.yml) | push do vetvy `tester/<meno>`: kontrola zón a lint (ruff, ESLint, C#). Ak prejde, zlúči zmenu do `main`, inak vypíše súbory mimo zón. | nie |
+| pravidlo pre `main` na GitHube | do `main` pushuje len developer, deploy kľúč hubu a deploy kľúč Action | nie |
+| git hook `pre-push` (`tester/githooks/`) | odmietne push zmeny mimo zón skôr, než ju odmietne GitHub | áno — je to pohodlie |
+| hook Claude Code `PreToolUse` (`.claude/settings.json`) | v klone s rolou `tester` nedovolí nástrojom Edit/Write zapísať súbor aplikácie | áno — je to pohodlie |
+
+Lokálne hooky sa riadia rolou klonu (`.ibs-role` alebo `.tradebot-role`), ktorú si tester vie prepísať.
+Strážcom je preto GitHub, nie klon.
+
+Git hook zapne `python -m tester.zones install-hook` (`core.hooksPath = tester/githooks`). Inštalátor pre macOS
+to robí sám, starší klon testera to spraví raz.
+
+## Ako tester posiela zmeny
+
+- **Dáta (behy, profily, register):** tlačidlo **Push** vo webapp. Dnes ide priamo do `main`.
+- **Vlastná stratégia, smernica:** commit a `git push origin HEAD:tester/<meno>`. Action ju zlúči do `main`
+  do pár minút. Keď neprejde, GitHub pošle e-mail s odkazom na beh, kde sú súbory mimo zón.
+- **Zmena aplikácie:** opíše ju developerovi (issue, správa). Do vetvy testera nepatrí.
+
+## Zapnutie na GitHube
+
+Kým sa nezapne, kontrola beží len lokálne a Action len zlučuje. Nastavuje developer:
+
+1. **Deploy kľúč pre Action:** Settings → Deploy keys → nový kľúč so zápisom. Súkromný kľúč ide do
+   Settings → Secrets → Actions ako `TESTER_MERGE_SSH_KEY`.
+2. **Pravidlo pre `main`:** Settings → Rules → Rulesets → nové pravidlo pre `main`, „Restrict updates“
+   a „Block force pushes“. Bypass dostane správca repozitára a deploy kľúče (hub, `TESTER_MERGE_SSH_KEY`).
+3. **Push webapp do vetvy testera:** kým to nie je hotové, pravidlo pre `main` by zablokovalo aj Push dát
+   z webapp testera (zatiaľ ide do `main`). Treba ho najprv prepnúť na `tester/<meno>` (zostáva urobiť).
+
+## Čo ešte zostáva
+
+- Push webapp (`tester/webapp/gitsync.py`) pre rolu tester do `tester/<meno>` namiesto `main`.
+- Beh spustený z klonu so zmenenou aplikáciou označiť v histórii ⚠ (súbory mimo zón v `git status`).
+- Cenové polia profilov `ZAKLAD_<trh>` (`PRICE_FIELDS` v
+  `docs/audity/2026-11-27-smernica-v2/zaklad_profily/build.py`) presunúť do balíka stratégie. Dnes je to
+  posledný súbor mimo adresára, ktorý nová stratégia potrebuje.

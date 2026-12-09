@@ -51,7 +51,7 @@ __all__ = [
     "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR", "PLATFORMS_SUBDIR", "platform_templates",
     "STRATEGIES_DIR", "CSHARP_DIR", "CSHARP_BIN", "CSHARP_DLL", "CSHARP_HOST", "PLATFORM_CODE",
     "TESTER_DIR", "FAULTSIM_DIR", "FAULTSIM_EXE", "RUNS_DIR", "PROFILES_DIR", "STRATEGY_AUDIT", "TMP_PROFILES", "ANALYTICS_DIR",
-    "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR",
+    "SWEEPS_DIR", "CHART_CACHE", "ARCHIVE_DIR", "ZONES_FILE", "ROLE_FILES", "TESTER_GITHOOKS",
     "HUB_DIR", "AGENT_CONFIG", "AGENT_STATE", "HUB_PULL_REQUEST", "HUB_PULL_RESULT", "HUB_PULL_CONFLICTS", "HUB_DELIVERED",
     "HUB_ROBUST", "SMERNICA_WORK", "SMERNICA_JOBS", "HUB_SMERNICA",
     "HUB_LIVE_DB", "LIVE_DIR", "LIVE_CURSOR", "LIVE_CURSOR_WEBAPP", "LIVE_MIRROR", "LIVE_MIRROR_CURSOR",
@@ -189,6 +189,13 @@ SWEEPS_DIR = RUNS_DIR / ".sweeps" if getenv("RUNS") else TESTER_DIR / "sweeps"
 #: pár súborov, ale nič sa nestratí: `cli archive --restore` beh vráti presne späť.
 #: Ide do gitu ako história behov.
 ARCHIVE_DIR = TESTER_DIR / "archive"
+#: Zóny repozitára — čo smie meniť tester a čo je aplikácia (`tester.zones`, docs/ZONY.md).
+ZONES_FILE = TESTER_DIR / "zones.json"
+#: Rola klonu pre Claude Code a hooky (`tester` / `developer`, gitignored; CLAUDE.md). `.tradebot-role` píše
+#: inštalátor pre macOS, `.ibs-role` CLAUDE.md — platí prvý, ktorý existuje.
+ROLE_FILES = (REPO / ".ibs-role", REPO / ".tradebot-role")
+#: Git hooky klonu testera (`core.hooksPath`, `python -m tester.zones install-hook`).
+TESTER_GITHOOKS = TESTER_DIR / "githooks"
 #: Register pokusov podľa SMERNICE V2 (§2, U6/U7): hlavička hypotézy `<hypotéza>.md` (commit pred prvým behom),
 #: pokusy `<hypotéza>.jsonl` (len pridávanie) a trezory so zámkami a počiatočným k `vaults.json`. Ide do gitu.
 _REGISTER_ENV = getenv("REGISTER") or getenv("TRADEBOT_REGISTER")

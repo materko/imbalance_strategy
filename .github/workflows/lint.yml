@@ -25,6 +25,8 @@ on:
       - "tradebot/adapters/csharp/build.py"
       - ".github/workflows/lint.yml"
   workflow_dispatch:
+  # volá ho aj tester-merge.yml pred zlúčením vetvy testera do main
+  workflow_call:
 
 permissions:
   contents: read

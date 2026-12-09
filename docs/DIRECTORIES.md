@@ -115,16 +115,20 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 | `docs/` | manuals and documents that span strategies | documentation |
 | `README.md`, `CLAUDE.md`, `CLAUDE.archive.md` | overview of the repository, instructions for Claude Code | documentation |
 | `webapp.*`, `dukas-import.*`, `bento-import.*`, `ibkr-import.*`, `install-macos.sh` | launchers run from the root (testers have them in their guides and on the desktop) | launchers |
-| `pyproject.toml`, `.github/`, `.gitignore`, `.gitattributes`, `.dockerignore`, `.env.example` | project settings, lint in CI | configuration |
+| `pyproject.toml`, `.github/`, `.gitignore`, `.gitattributes`, `.dockerignore`, `.env.example` | project settings, lint and the tester-branch merge in CI | configuration |
+| `.claude/settings.json` | Claude Code hook: a tester clone cannot write application files ([ZONY.md](ZONY.md)) | configuration |
 
 Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
 `data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`, `tester/hub_robust/`,
-`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/agent.json`, `tester/runs/.index/`, `.claude/`, `.ibs-role`.
+`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/agent.json`, `tester/runs/.index/`, `.claude/` (except `settings.json`), `.ibs-role`, `.tradebot-role`.
+
+What a tester may change and what is the application: `tester/zones.json`, [ZONY.md](ZONY.md).
 
 ## Where does a new file go
 
 | I have… | it goes to |
 |---|---|
+| tests of a strategy | `tradebot/strategies/<key>/tests/` (with `__init__.py`); `tradebot/tests/` is the application ([ZONY.md](ZONY.md)) |
 | a new strategy | `tradebot/strategies/<key>/` only — the registry discovers it, market/style for the web app are in its `SPEC`, platform wrappers in its `platforms/`, C# parity in its `parity.json` ([STRATEGIE.md](STRATEGIE.md)) |
 | a brief for a strategy that is yet to be built | `tradebot/strategies/<key>/docs/ZADANIE.md` |
 | a tuning project for one strategy (sweeps, candidates, findings) | `tradebot/strategies/<key>/docs/projekt/` |

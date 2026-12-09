@@ -392,7 +392,9 @@ PY -m pytest tradebot/tests/test_registry.py tradebot/tests/test_param_parity.py
 Registry test je [tento checklist ako test](../tradebot/tests/test_registry.py): profil,
 popis každého parametra, shim, šablóna, druhy vo vrstvách, FEATURES. Parity test porovná
 config s Pine (názvy, defaulty, rozsahy) — a keď stratégia Pine nemá, ticho sa preskočí. K tomu napíš **test enginu na syntetických baroch** (vzor:
-[`tradebot/tests/test_demo_engine.py`](../tradebot/tests/test_demo_engine.py)) — bez neho
+[`tradebot/tests/test_demo_engine.py`](../tradebot/tests/test_demo_engine.py)) do
+`tradebot/strategies/<key>/tests/test_engine.py` (s prázdnym `__init__.py`; pytest ho nájde sám a tester ho smie
+meniť, `tradebot/tests/` je aplikácia — [ZONY.md](ZONY.md)) — bez neho
 je jediná kontrola logiky backtest, a ten povie „menej obchodov", nie „tu je chyba".
 
 ## Oba enginy: nie je odporúčanie, ale podmienka

@@ -1,0 +1,44 @@
+{
+  "_comment": [
+    "Zóny repozitára: čo smie meniť tester a čo je aplikácia (docs/ZONY.md).",
+    "Tester smie len cesty z `tester`; všetko ostatné je aplikácia a mení ju developer.",
+    "Vzory: `*` je jeden segment cesty, `**` na konci je všetko pod ním.",
+    "`protected_strategies` sú stratégie, ktoré idú naživo (C# porty a ich Python predlohy) —",
+    "ich adresár je aplikácia, aj keď leží v `tradebot/strategies/`. Nový C# port sem pridá developer",
+    "(stráži to tester/tests/test_zones.py).",
+    "`generated_blocks`: súbor aplikácie, v ktorom tester smie meniť len vygenerovaný blok",
+    "(tabuľka stratégií v README z `python -m tradebot.strategies.tables`).",
+    "`tester_branch_prefix`: vetvy, z ktorých Action tester-merge zlúči zmenu do main."
+  ],
+  "tester": [
+    "tradebot/strategies/*/**",
+    "tester/runs/**",
+    "tester/sweeps/**",
+    "tester/profiles/**",
+    "tester/analytics/**",
+    "tester/archive/**",
+    "tester/register/**",
+    "docs/SMERNICA_TESTOVANIA.md",
+    "docs/merania/**"
+  ],
+  "protected_strategies": [
+    "fibo", "fibomgc", "fibomgcnet", "ibs", "ibsentry", "ibsentryes", "ibsentryesnet", "ibsentrymym",
+    "ibsentrymymnet", "ibsentrynet", "ibsentryneteod", "ibsnet", "mtkemas", "mtkemasbtc",
+    "mtkemasbtcnet", "mtkemases", "mtkemasesnet", "mtkemasmgc", "mtkemasmgcnet", "mtkemasmym",
+    "mtkemasmymnet", "mtkemasnet", "mtkorb", "mtkorbnet", "mtkzone", "mtkzonenet", "noa", "noabtc",
+    "noabtcnet", "noaes", "noaesnet", "noamgc", "noamgcnet", "noamym", "noamymnet", "noanet",
+    "noaneteod", "nyva", "nyvaes", "nyvaesnet", "onbiasorb", "onbiasorbnet", "orb", "orb15",
+    "orb15net", "orbnet", "sdeur", "sdeurnet", "sigma", "sigmamgc", "sigmamgcnet", "sigmamym",
+    "sigmamymnet", "sigmanet", "spravy", "spravyeur", "spravyeurnet", "spravynet", "tks", "tksbtc",
+    "tksbtcnet", "tkses", "tksesnet", "tkseur", "tkseurnet", "tksmgc", "tksmgcnet", "tksmym",
+    "tksmymnet", "tksnet", "tksneteod", "voltbreak", "voltbreaknet", "vwapadx", "vwapadxnet",
+    "vwapadxneteod", "vwaporb", "vwaporbnet", "vwaporbneteod", "wpr", "wprmym", "wprmymnet", "wprnet"
+  ],
+  "generated_blocks": {
+    "README.md": [
+      "<!-- strategie:start -->",
+      "<!-- strategie:end -->"
+    ]
+  },
+  "tester_branch_prefix": "tester/"
+}

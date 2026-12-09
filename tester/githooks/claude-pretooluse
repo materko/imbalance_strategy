@@ -1,0 +1,11 @@
+#!/bin/sh
+# Hook Claude Code PreToolUse (.claude/settings.json): v klone s rolou tester nedovolí Edit/Write
+# do súborov aplikácie (python -m tester.zones claude-hook, docs/ZONY.md). Exit 2 nástroj zastaví.
+cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+grep -qsix "[[:space:]]*tester[[:space:]]*" .ibs-role .tradebot-role || exit 0   # developer: bez Pythonu
+for py in .venv/bin/python .venv/Scripts/python.exe; do
+    if [ -x "$py" ]; then
+        exec "$py" -m tester.zones claude-hook
+    fi
+done
+exit 0

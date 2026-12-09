@@ -164,6 +164,8 @@ main() {
     echo
     bold "Dáta"
     "$TARGET/.venv/bin/python" -m tester.data_archive merge < /dev/null
+    # git hook: push len so zmenami v zónach testera (docs/ZONY.md)
+    (cd "$TARGET" && .venv/bin/python -m tester.zones install-hook < /dev/null) || true
 
     # ---------------------------------------------------------------------------- #
     # 7. Spúšťač na Ploche + štart

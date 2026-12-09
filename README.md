@@ -122,6 +122,7 @@ Celá cesta dát: [docs/DATA.md](docs/DATA.md), [docs/ARCHITEKTURA.md](docs/ARCH
 | testovať z CLI (aj pre AI) | [tester/AI_TESTING.md](tester/AI_TESTING.md) |
 | volať webapp zo skriptu alebo z AI | [docs/API.md](docs/API.md) |
 | pridať ďalšiu stratégiu, zoznam stratégií | [docs/STRATEGIE.md](docs/STRATEGIE.md) |
+| vedieť, čo smie meniť tester a čo je aplikácia (zóny, vetvy `tester/<meno>`) | [docs/ZONY.md](docs/ZONY.md) |
 | vedieť, kedy stratégia prešla (smernica testovania V2, platí od 27. 11. 2026) | [docs/SMERNICA_TESTOVANIA.md](docs/SMERNICA_TESTOVANIA.md) |
 | zapísať hypotézu a pokus, otvoriť trezor, zistiť N a k (register V2) | [docs/REGISTER.md](docs/REGISTER.md) |
 | naprogramovať V2 (zadanie pre vývojára, debata agentov, merania, snímka automatu) | [docs/audity/2026-11-27-smernica-v2/](docs/audity/2026-11-27-smernica-v2/PRECITAJ_MA.md) |
@@ -171,6 +172,10 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ## Kde sme (2026-12-09)
 
+- **Zóny testerov (9. 12. 2026; [docs/ZONY.md](docs/ZONY.md)):** `tester/zones.json` určuje, čo smie tester meniť
+  (vlastné stratégie, smernica, register, behy, profily); stratégie, ktoré idú naživo, sú aplikácia. Kontrola
+  `python -m tester.zones`, Action `tester-merge` zlúči vetvu `tester/<meno>` do `main`, git hook `pre-push` a hook
+  Claude Code u testera. Pravidlo pre `main` na GitHube a Push webapp do vetvy testera ešte nie sú zapnuté.
 - **Stratégia = len jej adresár (9. 12. 2026):** registry si balíky `tradebot/strategies/<key>/` nájde samo, trh a typ
   pre webapp sú v `SPEC` (`web_market`, `style`; tabuľka `STRATEGIA_TRH_TYP` v `settings.js` zrušená), šablóny pre
   MultiCharts, NinjaTrader 8 a MT5 sú v `platforms/<platforma>/` balíka (z `deploy/` presunuté), shimy pre Freqtrade
