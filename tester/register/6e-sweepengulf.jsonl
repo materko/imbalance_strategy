@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sweepengulf", "lookahead": {"bars": 248, "cuts": 9, "diffs": [], "error": null, "signal_bars": 8, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sweepengulf/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-09T00:26:28+00:00", "window": "20210806-20211001"}
