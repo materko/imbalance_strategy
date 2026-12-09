@@ -1,0 +1,1 @@
+{"event": "step1", "key": "ema821", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 330, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/ema821/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-09T01:20:19+00:00", "window": "20220806-20221001"}
