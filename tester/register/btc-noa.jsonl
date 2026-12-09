@@ -1,0 +1,1 @@
+{"event": "step1", "key": "noa", "lookahead": {"bars": 16128, "cuts": 10, "diffs": [], "error": null, "signal_bars": 49, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/noa/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-09T00:40:14+00:00", "window": "20220806-20221001"}
