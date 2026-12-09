@@ -1,0 +1,1 @@
+{"event": "step1", "key": "mtkemas", "lookahead": {"bars": 336, "cuts": 10, "diffs": [], "error": null, "signal_bars": 7, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/mtkemas/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-09T00:34:01+00:00", "window": "20220806-20221001"}
