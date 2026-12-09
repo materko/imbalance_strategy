@@ -1,0 +1,1 @@
+{"event": "step1", "key": "nyvaes", "lookahead": {"bars": 18320, "cuts": 10, "diffs": [], "error": null, "signal_bars": 25, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/nyvaes/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-09T01:35:38+00:00", "window": "20250710-20250904"}
