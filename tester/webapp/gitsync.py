@@ -14,7 +14,10 @@ adresároch ešte niečo ďalšie (pravidlo v `.gitignore` je prísnejšie, než
 vynechal a tester si myslel, že ich zdieľa.
 
 Cieľom je vždy **`main`** (alebo to, čo je v `TRADEBOT_GIT_BRANCH`), nie vetva, na ktorej
-klon práve stojí: keď webapp bežala z vývojárskeho worktree, história skončila na
+klon práve stojí. Keď `tester/zones.json` zapne `"webapp_push": "branch"` (main je na GitHube chránený,
+docs/ZONY.md), klon testera pushuje do svojej vetvy `tester/<meno>` a do `main` ju zlúči Action `tester-merge`;
+vtedy smú ísť aj commity zo zón testera (jeho stratégie, smernica), nie len dáta. Pull ide stále z `main`.
+Pôvodne: keď webapp bežala z vývojárskeho worktree, história skončila na
 vetve `claude/...` a v `main` po nej nebolo ani stopy. Ak by pritom mala vetva
 commity mimo `runs/` a `profiles/`, Push to odmietne — kód testera do `main`
 nepatrí, ten ide cez pull request.
@@ -30,12 +33,15 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import threading
 import time
+import unicodedata
 from pathlib import Path
 from typing import Any
 
+from tester import zones as zones_mod
 from tester.atomic import write_json_atomic
 from tradebot.core.env import getenv
 from tradebot.core.paths import ANALYTICS_DIR, ARCHIVE_DIR, REPO, SWEEPS_DIR, VAULTS_FILE
@@ -162,6 +168,31 @@ def target() -> str:
     return getenv("GIT_BRANCH", "").strip() or "main"
 
 
+def _zones() -> dict[str, Any]:
+    try:
+        return zones_mod.load()
+    except (OSError, ValueError):
+        return {}
+
+
+def tester_slug(name: str) -> str:
+    """Meno testera do názvu vetvy: „Peter Payerchin“ → `peter-payerchin`."""
+    ascii_ = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", ascii_.lower()).strip("-") or "tester"
+
+
+def push_branch(author: str | None = None) -> str:
+    """Kam ide Push: `target()`, alebo — keď `tester/zones.json` má `"webapp_push": "branch"` a klon nie je
+    developerov (`.ibs-role`) — vetva `tester/<meno>`, ktorú do `target()` zlúči Action `tester-merge`."""
+    br = target()
+    if getenv("GIT_BRANCH", "").strip():
+        return br
+    zones = _zones()
+    if zones.get("webapp_push") != "branch" or zones_mod.role() == "developer":
+        return br
+    return zones.get("tester_branch_prefix", "tester/") + tester_slug(author or user_name())
+
+
 def _foreign_commits(br: str) -> list[str]:
     """Commity, ktoré sú na HEAD navyše oproti `origin/<br>` a siahajú mimo dát testera."""
     paths = tuple(_paths())
@@ -196,6 +227,7 @@ def status() -> dict[str, Any]:
     return {
         "branch": branch(),
         "target": br,
+        "push_branch": push_branch(),
         "ignored": ignored_history(paths),
         "uncommitted": len(changed),
         "changed": changed[:50],
@@ -413,6 +445,7 @@ def push(message: str | None = None, author: str | None = None) -> dict[str, Any
 
 def _push(message: str | None = None, author: str | None = None) -> dict[str, Any]:
     br = target()
+    dest = push_branch(author)
     steps: list[subprocess.CompletedProcess] = []
     paths = _paths()
     ignorovane = ignored_history(paths)
@@ -446,16 +479,30 @@ def _push(message: str | None = None, author: str | None = None) -> dict[str, An
     steps += _pull_rebase(br)
     if steps[-1].returncode != 0:
         return _res(False, _out(*steps))
-    foreign = _foreign_commits(br)
-    if foreign:
-        note = (f"Push zrušený: vetva {branch()} má oproti origin/{br} commity mimo histórie "
-                f"behov ({', '.join(foreign)}). Kód z testerského klonu do {br} neposielam "
-                "— rieš to pull requestom.")
-        return _res(False, _out(*steps) + chr(10) + note)
-    q = _git("push", "origin", f"HEAD:{br}")
+    if dest == br:
+        foreign = _foreign_commits(br)
+        if foreign:
+            note = (f"Push zrušený: vetva {branch()} má oproti origin/{br} commity mimo histórie "
+                    f"behov ({', '.join(foreign)}). Kód z testerského klonu do {br} neposielam "
+                    "— rieš to pull requestom.")
+            return _res(False, _out(*steps) + chr(10) + note)
+        q = _git("push", "origin", f"HEAD:{br}")
+    else:
+        # vetva testera: smie niesť aj jeho stratégie a smernicu, nie platformu a framework (docs/ZONY.md)
+        try:
+            mimo = zones_mod.check_range(f"origin/{br}", "HEAD", repo=REPO)
+        except RuntimeError as exc:
+            return _res(False, _out(*steps) + chr(10) + f"Push zrušený: kontrola zón zlyhala ({exc}).")
+        if mimo:
+            return _res(False, _out(*steps) + chr(10) + zones_mod._report(mimo, "Push zrušený"))
+        # rebase na origin/<br> mení SHA commitov, ktoré Action ešte nezlúčila — vetvu testera preto prepíše
+        q = _git("push", "--force", "origin", f"HEAD:refs/heads/{dest}")
     steps.append(q)
     out = _out(*steps)
     if q.returncode != 0 and _auth_failed(out):
         # commit ostáva lokálne — po prihlásení stačí kliknúť Push znova
         out += chr(10) + AUTH_HELP
+    elif q.returncode == 0 and dest != br:
+        out += (chr(10) + f"Zmeny sú vo vetve {dest}. Do {br} ich zlúči Action tester-merge po kontrole zón "
+                "a lintu (zvyčajne do pár minút); keď neprejde, GitHub pošle e-mail.")
     return _res(q.returncode == 0, out)

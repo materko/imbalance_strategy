@@ -6,7 +6,9 @@
     "Vzory: `*` je jeden segment cesty, `**` na konci je všetko pod ním.",
     "`generated_blocks`: súbor aplikácie, v ktorom tester smie meniť len vygenerovaný blok",
     "(tabuľka stratégií v README z `python -m tradebot.strategies.tables`).",
-    "`tester_branch_prefix`: vetvy, z ktorých Action tester-merge zlúči zmenu do main."
+    "`tester_branch_prefix`: vetvy, z ktorých Action tester-merge zlúči zmenu do main.",
+    "`webapp_push`: `main` = Push webapp ide priamo do main; `branch` = klon testera (nie developer) pushuje do",
+    "`tester/<meno>` a do main ho zlúči Action. Na `branch` sa prepne spolu so zapnutím pravidla pre main na GitHube."
   ],
   "tester": [
     "tradebot/strategies/*/**",
@@ -26,5 +28,6 @@
       "<!-- strategie:end -->"
     ]
   },
-  "tester_branch_prefix": "tester/"
+  "tester_branch_prefix": "tester/",
+  "webapp_push": "main"
 }

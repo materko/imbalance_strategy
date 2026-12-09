@@ -29,6 +29,8 @@ env:
 jobs:
   zones:
     runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.code.outputs.code }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -41,12 +43,25 @@ jobs:
           python-version: "3.12"
       - name: Zmena len v zónach testera
         run: python -m tester.zones check --base origin/main --head HEAD --github
+      - name: Mení aj kód (nie len dáta)?
+        id: code
+        run: |
+          mb=$(git merge-base origin/main HEAD)
+          if git diff --name-only "$mb" HEAD | grep -qvE '^(tester/(runs|sweeps|profiles|analytics|archive|register)/|docs/merania/|docs/profily_archiv/)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
 
+  # lint len pri zmene kódu — samotné behy a profily (Push z webapp) ho nepotrebujú
   lint:
+    needs: zones
+    if: needs.zones.outputs.code == 'true'
     uses: ./.github/workflows/lint.yml
 
   merge:
     needs: [zones, lint]
+    if: ${{ !cancelled() && needs.zones.result == 'success' && (needs.lint.result == 'success' || needs.lint.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

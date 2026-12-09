@@ -9,7 +9,11 @@ async function gitStatus() {
   try {
     const s = await api("/api/git/status");
     // história ide vždy do `main` — keď klon stojí inde, nech je to vidno v hlavičke
-    if (s.target && s.branch && s.target !== s.branch) {
+    if (s.push_branch && s.push_branch !== s.target) {
+      // klon testera s chráneným main (docs/ZONY.md): Push ide do jeho vetvy, do main ju zlúči Action
+      $("#branch").textContent = `${s.push_branch} → ${s.target}`;
+      $("#branch").title = `Push ide do vetvy ${s.push_branch}, do ${s.target} ju zlúči Action tester-merge`;
+    } else if (s.target && s.branch && s.target !== s.branch) {
       $("#branch").textContent = `${s.branch} → ${s.target}`;
       $("#branch").title = `klon je na vetve ${s.branch}, história behov ide do ${s.target}`;
     } else if (s.target) {
