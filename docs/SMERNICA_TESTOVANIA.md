@@ -856,3 +856,21 @@ Text 27. 11. a §12–§16 sa neprepisuje; tento zápis mení `riskDollar` 500 $
 4. **Dôsledok pre hypotézy:** hypotézy zmerané pred zápisom (109 hypotéz troch kôl, legacy krok 10) bežali s 500 $
    alebo s 1 kontraktom; ich čísla nie sú s novými priamo porovnateľné. Opakovať ich rozhoduje používateľ — nové
    meranie tej istej hlavičky je pokus navyše a ráta sa do N.
+
+## 18. Doplnok z 9. 12. 2026 (súhlas používateľa 9. 12. 2026)
+
+Používateľ 9. 12. 2026 doslova: „takto strategia sa nesmie menit...ked tak smernica musi povedat ze neurobi obchod
+a ked treba nieco testnut tak nejake inac to nastavit“. Dopĺňa §17, nič z neho nemení.
+
+1. **Stratégia sa kvôli riziku testu nemení.** Obchod, pri ktorom by aj 1 kontrakt stratil na stope viac než 1000 $
+   (§17 bod 1), sa pri teste **nespraví** — aj keď je stop len poistka portu a predloha ho nemá (sigma, wpr: `slPct` /
+   `stopPct` 0 = 10 % od vstupu; noa: `hardStopPct` 1 %). Výnimka s pevným počtom kontraktov nie je. Na futures
+   s veľkou hodnotou bodu také stratégie s predvolenými parametrami neurobia ani jeden obchod (sigma a wpr na MNQ,
+   MYM, MGC, ES; noa na ES). Výsledok takého testu je „0 obchodov“, nie chyba kódu.
+2. **Keď treba takú stratégiu otestovať, nastaví sa inak — kód stratégie sa nemení.** Parameter stopu, ktorý
+   stratégia už má (`slPct`, `stopPct`, `hardStopPct`), sa zapíše do hlavičky hypotézy („Odchýlky od ZAKLADu“) alebo
+   do `--set` behu tak, aby 1 kontrakt na stope stál najviac 1000 $. Je to iná konfigurácia: hlavičku schvaľuje
+   používateľ a pokus sa ráta do N ako každý iný. Tak to robí aj test parity Python = C# na fill v2
+   (`tester/tests/test_fill_v2.py`, poistný stop 0,2 %).
+3. Hypotézy týchto stratégií zmerané od 7. 12. s predvolenou poistkou nemajú obchody. Či a s akým nastavením ich
+   zopakovať, rozhoduje používateľ (§17 bod 4).
