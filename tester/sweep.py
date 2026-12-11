@@ -67,6 +67,7 @@ def parse_values(spec: str) -> list[Any]:
 
     text = spec.strip()
     if ":" in text and "," not in text:
+        text, _, unit = text.partition("@")  # `1:5:1@ticks` — jednotka veľkostného poľa (hlavička hypotézy)
         parts = text.split(":")
         if len(parts) != 3:
             raise ValueError(f"rozsah chce od:do:krok, dostal {spec!r}")
@@ -98,6 +99,7 @@ def to_knob(spec: str) -> dict[str, Any]:
     """
     text = spec.strip()
     if ":" in text and "," not in text:
+        text, _, unit = text.partition("@")  # `1:5:1@ticks` — jednotka veľkostného poľa (hlavička hypotézy)
         parts = text.split(":")
         if len(parts) != 3:
             raise ValueError(f"rozsah chce od:do:krok, dostal {spec!r}")
@@ -106,7 +108,7 @@ def to_knob(spec: str) -> dict[str, Any]:
             raise ValueError(f"krok musí byť kladný, dostal {step}")
         if lo >= hi:
             raise ValueError(f"dolná hranica {lo:g} musí byť pod hornou {hi:g}")
-        return {"low": lo, "high": hi, "step": step}
+        return {"low": lo, "high": hi, "step": step, **({"unit": unit.strip()} if unit.strip() else {})}
 
     values = parse_values(text)
     if not values:

@@ -100,8 +100,8 @@ def _pipeline(reg: Path, tmp_path: Path, tester: FakeTester, monkeypatch, stop_a
 def test_zadanie_z_hlavicky():
     s = pp.spec_of(HYP)
     assert (s.key, s.market, s.pair, s.timeframe) == ("vwapdrift", "MNQ", "MNQ/USD", "5m")
-    assert pp.param_specs(s.grid, s.ties) == {"slPointsLong": "60:100:10", "tpPointsLong": "40:80:10",
-                                              "tpPointsShort": "40:80:10"}
+    assert pp.param_specs(s.grid, s.ties) == {"slPointsLong": "60:100:10@abs", "tpPointsLong": "40:80:10@abs",
+                                              "tpPointsShort": "40:80:10@abs"}
     assert s.ties == (("slPointsShort", "slPointsLong"),)
     assert s.rr == (("tpPointsLong", "slPointsLong"), ("tpPointsShort", "slPointsShort"))
     assert s.seed == pp.seed_of(HYP) == pp.spec_of(HYP).seed

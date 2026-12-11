@@ -104,7 +104,8 @@ def param_specs(grid: dict[str, dict[str, Any]], ties: Sequence[tuple[str, str]]
             step = item.get("step")
             if step is None:
                 raise ValueError(f"„## Mriežka“: {name} nemá krok")
-            out[name] = f"{_num_text(item['low'])}:{_num_text(item['high'])}:{_num_text(step)}"
+            out[name] = f"{_num_text(item['low'])}:{_num_text(item['high'])}:{_num_text(step)}" + (
+                f"@{item['unit']}" if item.get("unit") else "")
         else:
             raise ValueError(f"„## Mriežka“: {name} nemá rozsah ani zoznam")
     return out
