@@ -1,0 +1,1 @@
+{"event": "step1", "key": "tmrbtc", "lookahead": {"bars": 5376, "cuts": 8, "diffs": [], "error": null, "signal_bars": 4, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/tmrbtc/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-11T06:58:32+00:00", "window": "20220806-20221001"}
