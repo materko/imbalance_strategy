@@ -1,0 +1,1 @@
+{"event": "step1", "key": "noaes", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 33, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/noaes/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-11T07:34:24+00:00", "window": "20250710-20250904"}
