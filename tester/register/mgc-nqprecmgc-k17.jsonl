@@ -1,0 +1,1 @@
+{"event": "step1", "key": "nqprecmgc", "lookahead": {"bars": 55046, "cuts": 10, "diffs": [], "error": null, "signal_bars": 12, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/nqprecmgc/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-11T09:21:40+00:00", "window": "20250710-20250904"}
