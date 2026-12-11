@@ -28,7 +28,7 @@ Hlavička pripína HEAD 85bfff3c1; behy idú na commite hlavičky (`repo_version
 1. `timeframe` {**3m**, 5m};
 2. `rrRatio` 0,5–2,0, krok 0,25 (**1,0**; RR v 0,5–2,0 podľa predvolieb používateľa, nikdy pod 0,5.)
 3. `slLookback` 5–20, krok 5 (**10**);
-4. `minImbSizePoints` 0,00005–0,00025 abs, krok 0,00005 (**0,0001**; ×4e-05 = ZAKLAD kópie / ZAKLAD predlohy, krok 3a.5; v predlohe: 1,5–4,0 abs, krok 0,5 (**2,5**);)
+4. `minImbSizePoints` 1–5 ticks, krok 1 (**2**; jednotka ako ZAKLAD kópie — tick trhu, v predlohe: 1,5–4,0 abs, krok 0,5 (**2,5**));
 5. `zoneValidHours` 3–12, krok 3 (**6**).
 `fvgMinSize` 5 abs a `useStructureFilter` false pevné (tým sa líši od `mnq-ibsfvg`).
 
