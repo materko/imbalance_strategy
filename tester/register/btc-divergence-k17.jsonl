@@ -1,0 +1,1 @@
+{"event": "step1", "key": "divergence", "lookahead": {"bars": 5376, "cuts": 4, "diffs": [], "error": null, "signal_bars": 0, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/divergence/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-11T06:12:01+00:00", "window": "20220806-20221001"}
