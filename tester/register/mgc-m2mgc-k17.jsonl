@@ -1,0 +1,1 @@
+{"event": "step1", "key": "m2mgc", "lookahead": {"bars": 55046, "cuts": 10, "diffs": [], "error": null, "signal_bars": 1897, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/m2mgc/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-11T09:03:45+00:00", "window": "20250710-20250904"}
