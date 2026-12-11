@@ -1,0 +1,1 @@
+{"event": "step1", "key": "nyrange", "lookahead": {"bars": 54960, "cuts": 10, "diffs": [], "error": null, "signal_bars": 116, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/nyrange/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-11T12:15:54+00:00", "window": "20220806-20221001"}
