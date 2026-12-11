@@ -1,0 +1,1 @@
+{"event": "step1", "key": "mtkemases", "lookahead": {"bars": 916, "cuts": 5, "diffs": [], "error": null, "signal_bars": 1, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/mtkemases/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-11T07:25:39+00:00", "window": "20250710-20250904"}
