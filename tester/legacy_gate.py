@@ -424,6 +424,22 @@ def step1_window(market: str, weeks: int = STEP1_WEEKS) -> tuple[str, str]:
     return w
 
 
+def _plain_profile(profile: Any) -> Any:
+    """Profil kópie (EOD, …) bez `_strategy` — ten istý profil pre predlohu aj C# port, inak ho predloha odmietne."""
+    import tempfile
+    from pathlib import Path
+
+    if not profile or not str(profile).endswith(".json") or not Path(profile).is_file():
+        return profile
+    data = json.loads(Path(profile).read_text(encoding="utf-8"))
+    if "_strategy" not in data:
+        return profile
+    data.pop("_strategy")
+    out = Path(tempfile.mkdtemp(prefix="parita-")) / Path(profile).name
+    out.write_text(json.dumps(data), encoding="utf-8")
+    return str(out)
+
+
 def _parity_keys(key: str) -> tuple[str, str] | None:
     """(Python predloha, C# kľúč) pre paritu, alebo None (stratégia bez C#). Kópia EOD nemá Python predlohu:
     porovná sa jej C# základ bez EOD (obal EOD stráži `test_csharp_eod.py`)."""
@@ -485,7 +501,7 @@ def run_step1(job: Job, *, lookahead=None, parity=None) -> dict[str, Any]:
             # 68_C C1: `compare` berie `date_to` vrátane celého dňa — posiela sa posledný deň okna (b − 1 deň),
             # inak by parita siahla deň do trezoru alebo roku A
             last = date(int(b[:4]), int(b[4:6]), int(b[6:])) - timedelta(days=1)
-            res = parity(pk[0], pk[1], job.profile, ex, timeframe_minutes(job.tf),
+            res = parity(pk[0], pk[1], _plain_profile(job.profile), ex, timeframe_minutes(job.tf),
                          f"{a[:4]}-{a[4:6]}-{a[6:]}", last.isoformat())
             mm = list(res.get("mismatches") or [])
             out["parity"] = {"python": pk[0], "csharp": pk[1], "counts": res.get("counts"),

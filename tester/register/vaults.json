@@ -2208,20 +2208,35 @@
   },
   "version": 1,
   "wf": {
+    "6e-asiasweep-k17": {
+      "date": "2026-12-11"
+    },
     "6e-ibsentry": {
       "date": "2026-12-09"
     },
     "6e-lliq": {
       "date": "2026-12-09"
     },
+    "6e-lliqeur-k17": {
+      "date": "2026-12-11"
+    },
     "6e-m2": {
       "date": "2026-12-09"
+    },
+    "6e-m2eur-k17": {
+      "date": "2026-12-11"
     },
     "6e-mtkzone": {
       "date": "2026-12-09"
     },
+    "6e-mtkzoneeur-k17": {
+      "date": "2026-12-11"
+    },
     "6e-sdeur": {
       "date": "2026-12-06"
+    },
+    "6e-sdeur-k17": {
+      "date": "2026-12-11"
     },
     "6e-silverbullet": {
       "date": "2026-12-09"
@@ -2229,29 +2244,59 @@
     "6e-tks": {
       "date": "2026-12-09"
     },
+    "6e-tkseur-k17": {
+      "date": "2026-12-11"
+    },
+    "6e-wpreur-k17": {
+      "date": "2026-12-11"
+    },
+    "btc-dailyopenbtc-k17": {
+      "date": "2026-12-11"
+    },
     "btc-demobreakout": {
       "date": "2026-12-09"
     },
     "btc-flashorb": {
       "date": "2026-12-09"
     },
+    "btc-flashorbbtc-k17": {
+      "date": "2026-12-11"
+    },
     "btc-noa": {
       "date": "2026-12-09"
+    },
+    "btc-noabtc-k17": {
+      "date": "2026-12-11"
     },
     "btc-onbiasorb": {
       "date": "2026-12-09"
     },
+    "btc-onbiasorbbtc-k17": {
+      "date": "2026-12-11"
+    },
     "btc-range": {
       "date": "2026-12-09"
+    },
+    "btc-rangebtc-k17": {
+      "date": "2026-12-11"
     },
     "btc-silverbullet": {
       "date": "2026-12-09"
     },
+    "btc-silverbulletbtc-k17": {
+      "date": "2026-12-11"
+    },
     "btc-sweepengulf": {
       "date": "2026-12-09"
     },
+    "btc-tksbtc-k17": {
+      "date": "2026-12-11"
+    },
     "es-flashorb": {
       "date": "2026-12-08"
+    },
+    "es-flashorbes-k17": {
+      "date": "2026-12-11"
     },
     "es-ibsentry": {
       "date": "2026-12-08"
@@ -2259,11 +2304,20 @@
     "es-ivb": {
       "date": "2026-12-08"
     },
+    "es-ivbes-k17": {
+      "date": "2026-12-11"
+    },
+    "es-lliqes-k17": {
+      "date": "2026-12-11"
+    },
     "es-m2": {
       "date": "2026-12-06"
     },
     "es-nb": {
       "date": "2026-12-06"
+    },
+    "es-nb-k17": {
+      "date": "2026-12-11"
     },
     "es-noa": {
       "date": "2026-12-06"
@@ -2274,8 +2328,17 @@
     "es-nyva": {
       "date": "2026-12-09"
     },
+    "es-nyvaes-k17": {
+      "date": "2026-12-11"
+    },
     "es-orb15": {
       "date": "2026-12-08"
+    },
+    "es-sigmaes-k17": {
+      "date": "2026-12-11"
+    },
+    "es-structure-k17": {
+      "date": "2026-12-11"
     },
     "es-structure-r2": {
       "date": "2026-12-06",
@@ -2287,6 +2350,12 @@
     "es-tks": {
       "date": "2026-12-08"
     },
+    "es-tkses-k17": {
+      "date": "2026-12-11"
+    },
+    "es-vwapop-k17": {
+      "date": "2026-12-11"
+    },
     "es-vwapop-r2": {
       "date": "2026-12-06",
       "retry": "2026-12-06"
@@ -2297,8 +2366,14 @@
     "mgc-flashorb": {
       "date": "2026-12-09"
     },
+    "mgc-flashorbmgc-k17": {
+      "date": "2026-12-11"
+    },
     "mgc-fvgpolarity": {
       "date": "2026-12-08"
+    },
+    "mgc-fvgpolaritymgc-k17": {
+      "date": "2026-12-11"
     },
     "mgc-ibsentry": {
       "date": "2026-12-08"
@@ -2306,8 +2381,17 @@
     "mgc-lliq": {
       "date": "2026-12-08"
     },
+    "mgc-lliqmgc-k17": {
+      "date": "2026-12-11"
+    },
     "mgc-m2": {
       "date": "2026-12-08"
+    },
+    "mgc-m2mgc-k17": {
+      "date": "2026-12-11"
+    },
+    "mgc-mtkorb-k17": {
+      "date": "2026-12-11"
     },
     "mgc-mtkorb-p16": {
       "date": "2026-12-06"
@@ -2318,8 +2402,20 @@
     "mgc-nqprec": {
       "date": "2026-12-08"
     },
+    "mgc-nqprecmgc-k17": {
+      "date": "2026-12-11"
+    },
     "mgc-orb15": {
       "date": "2026-12-08"
+    },
+    "mgc-orb15mgc-k17": {
+      "date": "2026-12-11"
+    },
+    "mgc-scalp3mamgc-k17": {
+      "date": "2026-12-11"
+    },
+    "mgc-spravy-k17": {
+      "date": "2026-12-11"
     },
     "mgc-spravy-r2": {
       "date": "2026-12-06",
@@ -2328,14 +2424,23 @@
     "mgc-tks": {
       "date": "2026-12-09"
     },
+    "mgc-tksmgc-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-breakout": {
       "date": "2026-12-06"
+    },
+    "mnq-breakout-k17": {
+      "date": "2026-12-11"
     },
     "mnq-breakout-p16": {
       "date": "2026-12-06"
     },
     "mnq-crt": {
       "date": "2026-12-06"
+    },
+    "mnq-crt-k17": {
+      "date": "2026-12-11"
     },
     "mnq-dailyopen": {
       "date": "2026-12-06"
@@ -2346,11 +2451,17 @@
     "mnq-fibo": {
       "date": "2026-12-06"
     },
+    "mnq-fibo-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-fibo-p16": {
       "date": "2026-12-06"
     },
     "mnq-flashorb": {
       "date": "2026-12-06"
+    },
+    "mnq-flashorb-k17": {
+      "date": "2026-12-11"
     },
     "mnq-flashorb-p16": {
       "date": "2026-12-06"
@@ -2359,8 +2470,14 @@
       "date": "2026-12-06",
       "retry": "2026-12-06"
     },
+    "mnq-fpc-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-fpc-p16": {
       "date": "2026-12-06"
+    },
+    "mnq-fvgpolarity-k17": {
+      "date": "2026-12-11"
     },
     "mnq-fvgpolarity-p16": {
       "date": "2026-12-06"
@@ -2375,6 +2492,9 @@
     "mnq-ibsentry": {
       "date": "2026-12-06"
     },
+    "mnq-ibsentry-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-ibsentry-p16": {
       "date": "2026-12-06"
     },
@@ -2382,14 +2502,23 @@
       "date": "2026-12-06",
       "retry": "2026-12-06"
     },
+    "mnq-ibsfvg-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-ibsfvg-p16": {
       "date": "2026-12-06"
     },
     "mnq-ibszones": {
       "date": "2026-12-09"
     },
+    "mnq-ibszones-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-ivb": {
       "date": "2026-12-06"
+    },
+    "mnq-ivb-k17": {
+      "date": "2026-12-11"
     },
     "mnq-ivb-p16": {
       "date": "2026-12-06"
@@ -2399,6 +2528,9 @@
     },
     "mnq-lliq": {
       "date": "2026-12-06"
+    },
+    "mnq-lliq-k17": {
+      "date": "2026-12-11"
     },
     "mnq-lliq-p16": {
       "date": "2026-12-06"
