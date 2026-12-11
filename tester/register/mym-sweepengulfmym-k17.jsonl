@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sweepengulfmym", "lookahead": {"bars": 248, "cuts": 10, "diffs": [], "error": null, "signal_bars": 9, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sweepengulfmym/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-11T14:41:03+00:00", "window": "20220806-20221001"}
