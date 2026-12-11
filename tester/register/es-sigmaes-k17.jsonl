@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sigmaes", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 50, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sigmaes/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-11T07:57:30+00:00", "window": "20250710-20250904"}
