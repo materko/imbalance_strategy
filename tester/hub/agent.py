@@ -71,7 +71,7 @@ výsledok aj tak prijme (`state.result`) a zadávateľovi ho vráti; keď ho hub
 
 **Verzia kódu.** Výpočet nesie commit zadávateľa (`job.version`). Agent ho pred prijatím
 overí (`gitcode.has_version`); keď ho nemá, počká, kým dobehne, čo práve počíta, a zadá
-pomalému vláknu `git pull` (origin main). Kým sa ťahá, hlási `updating` a nové výpočty
+pomalému vláknu `git pull` (origin main; v kontajneri s `TRADEBOT_HUB_PULL=host` pokyn hostiteľovi). Kým sa ťahá, hlási `updating` a nové výpočty
 neberie — hub mu ich dovtedy neposiela a kód sa nemení pod rozbehnutým behom. Keď commit
 nie je ani po pulle (zadávateľ ho nepushol), výpočet zlyhá s jasnou chybou. Po pulle je kód v bežiacom procese starý:
 headless agent sa reštartuje sám (`restart_on_pull`), webapp to hlási v `needs_restart`
@@ -1114,12 +1114,20 @@ class HubAgent:
         return False
 
     def _do_pull(self) -> None:
-        """`git pull` a poskladanie dát po ňom — pomalé vlákno, nie heartbeat."""
+        """`git pull` a poskladanie dát po ňom — pomalé vlákno, nie heartbeat.
+
+        V kontajneri s `TRADEBOT_HUB_PULL=host` pull spraví hostiteľ na pokyn (ako ⟳ na karte Hub): kým neodpovie,
+        agent čaká a nové výpočty neberie; výpočet zlyhá, len keď commit nemá ani po jeho pulle."""
         if self._pull_for is None:
             return
         job_id, wanted = self._pull_for
-        try:
+        if gitcode.pull_mode() == "host":
+            r = self._host_pull(f"job {job_id} {wanted}")
+            if r is None:
+                return   # hostiteľ ešte neodpovedal: ďalšie kolo
+        else:
             r = gitcode.pull()
+        try:
             self.version = gitcode.version() or self.version
             if not gitcode.has_version(wanted):
                 vystup = (r.get("output") or "").strip()[-300:]

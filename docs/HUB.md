@@ -242,6 +242,10 @@ hube), `job.py` (príkaz na agentovi), `regmerge.py` (zlúčenie registra), `hub
   líši sa, znamená novú hypotézu; úloha skončí ⏳ bez behu.
 - Každý príkaz kroku ide ako výpočet druhu `smernica` na headless agenta (`protocol.KIND_SMERNICA`). Webapp agent,
   MacBook ani obchodný stroj ho nedostanú. Hub sám nič nepočíta, len číta register.
+- Výpočet nesie commit kódu hubu (`job.version`, keď je na GitHube). Agent so starším kódom si pred výpočtom stiahne
+  nový z GitHubu a reštartuje sa („Verzia kódu“ vyššie; v kontajneri s `TRADEBOT_HUB_PULL=host` pull spraví
+  hostiteľ na pokyn). Nová verzia smernice tak ide na agentov sama: hub ju pullne (`TRADEBOT_HUB_UPDATE`) a ďalší
+  krok ju vyžiada od agenta.
 - Zadanie výpočtu je zip na hube (`hub_data/smernica/bundles/`): register, jeho commitnutá podoba, vstupy (kandidát,
   výstup walk-forwardu) a behy z príkazu (víťaz hyperoptu pre plató, beh trezoru pre `tester.vault`). Agent ho
   stiahne cez `GET /api/smernica/bundles/{sha}`.
@@ -577,8 +581,8 @@ Kontajner mountuje z hostiteľa `tester/` (história, stav agenta), `data/` a
 `tradebot/` (read-only) a `.git/` (read-only, len na verziu). **`git pull` sa v kontajneri
 nerobí** (`TRADEBOT_HUB_PULL=off`) — rob ho na hostiteľovi; agent zmenu kódu na disku
 spozná, dočíta, čo počíta, odhlási sa a skončí, a `restart: unless-stopped` ho zdvihne na
-novom kóde. Výpočet s commitom, ktorý hostiteľ ešte nepullol, zlyhá s chybou, ktorá to
-povie. Push/Pull histórie behov sa robí z hostiteľa.
+novom kóde. Výpočet s commitom, ktorý hostiteľ ešte nepullol, s `off` zlyhá s chybou, ktorá to
+povie; s `host` agent pošle hostiteľovi pokyn na pull (ako ⟳) a výpočet si vezme po reštarte. Push/Pull histórie behov sa robí z hostiteľa.
 
 **Pull na hostiteľovi — časovač aj hneď na ⟳.** Pull robí `docker/host-pull.sh <klon>` (ako
 používateľ, ktorému klon patrí). Spúšťa ho systemd jednotka z časovača (napr. každých 10 min) a

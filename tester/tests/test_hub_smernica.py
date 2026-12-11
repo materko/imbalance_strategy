@@ -189,11 +189,11 @@ class FakeHub:
         self.hold = False
         self.acked: list[str] = []
 
-    def submit(self, *, kind, payload, submitter, cores, queue, estimate_seconds, note, max_seconds):
+    def submit(self, *, kind, payload, submitter, cores, queue, estimate_seconds, note, max_seconds, version=None):
         assert kind == "smernica" and queue and submitter == "hub-smernica"
         jid = f"j{len(self.jobs) + 1}"
         self.jobs[jid] = {"id": jid, "kind": kind, "status": "queued", "payload": payload, "has_result": False,
-                          "argv": payload["settings"]["argv"]}
+                          "argv": payload["settings"]["argv"], "version": version}
         if not self.hold:
             self.compute(jid)
         return dict(self.jobs[jid])
@@ -307,6 +307,24 @@ def test_hub_riadi_kroky_agent_pocita_hub_commitne(world, tmp_path: Path):
     # výstup walk-forwardu a behy víťazov sú na hube
     work = world["home"] / "work" / HYP
     assert (work / "wf.json").is_file() and (work / "runs" / "20261205-120000-000005" / "run.json").is_file()
+
+
+@pytest.mark.parametrize("na_githube", [True, False])
+def test_vypocet_nesie_commit_hubu(world, tmp_path: Path, monkeypatch, na_githube):
+    """Výpočet smernice nesie commit kódu hubu: agent so starším kódom si pred výpočtom stiahne nový z GitHubu.
+    Commit, ktorý na GitHube nie je (hub z vývojárskeho klonu), sa nepripne — agent by ho nestiahol."""
+    from tester.hub import gitcode
+    from tester.smernica import driver as driver_mod
+
+    monkeypatch.setattr(driver_mod, "_ON_REMOTE", {})
+    monkeypatch.setattr(gitcode, "on_remote", lambda commit, fetch=True: na_githube and commit == "c0ffee1")
+    header = rg.header_path(HYP).read_text(encoding="utf-8")
+    board = SmernicaBoard(tmp_path / "hub" / "smernica.json", notify=lambda s: None)
+    board.submit(hypothesis=HYP, header=header, submitter="mac")
+    hub = world["hub"]
+    hub.version = "c0ffee1"
+    _driver(world, board).tick(wait=True)
+    assert hub.jobs and {j["version"] for j in hub.jobs.values()} == {"c0ffee1" if na_githube else None}
 
 
 def test_po_restarte_hubu_pocka_na_ten_isty_vypocet(world, tmp_path: Path):

@@ -37,6 +37,8 @@ log = logging.getLogger(__name__)
 SUBMITTER = "hub-smernica"
 #: Strop na čas jedného príkazu (hyperopt na celom L trvá hodiny).
 MAX_SECONDS = 48 * 3600.0
+#: Je commit hubu na GitHube? (raz za commit; hub po novom kóde aj tak beží v novom procese)
+_ON_REMOTE: dict[str, bool] = {}
 _HEAVY = ("hyperopt", "tester.walkforward")
 
 
@@ -194,12 +196,13 @@ class HubExecutor:
             est = self._estimate(mapped)
             settings = {"smernica": True, "argv": mapped, "bundle": sha, "hypothesis": self.state.hypothesis,
                         "step": step, "estimate_seconds": est}
+            version = self._code_version()
             try:
                 job = self.hub.submit(kind=P.KIND_SMERNICA, payload={"params": {}, "settings": settings,
                                                                      "note": f"smernica {self.state.hypothesis} {step}"},
                                       submitter=SUBMITTER, cores=self._cores(mapped), queue=True,
                                       estimate_seconds=est, note=f"smernica {self.state.hypothesis} {step}",
-                                      max_seconds=MAX_SECONDS)
+                                      max_seconds=MAX_SECONDS, version=version)
             except Exception as exc:  # noqa: BLE001 - NoCapacity (žiadny headless agent) a podobne: krok počká
                 raise StepError(f"{step}: výpočet sa nezadal: {exc}") from exc
             rec = {"key": key, "step": step, "job": job["id"], "bundle": sha, "status": "submitted",
@@ -207,6 +210,20 @@ class HubExecutor:
             self._records().append(rec)
             self.state.save()
         return self._wait(rec, log_path)
+
+    def _code_version(self) -> str | None:
+        """Commit kódu hubu, ktorý výpočet nesie (`job.version`): agent, ktorý ho nemá, si pred výpočtom stiahne kód
+        z GitHubu (`gitcode.has_version` → `git pull` a reštart), takže krok nepočíta starším kódom smernice, než
+        podľa ktorého ho hub riadi. Commit, ktorý na GitHube nie je (hub z vývojárskeho klonu), sa nepripne — agent
+        by si ho nestiahol a výpočet by zlyhal."""
+        v = getattr(self.hub, "version", None) or None
+        if not v:
+            return None
+        if v not in _ON_REMOTE:
+            from tester.hub import gitcode
+
+            _ON_REMOTE[v] = gitcode.on_remote(v, fetch=False) is True
+        return v if _ON_REMOTE[v] else None
 
     def _wait(self, rec: dict[str, Any], log_path: Path) -> tuple[int, str]:
         job_id = rec["job"]

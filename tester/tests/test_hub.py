@@ -2303,6 +2303,36 @@ def test_update_request_in_container_asks_host_to_pull(hub_api, tmp_path: Path, 
     assert a["update_request"] is None and a["pull_result"]["ok"] and a["pull_result"]["version"] == "bbb222"
 
 
+def test_job_with_newer_commit_in_container_asks_host_to_pull(hub_api, tmp_path: Path, monkeypatch):
+    """Výpočet s commitom, ktorý agent s `TRADEBOT_HUB_PULL=host` nemá (napr. nový kód smernice z hubu): pokyn ide
+    hostiteľovi, výpočet nezlyhá, agent po jeho pulle reštartuje a výpočet si vezme nový proces."""
+    from tester.hub import gitcode
+    from tester.hub.client import HubClient
+
+    c, state, _ = hub_api
+    http = FakeHttp(c, "tajne")
+    req, res = _host_files(monkeypatch, tmp_path)
+    na_disku = {"v": "aaa111"}
+    monkeypatch.setattr(gitcode, "version", lambda: na_disku["v"])
+    monkeypatch.setattr(gitcode, "has_version", lambda commit: not commit or commit <= na_disku["v"])
+    monkeypatch.setattr(gitcode, "pull", lambda: pytest.fail("v kontajneri sa nepulluje"))
+    srv, _, _ = _agent("srv", tmp_path, http)
+    srv.restart_on_pull = True
+    srv.tick()
+    job = HubClient(http, "lap").submit("backtest", _payload(), version="bbb222")
+    srv.tick()                                        # výpočet chce bbb222: pokyn hostiteľovi
+    ziadost = req.read_text(encoding="utf-8").strip()
+    assert ziadost == f"job {job['id']} bbb222" and srv.updating == "bbb222"
+    srv.tick()
+    assert state.job(job["id"])["status"] != "failed" and srv.updating   # čaká na hostiteľa
+
+    na_disku["v"] = "bbb222"                         # hostiteľ pullol (docker/host-pull.sh)
+    res.write_text(f"{ziadost}\n0\n", encoding="utf-8")
+    srv.tick()
+    assert srv.needs_restart and not srv.updating
+    assert state.job(job["id"])["status"] != "failed"
+
+
 def test_update_request_in_container_gives_up_when_host_is_silent(hub_api, tmp_path: Path, monkeypatch):
     from tester.hub import agent as agent_mod, gitcode
 
