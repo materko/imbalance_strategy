@@ -1,0 +1,1 @@
+{"event": "step1", "key": "wpreur", "lookahead": {"bars": 3664, "cuts": 9, "diffs": [], "error": null, "signal_bars": 141, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/wpreur/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-11T05:54:08+00:00", "window": "20210806-20211001"}
