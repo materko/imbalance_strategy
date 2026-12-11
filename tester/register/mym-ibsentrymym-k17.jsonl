@@ -1,0 +1,1 @@
+{"event": "step1", "key": "ibsentrymym", "lookahead": {"bars": 18318, "cuts": 10, "diffs": [], "error": null, "signal_bars": 74, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/ibsentrymym/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-11T14:09:06+00:00", "window": "20220806-20221001"}
