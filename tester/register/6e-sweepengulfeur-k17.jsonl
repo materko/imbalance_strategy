@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sweepengulfeur", "lookahead": {"bars": 248, "cuts": 10, "diffs": [], "error": null, "signal_bars": 8, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sweepengulfeur/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-11T05:46:10+00:00", "window": "20210806-20211001"}
