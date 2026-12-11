@@ -1,0 +1,1 @@
+{"event": "step1", "key": "fibomgc", "lookahead": {"bars": 18350, "cuts": 10, "diffs": [], "error": null, "signal_bars": 29, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/fibomgc/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-11T08:42:55+00:00", "window": "20250710-20250904"}
