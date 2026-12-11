@@ -1,0 +1,1 @@
+{"event": "step1", "key": "m2eur", "lookahead": {"bars": 52834, "cuts": 10, "diffs": [], "error": null, "signal_bars": 1449, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/m2eur/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-11T05:05:42+00:00", "window": "20210806-20211001"}
