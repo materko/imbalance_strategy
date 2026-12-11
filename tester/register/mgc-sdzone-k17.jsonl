@@ -1,0 +1,1 @@
+{"event": "step1", "key": "sdzone", "lookahead": {"bars": 3670, "cuts": 10, "diffs": [], "error": null, "signal_bars": 100, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/sdzone/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-11T09:34:18+00:00", "window": "20250710-20250904"}
