@@ -107,6 +107,8 @@ def knob_kind(name: str, spec: StrategySpec) -> tuple[str, dict[str, Any]]:
         return "int", info
     if "float" in meno_typu:
         return "float", info
+    if "str" in meno_typu:      # text s vypísaným zoznamom (napr. `lineTF` {15, 30, 60}); rozsah nie
+        return "str", info
     raise ValueError(f"{name}: typ {meno_typu} sa ladiť nedá (ladia sa čísla, prepínače a enumy)")
 
 
@@ -233,6 +235,12 @@ def _knob(name: str, spec: StrategySpec, opts: dict[str, Any]) -> Knob:
     if kind == "bool":
         zadane = opts.get("choices")
         return Knob(name, choices=tuple(zadane) if zadane else (False, True))
+
+    if kind == "str":
+        zadane = list(opts.get("choices") or [])
+        if len(zadane) < 2:
+            raise ValueError(f"{name}: textové pole sa ladí len vypísaným zoznamom (aspoň dve možnosti)")
+        return Knob(name, choices=tuple(f"{h:g}" if isinstance(h, float) else str(h) for h in zadane))
 
     if kind == "enum":
         moznosti = info["choices"]
