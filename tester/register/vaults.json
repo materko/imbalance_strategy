@@ -2498,6 +2498,9 @@
     "mnq-ibsentry-p16": {
       "date": "2026-12-06"
     },
+    "mnq-ibsentryneteod-k17": {
+      "date": "2026-12-11"
+    },
     "mnq-ibsfvg": {
       "date": "2026-12-06",
       "retry": "2026-12-06"
