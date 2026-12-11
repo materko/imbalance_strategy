@@ -1,0 +1,1 @@
+{"event": "step1", "key": "flashorbbtc", "lookahead": {"bars": 5376, "cuts": 10, "diffs": [], "error": null, "signal_bars": 53, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/flashorbbtc/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-11T06:18:53+00:00", "window": "20220806-20221001"}
