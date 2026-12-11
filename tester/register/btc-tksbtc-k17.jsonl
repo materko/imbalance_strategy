@@ -1,0 +1,1 @@
+{"event": "step1", "key": "tksbtc", "lookahead": {"bars": 26880, "cuts": 10, "diffs": [], "error": null, "signal_bars": 78, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/tksbtc/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-11T06:48:33+00:00", "window": "20220806-20221001"}
