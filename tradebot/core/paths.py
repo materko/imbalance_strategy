@@ -45,7 +45,7 @@ from .env import getenv
 
 __all__ = [
     "REPO", "NIGHTSEARCH_DIR", "LEGACY_STATE_DIR",
-    "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST", "rolls_file",
+    "DATA", "DATA_ARCHIVE", "LIVE_DATA", "LIVE_CANDLES", "LIVE_TRADES", "LIVE_INSTANCES", "TESTER_ARCHIVE", "TESTER_DATA", "DERIVED_MANIFEST", "rolls_file", "ticks_dir",
     "QUOTEMANAGER_DATA", "NINJATRADER_DATA",
     "DEPLOY_DIR", "FREQTRADE_DIR", "FREQTRADE_USER_DIR", "BACKTEST_RESULTS",
     "MULTICHARTS_DIR", "NINJATRADER_DIR", "MT5_DIR", "PLATFORMS_SUBDIR", "ZAKLAD_JSON", "platform_templates",
@@ -351,6 +351,12 @@ MERANIA_DIR = DOCS_DIR / "merania"
 TESTER_ARCHIVE = DATA_ARCHIVE / "tester"
 
 ARCHIVE_ROOTS: tuple[tuple[Path, Path], ...] = ((TESTER_ARCHIVE, TESTER_DATA),)
+
+
+def ticks_dir(source: str, archive: Path | None = None) -> Path:
+    """Tickové obchody zdroja v archíve (`tradebot.core.ticks`). Mimo `futures/`: nie sú sviečky, `merge`
+    ich do `data/tester/` neprenáša (mesačná prípona nie je ročná) a čítajú sa priamo z archívu."""
+    return (archive if archive is not None else TESTER_ARCHIVE) / source / "ticks"
 
 
 def rolls_file(source: str, stem: str, archive: Path | None = None) -> Path:

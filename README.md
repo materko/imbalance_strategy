@@ -106,6 +106,7 @@ timeframy zdrojov; vyššie TF si Tester dopočíta z 1m sám
 |---|---|---|
 | Binance, Coinbase | BTC, ETH — futures perpetuály aj spot | sťahuje Freqtrade |
 | Databento | CME futures `MNQ`, `MGC`, `ES`, `6E`, `MYM` — front-month podľa objemu | `./bento-import.sh` · `.\bento-import.ps1` |
+| Databento ticky | tickové obchody `NQ` s agresorom (11/2025 – 8/2026), po mesiacoch v `databento/ticks/` ([DATA.md §B5](docs/DATA.md)) | `python -m tester.bento_trades_import` |
 | Dukascopy | CFD: indexy (NAS100, US500, DJ30, DAX, JP225), forex, zlato, komodity | `./dukas-import.sh` · `.\dukas-import.ps1` |
 | IBKR | americké akcie Mag7, 1m RTH | `./ibkr-import.sh` · `.\ibkr-import.ps1` |
 
@@ -170,7 +171,11 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-09)
+## Kde sme (2026-12-11)
+
+- **Tickové obchody NQ (11. 12. 2026; [docs/DATA.md §B5](docs/DATA.md)):** Databento `trades` 2. 11. 2025 – 28. 8. 2026
+  (80,5 mil. obchodov, 380 MB) v `data/archive/tester/databento/ticks/` po mesiacoch, model a čítanie
+  `tradebot.core.ticks`, import `tester.bento_trades_import`. Celé v roku A — na order flow, nie na hľadanie.
 
 - **Zóny testerov (9. 12. 2026; [docs/ZONY.md](docs/ZONY.md)):** `tester/zones.json` určuje, čo smie tester meniť
   (stratégie aj s C# portami, smernica, register, profily, behy); platforma a framework sú len pre developera. Kontrola

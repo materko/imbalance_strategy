@@ -182,6 +182,7 @@ core/
 ├── clock.py             sessions and time windows (exact replica of the Pine code)
 ├── atomic.py            atomic writes, cross-process file lock, JSON read that quarantines a corrupt file
 ├── candles.py           building higher timeframes from 1m — the one rule for every path
+├── ticks.py             tick trades (time & sales) model: monthly feathers in the archive, `read_ticks`
 ├── derived.py           registry of candles computed from 1m rather than downloaded
 ├── warmup.py            pre-history for the chart and for higher-TF indicators
 ├── ma.py, vwap.py       moving averages (SMA, EMA, RMA) and session VWAP, bar by bar
@@ -310,6 +311,7 @@ tester/
 ├── native.py, native_hyperopt.py   native runs and hyperopt of C# strategies on the emulator
 ├── ninjatrader.py           NinjaTrader 8: data in, signals out
 ├── dukas_import.py, bento_import.py, ibkr_import.py   importers: Dukascopy CFD, Databento CME futures, IBKR stocks
+├── bento_trades_import.py   Databento tick trades → monthly feathers in data/archive/tester/databento/ticks/ (tradebot.core.ticks)
 ├── data_archive.py, timeframes.py, quotemanager.py   archive split/merge, deriving TFs from 1m, ASCII for QuoteManager
 ├── livedata.py, livesim.py  live candles and trades; joining them with downloaded data
 ├── spread.py                real broker spread from live data (by hour, around news) for the emulator

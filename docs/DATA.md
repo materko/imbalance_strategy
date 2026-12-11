@@ -34,7 +34,7 @@ vidno, čo súbor obsahuje, bez otvárania.
 | `binance` | futures aj spot, oficiálne TF burzy | `deploy/freqtrade/scripts/download-data.sh` |
 | `coinbase` | BTC/USD spot, referenčný | to isté |
 | `dukascopy` | CFD (NAS100, forex, komodity) — 1m, UTC, bid strana | `./dukas-import.sh` (§B) |
-| `databento` | CME futures (MNQ, MGC, ES, 6E, MYM) — 1m, UTC, burzový objem, front-month z kontraktov | `./bento-import.sh` (§B3) |
+| `databento` | CME futures (MNQ, MGC, ES, 6E, MYM) — 1m, UTC, burzový objem, front-month z kontraktov; tickové obchody NQ v `ticks/` po mesiacoch | `./bento-import.sh` (§B3), `tester.bento_trades_import` (§B5) |
 | `ibkr` | americké akcie (Mag7) — 1m TRADES len RTH, split-adjusted, burzový objem | `./ibkr-import.sh` (§B4) |
 
 Ten istý strom čítajú **oba enginy**: Freqtrade dostane koreň cez `--datadir data/<zdroj>`,
@@ -355,6 +355,45 @@ V archíve sú `MNQ` (2019–), `MGC`, `ES`, `6E` (2010–) a `MYM` (Micro Dow, 
 New York je plná.
 
 Prepínače: `--from` / `--to`, `--archive`, `--no-merge`.
+
+## B5. Databento: tickové obchody (time & sales) po mesiacoch
+
+Okrem 1m sviečok archív nesie aj **jednotlivé obchody** — na order flow (delta, footprint,
+objem podľa agresora), ktorý zo sviečok nevidno. Dnes NQ (E-mini Nasdaq-100) 2. 11. 2025 – 28. 8. 2026,
+80,5 mil. obchodov. Celé leží v roku A, takže podľa SMERNICE V2 slúži len na negatívnu kontrolu, nie na hľadanie.
+
+```
+data/archive/tester/databento/ticks/
+    NQ_USD-trades.2025-11.feather     43 MB   jeden mesiac UTC, ~8 mil. riadkov
+    ...
+    NQ_USD-trades.contracts.json              instrument_id → kontrakt, rozsah kontraktov, rolovania
+```
+
+| stĺpec | typ | význam |
+|---|---|---|
+| `date` | timestamp[ns, UTC] | čas obchodu na burze (`ts_event`) |
+| `price` | float64 | cena v bodoch |
+| `size` | uint32 | kontrakty |
+| `side` | int8 | agresor: `+1` kúpil (zobral ask), `-1` predal, `0` neznámy |
+| `contract` | category | kontrakt (`NQZ5`); rada je front-month bez back-adjustmentu |
+
+**Po mesiacoch, nie po rokoch:** rok NQ by mal ~480 MB a GitHub berie súbor najviac 100 MB. Uzavretý mesiac
+sa nezmení, takže v histórii je raz — ten istý dôvod ako ročné sviečky. Mesačnú príponu `data_archive merge`
+neberie: ticky sa do `data/tester/` nekopírujú, čítajú sa priamo z archívu (`tradebot.core.ticks.read_ticks`,
+voliteľne len niektoré stĺpce a úsek `[start, end)`). Feather je zstd (polovica veľkosti oproti lz4, mesiac sa
+načíta za ~0,1 s).
+
+```bash
+PY -m tester.bento_trades_import ~/Downloads/NQ_L1 --symbol NQ      # adresár alebo súbory *.csv(.zst)
+```
+
+Vstup je Databento `GLBX.MDP3`, schéma `trades`, kontinuálny symbol (front-month vyberá Databento, v súbore
+je naraz jeden kontrakt; NQ prepína deň po rolle MNQ v `MNQ_USD-1m.rolls.json`). Symbol v CSV nie je, len
+`instrument_id`: importér mu priradí kontrakt podľa najbližšej expirácie (tretí piatok cyklu `--cycle HMUZ`)
+po poslednom obchode, kontrakty musia ísť po sebe (inak `--contract ID=SYMBOL`). Opakovaný import mesiac
+neprepíše, ak sa obsah nezmenil; súbor, ktorý pokrýva len časť mesiaca, nahradí len svoj časový úsek.
+Surové `*.csv.zst` (2,3 GB) do repozitára nejdú; `zstandard` musí byť v `.venv`.
+Kontrola proti sviečkam: 1m close z tickov NQ a MNQ sa v seanse líši o medián 1 tick.
 
 ## B4. IBKR: americké akcie (Mag7), 1m TRADES len RTH
 
