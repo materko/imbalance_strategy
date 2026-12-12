@@ -1,0 +1,40 @@
+"""Config AOS 018 RSI Mean Reversion Pro 1.0 (katalóg AOS 12. 12. 2026).
+
+Pine predloha `018_RSI_Mean_Reversion_Pro_SK_v1_0.pine` (len lokálne). Vstup: RSI(14) prekríži 30 nahor → long, 70 nadol → short. Výstup trhom, keď RSI dosiahne 50 (alebo opačný extrém).
+Filtre, stop, cieľ, trailing a výstupy sú spoločné pre AOS 017–021 (`aosbbrev.range`)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import ClassVar, Iterable
+
+from tradebot.core.config import StrategyConfig
+from tradebot.core.types import SizeUnit
+
+from ..aosbbrev.range import RANGE_CONSTRAINTS, RangeFields, RSl, RTp, RTrail
+
+__all__ = ["AosRsiRevConfig", "CONFIG_DIR"]
+
+CONFIG_DIR = Path(__file__).resolve().parent / "configs"
+
+
+@dataclass
+class AosRsiRevConfig(StrategyConfig, RangeFields):
+    """Config AOS 018 RSI Mean Reversion Pro 1.0."""
+
+    SIZE_FIELDS: ClassVar[dict[str, SizeUnit]] = {}
+    ENUM_FIELDS: ClassVar[dict[str, type]] = {"trail": RTrail, "slMode": RSl, "tpMode": RTp}
+    CONSTRAINTS: ClassVar[dict[str, tuple[float, float]]] = {**RANGE_CONSTRAINTS, "n": (2, 500), "lowR": (0, 49), "highR": (51, 100), "exitR": (40, 60)}
+    PORT_ONLY_FIELDS: ClassVar[frozenset[str]] = frozenset({"leverage", "riskDollar", "useSession"})
+
+    n: int = 14
+    lowR: float = 30.0
+    highR: float = 70.0
+    exitR: float = 50.0
+    farExit: bool = False
+    slMode: RSl = RSl.ATR
+    tpMode: RTp = RTp.SIGNAL
+
+    def _problems(self) -> Iterable[str]:
+        yield from self._range_problems()
