@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosorb",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 008 Opening Range Pro 1.0",
     config_cls=AosOrbConfig,
     profile_dir=CONFIG_DIR,

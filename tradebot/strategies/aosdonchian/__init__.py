@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosdonchian",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 007 Donchian Momentum Pro 1.0",
     config_cls=AosDonchianConfig,
     profile_dir=CONFIG_DIR,

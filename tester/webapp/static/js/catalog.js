@@ -26,6 +26,12 @@ function catStage(f) {
 const catPfV2 = f => Math.max(-1, ...f.profiles.map(p => (p.v2 || {}).pf_v2 ?? -1));
 
 /** Filter Stav: "" = všetky, run = len bežiace, stop = nasadené, ale zastavené; ďalej stavy SMERNICE V2 a nezmerané. */
+// druhy stratégií v poradí sekcie Nové (`tradebot.strategies.base.DRUHY`)
+const DRUHY = [["Momentum", "Pokračovanie silného pohybu"], ["Trend Following", "Nasledovanie trendu"],
+  ["Mean Reversion", "Návrat ceny k priemeru"], ["Reversal", "Obrat trendu"],
+  ["Order Flow", "Agresivita kupujúcich a predávajúcich"], ["Session & Time", "Časové správanie trhu"],
+  ["Intermarket", "Vzťahy medzi inštrumentmi"], ["Volatility", "Zmeny volatility"], ["Gap", "Cenové medzery"],
+  ["Pullback", "Korekcie v trende"]];
 const CAT_STATES = { run: f => f.running.length > 0, stop: f => f.deps.length > 0 && !f.running.length,
   "✅": f => catStage(f) === "✅", "🟡": f => catStage(f) === "🟡", "⏳": f => catStage(f) === "⏳",
   "⚠": f => catStage(f) === "⚠", "❌": f => catStage(f) === "❌", none: f => !catStage(f), new: f => f.isNew };
@@ -88,6 +94,7 @@ function catFamilies(rows) {
     return {
       deps, running, stopped, tasks,
       key: f.key, hyp: head.hyp || null, isNew: f.members.some(m => m.is_new), added: head.added || null,
+      druh: head.druh || "",
       title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
       ports, profiles, best, counts, market, type,
       live: ports.some(p => p.csharp) || head.csharp,
@@ -313,6 +320,20 @@ function renderCatalog() {
     + (nRun ? ` · ${nRun} beží` : "") + (nStop ? ` · ${nStop} zastavených` : "");
   // pri poradí podľa typu nadpis pred každou skupinou; stratégie mimo výberu majú vlastný nadpis vždy
   let lastGroup = -1;
+  if (cat.state === "new") {
+    // sekcia Nové: skupiny podľa druhu stratégie (princíp), v poradí tabuľky používateľa (12. 12. 2026)
+    const rank = f => { const i = DRUHY.findIndex(([d]) => d === f.druh); return i < 0 ? DRUHY.length : i; };
+    const sorted = [...shown].sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title, "sk"));
+    $("#cat-grid").innerHTML = sorted.map(f => {
+      const g = rank(f), [name, why] = DRUHY[g] || ["Ostatné", ""];
+      const head = g !== lastGroup ? `<h3 class="cat-group-head">${esc(name)} <span class="muted small">${esc(why)}`
+        + ` (${sorted.filter(x => rank(x) === g).length})</span></h3>` : "";
+      lastGroup = g;
+      return head + catCard(f);
+    }).join("") || '<div class="muted">Žiadna nová stratégia.</div>';
+    $("#cat-rest").hidden = true;
+    return;
+  }
   $("#cat-grid").innerHTML = shown.map(f => {
     if (cat.sort !== "kind" && !f.other) return catCard(f);
     const rk = cat.sort === "kind" ? catKindRank : (x => x.other ? 4 : -1);

@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosadx",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 014 ADX DMI Trend Pro 1.0",
     config_cls=AosAdxConfig,
     profile_dir=CONFIG_DIR,

@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosroc",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 011 ROC Momentum Pro 1.0",
     config_cls=AosRocConfig,
     profile_dir=CONFIG_DIR,

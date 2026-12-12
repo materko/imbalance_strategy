@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosvolume",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 010 Volume Momentum Pro 1.0",
     config_cls=AosVolumeConfig,
     profile_dir=CONFIG_DIR,

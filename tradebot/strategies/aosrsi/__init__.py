@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosrsi",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 002 RSI Momentum Pro 1.1",
     config_cls=AosRsiConfig,
     profile_dir=CONFIG_DIR,

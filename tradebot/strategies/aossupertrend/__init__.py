@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aossupertrend",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 012 Supertrend Trend Pro 1.0",
     config_cls=AosSupertrendConfig,
     profile_dir=CONFIG_DIR,

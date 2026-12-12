@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aoscandle",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 005 EMA / VWAP Candle Trailing Pro 1.0",
     config_cls=AosCandleConfig,
     profile_dir=CONFIG_DIR,

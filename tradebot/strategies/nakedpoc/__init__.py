@@ -20,6 +20,7 @@ SPEC = StrategySpec(
     key="nakedpoc",
     web_market="NASDAQ",
     style="RANGEOVÉ",
+    druh="Mean Reversion",
     prior_session=True,
     title="Naked POC & MSS Pro v2.1 SK",
     config_cls=NakedPocConfig,

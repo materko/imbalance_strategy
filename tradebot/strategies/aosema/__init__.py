@@ -17,6 +17,7 @@ SPEC = StrategySpec(
     key="aosema",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 003 EMA Trend Pro 1.1",
     config_cls=AosEmaConfig,
     profile_dir=CONFIG_DIR,

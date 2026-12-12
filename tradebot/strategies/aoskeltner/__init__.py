@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aoskeltner",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 016 Keltner Channel Trend Pro 1.0",
     config_cls=AosKeltnerConfig,
     profile_dir=CONFIG_DIR,

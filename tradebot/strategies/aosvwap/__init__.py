@@ -17,6 +17,7 @@ SPEC = StrategySpec(
     key="aosvwap",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 004 VWAP Trend Pro 1.0",
     config_cls=AosVwapConfig,
     profile_dir=CONFIG_DIR,

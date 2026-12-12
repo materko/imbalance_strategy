@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aosmomentum",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 006 Momentum Candle Trailing Pro 1.0",
     config_cls=AosMomentumConfig,
     profile_dir=CONFIG_DIR,

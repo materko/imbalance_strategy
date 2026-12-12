@@ -339,6 +339,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
             "hyp": h,
             "key": key, "title": spec.title, "csharp": spec.csharp_dir is not None, "selected": vyber.selected(key),
             "added": added.get(key) or None, "is_new": added.get(key, _time.time()) >= novy_od,
+            "druh": spec.druh,
             "default_timeframe": spec.default_timeframe, "has_explainer": spec.explainer_path.is_file(),
             "lead": explainer_lead(spec.explainer()),
             "runs": sum(1 for r in runs if r.get("status") == "done"),

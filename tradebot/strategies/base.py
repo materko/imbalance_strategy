@@ -19,6 +19,16 @@ WEB_MARKETS = ("NASDAQ", "ZLATO", "S&P 500", "DOW", "BTC", "EURUSD")
 STYLES = ("TRENDOVÉ", "SKALPOVACIE", "RANGEOVÉ")
 
 
+#: Druhy stratégií (princíp) v poradí, v akom ich webapp ukazuje v sekcii Nové (používateľ 12. 12. 2026).
+DRUHY: dict[str, str] = {
+    "Momentum": "Pokračovanie silného pohybu", "Trend Following": "Nasledovanie trendu",
+    "Mean Reversion": "Návrat ceny k priemeru", "Reversal": "Obrat trendu",
+    "Order Flow": "Agresivita kupujúcich a predávajúcich", "Session & Time": "Časové správanie trhu",
+    "Intermarket": "Vzťahy medzi inštrumentmi", "Volatility": "Zmeny volatility", "Gap": "Cenové medzery",
+    "Pullback": "Korekcie v trende",
+}
+
+
 @dataclass(frozen=True)
 class ChartLayer:
     """Vrstva v grafe páru vo webapp: prepínač, ktorý zapína skupinu druhov kresieb."""
@@ -107,6 +117,9 @@ class StrategySpec:
     #: v priečinku OSTATNÉ. Píše sa v `SPEC` stratégie, nie v kóde webapp (docs/STRATEGIE.md).
     web_market: str | None = None
     style: str | None = None
+    #: Druh stratégie podľa princípu (Momentum, Trend Following, Mean Reversion, Reversal, Order Flow, Session & Time,
+    #: Intermarket, Volatility, Gap, Pullback — `DRUHY`); webapp podľa neho zoradí sekciu Nové. `None` = nezaradená.
+    druh: str | None = None
     #: Kľúč stratégie, ktorej Python kód táto stratégia používa ako svoju logiku (engine,
     #: state machine, zóny). Varianty ako IBSZones majú vlastný len ten kúsok, v ktorom sa
     #: od predlohy líšia — polia configu číta kód TAMTOHO balíka. Statická kontrola

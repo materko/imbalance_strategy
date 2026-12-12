@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aossqueeze",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Momentum",
     title="AOS 009 Volatility Squeeze Pro 1.0",
     config_cls=AosSqueezeConfig,
     profile_dir=CONFIG_DIR,

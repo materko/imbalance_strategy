@@ -14,6 +14,7 @@ SPEC = StrategySpec(
     key="aossar",
     web_market="NASDAQ",
     style="TRENDOVÉ",
+    druh="Trend Following",
     title="AOS 015 Parabolic SAR Trend Pro 1.0",
     config_cls=AosSarConfig,
     profile_dir=CONFIG_DIR,
