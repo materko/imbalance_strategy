@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosvwap", "lookahead": {"bars": 916, "cuts": 6, "diffs": [], "error": null, "signal_bars": 2, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosvwap/configs/ZAKLAD_ES_1H.json", "smernica": "V2-16", "time": "2026-12-12T11:07:23+00:00", "window": "20250710-20250904"}
