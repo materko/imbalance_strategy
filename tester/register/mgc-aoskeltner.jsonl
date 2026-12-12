@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aoskeltner", "lookahead": {"bars": 918, "cuts": 10, "diffs": [], "error": null, "signal_bars": 22, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aoskeltner/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-12T15:07:17+00:00", "window": "20250710-20250904"}
