@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · MYM 1h · predvolené hodnoty Pine, bez ladenia · L 2019–2022 (SMERNICA V2)",
+  "_strategy": "aosmomentum",
+  "_instrument": "mym_databento",
+  "_timeframe": "1h",
+  "_timerange": "20190602-20220930",
+  "_comment": [
+    "Katalóg AOS (11. 12. 2026) na MYM: hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch, nič sa neprepočítava)."
+  ]
+}

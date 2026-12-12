@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · ES 1h · predvolené hodnoty Pine, bez ladenia · L 2015–2025 (SMERNICA V2)",
+  "_strategy": "aosmomentum",
+  "_instrument": "es_databento",
+  "_timeframe": "1h",
+  "_timerange": "20150101-20250903",
+  "_comment": [
+    "Katalóg AOS (11. 12. 2026) na ES: hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch, nič sa neprepočítava)."
+  ]
+}

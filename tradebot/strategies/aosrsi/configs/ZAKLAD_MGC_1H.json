@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · MGC 1h · predvolené hodnoty Pine, bez ladenia · L 2023–2025 (SMERNICA V2)",
+  "_strategy": "aosrsi",
+  "_instrument": "mgc_databento",
+  "_timeframe": "1h",
+  "_timerange": "20230101-20250903",
+  "_comment": [
+    "Katalóg AOS (11. 12. 2026) na MGC: hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch, nič sa neprepočítava)."
+  ]
+}
