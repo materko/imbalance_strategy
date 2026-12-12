@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosgapretest", "lookahead": {"bars": 10986, "cuts": 10, "diffs": [], "error": null, "signal_bars": 37, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosgapretest/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T17:02:40+00:00", "window": "20210806-20211001"}
