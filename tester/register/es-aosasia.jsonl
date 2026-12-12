@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosasia", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 38, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosasia/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-12T19:49:40+00:00", "window": "20250710-20250904"}
