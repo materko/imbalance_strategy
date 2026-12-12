@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosema", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 14, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosema/configs/ZAKLAD_MYM_1H.json", "smernica": "V2-16", "time": "2026-12-12T11:24:44+00:00", "window": "20220806-20221001"}
