@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aoslondon", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 43, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aoslondon/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T17:12:49+00:00", "window": "20210806-20211001"}
