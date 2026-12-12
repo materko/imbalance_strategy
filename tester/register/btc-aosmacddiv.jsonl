@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosmacddiv", "lookahead": {"bars": 1344, "cuts": 10, "diffs": [], "error": null, "signal_bars": 14, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosmacddiv/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-12T19:05:28+00:00", "window": "20220806-20221001"}
