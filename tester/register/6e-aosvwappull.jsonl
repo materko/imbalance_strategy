@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosvwappull", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 272, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosvwappull/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T18:00:40+00:00", "window": "20210806-20211001"}
