@@ -1,0 +1,11 @@
+{
+  "_title": "ZÁKLAD · MNQ 1h · predvolené hodnoty Pine, bez ladenia · L 2019–2022 (SMERNICA V2)",
+  "_strategy": "aosvwap",
+  "_instrument": "mnq_databento",
+  "_timeframe": "1h",
+  "_timerange": "20190505-20220930",
+  "_comment": [
+    "Katalóg AOS 004 (11. 12. 2026): hodnoty z Pine, žiadne ladenie. Obdobie = ladenie L trhu; trezor a rok A sa tu nepúšťajú.",
+    "Vyšší TF (používateľ 12. 12. 2026: AOS majú ísť na 1–4 h, prípadne 15m); inak ZAKLAD_MNQ."
+  ]
+}
