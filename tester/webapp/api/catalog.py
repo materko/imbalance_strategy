@@ -204,6 +204,46 @@ def monte_carlo(key: str) -> dict[str, float]:
 
 
 
+#: stratégia je „nová“ (filter a karta Nové), keď jej balík pribudol v gite najviac pred toľkými dňami
+NEW_DAYS = 7
+_ADDED: dict[str, Any] = {}
+
+
+def strategy_added() -> dict[str, int]:
+    """Kedy pribudol balík stratégie do gitu (`__init__.py`, unix čas); necommitnutý balík chýba = je nový.
+
+    Jeden `git log` na všetky stratégie, výsledok sa drží päť minút."""
+    import subprocess
+    import time
+
+    from tradebot.core.paths import REPO
+
+    if _ADDED.get("at", 0) > time.time() - 300:
+        return _ADDED["data"]
+    out: dict[str, int] = {}
+    try:
+        txt = subprocess.run(["git", "log", "--diff-filter=A", "--format=@%ct", "--name-only", "--",
+                              "tradebot/strategies/*/__init__.py"], cwd=REPO, capture_output=True,
+                             text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        txt = ""
+    ts = 0
+    for line in txt.splitlines():
+        if line.startswith("@"):
+            ts = int(line[1:])
+        elif line.endswith("/__init__.py"):
+            key = line.split("/")[-2]
+            out[key] = min(out.get(key, ts), ts) if key in out else ts
+    try:   # sledované v gite, ale bez „pridania“ v histórii (presun balíka) = staré
+        for line in subprocess.run(["git", "ls-files", "--", "tradebot/strategies/*/__init__.py"], cwd=REPO,
+                                   capture_output=True, text=True, timeout=30).stdout.splitlines():
+            out.setdefault(line.split("/")[-2], 0)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _ADDED.update(at=time.time(), data=out)
+    return out
+
+
 def hypothesis_states() -> dict[str, dict[str, Any]]:
     """Najlepší stav hypotéz automatu smernice za Python predlohu (`<trh>-<kľúč>[-r2|-p16…]` v registri, bez legacy-*)
     — pre stratégie bez profilu so stavom, aby karta ukázala výsledok testov namiesto „nezmerané“."""
@@ -240,6 +280,10 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
 
     out = []
     hyp = hypothesis_states()
+    import time as _time
+
+    added = strategy_added()
+    novy_od = _time.time() - NEW_DAYS * 86400
     for key in vyber.ordered(list(STRATEGIES)):
         spec = STRATEGIES[key]
         runs = by_strategy.get(key, [])
@@ -294,6 +338,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
             "stav": min(stavy, key=lambda s: STAV_RANK.get(s, 9)) if stavy else (h or {}).get("stav"),
             "hyp": h,
             "key": key, "title": spec.title, "csharp": spec.csharp_dir is not None, "selected": vyber.selected(key),
+            "added": added.get(key) or None, "is_new": added.get(key, _time.time()) >= novy_od,
             "default_timeframe": spec.default_timeframe, "has_explainer": spec.explainer_path.is_file(),
             "lead": explainer_lead(spec.explainer()),
             "runs": sum(1 for r in runs if r.get("status") == "done"),

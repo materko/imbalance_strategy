@@ -1,0 +1,9 @@
+{
+  "_title": "Pine v2.0 SK · MNQ 5m · nastavenia používateľa (11. 12. 2026)",
+  "_strategy": "nakedpoc",
+  "_instrument": "mnq_databento",
+  "_timeframe": "5m",
+  "_comment": ["Presne nastavenia z TradingView (screenshot v2.0 SK 11. 12. 2026): POC 15 min, 20 tickov na riadok, modely A a C (B vypnutý), RR 1,6, 1 kontrakt, seansa 08:00–23:45 Bratislava, D–G a filtre vypnuté, okamžitý vstup."],
+  "useB": false,
+  "rr": 1.6
+}

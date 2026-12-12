@@ -23,7 +23,17 @@ function statusLive(alive, total, error) {
   $("#sb-live").querySelector(".tab-dot").className = `tab-dot ${error ? "bad" : (alive ? "ok" : "")}`;
 }
 
-function showView(name) {
+function showView(name, fromNew = false) {
+  // karta Nové = katalóg s filtrom „🆕 Nové“ (stratégie, ktoré pribudli za posledný týždeň)
+  if (name === "novinky") {
+    cat.state = "new";
+    showView("catalog", true);
+    for (const b of $$(".tabs button")) b.classList.toggle("active", b.dataset.view === "novinky");
+    $("#sb-title").textContent = "Nové stratégie";
+    history.replaceState(null, "", "#novinky");
+    return;
+  }
+  if (name === "catalog" && !fromNew && cat.state === "new") cat.state = "";
   for (const b of $$(".tabs button")) b.classList.toggle("active", b.dataset.view === name);
   const tab = $(`.tabs button[data-view="${name}"]`);
   if (tab) $("#sb-title").textContent = (tab.title || tab.textContent).split(" — ")[0].trim();

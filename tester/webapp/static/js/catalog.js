@@ -28,7 +28,7 @@ const catPfV2 = f => Math.max(-1, ...f.profiles.map(p => (p.v2 || {}).pf_v2 ?? -
 /** Filter Stav: "" = všetky, run = len bežiace, stop = nasadené, ale zastavené; ďalej stavy SMERNICE V2 a nezmerané. */
 const CAT_STATES = { run: f => f.running.length > 0, stop: f => f.deps.length > 0 && !f.running.length,
   "✅": f => catStage(f) === "✅", "🟡": f => catStage(f) === "🟡", "⏳": f => catStage(f) === "⏳",
-  "⚠": f => catStage(f) === "⚠", "❌": f => catStage(f) === "❌", none: f => !catStage(f) };
+  "⚠": f => catStage(f) === "⚠", "❌": f => catStage(f) === "❌", none: f => !catStage(f), new: f => f.isNew };
 
 /** Skupiny profilov. Skupina „prešiel smernicou“ (smernica V1, čísla z roka A) je zrušená (§13); stav dáva register. */
 const CAT_GROUPS = { repo: "repozitár", user: "vlastný" };
@@ -87,7 +87,8 @@ function catFamilies(rows) {
     const tasks = cat.smernica.filter(t => memberKeys.has(t.key) && (t.status === "queued" || t.status === "running"));
     return {
       deps, running, stopped, tasks,
-      key: f.key, hyp: head.hyp || null, title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
+      key: f.key, hyp: head.hyp || null, isNew: f.members.some(m => m.is_new), added: head.added || null,
+      title: head.title, lead: head.lead || "", hasExplainer: !!head.has_explainer,
       ports, profiles, best, counts, market, type,
       live: ports.some(p => p.csharp) || head.csharp,
       runs: f.members.reduce((s, m) => s + (m.runs || 0), 0),
@@ -198,7 +199,8 @@ function catCard(f) {
   const top = [catTopProfile(f)].filter(Boolean);
   const kpi = (label, val, cls = "", tip = "") => `<div class="cat-kpi"${tip ? ` title="${esc(tip)}"` : ""}><span>${label}</span><b class="${cls}">${val}</b></div>`;
   const st = CAT_STAV[catStage(f)];
-  const badges = catLiveBadges(f) + catTaskBadge(f)
+  const badges = (f.isNew ? `<span class="cat-badge new" title="nová stratégia${f.added ? ` — pribudla ${new Date(f.added * 1000).toLocaleDateString("sk-SK")}` : " — ešte nie je v gite"}">🆕 nová</span>` : "")
+    + catLiveBadges(f) + catTaskBadge(f)
     + (st ? `<span class="cat-badge ${st[1]}" title="${esc(f.hyp && !f.profiles.some(p => (p.v2 || {}).stav)
         ? `hypotéza ${f.hyp.hypothesis}: ${f.hyp.reason}` : st[2])}">${esc(st[0])}</span>`
       : '<span class="cat-badge port" title="stav SMERNICE V2 nie je spočítaný (python -m tester.robust … --save)">— nezmerané</span>');
@@ -296,14 +298,14 @@ function renderCatalog() {
   const markets = [...TRHY, ...(all.some(f => f.market === "OSTATNÉ") ? ["OSTATNÉ"] : [])];
   catPills($("#cat-markets"), markets, cat.market, "cat-market");
   catPills($("#cat-types"), [...TYPY, "LIVE"], cat.type, "cat-type");
-  $("#cat-states").innerHTML = [["", "Všetky"], ["run", "● Bežiace"], ["stop", "■ Zastavené"], ["✅", "✅"], ["🟡", "🟡"],
+  $("#cat-states").innerHTML = [["", "Všetky"], ["new", "🆕 Nové"], ["run", "● Bežiace"], ["stop", "■ Zastavené"], ["✅", "✅"], ["🟡", "🟡"],
     ["⏳", "⏳"], ["⚠", "⚠"], ["❌", "❌"], ["none", "— nezmerané"]].map(([v, t]) =>
     `<button type="button" class="chip-btn${v === cat.state ? " active" : ""}" data-cat-state="${v}">${t}${v
       ? ` (${all.filter(CAT_STATES[v]).length})` : ""}</button>`).join("");
   const list = catFiltered();
   // stratégie bez dobrého behu, bez stavu v registri a bez úlohy automatu idú do zbaleného bloku na koniec
   // (pri LIVE nie: nasadená stratégia sa nesmie schovať do zbaleného bloku)
-  const weak = f => cat.type !== "LIVE" && !cat.state && !f.best && !catStage(f) && !f.tasks.length;
+  const weak = f => cat.type !== "LIVE" && !cat.state && !f.best && !catStage(f) && !f.tasks.length && !f.isNew;
   const shown = list.filter(f => !weak(f)), rest = list.filter(weak);
   const nProf = all.reduce((s, f) => s + f.profiles.length, 0);
   const nRun = all.filter(f => f.running.length).length, nStop = all.filter(f => f.deps.length && !f.running.length).length;

@@ -1,0 +1,50 @@
+"""Naked POC & MSS Pro v2.1 SK — port Pine skriptu používateľa (11. 12. 2026), čistá stratégia bez ladenia.
+
+Naked POC z footprintu vyššieho TF (zrelý po `minDays` dňoch), po dotyku sa čaká na prerazenie štruktúry
+(A interné, B externé, C interné so silnou sviečkou) a vstupuje sa na zavretí; stop za extrém reakcie.
+Pine zdroj ostáva u používateľa (Pine nejde do repozitára).
+"""
+
+from __future__ import annotations
+
+from . import drawing as _drawing  # noqa: F401  — registrácia druhov kresieb musí byť prvá
+from ..base import StrategySpec
+from .config import CONFIG_DIR, NakedPocConfig, PocTF, SizingMode, SlMode
+from .engine import NakedPocEngine
+from .hyperopt import NakedPocHyperopt
+from .meta import FEATURES, INTENTIONAL_DEFAULT_DIFFS, KIND_TITLES, LAYERS, PARAM_NOTES, REMOVED_INPUTS
+from .params import GROUPS, PARAMS
+
+SPEC = StrategySpec(
+    key="nakedpoc",
+    web_market="NASDAQ",
+    style="RANGEOVÉ",
+    prior_session=True,
+    title="Naked POC & MSS Pro v2.1 SK",
+    config_cls=NakedPocConfig,
+    profile_dir=CONFIG_DIR,
+    default_profile="pine_mnq_5m",
+    pine_path=None,
+    pine_input_count=0,
+    removed_inputs=REMOVED_INPUTS,
+    intentional_default_diffs=INTENTIONAL_DEFAULT_DIFFS,
+    param_meta=PARAMS,
+    param_groups=GROUPS,
+    features=tuple(FEATURES),
+    param_notes=PARAM_NOTES,
+    layers=LAYERS,
+    sl_kind="sl_box",
+    tp_kind="tp_box",
+    kind_titles=KIND_TITLES,
+    default_timeframe="5m",
+    engine_factory=NakedPocEngine,
+    freqtrade_class="NakedPocStrategy",
+    multicharts_class="NakedPocSignal",
+    multicharts_template="NakedPoc_Signal.py",
+    risk_field="riskDollar",
+    hyperopt_cls=NakedPocHyperopt,
+    informative_tfs=None,
+    htf_feeder=None,
+)
+
+__all__ = ["SPEC", "NakedPocConfig", "NakedPocEngine", "PocTF", "SlMode", "SizingMode", "CONFIG_DIR"]
