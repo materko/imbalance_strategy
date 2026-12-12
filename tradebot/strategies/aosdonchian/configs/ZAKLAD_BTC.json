@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · BTC 1h · predvolené hodnoty Pine, bez ladenia · L 2019–2022 (SMERNICA V2)",
+  "_strategy": "aosdonchian",
+  "_instrument": "btcusdt_binance",
+  "_timeframe": "1h",
+  "_timerange": "20190908-20220930",
+  "_comment": [
+    "Katalóg AOS 007 (12. 12. 2026): hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch / %, nič sa neprepočítava). Obdobie = ladenie L trhu; trezor a rok A sa tu nepúšťajú."
+  ]
+}

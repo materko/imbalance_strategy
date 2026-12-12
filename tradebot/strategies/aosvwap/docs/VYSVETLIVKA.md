@@ -4,6 +4,8 @@
 
 Trendová stratégia z katalógu AOS (11. 12. 2026), rovnaké modely ako AOS 003, len namiesto EMA je denný VWAP.
 
+## Ako obchoduje
+
 - **B – Pullback (predvolený):** denný VWAP stúpa oproti stavu pred 3 sviečkami (a od začiatku dňa ubehli aspoň 3),
   predošlá sviečka zavrela nad VWAP, sviečka sa ho dotkne a zavrie nad ním ako rastová → long. Short zrkadlovo.
 - **A – Cross**, **C – Retest**, **D – Cross denného a týždenného VWAP** sú voliteľné.

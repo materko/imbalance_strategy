@@ -16,6 +16,7 @@ from .meta import FEATURES, INTENTIONAL_DEFAULT_DIFFS, KIND_TITLES, LAYERS, PARA
 from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
+    inert_inputs=frozenset({"pctRisk"}),  # Pine riziko v % equity — engine equity nevidí, veľkosť je z riskDollar
     key="nakedpoc",
     web_market="NASDAQ",
     style="RANGEOVÉ",

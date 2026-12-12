@@ -4,6 +4,8 @@
 
 Trendová stratégia z katalógu AOS (11. 12. 2026). Obchoduje návrat ceny k EMA v smere trendu.
 
+## Ako obchoduje
+
 - **B – Pullback (predvolený):** EMA 50 stúpa oproti stavu pred 3 sviečkami, predošlá sviečka zavrela nad EMA,
   sviečka sa EMA dotkne a zavrie nad ňou ako rastová → long. Short zrkadlovo.
 - **A – Cross**, **C – Retest** (dotyk EMA do 10 sviečok po crosse), **D – Cross EMA 50 a 200** sú voliteľné.

@@ -4,6 +4,8 @@
 
 Momentum stratégia z katalógu AOS (11. 12. 2026).
 
+## Ako obchoduje
+
 - **Vstup:** RSI(14) prekríži 50 nahor (a je pod 70) → long; nadol (a nad 30) → short.
 - **Stop:** 1,5 × ATR(14).
 - **Výstup — RSI trailing:** keď RSI dosiahne 70 (short 30), sleduje sa jeho maximum a pozícia sa zavrie, keď RSI

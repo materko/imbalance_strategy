@@ -4,6 +4,8 @@
 
 Stratégia z katalógu AOS (11. 12. 2026).
 
+## Ako obchoduje
+
 - **Vstup:** silná sviečka — telo aspoň 70 % rozsahu, rozsah aspoň 1,5 × ATR(14) predošlej sviečky a close v horných
   20 % rozsahu → long (zrkadlovo short).
 - **Stop:** 1 tick pod low signálnej sviečky.

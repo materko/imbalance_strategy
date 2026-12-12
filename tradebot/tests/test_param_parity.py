@@ -139,6 +139,21 @@ def _csharp_reads(csharp_dir: Path) -> set[str]:
     return reads
 
 
+def _sibling_logic(pkg: Path) -> list[Path]:
+    """Moduly iných balíkov stratégií, z ktorých balík importuje logiku (spoločný engine / rámec rodiny AOS).
+    Deklaratívne súbory (params, meta, hyperopt) a config sa nepočítajú — tam je meno poľa popis, nie čítanie."""
+    out: set[Path] = set()
+    for path in sorted(pkg.rglob("*.py")):
+        if path.parent == pkg and path.name in DECLARATIVE:
+            continue
+        for node in ast.walk(_parse(path)):
+            if isinstance(node, ast.ImportFrom) and node.level == 2 and node.module and "." in node.module:
+                mod = pkg.parent.joinpath(*node.module.split(".")).with_suffix(".py")
+                if mod.exists() and mod.parent != pkg and mod.name not in DECLARATIVE | {"config.py", "__init__.py"}:
+                    out.add(mod)
+    return sorted(out)
+
+
 def _strategy_refs(key: str) -> _Refs:
     refs = _Refs()
     pkg = REPO / "tradebot" / "strategies" / key
@@ -152,6 +167,8 @@ def _strategy_refs(key: str) -> _Refs:
         refs.attrs |= base_refs.attrs
         refs.strings |= base_refs.strings
         refs.patterns += base_refs.patterns
+    for path in _sibling_logic(pkg):  # logika z balíka inej stratégie (`from ..aoscandle.engine import …`)
+        refs.visit(_parse(path))
     for path in sorted(pkg.rglob("*.py")):
         if path.parent == pkg and path.name in DECLARATIVE:
             continue

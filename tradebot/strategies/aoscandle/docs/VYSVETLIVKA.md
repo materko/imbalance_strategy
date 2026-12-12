@@ -4,6 +4,8 @@
 
 Stratégia z katalógu AOS (11. 12. 2026).
 
+## Ako obchoduje
+
 - **Vstup:** sviečka zavrie nad EMA 50 (predošlá na nej alebo pod ňou) → long, zrkadlovo short. Voliteľne cez denný
   VWAP, cez jednu z čiar, alebo cez jednu a nad oboma.
 - **Stop:** 1 tick pod low signálnej sviečky.

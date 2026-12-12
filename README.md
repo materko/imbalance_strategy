@@ -30,11 +30,11 @@ kontrakt enginu a definícia hotového tamtiež. Nová stratégia je len adresá
 si stratégia píše sama v `SPEC` (`web_market`, `style`). Tabuľku nižšie vyrába `python -m tradebot.strategies.tables`:
 
 <!-- strategie:start -->
-V registry je **165 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty).
+V registry je **170 stratégií** (vrátane C# prepisov a ich EOD kópií pre prop účty).
 
 | trh | trendové | skalpovacie | rangeové | **LIVE** (C# jadro → NT8, MT5) |
 |---|---|---|---|---|
-| **NASDAQ** (MNQ, NAS100) | `aoscandle` `aosema` `aosmomentum` `aosrsi` `aosvwap` `breakout` `dailyopen` `demo_breakout` `ema821` `fibo` `flashorb` `ivb` `jss` `mag7` `mtkemas` `nb` `noa` `nocpon` `nyrange` `onbiasorb` `orb` `orb15` `orbgap` `range` `sigma` `structure` `tks` `trendlines` `voltbreak` `vwapadx` `vwapop` `vwaporb` | `fvgpolarity` `ibs` `ibsentry` `ibsfvg` `ibszones` `m2mnq` `mtkzone` `nqprec` `silverbullet` | `crt` `divergence` `fpc` `gap` `liquidity` `lliq` `nakedpoc` `percoco` `sdzone` `svp` `sweepengulf` `sweepfvg` `tmr` `varev` `vwapdrift` `wpr` | `ibsentrynet` `ibsentryneteod` `ibsnet` `mtkemasnet` `mtkzonenet` `noanet` `noaneteod` `onbiasorbnet` `orb15net` `orbnet` `sigmanet` `tksnet` `tksneteod` `voltbreaknet` `vwapadxnet` `vwapadxneteod` `vwaporbnet` `vwaporbneteod` `wprnet` |
+| **NASDAQ** (MNQ, NAS100) | `aoscandle` `aosdonchian` `aosema` `aosmomentum` `aosorb` `aosroc` `aosrsi` `aossqueeze` `aosvolume` `aosvwap` `breakout` `dailyopen` `demo_breakout` `ema821` `fibo` `flashorb` `ivb` `jss` `mag7` `mtkemas` `nb` `noa` `nocpon` `nyrange` `onbiasorb` `orb` `orb15` `orbgap` `range` `sigma` `structure` `tks` `trendlines` `voltbreak` `vwapadx` `vwapop` `vwaporb` | `fvgpolarity` `ibs` `ibsentry` `ibsfvg` `ibszones` `m2mnq` `mtkzone` `nqprec` `silverbullet` | `crt` `divergence` `fpc` `gap` `liquidity` `lliq` `nakedpoc` `percoco` `sdzone` `svp` `sweepengulf` `sweepfvg` `tmr` `varev` `vwapdrift` `wpr` | `ibsentrynet` `ibsentryneteod` `ibsnet` `mtkemasnet` `mtkzonenet` `noanet` `noaneteod` `onbiasorbnet` `orb15net` `orbnet` `sigmanet` `tksnet` `tksneteod` `voltbreaknet` `vwapadxnet` `vwapadxneteod` `vwaporbnet` `vwaporbneteod` `wprnet` |
 | **ZLATO** (MGC) | `fibomgc` `flashorbmgc` `ivbmgc` `mtkemasmgc` `mtkorb` `noamgc` `orb15mgc` `sigmamgc` `spravy` `tksmgc` | `fvgpolaritymgc` `ibsentrymgc` `m2mgc` `nqprecmgc` `scalp3mamgc` | `lliqmgc` `tmrmgc` `wprmgc` | `fibomgcnet` `mtkemasmgcnet` `mtkorbnet` `noamgcnet` `sigmamgcnet` `spravynet` `tksmgcnet` |
 | **S&P 500** (ES) | `flashorbes` `ivbes` `mtkemases` `noaes` `nyvaes` `orb15es` `sigmaes` `tkses` | `ibsentryes` `m2` `nqpreces` | `lliqes` `tmres` `wpres` | `ibsentryesnet` `mtkemasesnet` `noaesnet` `nyvaesnet` `tksesnet` |
 | **DOW** (MYM) | `mtkemasmym` `noamym` `nocponmym` `sigmamym` `tksmym` | `ibsentrymym` | `lliqmym` `sweepengulfmym` `tmrmym` `wprmym` | `ibsentrymymnet` `mtkemasmymnet` `noamymnet` `sigmamymnet` `tksmymnet` `wprmymnet` |
@@ -177,6 +177,9 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   `aoscandle`, `aosmomentum` (Python, C# až po 🟡); sviečkový a RSI trailing cez časovú sériu stopu
   (`aoscandle/trailing.py`, výnimka z „bez trailingu“). Hypotézy `mnq-aos*` v automate. Webapp: karta **Nové**
   (stratégie pridané za posledný týždeň, filter „🆕 Nové“ v katalógu).
+- **Katalóg AOS 007–011 (12. 12. 2026):** `aosdonchian`, `aosorb`, `aossqueeze`, `aosvolume`, `aosroc` nad spoločným
+  rámcom `aosdonchian/frame.py` (filtre, stop za sviečku / ATR, trailing za sviečky, BE). AOS 002–011 v automate na
+  všetkých trhoch §1 (15m–4h, ORB 5m/15m); výnimka z testu „o sviečku neskôr“ = časť hlavičky „## Výnimka z odolnosti“.
 
 - **Tickové obchody NQ (11. 12. 2026; [docs/DATA.md §B5](docs/DATA.md)):** Databento `trades` 2. 11. 2025 – 28. 8. 2026
   (80,5 mil. obchodov, 380 MB) v `data/archive/tester/databento/ticks/` po mesiacoch, model a čítanie
