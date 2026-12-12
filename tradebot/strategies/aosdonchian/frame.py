@@ -215,6 +215,7 @@ class FrameEngine:
         closed = self.prev_pos != 0.0 and pos == 0.0
         self.prev_pos = pos
         self.draw.tick(out, bar, pos)
+        self.ref = htf                    # intermarket AOS 037–041: zavretie referenčného trhu (`ref.RefFeeder`)
         long_sig, short_sig, why = self._signals(bar, idx)
         self._draw_lines(out, bar, idx)
 
