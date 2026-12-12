@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosatrexp", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 66, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosatrexp/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T16:18:51+00:00", "window": "20210806-20211001"}
