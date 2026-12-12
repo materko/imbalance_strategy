@@ -2430,7 +2430,8 @@
       "date": "2026-12-12"
     },
     "btc-aosvwappull": {
-      "date": "2026-12-12"
+      "date": "2026-12-12",
+      "retry": "2026-12-12"
     },
     "btc-dailyopenbtc-k17": {
       "date": "2026-12-11"
