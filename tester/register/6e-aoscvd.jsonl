@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aoscvd", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 53, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aoscvd/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T16:24:15+00:00", "window": "20210806-20211001"}
