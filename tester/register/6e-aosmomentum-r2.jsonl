@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosmomentum", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 37, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosmomentum/configs/ZAKLAD_6E_1H.json", "smernica": "V2-16", "time": "2026-12-12T10:10:22+00:00", "window": "20210806-20211001"}
