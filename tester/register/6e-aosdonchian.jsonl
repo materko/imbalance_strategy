@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosdonchian", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 33, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosdonchian/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T11:51:16+00:00", "window": "20210806-20211001"}
