@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosopenvol", "lookahead": {"bars": 16128, "cuts": 10, "diffs": [], "error": null, "signal_bars": 39, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosopenvol/configs/ZAKLAD_BTC.json", "smernica": "V2-16", "time": "2026-12-12T19:21:52+00:00", "window": "20220806-20221001"}
