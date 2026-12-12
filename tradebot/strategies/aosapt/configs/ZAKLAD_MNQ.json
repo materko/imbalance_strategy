@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · MNQ 4h · predvolené hodnoty Pine, bez ladenia · L 2019–2022 (SMERNICA V2)",
+  "_strategy": "aosapt",
+  "_instrument": "mnq_databento",
+  "_timeframe": "4h",
+  "_timerange": "20190505-20220930",
+  "_comment": [
+    "Average Price Trend Pro (12. 12. 2026): hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch / %, nič sa neprepočítava). Obdobie = ladenie L trhu; trezor a rok A sa tu nepúšťajú."
+  ]
+}
