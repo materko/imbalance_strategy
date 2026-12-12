@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · MYM 1h · predvolené hodnoty Pine, bez ladenia · L 2019–2022 (SMERNICA V2)",
+  "_strategy": "aosdoubletop",
+  "_instrument": "mym_databento",
+  "_timeframe": "1h",
+  "_timerange": "20190602-20220930",
+  "_comment": [
+    "Katalóg AOS 025 (12. 12. 2026): hodnoty z Pine, žiadne ladenie (prahy v ATR / tickoch / %; gap v bodoch pomerom ceny k NQ). Obdobie = ladenie L trhu; trezor a rok A sa tu nepúšťajú."
+  ]
+}
