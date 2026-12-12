@@ -38,12 +38,12 @@
   "not_run": [
    "tpAtrMult/slAtrMult 0.5/4 = RR 0.125 < 0.5 (RR nikdy pod 0,5)"
   ],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "IVB ES 1 · PF 1,72 · WR 93 % · 165 obch/rok · ES 15m · max DD 7 322 $ · posl. rok PF 1,80"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-ivb",
   "source": "register",

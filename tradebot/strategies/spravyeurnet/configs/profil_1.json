@@ -97,12 +97,12 @@
   "not_run": [
    "vonkajšie dáta stratégie (kalendár) od 2021-01-01, L 6E od 2016-01-03 — netestovateľný"
   ],
-  "date": "2026-12-04",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "PROFIL 1 · SPRÁVY EUR/USD (C# jadro) · FOMC, tlačovka ECB, PPI, NFP (aj pred správou) trend; CPI, JOLTS, ISM služby fade · riziko 500 $ · PF po rokoch 2,14 · 2,65 · 2,25 · 2,94 · posl. rok 2,14 · 72 obch/rok · 6E 5m · EUR/USD CFD PF 2,33"
  },
  "_robust": {
-  "date": "2026-12-04",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-spravy",
   "source": "register",
@@ -117,6 +117,7 @@
    "step3_years"
   ],
   "trials": 126,
+  "trials_family": 0,
   "n_eff": 3,
   "pbo": null,
   "dsr": null,
@@ -130,6 +131,7 @@
   "pf_delay": null,
   "robust": null,
   "trades_per_year": null,
+  "years": null,
   "walk_forward": null,
   "wfe": null,
   "sortino": null,

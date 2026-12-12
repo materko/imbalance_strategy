@@ -31,12 +31,12 @@
   "not_run": [
    "1m graf (limity *MaxBars sú v baroch, stratégia sa na 1m nespúšťa)"
   ],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "WILLIAMS %R ES 1 · PF 1,71 · WR 72 % · 157 obch/rok · ES 1m · max DD 3 354 $ · posl. rok PF 2,01"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-wpr",
   "source": "register",

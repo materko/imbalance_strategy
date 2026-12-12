@@ -27,12 +27,12 @@
   "pf_pre_2021_10": null,
   "run": false,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "SIGMA MGC 1 · PF 1,54 · WR 50 % · 186 obch/rok · MGC 30m · max DD 1 378 $ · posl. rok PF 1,74"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-sigma",
   "source": "register",

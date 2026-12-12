@@ -63,28 +63,28 @@
  "_strategy": "svp",
  "_instrument": "mnq_databento",
  "_timeframe": "15m",
- "_title": "KROK 10 ❌ · Volume Profile POC 1.0 · PF 1,11 · WR 44 % · 132 obch/rok · MNQ 15m · pred 10/2021 PF 0,96",
+ "_title": "KROK 10 ❌ · Volume Profile POC 1.0 · PF 0,97 · WR 44 % · 132 obch/rok · MNQ 15m · pred 10/2021 PF 0,90",
  "_krok10": {
   "status": "❌",
-  "reason": "neprešlo: robust",
+  "reason": "neprešlo: robust, t2",
   "hypothesis": "legacy-svp",
   "config_id": "f4690e9dddfd6ff3",
-  "pf_l": 1.1131897327800102,
+  "pf_l": 0.9705926586831098,
   "trades": 451,
-  "pf_pre_2021_10": 0.9645264670129297,
+  "pf_pre_2021_10": 0.8979625644002239,
   "run": true,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "SVP POC 1 · RR 1,42 · PF 1,41 · WR 50 % · 161 obch/rok · MNQ 15m · max DD 1 129 $ · posl. rok PF 1,69"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-svp",
   "source": "register",
   "status": "❌",
-  "status_reason": "neprešlo: robust",
+  "status_reason": "neprešlo: robust, t2",
   "legacy": true,
   "info": [
    "dsr",
@@ -96,15 +96,15 @@
   "trials_family": 0,
   "n_eff": 356,
   "pbo": null,
-  "dsr": 0.0009111324616019045,
-  "dsr_neff": 0.020966030087078757,
-  "pf": 1.1131897327800102,
-  "pf_v2": 1.1131897327800102,
-  "pf_live": 1.0,
+  "dsr": 8.473293676536375e-06,
+  "dsr_neff": 0.0005666461814180512,
+  "pf": 0.9705926586831098,
+  "pf_v2": 0.9705926586831098,
+  "pf_live": 0.9705926586831098,
   "haircut": 1.0,
   "wr": 43.90243902439025,
-  "pf_fee2": 1.0422285158726803,
-  "pf_delay": 1.015032834876177,
+  "pf_fee2": 0.8830760184384702,
+  "pf_delay": 0.8792161866019863,
   "robust": {
    "atr": false,
    "delay": false,
@@ -137,7 +137,8 @@
   "missing": [],
   "failed": [
    "step3",
-   "robust"
+   "robust",
+   "t2"
   ],
   "config_id": "f4690e9dddfd6ff3"
  }

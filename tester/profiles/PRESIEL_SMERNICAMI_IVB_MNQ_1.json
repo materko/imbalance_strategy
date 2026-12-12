@@ -36,12 +36,12 @@
   "not_run": [
    "tpAtrMult/slAtrMult 0.5/4 = RR 0.125 < 0.5 (RR nikdy pod 0,5)"
   ],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "IVB MNQ 1 · PF 1,54 · WR 92 % · 207 obch/rok · MNQ 5m · max DD 1 198 $ · posl. rok PF 1,63"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-ivb",
   "source": "register",

@@ -43,12 +43,12 @@
   "not_run": [
    "rrRatio 0.473 < 0.5 (RR nikdy pod 0,5)"
   ],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "NY VA ES 1 · RR 0,47 · PF 1,41 · WR 73 % · 152 obch/rok · ES 3m · max DD 5 794 $ · posl. rok PF 1,45"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-nyva",
   "source": "register",

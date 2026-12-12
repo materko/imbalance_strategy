@@ -24,28 +24,28 @@
  "_strategy": "orb15mgc",
  "_instrument": "mgc_databento",
  "_timeframe": "5m",
- "_title": "KROK 10 ❌ · ORB 15/5 1.0 (MGC) · PF 1,17 · WR 37 % · 179 obch/rok · MGC 5m",
+ "_title": "KROK 10 ❌ · ORB 15/5 1.0 (MGC) · PF 1,03 · WR 37 % · 179 obch/rok · MGC 5m",
  "_krok10": {
   "status": "❌",
-  "reason": "neprešlo: robust",
+  "reason": "neprešlo: robust, t2",
   "hypothesis": "legacy-orb15",
   "config_id": "7d4c7b4f850ab538",
-  "pf_l": 1.1742108035822831,
+  "pf_l": 1.0258671479739272,
   "trades": 479,
   "pf_pre_2021_10": null,
   "run": true,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "ORB 15/5 MGC 1 · RR 2 · PF 1,44 · WR 38 % · 176 obch/rok · MGC 5m · max DD 3 951 $ · posl. rok PF 1,64"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-orb15",
   "source": "register",
   "status": "❌",
-  "status_reason": "neprešlo: robust",
+  "status_reason": "neprešlo: robust, t2",
   "legacy": true,
   "info": [
    "dsr",
@@ -57,28 +57,28 @@
   "trials_family": 0,
   "n_eff": 1788,
   "pbo": null,
-  "dsr": 0.0006622442078410007,
-  "dsr_neff": 0.012959362665876828,
-  "pf": 1.1742108035822831,
-  "pf_v2": 1.1742108035822831,
+  "dsr": 1.9563507920206114e-05,
+  "dsr_neff": 0.0007827102203701308,
+  "pf": 1.0258671479739272,
+  "pf_v2": 1.0258671479739272,
   "pf_live": 1.0,
   "haircut": 1.0,
   "wr": 37.36951983298539,
-  "pf_fee2": 1.111897407827345,
-  "pf_delay": 1.0993807930464212,
+  "pf_fee2": 0.9401893401328734,
+  "pf_delay": 0.995199627433771,
   "robust": {
    "atr": false,
-   "delay": true,
-   "fee2": true
+   "delay": false,
+   "fee2": false
   },
   "trades_per_year": 179.07343909928352,
   "years": {
    "n": 3,
-   "positive": 3,
+   "positive": 1,
    "need": 2,
    "mean": 179.1,
    "min_year": 146.1,
-   "positive_ok": true,
+   "positive_ok": false,
    "trades_ok": true
   },
   "walk_forward": null,
@@ -97,7 +97,9 @@
   "passed": false,
   "missing": [],
   "failed": [
-   "robust"
+   "step3",
+   "robust",
+   "t2"
   ],
   "config_id": "7d4c7b4f850ab538"
  }

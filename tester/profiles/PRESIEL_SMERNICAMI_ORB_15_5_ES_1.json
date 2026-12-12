@@ -36,12 +36,12 @@
   "pf_pre_2021_10": null,
   "run": false,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "ORB 15/5 ES 1 · RR 0,5 · PF 1,41 · WR 73 % · 178 obch/rok · ES 5m · max DD 15 189 $ · posl. rok PF 1,38"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-orb15",
   "source": "register",

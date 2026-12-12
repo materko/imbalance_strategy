@@ -22,28 +22,28 @@
  "_strategy": "lliqmgc",
  "_instrument": "mgc_databento",
  "_timeframe": "3m",
- "_title": "KROK 10 ❌ · LONDON LIQUIDITY IFVG 1.0 (MGC) · PF 1,19 · WR 29 % · 146 obch/rok · MGC 3m",
+ "_title": "KROK 10 ❌ · LONDON LIQUIDITY IFVG 1.0 (MGC) · PF 0,84 · WR 29 % · 146 obch/rok · MGC 3m",
  "_krok10": {
   "status": "❌",
-  "reason": "neprešlo: robust",
+  "reason": "neprešlo: step3_fail, robust, t2",
   "hypothesis": "legacy-lliq",
   "config_id": "a41c2a10169a86cb",
-  "pf_l": 1.1913240917782026,
+  "pf_l": 0.8429873751679707,
   "trades": 390,
   "pf_pre_2021_10": null,
   "run": true,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "LONDON IFVG MGC 1 · PF 1,45 · WR 28 % · 150 obch/rok · MGC 3m · max DD 1 950 $ · posl. rok PF 1,58"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-lliq",
   "source": "register",
   "status": "❌",
-  "status_reason": "neprešlo: robust",
+  "status_reason": "neprešlo: step3_fail, robust, t2",
   "legacy": true,
   "info": [
    "dsr",
@@ -55,18 +55,18 @@
   "trials_family": 0,
   "n_eff": 2750,
   "pbo": null,
-  "dsr": 0.00016046459583163308,
-  "dsr_neff": 0.004661967603867279,
-  "pf": 1.1913240917782026,
-  "pf_v2": 1.1913240917782026,
-  "pf_live": 1.0,
+  "dsr": 2.53112153458801e-09,
+  "dsr_neff": 3.8138621172301157e-07,
+  "pf": 0.8429873751679707,
+  "pf_v2": 0.8429873751679707,
+  "pf_live": 0.8429873751679707,
   "haircut": 1.0,
   "wr": 28.974358974358978,
-  "pf_fee2": 1.0468529187955213,
-  "pf_delay": 1.1355749670934545,
+  "pf_fee2": 0.6839462181679969,
+  "pf_delay": 0.8068269327351257,
   "robust": {
    "atr": false,
-   "delay": true,
+   "delay": false,
    "fee2": false
   },
   "trades_per_year": 145.80092118730806,
@@ -95,7 +95,10 @@
   "passed": false,
   "missing": [],
   "failed": [
-   "robust"
+   "step3",
+   "step3_fail",
+   "robust",
+   "t2"
   ],
   "config_id": "a41c2a10169a86cb"
  }

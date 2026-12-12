@@ -34,12 +34,12 @@
   "pf_pre_2021_10": null,
   "run": false,
   "not_run": [],
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "source": "4929f9510^",
   "old_title": "NOA MGC 1 · PF 1,65 · WR 48 % · 87 obch/rok · MGC 5m · max DD 900 $ · posl. rok PF 1,79"
  },
  "_robust": {
-  "date": "2026-12-07",
+  "date": "2026-12-12",
   "smernica": "V2",
   "hypothesis": "legacy-noa",
   "source": "register",
