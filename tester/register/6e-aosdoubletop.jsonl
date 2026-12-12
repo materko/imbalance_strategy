@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosdoubletop", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 9, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosdoubletop/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T16:31:02+00:00", "window": "20210806-20211001"}
