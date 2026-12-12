@@ -214,7 +214,7 @@ def hypothesis_states() -> dict[str, dict[str, Any]]:
     out: dict[str, dict[str, Any]] = {}
     for md in sorted(REGISTER_DIR.glob("*.md")):
         h = md.stem
-        m = re.match(r"(?:mnq|es|mgc|mym|btc|6e)-([a-z0-9_]+?)(?:-(?:r\d+|p\d+|l))*$", h)
+        m = re.match(r"(?:mnq|es|mgc|mym|btc|6e)-([a-z0-9_]+?)(?:-(?:r\d+|p\d+|k\d+|l))*$", h)
         js = md.with_suffix(".jsonl")
         if not m or not js.exists():
             continue
@@ -282,7 +282,9 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
         h = None
         if not stavy:   # kópia (…net, …eod, trhová) berie hypotézy svojej Python predlohy
             # kópia pre iný trh (…es, …mgc, …eur …) berie len hypotézu toho istého trhu
-            trh = {"eur": "6e"}.get(m.group(1), m.group(1)) if (m := re.search(r"(es|mgc|mym|btc|eur|mnq)(?:net|eod|neteod)?$", key)) else None
+            # (len ak bez prípony ostane iná stratégia — `trendlines`, `ibszones` nie sú kópie pre ES)
+            m = re.search(r"(es|mgc|mym|btc|eur|mnq)(?:net|eod|neteod)?$", key)
+            trh = ({"eur": "6e"}.get(m.group(1), m.group(1)) if m and key[:m.start()] in STRATEGIES else None)
             for k in (getattr(spec, "base_key", None), getattr(spec, "logic_of", None), key,
                       re.sub(r"(neteod|net|eod|es|mgc|mym|btc|eur|mnq)+$", "", key)):
                 if k and k in hyp and (trh is None or hyp[k]["market"] == trh):
