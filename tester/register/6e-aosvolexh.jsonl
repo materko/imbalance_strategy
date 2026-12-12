@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosvolexh", "lookahead": {"bars": 916, "cuts": 4, "diffs": [], "error": null, "signal_bars": 0, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosvolexh/configs/ZAKLAD_6E.json", "smernica": "V2-16", "time": "2026-12-12T17:55:40+00:00", "window": "20210806-20211001"}
