@@ -70,9 +70,10 @@ Vybrané vopred, neladí sa: vstup **market** na zavretí signálnej sviečky (a
 
 ## Pevné parametre
 `mid` = 50, `upper` = 70, `lower` = 30, `exitMode` = RSI trailing, `beOn` = true (1 R), `lockOn` = true (2 R / 1 R / 1 R), `slMode` = ATR, `useSession` = false. Veľkosť pri teste z rizika 1000 $ (§17; `fixedQty` sa vypne samo).
+**Výstup RSI trailing a ochrana zisku** (posun na vstup, uzamykanie) — odchýlka od predvolieb testov „bez trailingu“ a z pravidla RR 0,5–2,0 (cieľ nie je), rozhodnutie používateľa 12. 12. 2026: sú predvolené v Pine a tvoria stratégiu.
 
 ## Výnimka
-**Výstup RSI trailing a ochrana zisku** (posun na vstup, uzamykanie) — výnimka z predvolieb testov „bez trailingu“ a z pravidla RR 0,5–2,0 (cieľ nie je), rozhodnutie používateľa 12. 12. 2026: sú predvolené v Pine a tvoria stratégiu.
+Žiadna (pod 50 obchodov za rok L sa nepovoľuje; dno 50 za rok, §16).
 
 ## Bonus za ekonomický dôvod
 Žiadny (dôvod edge je všeobecný, bez zdroja).

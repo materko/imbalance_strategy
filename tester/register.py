@@ -824,6 +824,11 @@ def _flag_section(body: str | None) -> bool:
     return bool(lines) and not _NONE.match(lines[0])
 
 
+#: Výnimka z testu odolnosti „vstup o sviečku neskôr“ (krok 9) — len so súhlasom používateľa (12. 12. 2026, AOS so
+#: stopom za signálnou sviečkou: oneskorený vstup je často už za stopom). Ostatné kontroly kroku 9 platia ďalej.
+DELAY_SECTION = "Výnimka z odolnosti"
+
+
 #: hranice, ktoré smie hlavička sprísniť (nikdy zmierniť): kľúč -> smer („min“ = vyššia je prísnejšia)
 _LIMIT_DIR = {"dsr_neff_min": "min", "dsr_n_min": "min", "pbo_max": "max", "pf_haircut_min": "min",
               "sortino_min": "min", "wf_pf_min": "min", "wfe_min": "min", "wf_positive_min": "min",
@@ -969,6 +974,7 @@ def header_flags(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
         published = None
     return {"economic": _flag_section(sec.get("Bonus za ekonomický dôvod")),
             "few_trades": _flag_section(sec.get("Výnimka")),
+            "no_delay": _flag_section(sec.get(DELAY_SECTION)),
             "limits": header_limits(text), "regime": regime, "studies": studies, "studies_vault": studies_vault,
             "published": published, "family": header_family(sec.get("Štúdie a výskumy") or "")}
 

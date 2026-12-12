@@ -417,6 +417,11 @@ def test_hlavicka_bonus_vynimka_hranice_a_rezim(reg):
     f = rg.header_flags("orb-test", reg)
     assert f["economic"] and f["few_trades"]
     assert f["limits"] == {"pbo_max": 0.10}                                          # zmiernenie (1.0 < 1,10) sa ignoruje
+    assert not f["no_delay"]
+    (reg / "orb-test.md").write_text(HLAVICKA + "\n## Výnimka z odolnosti\nVstup o sviečku neskôr (súhlas používateľa).\n",
+                                     encoding="utf-8")
+    f = rg.header_flags("orb-test", reg)
+    assert f["no_delay"] and not f["few_trades"]                                     # iná časť než „## Výnimka“
 
 
 def test_otvorenie_trezoru_nesie_podmienky_a_kontroluje_head(reg):

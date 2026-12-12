@@ -73,7 +73,11 @@ Vybrané vopred, neladí sa: vstup **market** na zavretí signálnej sviečky (a
 `trailMode` = Každá sviečka, `useTP` = false, `useSession` = false, `useBody` = `useATR` = `useClose` = true. Veľkosť pri teste z rizika 1000 $ (§17; `fixedQty` sa vypne samo).
 
 ## Výnimka
+**Pod 50 obchodov za rok L** (§16 bod 3: dno 20 za rok, prah t v trezore +0,5) — schválil používateľ 12. 12. 2026 („áno schvaľujem“) po kroku 9 (34 / 25 / 48 obchodov v plných rokoch L).
 **Sviečkový trailing bez cieľa** — výnimka z predvolieb testov „bez trailingu“ a z pravidla RR 0,5–2,0, rozhodnutie používateľa 12. 12. 2026: trailing je jediný výstup stratégie.
+
+## Výnimka z odolnosti
+**Vstup o sviečku neskôr** (krok 9) sa nehodnotí — výnimka schválená používateľom 12. 12. 2026 („udeľujem výnimku na test o sviečku neskôr“): stop leží tesne za signálnou sviečkou, oneskorený vstup na 1–4 h baroch býva už za ním. Ostatné kontroly kroku 9 (2× náklad, tercily ATR) platia.
 
 ## Bonus za ekonomický dôvod
 Žiadny (dôvod edge je všeobecný, bez zdroja).

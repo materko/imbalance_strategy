@@ -588,6 +588,10 @@ def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True
     else:
         dsr_n, dsr_neff = rb.get("dsr"), rb.get("dsr_neff")
     few = bool(ctx["header"].get("few_trades"))
+    if ctx["header"].get("no_delay") and isinstance(rb.get("verdict"), dict) and "delay" in rb["verdict"]:
+        # výnimka z hlavičky („## Výnimka z odolnosti“, súhlas používateľa): vstup o sviečku neskôr len informácia
+        rb = {**rb, "verdict": {k: v for k, v in rb["verdict"].items() if k != "delay"}}
+        notes.append("vstup o sviečku neskôr: výnimka z hlavičky (len informácia)")
     if rb.get("step3_years") and rb.get("step3_pf", rb.get("pf")) is not None and rb.get("candidate") is not None:
         # §16: kandidát sa prepočíta z čísel udalosti podľa dnešných pravidiel (50/rok, pri výnimke 20/rok);
         # uložená hodnota je z pravidiel v čase merania

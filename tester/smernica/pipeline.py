@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import json
 import os
@@ -436,6 +437,18 @@ class Pipeline:
                 return e
         return None
 
+    def _candidate_config(self) -> str:
+        """Odtlačok kandidáta s rizikom testu (§17) — tak ho zapíše `tester.robust` aj pokusy hľadania a plató."""
+        from tradebot.core.entry_sizing import with_test_risk
+        from tradebot.strategies import get_spec
+
+        from .. import register as rg
+
+        prof = json.loads(self.candidate.read_text(encoding="utf-8"))
+        params = {k: v for k, v in prof.items() if not str(k).startswith("_")}
+        names = [f.name for f in dataclasses.fields(get_spec(self.spec.key).config_cls)]
+        return rg.config_of(self.spec.key, self.spec.pair, self.state.data["winner"]["tf"], with_test_risk(params, names))
+
     @property
     def candidate(self) -> Path:
         return self.state.dir / "kandidat.json"
@@ -632,6 +645,8 @@ class Pipeline:
         """Krok 9 (s krokmi 3, 4 a 7 na kandidátovi): `tester.robust` kandidáta s WF; verdikt zo stavu registra."""
         s = self.spec
         ev = self._robust_event(self.candidate)
+        if ev is not None and ev.get("config_id") != self._candidate_config():
+            ev = None             # starý záznam s odtlačkom bez rizika testu (§17) — plató by k nemu nenašlo, meria sa znova
         if ev is None:
             argv = ["tester.robust", "--hypothesis", s.hypothesis, "--profile", str(self.candidate),
                     "--strategy", s.key, "--pair", s.pair, "--timeframe", self.state.data["winner"]["tf"],

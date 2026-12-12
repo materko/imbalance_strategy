@@ -672,6 +672,12 @@ def main(argv: list[str] | None = None) -> int:
             cfg_p, _ = load_profile(p, strategy=args.strategy, engine=engines.MULTICHARTS)
             from tradebot.strategies import spec_for_config
 
+            if rep.fill not in (None, "v1"):
+                # odtlačok konfigurácie s rizikom testu (§17), s ktorým beh naozaj pobežal — ten istý ako pokusy
+                # hľadania a plató; bez toho by kandidát s rizikom zo ZAKLADu nenašiel svoje plató ani trezor
+                from tradebot.core.entry_sizing import test_risk_config
+
+                cfg_p = test_risk_config(cfg_p)
             konfig = {"key": spec_for_config(cfg_p).key, "pair": args.pair, "tf": args.timeframe,
                       "params": cfg_p.to_dict()}
             ev = record_robust(args.hypothesis, rep, cost=x.get("cost"), extra=x, config=konfig,

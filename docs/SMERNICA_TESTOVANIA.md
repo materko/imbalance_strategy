@@ -407,6 +407,9 @@ ako informáciu** (Z4, Z5; legacy nemá mesačný PnL všetkých konfigurácií)
 ### Krok 9 — Odolnosť
 - 2× náklad z §3: PF ≥ 1,05.
 - Vstup o sviečku neskôr: PF ≥ 1,05 a ≥ 80 % PF.
+  Výnimka (12. 12. 2026, len so súhlasom používateľa, časť hlavičky „## Výnimka z odolnosti“): stratégie so stopom
+  za signálnou sviečkou (sviečkový trailing), pri ktorých je oneskorený vstup často už za stopom — test je len
+  informácia, 2× náklad a tercily ATR platia.
 - **Režimy:** obchody na tercily podľa ATR(20 dní) v deň vstupu. Žiadny tercil pod PF 0,90 a žiadny nenesie > 60 %
   zisku.
 - **Len legacy — fill citlivosť (T2):**
