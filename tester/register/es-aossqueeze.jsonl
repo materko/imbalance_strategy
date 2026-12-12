@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aossqueeze", "lookahead": {"bars": 916, "cuts": 6, "diffs": [], "error": null, "signal_bars": 2, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aossqueeze/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-12T12:46:46+00:00", "window": "20250710-20250904"}
