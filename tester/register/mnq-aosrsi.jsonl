@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosrsi", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 446, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosrsi/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-12T07:22:35+00:00", "window": "20220806-20221001"}
