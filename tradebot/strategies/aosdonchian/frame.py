@@ -102,10 +102,17 @@ class FrameFields:
             yield f"leverage={self.leverage} musí byť >= 1"
 
 
+def _val(x: Any) -> str:
+    """Hodnota voľby (enum alebo reťazec) — AOS 012–016 majú voľby navyše vo vlastných enumoch."""
+    return str(getattr(x, "value", x))
+
+
 class FrameEngine:
     """Spoločné filtre, vstup, stop, trailing a BE; podtrieda dodá `_signals` a čiary (`_lines`)."""
 
     PREFIX = "aosf"
+    #: AOS 012–016: kandidát trailingu len na správnej strane close (Pine `d*(close-candidate)>0`)
+    STRICT_SIDE = False
 
     def __init__(self, cfg, inst: InstrumentSpec, chart_tf_minutes: int) -> None:
         self.cfg = cfg
@@ -159,25 +166,37 @@ class FrameEngine:
             if p is not None:
                 out.drawings.append(DrawLine(AOS_LINE, p[0], p[1], end, v, _COLORS[k], obj_id=f"{self.PREFIX}.l{k}.{end}"))
 
+    def _trail_candidate(self, bar: Bar, d: int, atr: float | None) -> float | None:
+        """Kandidát trailingu (Pine `candidate`): close ∓ ATR, alebo low / high posledných `trailN` sviečok ∓ odstup."""
+        cfg = self.cfg
+        if _val(cfg.mode) == TrailKind.ATR.value:
+            return bar.close - d * atr * float(cfg.trailATR) if atr else None
+        pad = int(cfg.buffer) * self.inst.tick_size
+        n = min(int(cfg.trailN), len(self.history))
+        if d == 1:
+            return min(self.history[i].low for i in range(n)) - pad
+        return max(self.history[i].high for i in range(n)) + pad
+
+    def _raw_stop(self, bar: Bar, d: int, atr: float | None) -> float | None:
+        """Prvotný stop pred zaokrúhlením (Pine `proposed`); None = obchod sa nespraví."""
+        if _val(self.cfg.slMode) == InitSl.ATR.value:
+            return bar.close - d * atr * float(self.cfg.slATR) if atr else None
+        pad = int(self.cfg.buffer) * self.inst.tick_size
+        return bar.low - pad if d == 1 else bar.high + pad
+
+    def _after_manage(self, out: EngineOutput, ctx: MarketContext, bar: Bar, idx: int, d: int) -> None:
+        """Po posune stopu (AOS 012–016: výstup pri strate trendu)."""
+
     def _manage(self, bar: Bar, pos: float, atr: float | None) -> None:
         cfg = self.cfg
         tick = self.inst.tick_size
         d = 1 if pos > 0 else -1
         self.peak = max(self.peak, d * (bar.close - self.ep) / self.risk)
         sl = self.sl
-        mode = TrailKind(cfg.mode)
-        if (mode is not TrailKind.OFF and self.peak >= float(cfg.activate)
+        if (_val(cfg.mode) != TrailKind.OFF.value and self.peak >= float(cfg.activate)
                 and (not cfg.dirOnly or d * (bar.close - bar.open) > 0)):
-            pad = int(cfg.buffer) * tick
-            n = min(int(cfg.trailN), len(self.history))
-            cand = None
-            if mode is TrailKind.ATR:
-                cand = bar.close - d * atr * float(cfg.trailATR) if atr else None
-            elif d == 1:
-                cand = min(self.history[i].low for i in range(n)) - pad
-            else:
-                cand = max(self.history[i].high for i in range(n)) + pad
-            if cand is not None:
+            cand = self._trail_candidate(bar, d, atr)
+            if cand is not None and (not self.STRICT_SIDE or d * (bar.close - cand) > 0):
                 sl = max(sl, min(cand, bar.close - tick)) if d == 1 else min(sl, max(cand, bar.close + tick))
         if cfg.be and self.peak >= float(cfg.beR):
             sl = max(sl, self.ep) if d == 1 else min(sl, self.ep)
@@ -202,6 +221,7 @@ class FrameEngine:
         if pos != 0.0:
             if self.series is not None and self.entry_idx is not None and idx > self.entry_idx and self.risk > 0:
                 self._manage(bar, pos, atr)
+                self._after_manage(out, ctx, bar, idx, 1 if pos > 0 else -1)
             return out
         self.series = None
         if closed or not self._in_session(bar):
@@ -219,13 +239,9 @@ class FrameEngine:
             return out
         d = 1 if go_long else -1
         tick = self.inst.tick_size
-        if InitSl(cfg.slMode) is InitSl.ATR:
-            if not atr:
-                return out
-            stop = bar.close - d * atr * float(cfg.slATR)
-        else:
-            pad = int(cfg.buffer) * tick
-            stop = bar.low - pad if go_long else bar.high + pad
+        stop = self._raw_stop(bar, d, atr)
+        if stop is None:
+            return out
         stop = self.inst.round_price(stop)
         r = d * (bar.close - stop)
         if r < tick:
@@ -233,7 +249,7 @@ class FrameEngine:
         take = self.inst.round_price(bar.close + d * r * float(cfg.rr)) if cfg.useTP else None
         series = StopSeries()
         plan = market_entry(out, cfg, self.inst, bar, idx, self.PREFIX, go_long, stop, take,
-                            f"{why}, stop {InitSl(cfg.slMode).value}, trailing {TrailKind(cfg.mode).value}"
+                            f"{why}, stop {_val(cfg.slMode)}, trailing {_val(cfg.mode)}"
                             + (f", cieľ {cfg.rr:g} R" if cfg.useTP else ""),
                             trailing=CandleTrailing.following(series))
         if plan:

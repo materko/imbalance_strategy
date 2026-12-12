@@ -143,14 +143,15 @@ def _sibling_logic(pkg: Path) -> list[Path]:
     """Moduly iných balíkov stratégií, z ktorých balík importuje logiku (spoločný engine / rámec rodiny AOS).
     Deklaratívne súbory (params, meta, hyperopt) a config sa nepočítajú — tam je meno poľa popis, nie čítanie."""
     out: set[Path] = set()
-    for path in sorted(pkg.rglob("*.py")):
-        if path.parent == pkg and path.name in DECLARATIVE:
-            continue
-        for node in ast.walk(_parse(path)):
+    todo = [p for p in sorted(pkg.rglob("*.py")) if not (p.parent == pkg and p.name in DECLARATIVE)]
+    while todo:                       # aj prechodne (AOS 012–016 → aossupertrend.trend → aosdonchian.frame)
+        for node in ast.walk(_parse(todo.pop())):
             if isinstance(node, ast.ImportFrom) and node.level == 2 and node.module and "." in node.module:
                 mod = pkg.parent.joinpath(*node.module.split(".")).with_suffix(".py")
-                if mod.exists() and mod.parent != pkg and mod.name not in DECLARATIVE | {"config.py", "__init__.py"}:
+                if (mod.exists() and mod.parent != pkg and mod not in out
+                        and mod.name not in DECLARATIVE | {"config.py", "__init__.py"}):
                     out.add(mod)
+                    todo.append(mod)
     return sorted(out)
 
 
