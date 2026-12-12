@@ -1,0 +1,10 @@
+{
+  "_title": "ZÁKLAD · 6E 1d · predvolené hodnoty Pine, bez ladenia · L 2016–2021 (SMERNICA V2)",
+  "_strategy": "aostsmom",
+  "_instrument": "6e_databento",
+  "_timeframe": "1d",
+  "_timerange": "20160103-20210930",
+  "_comment": [
+    "Katalóg AOS 062 (12. 12. 2026): hodnoty z Pine, žiadne ladenie (prahy v %, nič sa neprepočítava). Obdobie = ladenie L trhu; trezor a rok A sa tu nepúšťajú."
+  ]
+}
