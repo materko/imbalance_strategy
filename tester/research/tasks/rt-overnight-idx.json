@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-overnight-idx",
+  "goal": "Zmerať prémiu nočných hodín amerických indexových futures: výnos od close 16:00 New York po open 9:30 nasledujúceho dňa je vyšší ako výnos hlavnej seansy a vyšší ako nepodmienený výnos rovnako dlhého držania. Zdroj: Cliff, Cooper, Gulen (2008), Return differences between trading and non-trading hours: Like night and day, working paper SSRN 1004081; Lou, Polk, Skouras (2019), A tug of war: Overnight versus intraday expected returns, Journal of Financial Economics 134(1). Ekonomický dôvod: riziko držania cez noc bez možnosti obchodovať v hlavnej seanse a rozdielni účastníci noci a dňa. Efekt je denný, preto horizont je do open 9:30 (33 barov 30m) a náklad je malý voči pohybu. Kontrolná vzorka hour_matched je vynechaná vopred: pri udalosti v pevnom čase dňa losuje tie isté bary ako hypotéza; kontrolu dávajú random, circular_shift a unconditional.",
+  "budget": {"max_hypotheses": 4, "max_variants": 24, "max_iterations": 6},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["30m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "overnight-premium-idx",
+  "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
