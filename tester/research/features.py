@@ -1012,6 +1012,42 @@ def _tdte(fr):
     return _month_position(fr)[1]
 
 
+def fomc_decisions() -> list[pd.Timestamp]:
+    """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne.
+
+    - Roky 2015 až 2020 sú v `fomc_2015_2020.json` pri tomto module, od 2021 v `tester/calendar_us.json`.
+    - Zoznam má len plánované zasadnutia; ich dátumy Fed zverejňuje vopred, takže premenná nehľadí do budúcnosti.
+    """
+    import json
+    from pathlib import Path
+
+    from tester import calendar
+
+    src = json.loads(Path(__file__).with_name("fomc_2015_2020.json").read_text(encoding="utf-8"))
+    out = {(d, src["time_et"]) for d in src["dates"]}
+    for d, (kluc, cas) in calendar.events().items():
+        if "FOMC" in kluc.split("+"):
+            out.add((d.isoformat(), cas if kluc == "FOMC" else "14:00"))
+    return sorted(pd.Timestamp(f"{d} {t}", tz=NY).tz_convert("UTC") for d, t in out)
+
+
+@feature("minutes_to_fomc", group="time", unit="minutes")
+def _mtf(fr):
+    """Minúty od zatvorenia baru do najbližšieho plánovaného rozhodnutia FOMC (14:00 New York).
+
+    - Bar po poslednom známom rozhodnutí a bar pred 1. 1. 2015 majú NaN.
+    """
+    times = fomc_decisions()
+    if not times:
+        return pd.Series(np.nan, index=fr.bars.index)
+    arr = np.array([t.value for t in times], dtype="int64")
+    end = fr.close_time.dt.tz_convert("UTC").dt.as_unit("ns").astype("int64").to_numpy()
+    k = np.searchsorted(arr, end, "left")
+    ok = (k < len(arr)) & (end >= pd.Timestamp("2015-01-01", tz="UTC").value)
+    nxt = arr[np.minimum(k, len(arr) - 1)]
+    return pd.Series(np.where(ok, (nxt - end) / 60e9, np.nan), index=fr.bars.index)
+
+
 # -- režimy (Regime Engine, kauzálne) ---------------------------------------- #
 
 def _tercile(pct: pd.Series) -> pd.Series:

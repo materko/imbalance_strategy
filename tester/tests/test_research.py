@@ -437,3 +437,19 @@ def test_trading_day_of_month_uses_nyse_calendar():
     assert out.loc[date(2021, 12, 31)].tolist() == [22.0, 0.0]      # 24. 12. sviatok, 31. 12. obchodný deň
     assert out.loc[date(2022, 1, 1)].tolist() == [1.0, 19.0]       # víkend patrí k 3. 1.
     assert out.loc[date(2022, 1, 4)].tolist() == [2.0, 18.0]       # január má 20 dní (Deň M. L. Kinga)
+
+
+def test_minutes_to_fomc_counts_to_next_scheduled_decision():
+    times = ft.fomc_decisions()
+    days = [t.tz_convert(ft.NY).date().isoformat() for t in times]
+    assert "2020-03-03" not in days and "2020-03-15" not in days    # mimoriadne zasadnutia nie sú vopred známe
+    assert "2020-12-16" in days and "2021-01-27" in days            # nadväznosť súboru výskumu a calendar_us.json
+    assert len([d for d in days if "2015" <= d < "2021"]) == 47
+    # 2020-12-16 14:00 New York = 19:00 UTC; bar 30m otvorený 18:00 UTC sa zatvorí 18:30 UTC, teda 30 minút pred
+    t = pd.DatetimeIndex(["2014-12-31 12:00", "2020-12-16 18:00", "2020-12-16 18:30", "2020-12-16 19:00"], tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    v = ft.Frame(df, tf_minutes=30).series("minutes_to_fomc").to_numpy()
+    assert np.isnan(v[0])
+    assert v[1] == 30.0 and v[2] == 0.0
+    assert v[3] == pytest.approx((pd.Timestamp("2021-01-27 19:00", tz="UTC") - pd.Timestamp("2020-12-16 19:30", tz="UTC"))
+                                 / pd.Timedelta(minutes=1))
