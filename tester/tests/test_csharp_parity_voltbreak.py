@@ -78,7 +78,7 @@ def test_voltbreak_synteticke_bary(frames, name, tmp_path):
 
 @pytest.mark.parametrize("path", sorted(CONFIG_DIR.glob("PRESIEL_SMERNICAMI_*.json")), ids=lambda p: p.stem)
 def test_voltbreak_presle_profily_mnq(path, tmp_path):
-    tfs = json.loads(path.read_text())["_timeframe"]
+    tfs = json.loads(path.read_text(encoding="utf-8"))["_timeframe"]
     tf = int(tfs[:-1]) * (60 if tfs.endswith("h") else 1)
     try:
         res = csharp_parity.compare("voltbreak", "voltbreaknet", str(_plain(path, tmp_path)), "mnq", tf, "2026-03-01", "2026-06-01")
