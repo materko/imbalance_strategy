@@ -96,7 +96,7 @@ def profile(platform: str, symbol: str, *, zone: str = "America/New_York", news_
                 "all": _stats(value), "max_tick": _stats(df["spread_max"])})
     local = df["date"].dt.tz_convert(zone)
     out["hours"] = {str(h): _stats(value[local.dt.hour == h]) for h in range(24)}
-    out["weekdays"] = {str(d): _stats(value[local.dt.dayofweek == d]) for d in range(7)}
+    out["weekdays"] = {str(d): _stats(value[local.dt.day_of_week == d]) for d in range(7)}
     mask = _news_mask(df["date"], news_min)
     if mask is not None:
         out["news"] = {"window_min": news_min, "near": _stats(value[mask]), "other": _stats(value[~mask]),
@@ -216,7 +216,7 @@ def history_profile(ticks_csv: Path | str, m1_csv: Path | str | None = None, *, 
     out.update({"from": df["date"].min().isoformat(), "to": df["date"].max().isoformat()})
     local = df["date"].dt.tz_convert("America/New_York")
     mins = (local.dt.hour * 60 + local.dt.minute).to_numpy()
-    weekday = (local.dt.dayofweek < 5).to_numpy()
+    weekday = (local.dt.day_of_week < 5).to_numpy()
     rth = weekday & (mins >= RTH[0]) & (mins < RTH[1])
     out["slots"] = {}
     for start in range(0, 24 * 60, 30):
@@ -241,7 +241,7 @@ def history_profile(ticks_csv: Path | str, m1_csv: Path | str | None = None, *, 
         m1 = read_m1(m1_csv)
         lm = m1["date"].dt.tz_convert("America/New_York")
         mm = (lm.dt.hour * 60 + lm.dt.minute)
-        r = (lm.dt.dayofweek < 5) & (mm >= RTH[0]) & (mm < RTH[1])
+        r = (lm.dt.day_of_week < 5) & (mm >= RTH[0]) & (mm < RTH[1])
         out["m1"] = {"bars": int(len(m1)), "rth": _wpct(m1["spread"][r], np.ones(int(r.sum()))),
                      "off": _wpct(m1["spread"][~r], np.ones(int((~r).sum())))}
     out["compare"] = compare_table(out)
