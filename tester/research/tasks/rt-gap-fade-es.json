@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-gap-fade-es",
+  "goal": "Zmerať návrat ES po veľkom gape do otvorenia hlavnej seansy: keď je cena o 9:30 New York o viac ako k ATR(14) 30m nad close predošlého obchodného dňa CME, výnos od 9:30 do 16:00 je záporný, a pri gape nadol kladný. Zdroj: Branch, Ma (2012), Overnight return, the invisible hand behind intraday returns?, Journal of Applied Finance 22(2): výnos cez noc a nasledujúci výnos cez deň sú pri akciách záporne korelované. Úloha rt-overnight-idx našla kladnú prémiu noci a bez výhody cez deň; táto úloha meria, či veľký pohyb cez noc sa cez deň vráti. Ekonomický dôvod: prehnaná reakcia na správy v tenkom trhu cez noc a dodávka likvidity po otvorení. Na ES 30m má 13-barový výnos od 9:30 rozptyl 4,8 ATR (všetky dni L, bez podmienky gapu). L ES má 2 757 obchodných dní; gap nad 2 ATR má 1 446 dní a nad 3 ATR 960 dní (oba smery). Pri 960 udalostiach test rozlíši asi 0,4 ATR, preto min_effect 0,4. Mriežka k je {2, 3}. Kontrolná vzorka hour_matched je vynechaná vopred, lebo udalosť je v pevnom čase dňa.",
+  "budget": {"max_hypotheses": 2, "max_variants": 8, "max_iterations": 3},
+  "data": {"timerange": null},
+  "markets": ["ES"],
+  "timeframes": ["30m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "gap-fade-es",
+  "criteria": {"test": "hac_t", "min_effect": 0.4, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
