@@ -239,3 +239,11 @@ def test_a2_2_random_baseline_keeps_size_on_clusters():
         hits += res["random"]["p_value"] < 0.05
         assert res["clusters"] == 40
     assert hits / 60 <= 0.12
+
+
+def test_day_feature_history_is_in_minutes():
+    """História premenných dňa je v 1m baroch; na 30m je 2000 / 30 barov (oprava po prvej úlohe 13. 12. 2026)."""
+    node = {"op": "gt", "args": ["close", {"f": "prev_day_close"}]}
+    assert hy.history(node, None, {}, 1) == 2000
+    assert hy.history(node, None, {}, 30) == 67
+    assert hy.history({"f": "sma", "length": 50}, None, {}, 30) == hy.history({"f": "sma", "length": 50}, None, {}, 1)

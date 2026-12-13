@@ -40,6 +40,13 @@ class Feature:
     description: str = ""
     #: kedy je hodnota známa: `close` = pri zatvorení baru
     available: str = "close"
+    #: `minutes` = história je v 1m baroch a na TF experimentu sa delí (premenné dňa a týždňa)
+    history_unit: str = "bars"
+
+    def bars_of_history(self, params: dict[str, Any], tf_minutes: int) -> int:
+        """Potrebná história v baroch TF `tf_minutes`."""
+        h = int(self.history({**self.params, **params}))
+        return int(np.ceil(h / max(int(tf_minutes), 1))) if self.history_unit == "minutes" else h
 
     def describe(self) -> dict[str, Any]:
         return {"name": self.name, "group": self.group, "unit": self.unit, "params": self.params,
@@ -51,13 +58,15 @@ REGISTRY: dict[str, Feature] = {}
 
 
 def feature(name: str, *, group: str, unit: str, params: dict[str, Any] | None = None,
-            history: Callable[[dict[str, Any]], int] | None = None, version: int = 1, description: str = ""):
+            history: Callable[[dict[str, Any]], int] | None = None, version: int = 1, description: str = "",
+            history_unit: str = "bars"):
     """Zaregistruje premennú. Funkcia dostane `Frame` a parametre a vráti `Series` s indexom barov."""
     def wrap(fn: Callable[..., pd.Series]) -> Callable[..., pd.Series]:
         if name in REGISTRY and REGISTRY[name].func is not fn:
             raise ValueError(f"premenná {name!r} už existuje")
         REGISTRY[name] = Feature(name, fn, group, unit, dict(params or {}), history or (lambda p: 0), version,
-                                 description or (fn.__doc__ or "").strip().splitlines()[0] if (description or fn.__doc__) else "")
+                                 description or (fn.__doc__ or "").strip().splitlines()[0] if (description or fn.__doc__) else "",
+                                 history_unit=history_unit)
         return fn
     return wrap
 
@@ -125,8 +134,7 @@ class Frame:
     def history(self, name: str, **params: Any) -> int:
         if name in PRICE_SOURCES:
             return 0
-        f = get(name)
-        return int(f.history({**f.params, **params}))
+        return get(name).bars_of_history(params, self.tf_minutes)
 
     def higher(self, tf: str) -> "Frame":
         """Frame vyššieho TF poskladaný z 1m (alebo z barov, ak 1m chýba)."""
@@ -310,7 +318,7 @@ def _gap(fr):
     return fr.bars["open"] - fr.bars["close"].shift(1)
 
 
-@feature("day_gap", group="price", unit="points", history=lambda p: 2000)
+@feature("day_gap", group="price", unit="points", history=lambda p: 2000, history_unit="minutes")
 def _day_gap(fr):
     """Gap prvého baru obchodného dňa voči close predošlého obchodného dňa; platí celý deň."""
     td = fr.trading_day
@@ -924,19 +932,19 @@ def _prev_period(fr: Frame, key: pd.Series, col: str, how: str) -> pd.Series:
     return pd.Series(key.map(prev), index=fr.bars.index).astype(float)
 
 
-@feature("prev_day_high", group="time", unit="price", history=lambda p: 2000)
+@feature("prev_day_high", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
 def _pdh(fr):
     """Maximum predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "high", "max")
 
 
-@feature("prev_day_low", group="time", unit="price", history=lambda p: 2000)
+@feature("prev_day_low", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
 def _pdl(fr):
     """Minimum predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "low", "min")
 
 
-@feature("prev_day_close", group="time", unit="price", history=lambda p: 2000)
+@feature("prev_day_close", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
 def _pdc(fr):
     """Close predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "close", "last")
@@ -947,13 +955,13 @@ def _week(fr: Frame) -> pd.Series:
     return (td - pd.to_timedelta(td.dt.day_of_week, unit="D")).dt.date
 
 
-@feature("prev_week_high", group="time", unit="price", history=lambda p: 10000)
+@feature("prev_week_high", group="time", unit="price", history=lambda p: 10000, history_unit="minutes")
 def _pwh(fr):
     """Maximum predošlého obchodného týždňa."""
     return _prev_period(fr, _week(fr), "high", "max")
 
 
-@feature("prev_week_low", group="time", unit="price", history=lambda p: 10000)
+@feature("prev_week_low", group="time", unit="price", history=lambda p: 10000, history_unit="minutes")
 def _pwl(fr):
     """Minimum predošlého obchodného týždňa."""
     return _prev_period(fr, _week(fr), "low", "min")

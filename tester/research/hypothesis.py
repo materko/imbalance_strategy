@@ -275,14 +275,14 @@ def history(node: Any, fr: ft.Frame | None, params: dict[str, Any], tf_minutes: 
     """Potrebná história výrazu v baroch TF experimentu (najdlhšia premenná + okná operátorov)."""
     node = _resolve(node, params)
     if isinstance(node, str):
-        return ft.get(node).history({**ft.get(node).params}) if node in ft.REGISTRY else 0
+        return ft.get(node).bars_of_history({}, tf_minutes) if node in ft.REGISTRY else 0
     if not isinstance(node, dict):
         return 0
     if "f" in node:
         f = ft.get(node["f"]) if node["f"] in ft.REGISTRY else None
         p = {k: _resolve(v, params) for k, v in node.items() if k not in _FEATURE_KEYS}
-        h = int(f.history({**f.params, **p})) if f else 0
         tf = _resolve(node.get("tf"), params)
+        h = f.bars_of_history(p, timeframe_minutes(tf) if tf else tf_minutes) if f else 0
         if tf:
             h = int(np.ceil(h * timeframe_minutes(tf) / tf_minutes)) + int(np.ceil(timeframe_minutes(tf) / tf_minutes))
         return h + int(_resolve(node.get("shift", 0), params) or 0)
