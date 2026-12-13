@@ -1,0 +1,139 @@
+{
+  "hypothesis_id": "rs-gapfade-es",
+  "family_id": "gap-fade-es",
+  "direction": "both",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minutes_from_open"
+          },
+          -30
+        ]
+      },
+      {
+        "op": "lt",
+        "args": [
+          {
+            "op": "div",
+            "args": [
+              {
+                "op": "sub",
+                "args": [
+                  "close",
+                  {
+                    "f": "prev_day_close"
+                  }
+                ]
+              },
+              {
+                "f": "atr",
+                "length": 14
+              }
+            ]
+          },
+          {
+            "op": "neg",
+            "args": [
+              "$k"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "ES"
+  ],
+  "timeframes": [
+    "30m"
+  ],
+  "params": {
+    "k": [
+      2,
+      3
+    ]
+  },
+  "filters": [],
+  "horizons": [
+    2,
+    13
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@13",
+  "explanation": "Veľký pohyb ES cez noc sa cez deň vracia (pri akciách Branch, Ma 2012, Journal of Applied Finance: výnos cez noc a cez deň sú záporne korelované), lebo reakcia na správy v tenkom nočnom trhu je prehnaná a po otvorení prichádza likvidita. Udalosť je bar 30m 9:00 až 9:30 New York, keď je jeho close o viac ako k ATR(14) pod close predošlého obchodného dňa CME (long) alebo nad ním (short); vstup na open 9:30, výstup na close 16:00 (13 barov, primárne) a 10:30 (2 bary). Mriežka k je {2, 3}.",
+  "task": "rt-gap-fade-es",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.4,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  },
+  "event_short": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minutes_from_open"
+          },
+          -30
+        ]
+      },
+      {
+        "op": "gt",
+        "args": [
+          {
+            "op": "div",
+            "args": [
+              {
+                "op": "sub",
+                "args": [
+                  "close",
+                  {
+                    "f": "prev_day_close"
+                  }
+                ]
+              },
+              {
+                "f": "atr",
+                "length": 14
+              }
+            ]
+          },
+          "$k"
+        ]
+      }
+    ]
+  }
+}
