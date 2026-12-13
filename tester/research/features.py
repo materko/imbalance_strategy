@@ -1012,6 +1012,42 @@ def _tdte(fr):
     return _month_position(fr)[1]
 
 
+@feature("trading_days_to_holiday", group="time", unit="days")
+def _tdth(fr):
+    """Počet obchodných dní NYSE do sviatku po tomto dni (0 = posledný obchodný deň pred sviatkom NYSE).
+
+    - Sviatky sú pravidlá `tester.calendar.us_holidays`, teda známe vopred; víkend sviatok nie je.
+    - Deň bez obchodovania NYSE (sviatok, víkendová seansa CME) dostane hodnotu nasledujúceho obchodného dňa.
+    """
+    from datetime import date, timedelta
+
+    from tester.calendar import us_holidays
+
+    td = pd.Series(pd.to_datetime(pd.Series(fr.trading_day, index=fr.bars.index)).dt.date, index=fr.bars.index)
+    uniq = sorted(set(td))
+    if not uniq:
+        return pd.Series(np.nan, index=fr.bars.index)
+    y0, y1 = uniq[0].year - 1, uniq[-1].year + 1
+    hol = {d for y in range(y0, y1 + 1) for d in us_holidays(y)}
+    days, d = [], date(y0, 1, 1)
+    while d <= date(y1, 12, 31):
+        if d.weekday() < 5 and d not in hol:
+            days.append(d)
+        d += timedelta(days=1)
+    left = np.full(len(days), np.nan)
+    nxt = np.nan
+    for i in range(len(days) - 2, -1, -1):
+        a, b = days[i], days[i + 1]
+        if any(a + timedelta(days=k) in hol for k in range(1, (b - a).days)):
+            nxt = 0.0
+        elif not np.isnan(nxt):
+            nxt += 1.0
+        left[i] = nxt
+    arr = np.array(days, dtype="datetime64[D]")
+    k = np.searchsorted(arr, np.array(uniq, dtype="datetime64[D]"), "left")
+    return td.map(dict(zip(uniq, left[k]))).astype(float)
+
+
 def fomc_decisions() -> list[pd.Timestamp]:
     """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne.
 

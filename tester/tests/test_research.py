@@ -439,6 +439,18 @@ def test_trading_day_of_month_uses_nyse_calendar():
     assert out.loc[date(2022, 1, 4)].tolist() == [2.0, 18.0]       # január má 20 dní (Deň M. L. Kinga)
 
 
+def test_trading_days_to_holiday_uses_nyse_calendar():
+    t = pd.date_range("2021-06-29 15:00", "2022-01-14 15:00", freq="1h", tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    fr = ft.Frame(df, tf_minutes=60)
+    out = pd.Series(fr.series("trading_days_to_holiday").to_numpy(), index=fr.trading_day).groupby(level=0).first()
+    from datetime import date
+    assert out[date(2021, 7, 2)] == 0.0 and out[date(2021, 7, 1)] == 1.0   # 4. 7. v nedeľu, sviatok v pondelok 5. 7.
+    assert out[date(2021, 11, 24)] == 0.0                                   # streda pred Dňom vďakyvzdania
+    assert out[date(2021, 12, 31)] == 10.0                                  # Nový rok 2022 v sobotu sa nedrží; ďalší je 17. 1.
+    assert out[date(2022, 1, 14)] == 0.0
+
+
 def test_minutes_to_fomc_counts_to_next_scheduled_decision():
     times = ft.fomc_decisions()
     days = [t.tz_convert(ft.NY).date().isoformat() for t in times]
