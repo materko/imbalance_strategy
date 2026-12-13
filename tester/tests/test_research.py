@@ -455,10 +455,11 @@ def test_minutes_to_fomc_counts_to_next_scheduled_decision():
     times = ft.fomc_decisions()
     days = [t.tz_convert(ft.NY).date().isoformat() for t in times]
     assert "2020-03-03" not in days and "2020-03-15" not in days    # mimoriadne zasadnutia nie sú vopred známe
-    assert "2020-12-16" in days and "2021-01-27" in days            # nadväznosť súboru výskumu a calendar_us.json
+    assert "2020-12-16" in days and "2021-01-27" in days
     assert len([d for d in days if "2015" <= d < "2021"]) == 47
+    assert times[0] == pd.Timestamp("2010-01-27 14:15", tz=ft.NY)       # čas zo zápisnice, pole `times`
     # 2020-12-16 14:00 New York = 19:00 UTC; bar 30m otvorený 18:00 UTC sa zatvorí 18:30 UTC, teda 30 minút pred
-    t = pd.DatetimeIndex(["2014-12-31 12:00", "2020-12-16 18:00", "2020-12-16 18:30", "2020-12-16 19:00"], tz="UTC")
+    t = pd.DatetimeIndex(["2009-12-31 12:00", "2020-12-16 18:00", "2020-12-16 18:30", "2020-12-16 19:00"], tz="UTC")
     df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
     v = ft.Frame(df, tf_minutes=30).series("minutes_to_fomc").to_numpy()
     assert np.isnan(v[0])

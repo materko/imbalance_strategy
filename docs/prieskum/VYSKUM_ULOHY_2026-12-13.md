@@ -55,8 +55,10 @@
 6. **Odhad rozptylu pre silu testu:** rozptyl 46-barového výnosu ES 30m zo všetkých barov bol 5,7 ATR, v čase
    udalostí FOMC 3,0 ATR. Odhad zo všetkých barov silu testu podceňuje; úloha `rt-pre-fomc-idx` potrebovala 23 udalostí,
    plán rátal s 85.
-7. **Dátumy FOMC 2015 až 2020** sú v `tester/research/fomc_2015_2020.json` (len plánované zasadnutia). `tester/calendar_us.json`
-   sa nerozšíril, lebo ho číta okno správ fill v2 a staršie behy CFD by sa zmenili.
+7. **Dátumy FOMC 2015 až 2020** boli pri experimente `rs-prefomc-long` v `tester/research/fomc_2015_2020.json`, lebo
+   `tester/calendar_us.json` vtedy začínal rokom 2021. Používateľ potom schválil rozšírenie kalendára na 2010 (aj pre okno
+   správ fill v2); od toho dňa premenná `minutes_to_fomc` číta len `calendar_us.json` a súbor výskumu je odstránený.
+   Dátumy 2015 až 2020 sú v oboch zhodné, takže výsledok experimentu platí ďalej.
 
 ## Rozpočet
 
