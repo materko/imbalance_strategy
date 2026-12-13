@@ -1,0 +1,103 @@
+{
+  "hypothesis_id": "rs-imom-30m",
+  "family_id": "intraday-momentum-idx",
+  "explanation": "Výnos od close predošlého obchodného dňa CME po 15:30 New York predpovedá smer poslednej polhodiny hlavnej seansy (Gao, Han, Li, Zhou 2018, JFE). Dealeri opcií s negatívnou gamou hedgujú na konci dňa v smere dňa a neskorí informovaní účastníci obchodujú v tom istom smere (Baltussen a kol. 2021, JFE). Long, keď je close baru 15:00 až 15:30 nad close predošlého dňa; short, keď je pod ním; výstup na close 16:00.",
+  "direction": "both",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minutes_to_close"
+          },
+          30
+        ]
+      },
+      {
+        "op": "gt",
+        "args": [
+          "close",
+          {
+            "f": "prev_day_close"
+          }
+        ]
+      }
+    ]
+  },
+  "event_short": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minutes_to_close"
+          },
+          30
+        ]
+      },
+      {
+        "op": "lt",
+        "args": [
+          "close",
+          {
+            "f": "prev_day_close"
+          }
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return",
+    "barrier_outcome"
+  ],
+  "markets": [
+    "ES",
+    "MNQ",
+    "MYM"
+  ],
+  "timeframes": [
+    "30m"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    1,
+    2
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@1",
+  "task": "rt-intraday-momentum-idx",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "hour_matched",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
