@@ -33,11 +33,16 @@ def client(tmp_path: Path):
     return TestClient(create_app(store, runner)), store
 
 
-def test_profile_group_podla_prefixu():
-    # skupina „prešiel smernicou“ (smernica V1) je zrušená (§13): profily s prefixom sú profily repozitára
+def test_profile_group_podla_prefixu(monkeypatch):
+    # skupina „prešiel smernicou“ (smernica V1) je zrušená (§13): prefix nerozhoduje, rozhoduje len vlastný profil testera
+    from tester.webapp.api import catalog
+
+    monkeypatch.setattr(catalog.user_profiles, "is_user", lambda name, strategy: False)
     assert profile_group("PRESIEL_SMERNICAMI_TKS_1", "tks") == "repo"
     assert profile_group("SMERNICE_CS_NOA_1", "noanet") == "repo"
     assert profile_group("golden_binance_btcusdt_3m", "ibs") == "repo"
+    monkeypatch.setattr(catalog.user_profiles, "is_user", lambda name, strategy: True)
+    assert profile_group("SMERNICE_CS_NOA_1", "noanet") == "user"      # aj s prefixom smernice
 
 
 def test_payoff_ratio_z_pf_a_poctu_obchodov():
