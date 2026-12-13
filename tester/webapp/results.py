@@ -186,7 +186,9 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
     summary, series = summarize(rows, wallet, result, currency=inst.quote_currency)
     summary["fill"] = fill_mode
     summary["skip_roll"] = settings.get("skip_roll") or "auto"
-    if settings.get("roll_adjust") == "on":
+    from tradebot.core.rolls import adjust_active
+
+    if adjust_active(settings.get("roll_adjust"), mc_runner.spec.roll_adjusted):   # efektívny stav, nie žiadosť
         summary["roll_adjust"] = "on"
     header = None
     if chart_out is not None:

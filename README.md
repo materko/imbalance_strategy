@@ -305,6 +305,8 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
     korelácie.
   - **Rolovanie:** `--skip-roll auto` nechá stratégie, ktoré čítajú predošlú seansu, bez vstupov v deň rolovania
     a 1 seansu po ňom (Python aj C#).
+  - **Back-adjust pomerom (U5.2, 13. 12.):** `cli run --roll-adjust off|on`, predvolene `off`. Pri `on` stratégia
+    s `roll_adjusted` prenásobí stav naprieč dňami na bare s rollom. Zatiaľ ho nemá žiadna stratégia, takže beh ide ako off.
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
 - **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
   Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč

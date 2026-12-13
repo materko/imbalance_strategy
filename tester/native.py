@@ -273,20 +273,23 @@ class NativeRunner:
         self.skip_roll = skip_roll or "auto"
         #: back-adjust pomerom (`--roll-adjust on` a `StrategySpec.roll_adjusted`, U5.2): body rollov idú do C#
         self.roll_adjust = roll_adjust or "off"
-        adjusted = adjust_active(self.roll_adjust, self.spec.roll_adjusted)
+        adjusted = self.adjusted = adjust_active(self.roll_adjust, self.spec.roll_adjusted)
         points = roll_points(load_rolls(inst)) if adjusted else []
+        #: varovanie do logu behu: žiadosť `on` pri stratégii bez `roll_adjusted` beží ako off
+        self.roll_warning = (f"POZOR: --roll-adjust on, ale {strategy} nemá roll_adjusted - beh ide bez back-adjustu (off)"
+                             if self.roll_adjust == "on" and not adjusted else None)
         self.strategy = strategy
         self.blocked = _rolls(skip_roll, strategy, inst, adjusted=adjusted)
         self._inst_json = instrument_json(inst, fill, self.blocked, points)
         #: `auto` bez príznaku stratégie: okná rolovania podľa configu (filter špičky, denný HTF; 34_A A3)
         self._inst_json_roll: str | None = None
-        if self.skip_roll == "auto" and not self.blocked and not adjusted:
-            from tradebot.core.rolls import blocked_ranges, load_rolls
+        if self.skip_roll == "auto" and not self.blocked:
+            from tradebot.core.rolls import blocked_ranges
 
             okna = blocked_ranges(load_rolls(inst))
             self._roll_ranges = okna
             if okna:
-                self._inst_json_roll = instrument_json(inst, fill, okna)
+                self._inst_json_roll = instrument_json(inst, fill, okna, points)
         self._native = None
         if mode == "threads":
             from tradebot.adapters.csharp import bridge
@@ -308,13 +311,15 @@ class NativeRunner:
         """JSON inštrumentu pre config: s oknami rolovania, keď ich `auto` zapne až config."""
         if self._inst_json_roll is None:
             return self._inst_json
-        from tradebot.strategies import _cfg_reads_prior_session
+        from tradebot.strategies import _cfg_reads_daily_htf, _cfg_reads_prior_session
 
         try:
             cfg = self.spec.config_cls.from_dict(json.loads(cfg_json))
         except Exception:  # noqa: BLE001 - neplatný config ohlási C# sám
             return self._inst_json
-        return self._inst_json_roll if _cfg_reads_prior_session(self.spec, cfg) else self._inst_json
+        # pri back-adjuste (U5.2) ostanú okná len configu s HTF ≥ 1 deň (`rolls.resolve`)
+        reads = _cfg_reads_daily_htf if self.adjusted else _cfg_reads_prior_session
+        return self._inst_json_roll if reads(self.spec, cfg) else self._inst_json
 
     def run(self, configs: list[str], timerange: str) -> list[dict[str, Any]]:
         """Config JSON-y na jednom okne -> výsledky (`trades`, `bars`, …, alebo `error`) v tom istom poradí."""
@@ -447,6 +452,8 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     runner = NativeRunner(settings.get("strategy") or "ibs", inst, timeframe_minutes(tf), fee, threads=1, fill=fill,
                           skip_roll=settings.get("skip_roll") or "auto", roll_adjust=settings.get("roll_adjust") or "off")
     log(f"$ natívny emulátor MultiCharts (C#) {inst.exchange_symbol} {tf} {settings['timerange']} (fill {fill_mode})")
+    if runner.roll_warning:
+        log(runner.roll_warning)
     varovanie = coverage_warning(fill, *window_ms(settings["timerange"]))
     if varovanie:
         log(varovanie)
@@ -463,6 +470,6 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     summary["native"] = True
     summary["fill"] = fill_mode
     summary["skip_roll"] = settings.get("skip_roll") or "auto"
-    if settings.get("roll_adjust") == "on":
+    if runner.adjusted:   # efektívny stav (`adjust_active`), nie žiadosť
         summary["roll_adjust"] = "on"
     return summary, rows, series, None

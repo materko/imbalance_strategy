@@ -1,15 +1,17 @@
 """Back-adjust pomerom v behu (SMERNICA V2 U5.2, body 1 a 2 návrhu `U52_NAVRH.md`).
 
-- `RollJumps`: skok na prvom bare nového kontraktu, súčin pri diere v dátach, prvý bar behu 1.0;
-- `adjust_active` a `resolve`: bez `--roll-adjust on` a `StrategySpec.roll_adjusted` sa nič nemení;
-- filter špičky a filter trendu: stav po rolle × faktor = stav na rade `back_adjust` (rozmerová analýza);
+- `RollJumps`: skok dostane bar, ktorý roll obsahuje (aj TF, ktorý nedelí deň), súčin pri diere v dátach;
+- `adjust_active` a `resolve`: bez `--roll-adjust on` a `StrategySpec.roll_adjusted` sa nič nemení; config s HTF
+  ≥ 1 deň má okná aj pri back-adjuste;
+- filter špičky, trendu a volatility a potvrdenie sviečkou: stav po rolle × faktor = stav na rade `back_adjust`;
+- predhistória (`seed`) z `scale_to` = predhistória z radu `back_adjust`;
 - Python a C# dávajú ten istý skok, tú istú predhistóriu (`scale_to`) a tie isté obchody emulátora.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 
 import numpy as np
@@ -18,7 +20,8 @@ import pytest
 
 from tradebot.core import Bar, MarketContext
 from tradebot.core.engine import EngineOutput
-from tradebot.core.entry_filter import EntryFilterEngine, EntryFilterFields, TrendFilter
+from tradebot.core.entry_confirm import EntryConfirm, EntryConfirmEngine, EntryConfirmFields
+from tradebot.core.entry_filter import EntryFilterEngine, EntryFilterFields, TrendFilter, VolFilter
 from tradebot.core.rolls import RollJumps, adjust_active, adjust_factors, resolve, roll_points, scale_to
 
 
@@ -29,12 +32,23 @@ def _ms(text: str) -> int:
 def test_roll_jumps_prvy_bar_novy_kontrakt_a_sucin():
     a, b = _ms("2024-03-15"), _ms("2024-06-14")
     pts = [(a, 1.01), (b, 0.98)]
-    j = RollJumps(pts, a - 3_600_000)
+    j = RollJumps(pts, a - 3_600_000, 60_000)
     assert [j.at(a - 3_600_000), j.at(a - 60_000), j.at(a), j.at(a + 60_000)] == [1.0, 1.0, 1.01, 1.0]
     assert j.at(b + 60_000) == 0.98                       # prvý bar po rolle, aj keď nezačína presne v jeho čase
-    gap = RollJumps(pts, a - 60_000)
+    gap = RollJumps(pts, a - 60_000, 60_000)
     assert gap.at(a - 60_000) == 1.0 and gap.at(b) == 1.0 * 1.01 * 0.98   # diera v dátach: súčin
-    assert RollJumps(pts, a).at(a) == 1.0                 # roll v čase prvého baru je už v predhistórii
+    assert RollJumps(pts, a, 60_000).at(a) == 1.0         # roll v čase prvého baru je už v predhistórii
+
+
+def test_roll_jumps_bar_ktory_roll_obsahuje():
+    """TF 7m nedelí deň: roll o 00:00 UTC leží vnútri baru, skok dostane ten bar (nie až nasledujúci)."""
+    step = 7 * 60_000
+    a = _ms("2024-03-15")
+    inside = a // step * step                             # bar 23:5x–00:0x obsahuje začiatok rollu
+    assert inside < a < inside + step
+    j = RollJumps([(a, 1.01)], inside - 10 * step, step)
+    assert [j.at(inside - step), j.at(inside), j.at(inside + step)] == [1.0, 1.01, 1.0]
+    assert RollJumps([(a, 1.01)], inside, step).at(inside) == 1.01   # aj prvý bar, keď roll nie je v predhistórii
 
 
 def test_adjust_active_a_resolve(monkeypatch):
@@ -49,6 +63,23 @@ def test_adjust_active_a_resolve(monkeypatch):
     monkeypatch.setattr("tradebot.strategies.reads_prior_session", lambda *_a: True)
     assert resolve("auto", "x", None) and resolve("auto", "x", None, adjusted=True) == []
     assert resolve("on", "x", None, adjusted=True)        # výslovné okná ostávajú
+
+
+def test_back_adjust_necha_okna_configu_s_dennym_htf(monkeypatch):
+    """HTF bary ≥ 1 deň idú do stratégie zo surového radu: pri back-adjuste ostanú okná `auto` (A1)."""
+    import tradebot.core.rolls as rolls
+
+    monkeypatch.setattr(rolls, "load_rolls", lambda _inst: [{"date": "2024-01-01"},
+                                                            {"date": "2024-03-15", "jump": 1.01}])
+
+    @dataclass
+    class Cfg:
+        spikeFilter: bool = True
+        htfTF: int = 60
+
+    assert resolve("auto", "orb", None, Cfg(), adjusted=True) == []           # filter špičky rieši jadro
+    assert resolve("auto", "orb", None, Cfg(htfTF=1440), adjusted=True)      # denná HTF sviečka nie
+    assert resolve("auto", "orb", None, Cfg(htfTF=1440))                      # bez back-adjustu ako doteraz
 
 
 # --------------------------------------------------------------------------- #
@@ -75,10 +106,16 @@ def _hodinove(days: int) -> tuple[list[Bar], np.ndarray]:
     return bars, f
 
 
-def _filter() -> EntryFilterEngine:
-    cfg = EntryFilterFields(trendFilter=TrendFilter.WITH, trendTF=1440, trendEmaLen=5, spikeFilter=True,
-                            spikeShortDays=3, spikeLongDays=10)
-    return EntryFilterEngine(_Nic(), cfg, 60)
+@dataclass
+class _Cfg(EntryFilterFields, EntryConfirmFields):
+    pass
+
+
+def _filter() -> EntryConfirmEngine:
+    """Potvrdenie sviečkou nad filtrom trendu, volatility a špičky (poradie ako `MCRunner`)."""
+    cfg = _Cfg(trendFilter=TrendFilter.WITH, trendTF=1440, trendEmaLen=5, spikeFilter=True, spikeShortDays=3,
+               spikeLongDays=10, volFilter=VolFilter.LOW, volLookback=50, entryConfirm=EntryConfirm.ANY)
+    return EntryConfirmEngine(EntryFilterEngine(_Nic(), cfg, 60), cfg)
 
 
 def _scaled(bar: Bar, k: float) -> Bar:
@@ -87,20 +124,28 @@ def _scaled(bar: Bar, k: float) -> Bar:
 
 def test_filter_stav_po_rolle_ako_back_adjust():
     bars, f = _hodinove(70)
-    raw, adj, bez = _filter(), _filter(), _filter()
-    jumps = RollJumps(roll_points(ROLLS), bars[0].time)
+    c_raw, c_adj, c_bez = _filter(), _filter(), _filter()
+    raw, adj, bez = c_raw.engine, c_adj.engine, c_bez.engine
+    jumps = RollJumps(roll_points(ROLLS), bars[0].time, 3_600_000)
     ema_po, rozdiel = 0, 0.0
     for b, k in zip(bars, f):
         j = jumps.at(b.time)
-        raw.on_bar(b, None, MarketContext(in_trade_window=True, roll_jump=j))
-        bez.on_bar(b, None, MarketContext(in_trade_window=True))
-        adj.on_bar(_scaled(b, k), None, MarketContext(in_trade_window=True))
+        c_raw.on_bar(b, None, MarketContext(in_trade_window=True, roll_jump=j))
+        c_bez.on_bar(b, None, MarketContext(in_trade_window=True))
+        c_adj.on_bar(_scaled(b, k), None, MarketContext(in_trade_window=True))
         # ceny v stave: surový stav × faktor teraz = stav na upravenom rade
-        for name in ("ema", "_last_close", "_dh", "_dl", "_dc"):
-            a, c = getattr(raw, name), getattr(adj, name)
-            assert (a is None) == (c is None), name
-            if a is not None:
-                assert a * k == pytest.approx(c, rel=1e-12), (name, b.time)
+        for obj_raw, obj_adj, names in ((raw, adj, ("ema", "_last_close", "_dh", "_dl", "_dc", "_prev_close", "atr",
+                                                     "_atr_sum")),
+                                        (c_raw, c_adj, ("_atr",))):
+            for name in names:
+                a, c = getattr(obj_raw, name), getattr(obj_adj, name)
+                assert (a is None) == (c is None), name
+                if a is not None:
+                    assert a * k == pytest.approx(c, rel=1e-12), (name, b.time)
+        for a_list, c_list in ((raw._tr, adj._tr), (list(raw._atrs), list(adj._atrs)), (c_raw._tr, c_adj._tr),
+                               ([x for bb in c_raw._bars for x in (bb.open, bb.high, bb.low, bb.close)],
+                                [x for bb in c_adj._bars for x in (bb.open, bb.high, bb.low, bb.close)])):
+            assert [x * k for x in a_list] == pytest.approx(c_list, rel=1e-12)
         if raw.ema is None:
             assert raw._sum * k == pytest.approx(adj._sum, rel=1e-12)
         # pomery (denné rozsahy v %, špička) sa nenásobia
@@ -109,7 +154,7 @@ def test_filter_stav_po_rolle_ako_back_adjust():
         if b.time >= _ms("2026-02-10") and raw.ema is not None:
             ema_po += 1
             rozdiel = max(rozdiel, abs(bez.ema / raw.ema - 1))
-    assert ema_po > 100 and raw.spike is not None
+    assert ema_po > 100 and raw.spike is not None and len(raw._atrs) == 50 and len(c_raw._bars) == 3
     assert rozdiel > 0.02                                  # bez roll_jump by EMA niesla skok rollu
 
 
@@ -140,12 +185,13 @@ def test_parita_csharp_jumps_a_scale_to(_clr):
                                   starts, starts - 60_000]))
     cs_s, cs_j = Array[Int64]([p[0] for p in pts]), Array[Double]([p[1] for p in pts])
     for first in (int(t[0]), int(starts[3])):
-        py_j, cs_jumps = RollJumps(pts, first), CsJumps(cs_s, cs_j, first)
-        sel = [int(x) for x in t if x >= first]
-        want = np.array([py_j.at(x) for x in sel])
-        got = np.array([cs_jumps.At(x) for x in sel])
-        assert got.view(np.int64).tolist() == want.view(np.int64).tolist()
-        assert (want != 1.0).sum() >= 5
+        for step in (60_000, 7 * 60_000):
+            py_j, cs_jumps = RollJumps(pts, first, step), CsJumps(cs_s, cs_j, first, step)
+            sel = [int(x) for x in t if x >= first]
+            want = np.array([py_j.at(x) for x in sel])
+            got = np.array([cs_jumps.At(x) for x in sel])
+            assert got.view(np.int64).tolist() == want.view(np.int64).tolist()
+            assert (want != 1.0).sum() >= 5
 
     px = rng.normal(5000, 300, len(t))
     df = pd.DataFrame({"date": pd.to_datetime(t, unit="ms", utc=True), "open": px, "high": px + 3, "low": px - 3,
@@ -173,6 +219,9 @@ EMU_SETS = {"sessionMode": "both", "weekdaysOnly": False, "minRangePct": 0.0, "m
             "maxTradesPerDay": 4, "entryWindowMinutes": 0, "minClosePosPct": 0,
             "spikeFilter": True, "spikeShortDays": 2, "spikeLongDays": 8, "spikeMax": 1.5,
             "trendFilter": "with", "trendTF": 1440, "trendEmaLen": 4}
+#: to isté s filtrom volatility a potvrdením sviečkou (obe vrstvy prenásobia stav pri rolle, A2)
+EMU_SETS_VSETKO = {**EMU_SETS, "volFilter": "high", "volLookback": 30, "entryConfirm": "any", "confirmBars": 6,
+                   "confirmImbMinAtr": 0.0, "confirmPbWickPct": 40, "confirmPbBodyPct": 40, "legacyPineSizing": True}
 
 
 @pytest.fixture(scope="module")
@@ -187,7 +236,7 @@ def _m1():
     return base
 
 
-def _emu_python(m1, strategy: str, roll_adjust: str, monkeypatch):
+def _emu_python(m1, strategy: str, roll_adjust: str, monkeypatch, sets=None, blocked=(), roll_adjusted=True):
     from tradebot.adapters.multicharts.emulator import emulate
     from tradebot.core import load_profile
     from tradebot.core.types import INSTRUMENTS
@@ -195,12 +244,12 @@ def _emu_python(m1, strategy: str, roll_adjust: str, monkeypatch):
     import tradebot.core.rolls as rolls
 
     monkeypatch.setattr(rolls, "load_rolls", lambda _inst: EMU_ROLLS)
-    spec = replace(get_spec(strategy), roll_adjusted=True)
+    spec = replace(get_spec(strategy), roll_adjusted=roll_adjusted)
     cfg, _ = load_profile("nas100_dukascopy_3m", strategy=strategy, engine="multicharts")
-    cfg = type(cfg).from_dict({**cfg.to_dict(), **EMU_SETS})
+    cfg = type(cfg).from_dict({**cfg.to_dict(), **(sets or EMU_SETS)})
     log: list[str] = []
     res, _r = emulate(cfg, INSTRUMENTS["nas100_dukascopy"], m1, 3, from_ms=EMU_FROM, to_ms=EMU_TO, spec=spec,
-                      blocked=[], roll_adjust=roll_adjust, log=log.append)
+                      blocked=None if blocked is None else list(blocked), roll_adjust=roll_adjust, log=log.append)
     return res, cfg, log
 
 
@@ -230,12 +279,13 @@ def _trades_cs(raw: dict) -> list[tuple]:
             for t in raw["trades"]]
 
 
-def test_emulator_python_a_csharp_s_roll_adjust(_clr, _m1, monkeypatch):
+@pytest.mark.parametrize("sets", [EMU_SETS, EMU_SETS_VSETKO], ids=["spicka_trend", "aj_volatilita_potvrdenie"])
+def test_emulator_python_a_csharp_s_roll_adjust(_clr, _m1, monkeypatch, sets):
     """Python `orb` (Python obaly vstupov) a C# `orbnet` (natívny emulátor) s `roll_adjust on`: tie isté obchody."""
-    on, cfg, log = _emu_python(_m1, "orb", "on", monkeypatch)
-    off, _cfg, _log = _emu_python(_m1, "orb", "off", monkeypatch)
+    on, cfg, log = _emu_python(_m1, "orb", "on", monkeypatch, sets)
+    off, _cfg, _log = _emu_python(_m1, "orb", "off", monkeypatch, sets)
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
-    assert len(on.trades) >= 8 and _trades_py(on) != _trades_py(off)   # skok rollu mení rozhodnutie filtrov
+    assert len(on.trades) >= 5 and _trades_py(on) != _trades_py(off)   # skok rollu mení rozhodnutie filtrov
     cs_on = _emu_csharp(_m1, cfg, roll_points(EMU_ROLLS))
     cs_off = _emu_csharp(_m1, cfg, None)
     assert _trades_cs(cs_on) == _trades_py(on)
@@ -280,22 +330,93 @@ def test_bez_priznaku_strategia_dostane_1(monkeypatch, _m1):
     assert _trades_py(on) == _trades_py(off)
 
 
-def test_cli_a_json_instrumentu():
-    """`--roll-adjust` je predvolene off a do nastavení behu ide len `on`; body rollov idú do C# na bit."""
+def test_cli_a_json_instrumentu(monkeypatch, capsys):
+    """`--roll-adjust` je predvolene off; do nastavení behu ide efektívny stav (`on` len so `roll_adjusted`, inak
+    varovanie a off); trezor, rok A a publikovaný test `on` odmietnu; body rollov idú do C# na bit (A3, A4)."""
     import struct
 
     from tester.native import instrument_json
     from tester.webapp.cli.parser import build_parser
-    from tester.webapp.cli.run import _prepare
+    from tester.webapp.cli.run import _prepare, cmd_run
     from tradebot.core.types import INSTRUMENTS
+    from tradebot.strategies import STRATEGIES
 
     p = build_parser("test")
     base = ["run", "--strategy", "orb", "--pair", "NAS100/USD", "--engine", "multicharts", "--timerange", "20240101-20240201"]
     assert p.parse_args(base).roll_adjust == "off"
     _params, s_off = _prepare(p.parse_args(base), check_engine=False)
+    _params, s_bez = _prepare(p.parse_args([*base, "--roll-adjust", "on"]), check_engine=False)
+    assert "roll_adjust" not in s_off and "roll_adjust" not in s_bez
+    assert "nemá roll_adjusted" in capsys.readouterr().err
+    monkeypatch.setitem(STRATEGIES, "orb", replace(STRATEGIES["orb"], roll_adjusted=True))
     _params, s_on = _prepare(p.parse_args([*base, "--roll-adjust", "on"]), check_engine=False)
-    assert "roll_adjust" not in s_off and s_on["roll_adjust"] == "on"
+    assert s_on["roll_adjust"] == "on"
+    for extra in (["--vault", "B"], ["--year-a"], ["--published"]):
+        with pytest.raises(SystemExit, match="roll-adjust on"):
+            cmd_run(p.parse_args([*base, "--roll-adjust", "on", "--hypothesis", "x", *extra]))
     inst = INSTRUMENTS["nas100_dukascopy"]
     assert "roll_points" not in json.loads(instrument_json(inst, None, None, []))
     d = json.loads(instrument_json(inst, None, None, [(1_700_000_000_000, 1.0123456789012345)]))
     assert d["roll_points"] == [[1_700_000_000_000, struct.pack(">d", 1.0123456789012345).hex()]]
+
+
+def test_emulator_bez_okien_s_cestou_cez_resolve(_m1, monkeypatch):
+    """`blocked=None`: emulátor si okná vypýta z `resolve` — pri back-adjuste žiadne, pri off a pri stratégii bez
+    príznaku okná dnešného `skip_roll` „auto“ (filter špičky číta predošlé dni), s varovaním v logu (A3, A6)."""
+    on, _cfg, _log = _emu_python(_m1, "orb", "on", monkeypatch, blocked=None)
+    off, _cfg, _log = _emu_python(_m1, "orb", "off", monkeypatch, blocked=None)
+    bez, _cfg, log = _emu_python(_m1, "orb", "on", monkeypatch, blocked=None, roll_adjusted=False)
+    assert on.roll_windows == 0 and off.roll_windows > 0 and bez.roll_windows == off.roll_windows
+    assert _trades_py(bez) == _trades_py(off)
+    assert any(s.startswith("POZOR: --roll-adjust on, ale orb nemá roll_adjusted") for s in log)
+
+
+def test_native_runner_posle_body_rollov(monkeypatch, tmp_path):
+    """`NativeRunner(roll_adjust="on")`: JSON inštrumentu má `roll_points` a nemá okná; bez príznaku off s varovaním."""
+    import tester.native as native
+    import tradebot.core.rolls as rolls
+    from tradebot.core.types import INSTRUMENTS
+    from tradebot.strategies import get_spec
+
+    m1 = tmp_path / "m1.feather"
+    m1.write_bytes(b"")
+    monkeypatch.setattr(native.engines, "one_minute_file", lambda _inst: m1)
+    monkeypatch.setattr(rolls, "load_rolls", lambda _inst: EMU_ROLLS)
+    inst = INSTRUMENTS["nas100_dukascopy"]
+    monkeypatch.setattr(native, "get_spec", lambda k: replace(get_spec(k), roll_adjusted=True))
+    on = native.NativeRunner("orbnet", inst, 3, 0.0, fill=None, roll_adjust="on")
+    d = json.loads(on._inst_json)
+    assert on.adjusted and on.blocked == [] and "blocked" not in d and len(d["roll_points"]) == 3
+    assert on.roll_warning is None
+    monkeypatch.setattr(native, "get_spec", get_spec)
+    bez = native.NativeRunner("orbnet", inst, 3, 0.0, fill=None, roll_adjust="on")
+    assert not bez.adjusted and "roll_points" not in json.loads(bez._inst_json) and bez.roll_warning
+
+
+def test_seed_zo_scale_to_ako_back_adjust(_m1):
+    """Predhistória filtrov zo surového radu so `scale_to` = predhistória z radu `back_adjust` (mierka prvého baru)."""
+    from tradebot.adapters.multicharts.emulator import _seed_before
+    from tradebot.adapters.multicharts.runner import MCRunner
+    from tradebot.core import load_profile
+    from tradebot.core.rolls import back_adjust
+    from tradebot.core.types import INSTRUMENTS
+
+    cfg, _ = load_profile("nas100_dukascopy_3m", strategy="orb", engine="multicharts")
+    cfg = type(cfg).from_dict({**cfg.to_dict(), **EMU_SETS_VSETKO})
+
+    def filt(runner):
+        e = runner.engine
+        while not isinstance(e, EntryFilterEngine):
+            e = e.engine
+        return e
+
+    inst = INSTRUMENTS["nas100_dukascopy"]
+    raw, adj = MCRunner(cfg, inst, 3), MCRunner(cfg, inst, 3)
+    _seed_before(raw, _m1, EMU_FROM, lambda _s: None, roll_points(EMU_ROLLS))
+    _seed_before(adj, back_adjust(_m1, EMU_ROLLS), EMU_FROM, lambda _s: None)
+    k = float(adjust_factors([EMU_FROM], roll_points(EMU_ROLLS))[0])
+    assert k != 1.0
+    a, b = filt(raw), filt(adj)
+    assert a.ema is not None and a.ema * k == pytest.approx(b.ema, rel=1e-12)
+    assert a.atr * k == pytest.approx(b.atr, rel=1e-12) and a._dh * k == pytest.approx(b._dh, rel=1e-12)
+    assert list(a._ranges) == pytest.approx(list(b._ranges), rel=1e-12) and len(a._ranges) >= 8

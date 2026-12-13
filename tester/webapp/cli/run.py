@@ -89,7 +89,12 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
     if getattr(args, "roll_adjust", "off") == "on":
         if engine != engines.MULTICHARTS:
             raise SystemExit("--roll-adjust on je len pre emulátor MultiCharts (--engine multicharts)")
-        settings["roll_adjust"] = "on"
+        # do nastavení ide efektívny stav (`adjust_active`): stratégia bez `roll_adjusted` beží ako off
+        if STRATEGIES[args.strategy].roll_adjusted:
+            settings["roll_adjust"] = "on"
+        else:
+            print(f"POZOR: --roll-adjust on, ale {args.strategy} nemá roll_adjusted (SMERNICA V2 U5.2) - "
+                  "beh ide bez back-adjustu a zapíše sa ako off", file=sys.stderr)
     fill = getattr(args, "fill", None)
     if fill == "v2" and engine != engines.MULTICHARTS:
         raise SystemExit("--fill v2 je len pre emulátor MultiCharts (--engine multicharts); Freqtrade sa nemení")
@@ -254,6 +259,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise SystemExit("--vault / --year-a / --other-market / --published potrebujú --hypothesis (zapisujú sa do registra)")
     if sum(bool(x) for x in (vault, year_a, other, published)) > 1:
         raise SystemExit("--vault, --year-a, --other-market a --published sa nekombinujú")
+    if (vault or year_a or published) and getattr(args, "roll_adjust", "off") == "on":
+        # rozhodnutie používateľa (U5.2): trezor, rok A a publikovaný test idú s dnešným rolovaním, kým sa
+        # back-adjust nezmeria a neschváli (U52_NAVRH.md, bod 5 a 6)
+        raise SystemExit("--roll-adjust on sa s --vault, --year-a ani --published zatiaľ nepúšťa (SMERNICA V2 U5.2)")
     if published:
         # publikovaná hypotéza (§7 T6): okno z hlavičky, nie z prepínača
         try:

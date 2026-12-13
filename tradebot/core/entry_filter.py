@@ -22,9 +22,9 @@ skladá z barov grafu a do EMA ide až uzavretý bar. Predhistóriu dostane seed
 
 Rolovanie futures (SMERNICA V2 U5.2): na bare s `MarketContext.roll_jump != 1.0` obal vynásobí skokom ceny, ktoré
 drží z čias starého kontraktu — EMA filtra trendu (aj súčet zavretí pred štartom EMA a zavretie rozpracovanej
-periódy) a high / low / zavretie bežiaceho dňa špičky. Stav je potom ten istý ako na rade `back_adjust` v mierke
-aktuálneho kontraktu. Denné rozsahy špičky (`_ranges`) sú pomer k zavretiu dňa, preto sa nenásobia. Filter
-volatility sa pri rolle nemení (zvyšok U5.2).
+periódy), high / low / zavretie bežiaceho dňa špičky a stav filtra volatility (ATR, true range, priemer ATR,
+predošlé zavretie). Stav je potom ten istý ako na rade `back_adjust` v mierke aktuálneho kontraktu. Denné rozsahy
+špičky (`_ranges`) sú pomer k zavretiu dňa, preto sa nenásobia.
 
 Obal je generický (nepozná stratégiu menom), platí pre market aj limit vstupy a nasadzujú ho adaptéry
 ako najvnútornejší (pod potvrdenie sviečkou a typ orderu). Pri `off` sa engine nebalí. IBS a odnože
@@ -293,6 +293,13 @@ class EntryFilterEngine:
             self._dh *= jump
             self._dl *= jump
             self._dc *= jump
+        if self.vol_mode is not VolFilter.OFF:
+            if self._prev_close is not None:
+                self._prev_close *= jump
+            self.atr *= jump
+            self._tr = [x * jump for x in self._tr]
+            self._atrs = deque((x * jump for x in self._atrs), maxlen=self._atrs.maxlen)
+            self._atr_sum *= jump
 
     def on_bar(self, bar: Bar, htf: Any = None, ctx: MarketContext | None = None) -> EngineOutput:
         if ctx is not None and ctx.roll_jump != 1.0:

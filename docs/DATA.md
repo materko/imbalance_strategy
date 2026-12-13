@@ -339,6 +339,8 @@ Import (`tester.bento_import`) robí:
    spoločnej minúte pred rollom (`python -m tester.bento_import <export> --symbol ES --rolls-only` ho dopočíta bez zmeny
    archívu). Stratégie, ktoré čítajú predošlú seansu (`StrategySpec.prior_session`), emulátor nenechá vstúpiť v deň
    rollu a 1 seansu po ňom (`--skip-roll auto`, `tradebot.core.rolls`). Kontrola prepínania: `python -m tester.rolls_check`.
+   Prepínač `cli run --roll-adjust off|on` (predvolene `off`) zapína back-adjust pomerom (U5.2): stratégia s príznakom
+   `roll_adjusted` dostane skok `jump` na bare s rollom a ordery ostávajú na surovom rade. Zatiaľ ho nemá žiadna stratégia.
 4. Čas baru ostáva časom otvorenia (UTC); objem je **burzový**, inštrument má
    `has_real_volume=True` a objemový filter má na ňom zmysel (na Dukascopy nie).
 

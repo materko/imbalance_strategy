@@ -101,6 +101,9 @@ def compute(payload: dict[str, Any], workdir: Path, log_fn: Callable[[str], None
     from ..webapp.market import instrument_for_pair
 
     s = payload["settings"]
+    from tradebot.core.rolls import require_off
+
+    require_off(s.get("roll_adjust"), "odolnosť na hube")
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     prof = workdir / "profile.json"

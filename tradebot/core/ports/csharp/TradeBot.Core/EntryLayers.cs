@@ -409,7 +409,8 @@ namespace TradeBot.Core
 
         /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): EMA filtra trendu (aj sucet pred startom
         /// a zavretie rozpracovanej periody) a high / low / zavretie beziaceho dna spicky krat skok - stav ako na rade
-        /// `back_adjust`. Denne rozsahy spicky su pomer k zavretiu dna, nenasobia sa. Python `EntryFilterEngine.roll`.</summary>
+        /// `back_adjust`, aj stav filtra volatility. Denne rozsahy spicky su pomer k zavretiu dna, nenasobia sa.
+        /// Python `EntryFilterEngine.roll`.</summary>
         public void Roll(double jump)
         {
             if (_mode != "off")
@@ -423,6 +424,16 @@ namespace TradeBot.Core
                 _dh *= jump;
                 _dl *= jump;
                 _dc *= jump;
+            }
+            if (_volMode != "off")
+            {
+                if (_prevClose.HasValue) _prevClose = _prevClose.Value * jump;
+                _atr *= jump;
+                for (int i = 0; i < _tr.Count; i++) _tr[i] *= jump;
+                double[] atrs = _atrs.ToArray();
+                _atrs.Clear();
+                foreach (double x in atrs) _atrs.Enqueue(x * jump);
+                _atrSum *= jump;
             }
         }
 
@@ -536,9 +547,23 @@ namespace TradeBot.Core
             return EntryDraw.WithPlan(intent, EntryDraw.Replan(plan, price, take, qty, sl), intent.OrderType);
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): posledne sviecky, ATR a true range krat skok.
+        /// Cakajuci vstup ostava na surovom rade. Python `EntryConfirmEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            for (int i = 0; i < _bars.Count; i++)
+            {
+                Bar b = _bars[i];
+                _bars[i] = new Bar(b.Time, b.Open * jump, b.High * jump, b.Low * jump, b.Close * jump, b.Volume);
+            }
+            _atr *= jump;
+            for (int i = 0; i < _tr.Count; i++) _tr[i] *= jump;
+        }
+
         public override EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             _idx += 1;
+            if (ctx != null && ctx.RollJump != 1.0) Roll(ctx.RollJump);
             Push(bar);
             List<string> pend = new List<string>();
             if (_waitIntent != null) pend.Add(_waitIntent.OrderId);

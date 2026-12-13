@@ -29,7 +29,8 @@ from zoneinfo import ZoneInfo
 from .atomic import read_json
 
 __all__ = ["rolls_path", "load_rolls", "blocked_ranges", "merge", "resolve", "in_blocked", "MODES",
-           "roll_points", "adjust_factors", "back_adjust", "ADJUST_MODES", "adjust_active", "RollJumps", "scale_to"]
+           "roll_points", "adjust_factors", "back_adjust", "ADJUST_MODES", "adjust_active", "require_off", "RollJumps",
+           "scale_to"]
 
 MODES = ("auto", "on", "off")
 #: `--roll-adjust`: `off` (predvolené, `roll_jump` vždy 1.0) alebo `on` (back-adjust pomerom, U5.2)
@@ -173,17 +174,32 @@ def adjust_active(roll_adjust: str | None, roll_adjusted: bool) -> bool:
     return m == "on" and bool(roll_adjusted)
 
 
+def require_off(roll_adjust: str | None, where: str) -> None:
+    """Cesta, ktorá back-adjust (U5.2) ešte nemá zapojený, `--roll-adjust on` odmietne (`ValueError`)."""
+    m = roll_adjust or "off"
+    if m not in ADJUST_MODES:
+        raise ValueError(f"roll_adjust {roll_adjust!r}: {', '.join(ADJUST_MODES)}")
+    if m == "on":
+        raise ValueError(f"{where}: --roll-adjust on ešte nie je zapojený (SMERNICA V2 U5.2) — použi off")
+
+
 def resolve(mode: str | None, strategy: str, inst: Any, cfg: Any = None,
             adjusted: bool = False) -> list[tuple[int, int]]:
     """Okná pre beh: `auto` (predvolené) = zapnuté pre stratégiu, ktorá číta predošlú seansu (aj podľa configu, napr.
     filter špičky — `reads_prior_session(key, cfg)`), `on` / `off` vždy. `adjusted` (`adjust_active`): stav
-    stratégie sa pri rolle prenásobí, takže `auto` vráti prázdne okná (U5.2)."""
+    stratégie a filtrov jadra sa pri rolle prenásobí, takže `auto` vráti prázdne okná (U5.2) — okrem configu, ktorý
+    číta HTF ≥ 1 deň (`reads_daily_htf`): HTF bary idú zo surového radu, okná ostávajú."""
     m = mode or "auto"
     if m not in MODES:
         raise ValueError(f"skip_roll {mode!r}: {', '.join(MODES)}")
-    if m == "off" or (m == "auto" and adjusted):
+    if m == "off":
         return []
-    if m == "auto":
+    if m == "auto" and adjusted:
+        from tradebot.strategies import reads_daily_htf
+
+        if not reads_daily_htf(strategy, cfg):
+            return []
+    elif m == "auto":
         from tradebot.strategies import reads_prior_session
 
         if not reads_prior_session(strategy, cfg):
@@ -262,19 +278,22 @@ def scale_to(df, points: Sequence[tuple[int, float]], at_ms: int):
 class RollJumps:
     """`MarketContext.roll_jump` pre bary behu vo vzostupnom čase (C# `RollAdjust.Jumps` rovnako).
 
-    Prvý bar (`first_ms`) dostane 1.0: rolly do jeho času sú už v predhistórii (`scale_to`). Každý ďalší bar dostane
-    súčin skokov rollov so začiatkom v (čas predošlého baru, čas baru]; bez rollu 1.0."""
+    Rolly do času prvého baru (`first_ms`) sú už v predhistórii (`scale_to`). Bar dostane súčin skokov rollov, ktoré
+    ešte nedostal žiadny bar a začínajú pred jeho koncom (`začiatok < čas + step_ms`): skok dostane bar, ktorý roll
+    obsahuje, aj keď TF nedelí deň; bez rollu 1.0."""
 
-    def __init__(self, points: Sequence[tuple[int, float]], first_ms: int) -> None:
+    def __init__(self, points: Sequence[tuple[int, float]], first_ms: int, step_ms: int) -> None:
         import bisect
 
         self._starts = [int(p[0]) for p in points]
         self._jumps = [float(p[1]) for p in points]
+        self._step = int(step_ms)
         self._i = bisect.bisect_right(self._starts, int(first_ms))
 
     def at(self, ms: int) -> float:
         j = 1.0
-        while self._i < len(self._starts) and self._starts[self._i] <= ms:
+        end = ms + self._step
+        while self._i < len(self._starts) and self._starts[self._i] < end:
             j *= self._jumps[self._i]
             self._i += 1
         return j

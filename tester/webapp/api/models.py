@@ -184,6 +184,7 @@ class NativeBacktestRequest(BaseModel):
     wallet: float = 10000
     fill: str | None = Field(None, description="plnenie: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne)")
     skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
+    roll_adjust: str | None = Field(None, description="back-adjust pomerom (U5.2): tu len off, on sa odmietne")
     trades: bool = Field(False, description="vrátiť aj obchody každého behu")
 
 

@@ -84,18 +84,21 @@ namespace TradeBot.Backtest
         }
     }
 
-    /// <summary>Python `rolls.RollJumps`: `MarketContext.RollJump` pre bary vo vzostupnom case. Prvy bar (`firstMs`) dostane
-    /// 1.0 (rolly do jeho casu su v predhistorii), dalsi bar sucin skokov rollov so zaciatkom v (predosly bar, bar].</summary>
+    /// <summary>Python `rolls.RollJumps`: `MarketContext.RollJump` pre bary vo vzostupnom case. Rolly do casu prveho baru
+    /// (`firstMs`) su v predhistorii; bar dostane sucin skokov rollov, ktore este nedostal ziadny bar a zacinaju pred jeho
+    /// koncom (zaciatok &lt; cas + stepMs) - skok dostane bar, ktory roll obsahuje.</summary>
     public sealed class RollJumps
     {
         private readonly long[] _starts;
         private readonly double[] _jumps;
+        private readonly long _step;
         private int _i;
 
-        public RollJumps(long[] startMs, double[] jumps, long firstMs)
+        public RollJumps(long[] startMs, double[] jumps, long firstMs, long stepMs)
         {
             _starts = startMs;
             _jumps = jumps;
+            _step = stepMs;
             int lo = 0, hi = startMs.Length;   // bisect_right
             while (lo < hi) { int mid = (lo + hi) >> 1; if (startMs[mid] <= firstMs) lo = mid + 1; else hi = mid; }
             _i = lo;
@@ -104,7 +107,8 @@ namespace TradeBot.Backtest
         public double At(long ms)
         {
             double j = 1.0;
-            while (_i < _starts.Length && _starts[_i] <= ms)
+            long end = ms + _step;
+            while (_i < _starts.Length && _starts[_i] < end)
             {
                 j *= _jumps[_i];
                 _i++;

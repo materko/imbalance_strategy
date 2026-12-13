@@ -99,6 +99,14 @@ def _cfg_reads_prior_session(spec: StrategySpec | None, cfg) -> bool:
     tf = getattr(cfg, "trendTF", 0) or 0
     if str(getattr(cfg, "trendFilter", "off")).lower().split(".")[-1] not in ("off", "") and int(tf) >= 1440:
         return True
+    return _cfg_reads_daily_htf(spec, cfg)
+
+
+def _cfg_reads_daily_htf(spec: StrategySpec | None, cfg) -> bool:
+    """Časť `_cfg_reads_prior_session` mimo filtrov jadra: polia `…TF` / `…Minutes` ≥ 1440 a informatívne TF ≥ 1 deň.
+    HTF bary idú do stratégie zo surového radu, `roll_jump` ich neprenásobí (U5.2) — okná rolovania ostávajú."""
+    if cfg is None:
+        return False
     names = getattr(type(cfg), "__dataclass_fields__", {}) or {}
     for name in names:
         if name.endswith(_DAY_TF_SUFFIXES) and name != "trendTF":
@@ -116,6 +124,18 @@ def _cfg_reads_prior_session(spec: StrategySpec | None, cfg) -> bool:
         except (TypeError, ValueError, AttributeError):
             pass
     return False
+
+
+def reads_daily_htf(key: str, cfg=None) -> bool:
+    """Číta config stratégie HTF ≥ 1 deň (pole `…TF` / `…Minutes` alebo informatívne TF)? Pri back-adjuste
+    (`--roll-adjust on`) ostanú pre taký config okná `skip_roll` „auto“ (`tradebot.core.rolls.resolve`)."""
+    try:
+        return _cfg_reads_daily_htf(STRATEGIES.get(canonical_key(key)), cfg)
+    except KeyError:
+        return False
+
+
+__all__.append("reads_daily_htf")
 
 
 def reads_prior_session(key: str, cfg=None) -> bool:

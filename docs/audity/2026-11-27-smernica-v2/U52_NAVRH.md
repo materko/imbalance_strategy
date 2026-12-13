@@ -3,7 +3,7 @@
 - Dátum: 13. 12. 2026.
 - Rola: developer.
 - Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
-- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“. Žiadna stratégia ešte nemá `roll_adjusted=True`.
+- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“ s opravami po kontrole A. Žiadna stratégia ešte nemá `roll_adjusted=True`.
 - Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
 
 ## Čo je hotové
@@ -141,7 +141,7 @@ Hotové (13. 12. 2026, test `tester/tests/test_rolls_jump.py`):
 - Cesta prepínača: `cli run --roll-adjust on` → `settings.roll_adjust` → `emulate` alebo `NativeRunner`.
 - `NativeRunner` pošle body rollov v JSON inštrumentu pod kľúčom `roll_points`.
 - Most do C# posiela skok cez nové preťaženie `EngineHost.OnBar` (pythonnet) a kľúč `rj` (stdio).
-- Pri `off` ide každé volanie po starej ceste. Súhrn behu dostane kľúč `roll_adjust` len pri `on`.
+- Pri `off` ide každé volanie po starej ceste. Súhrn behu dostane kľúč `roll_adjust` len pri efektívnom `on`.
 
 Odchýlky od návrhu:
 
@@ -151,15 +151,36 @@ Odchýlky od návrhu:
 - Násobí sa aj súčet zavretí pred štartom EMA a zavretie rozpracovanej periódy.
 - Skok dostanú aj bary predhistórie grafu (300 barov pred oknom).
 - Predhistória indikátorov má mierku prvého baru predhistórie grafu. Roll v čase prvého baru je už v nej.
-- Bar grafu, ktorý prekrýva začiatok rollu, skok nedostane. Skok dostane nasledujúci bar.
+- Skok dostane bar grafu, ktorý začiatok rollu obsahuje. To platí aj pre TF, ktorý nedelí deň.
 - Skok ide do C# ako bity `double` v hex. Tak je zhoda na bit aj na .NET Frameworku.
 
 Zvyšok (nie je hotový):
 
-- Filter volatility (`volFilter`) stav pri rolle nemení. ATR a `prev_close` nesú skok jedného baru.
 - Formulár webapp prepínač nemá. API `/api/runs` pole `roll_adjust` prijme (CLI cez bežiacu webapp).
-- Hyperopt, odolnosť, walk-forward a úlohy hubu (`robustjob`) `roll_adjust` neposielajú.
+- Hyperopt, odolnosť na hube a `/api/native/backtests` `on` odmietnu. Walk-forward a `tester.robust` prepínač nemajú.
+- Čakajúci vstup potvrdenia sviečkou ostáva na surovom rade. Jeho ceny sa pri rolle nenásobia.
 - Stratégia len s filtrom a bez vlastného stavu naprieč dňami (`ibs` so špičkou) potrebuje príznak v bode 3 alebo 4.
+
+### Opravy po kontrole A
+
+Dátum: 14. 12. 2026.
+
+- A1: Pri back-adjuste vráti `resolve("auto")` prázdne okná len configu bez HTF ≥ 1 deň (`reads_daily_htf`).
+- A1: Config s poľom `…TF` / `…Minutes` ≥ 1440 alebo s informatívnym TF ≥ 1 deň okná dostane, lebo HTF bary sú surové.
+- A1: `NativeRunner` rozhoduje o oknách podľa configu rovnako (`_cfg_reads_daily_htf`).
+- A2: Pri rolle sa násobí aj filter volatility: ATR, true range, priemer ATR a predošlé zavretie.
+- A2: Pri rolle sa násobí aj potvrdenie sviečkou: posledné tri sviečky, ATR a true range. Python aj C#.
+- A3: Do nastavení behu a do súhrnu ide efektívny stav (`adjust_active`), nie žiadosť.
+- A3: Pri `on` a stratégii bez `roll_adjusted` dá CLI varovanie a nastavenie zapíše ako off.
+- A3: Emulátor a `NativeRunner` vtedy zapíšu varovanie „POZOR“ do logu behu.
+- A3: Hyperopt, úloha odolnosti na hube a `/api/native/backtests` `on` odmietnu (`rolls.require_off`).
+- A4: Riadky registra z hyperoptu a udalosť publikovaného testu nesú `roll_adjust` pri efektívnom `on`. Pri off ostávajú ako doteraz.
+- A4: Trezor (`--vault`), rok A (`--year-a`) a publikovaný test (`--published`) `on` zatiaľ odmietnu. Tak rozhodol používateľ.
+- A4: Kontrola behu trezoru (`tester.vault`) a zápis publikovaného výsledku beh s `on` tiež odmietnu.
+- A5: Skok dostane bar, ktorý roll obsahuje (`začiatok < čas baru + TF`). Python aj C#.
+- A6: Nové testy pokrývajú cestu `emulate` → `resolve`, `NativeRunner(roll_adjust="on")` a predhistóriu proti `back_adjust`.
+- A7: README a `docs/DATA.md` opisujú prepínač `--roll-adjust`.
+- A8: Vetva je rebasovaná na `main`.
 
 ## Poradie
 

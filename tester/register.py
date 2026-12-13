@@ -1631,7 +1631,9 @@ def record_hyperopt(hypothesis: str, rec: dict[str, Any], epochs: Iterable[dict[
                                                               **overrides(plan, e.get("params") or {})}),
                    "timerange": tr, "source": src, "run": run_id, "epoch": ep, "pf": e.get("profit_factor"),
                    "trades": e.get("trades"), "monthly": e.get("monthly") or [],
-                   "fill": s.get("fill") or "v2", "skip_roll": s.get("skip_roll") or "auto"}
+                   "fill": s.get("fill") or "v2", "skip_roll": s.get("skip_roll") or "auto",
+                   # back-adjust (U5.2): efektívny stav behu; pri off sa nezapisuje (riadok ako doteraz)
+                   **({"roll_adjust": "on"} if s.get("roll_adjust") == "on" else {})}
             append(hypothesis, row, root, committed=committed or _committed)
             mam.add((run_id, ep, src))
             n += 1
@@ -2276,6 +2278,8 @@ def record_published(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict
         raise RegisterError(f"beh {rec.get('id')} nie je na fill v2 ({s.get('fill')}) — publikovaný test ide len s v2")
     if s.get("skip_roll") == "off":
         raise RegisterError(f"beh {rec.get('id')} má skip-roll off — publikovaný test ide s predvoleným rolovaním")
+    if s.get("roll_adjust") == "on":
+        raise RegisterError(f"beh {rec.get('id')} má --roll-adjust on — publikovaný test ide zatiaľ bez neho (U5.2)")
     cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
     if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "published_run", root)):
         raise RegisterError(f"beh {rec.get('id')} nie je beh publikovaného testu hypotézy {hypothesis} (published_run) — "
@@ -2292,7 +2296,8 @@ def record_published(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict
         "t": round(ts["t"], 4), "t_trades": round(ts["t_trades"], 4),
         "t_monthly": None if ts.get("t_monthly") is None else round(ts["t_monthly"], 4),
         "t_hac": round(ts["t_hac"], 4), "months": ts.get("months"), "limits": lim, "n": o.get("n"),
-        "fill": s.get("fill"), "skip_roll": s.get("skip_roll"), "passed": bool(passed),
+        "fill": s.get("fill"), "skip_roll": s.get("skip_roll"),
+        **({"roll_adjust": "on"} if s.get("roll_adjust") == "on" else {}), "passed": bool(passed),
         "status": "prešiel" if passed else "❌"}, root)
 
 

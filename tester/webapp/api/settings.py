@@ -107,7 +107,8 @@ def run_settings(req: RunRequest) -> dict[str, Any]:
     if getattr(req, "roll_adjust", None) == "on":
         if engine != engines.MULTICHARTS:
             raise HTTPException(422, "roll_adjust on je len pre emulátor MultiCharts")
-        znacky["roll_adjust"] = "on"
+        if STRATEGIES[req.strategy].roll_adjusted:   # efektívny stav (`adjust_active`); inak beh ide ako off
+            znacky["roll_adjust"] = "on"
     if req.fill not in (None, "", "v1", "v2"):
         raise HTTPException(422, f"fill {req.fill!r}: v1 alebo v2")
     if req.fill == "v2" and engine != engines.MULTICHARTS:

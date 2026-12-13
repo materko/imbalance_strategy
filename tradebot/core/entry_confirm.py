@@ -159,8 +159,18 @@ class EntryConfirmEngine:
         qty = plan.qty * old_sl / sl if plan.qty and plan.qty == plan.qty else plan.qty
         return replace(intent, plan=replace(plan, entry=price, take_profit=take, qty=qty, sl_distance=sl))
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, SMERNICA V2 U5.2): posledné sviečky, ATR a true range
+        × skok — stav ako na rade `back_adjust`. Čakajúci vstup (order) ostáva na surovom rade."""
+        self._bars = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
+                            for b in self._bars), maxlen=self._bars.maxlen)
+        self._atr *= jump
+        self._tr = [x * jump for x in self._tr]
+
     def on_bar(self, bar: Bar, htf: Any = None, ctx: MarketContext | None = None) -> EngineOutput:
         self._idx += 1
+        if ctx is not None and ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self._push(bar)
         pend = {self._wait[0].order_id} if self._wait is not None else set()
         out = self.engine.on_bar(bar, htf, with_ids(ctx, pend, self._dropped))

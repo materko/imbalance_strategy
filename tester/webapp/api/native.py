@@ -79,6 +79,9 @@ def build(ctx: AppContext) -> APIRouter:
         try:
             if req.fill not in (None, "", "v1", "v2") or req.skip_roll not in (None, "", "auto", "on", "off"):
                 raise ValueError(f"fill {req.fill!r} (v1, v2) / skip_roll {req.skip_roll!r} (auto, on, off)")
+            from tradebot.core.rolls import require_off
+
+            require_off(req.roll_adjust, "/api/native/backtests")
             runner = native.NativeRunner(req.strategy, inst, timeframe_minutes(tf), fee, fill=req.fill or "default",
                                          skip_roll=req.skip_roll or "auto")
         except (ValueError, FileNotFoundError) as exc:

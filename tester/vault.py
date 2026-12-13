@@ -305,6 +305,8 @@ def check_run(rec: dict[str, Any], opening: dict[str, Any], hypothesis: str, mar
         out.append(f"plnenie behu {s.get('fill') or 'nezapísané'} — trezor chce fill v2 zapísaný v run.json (§3)")
     if s.get("skip_roll") == "off":
         out.append("beh s --skip-roll off — trezor ide s predvoleným rolovaním (auto)")
+    if s.get("roll_adjust") == "on":
+        out.append("beh s --roll-adjust on — trezor ide zatiaľ bez back-adjustu (U5.2)")
     if (rec.get("status") or "done") != "done":
         out.append(f"beh nie je hotový ({rec.get('status')})")
     return out

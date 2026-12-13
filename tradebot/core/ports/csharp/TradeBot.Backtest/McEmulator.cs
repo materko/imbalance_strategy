@@ -559,7 +559,7 @@ namespace TradeBot.Backtest
             {
                 string s = SeedBefore(engine, data.M1, pre.Length > 0 ? pre[0].Time : chart[0].Time, rollStart, rollJump);
                 if (s.Length > 0) log.Add(s);
-                if (adjusted) jumps = new RollJumps(rollStart, rollJump, pre.Length > 0 ? pre[0].Time : chart[0].Time);
+                if (adjusted) jumps = new RollJumps(rollStart, rollJump, pre.Length > 0 ? pre[0].Time : chart[0].Time, step);
             }
             Bar[] htfBars = new Bar[0];
             long[] htfCloses = new long[0];

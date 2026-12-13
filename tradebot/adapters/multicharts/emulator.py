@@ -372,6 +372,8 @@ def emulate(
 
         points = roll_points(load_rolls(inst))
         out_log(f"back-adjust pomerom: {len(points)} rollov, roll_jump na prvom bare nového kontraktu (SMERNICA V2 U5.2)")
+    elif roll_adjust == "on":
+        out_log(f"POZOR: --roll-adjust on, ale {runner.spec.key} nemá roll_adjusted - beh ide bez back-adjustu (off)")
     pre: list[Bar] = []
     if chart and from_ms is not None:
         pre = warmup_bars(m1, chart_tf, chart[0].time,
@@ -380,7 +382,7 @@ def emulate(
     if chart:
         _seed_before(runner, m1, pre[0].time if pre else chart[0].time, out_log, points)
         if points:
-            jumps = RollJumps(points, pre[0].time if pre else chart[0].time)
+            jumps = RollJumps(points, pre[0].time if pre else chart[0].time, step)
     htf_bars: list[Bar] = []
     htf_closes: list[int] = []
     htf_pos = 0
