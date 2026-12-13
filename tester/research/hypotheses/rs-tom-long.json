@@ -1,0 +1,78 @@
+{
+  "hypothesis_id": "rs-tom-long",
+  "family_id": "turn-of-month-idx",
+  "direction": "long",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "trading_days_to_month_end"
+          },
+          1
+        ]
+      },
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minutes_to_close"
+          },
+          0
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "ES",
+    "MNQ",
+    "MYM"
+  ],
+  "timeframes": [
+    "1h"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    23,
+    92
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@92",
+  "explanation": "Výnos akciových indexov je sústredený na prelome mesiaca, od posledného obchodného dňa po tretí obchodný deň nasledujúceho mesiaca (Lakonishok, Smidt 1988, RFS; McConnell, Xu 2008, FAJ), lebo na začiatku mesiaca prichádzajú výplaty miezd, dôchodkové a fondové prítoky a inštitúcie rebalansujú. Long od open baru 16:00 New York predposledného obchodného dňa NYSE v mesiaci, výstup na close 16:00 tretieho obchodného dňa nasledujúceho mesiaca (92 barov 1h, primárne); horizont 23 je posledný deň mesiaca.",
+  "task": "rt-turn-of-month-idx",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
