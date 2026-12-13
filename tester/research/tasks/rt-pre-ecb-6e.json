@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-pre-ecb-6e",
+  "goal": "Zmerať drift EUR/USD futures (6E) 23 obchodných hodín pred rozhodnutím ECB o sadzbách (07:45 alebo 08:45 New York, 13:45 Frankfurt), od 07:45 deň pred rozhodnutím po čas pred vyhlásením. Analógia: drift akcií pred FOMC (Lucca, Moench 2015, Journal of Finance 70(1)). Opačný nález: Brusa, Savor, Wilson (2020), One Central Bank to Rule Them All, Review of Finance 24(2), drift pred vyhlásením našli len pri FOMC, pri ECB nie; smer pre menu literatúra neurčuje. Úloha preto skúša obe strany (long a short 6E) ako dve hypotézy a obe idú do N_family; očakávaný výsledok je NO_EDGE. Dátumy a čas New York pre každý deň sú v kalendári SPRÁV (tradebot/strategies/spravy/calendar.json, typ ECB); ECB ich zverejňuje vopred. Na 6E 15m je ATR 0,057 % ceny a rozptyl 92-barového výnosu zo všetkých barov 8,2 ATR (horná hranica). L 6E (2016 až 2021) má 46 rozhodnutí; test má silu 0,8 pri efekte asi 3,4 ATR, preto min_effect 3,0 (asi 0,17 %). Kontrolná vzorka hour_matched je vynechaná vopred, lebo pri udalosti v pevnom čase dňa losuje tie isté hodiny.",
+  "budget": {"max_hypotheses": 2, "max_variants": 8, "max_iterations": 3},
+  "data": {"timerange": null},
+  "markets": ["6E"],
+  "timeframes": ["15m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "pre-ecb-6e",
+  "criteria": {"test": "hac_t", "min_effect": 3.0, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
