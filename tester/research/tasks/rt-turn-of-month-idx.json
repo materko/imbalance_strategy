@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-turn-of-month-idx",
+  "goal": "Zmerať efekt prelomu mesiaca amerických indexových futures: výnos od close predposledného obchodného dňa mesiaca po close tretieho obchodného dňa nasledujúceho mesiaca je vyšší ako nepodmienený výnos rovnako dlhého držania. Zdroj: Lakonishok, Smidt (1988), Are seasonal anomalies real? A ninety-year perspective, Review of Financial Studies 1(4); McConnell, Xu (2008), Equity returns at the turn of the month, Financial Analysts Journal 64(2). Ekonomický dôvod: výplaty miezd, dôchodkové a fondové prítoky na začiatku mesiaca a rebalansovanie inštitúcií. Držanie trvá 4 obchodné dni (92 barov 1h), preto je náklad malý voči pohybu. Kontrolná vzorka hour_matched je vynechaná vopred, lebo pri udalosti v pevnom čase dňa losuje tie isté hodiny; kontrolu dávajú random, circular_shift a unconditional.",
+  "budget": {"max_hypotheses": 3, "max_variants": 18, "max_iterations": 4},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["1h"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "turn-of-month-idx",
+  "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
