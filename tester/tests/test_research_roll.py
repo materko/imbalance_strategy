@@ -173,7 +173,9 @@ def test_existing_hypotheses_keep_config_sha(path):
     cfg = hy.load(path)
     before = registry.config_hash(copy.deepcopy(cfg))
     hy.validate(cfg)
-    assert "roll" not in cfg and registry.config_hash(cfg) == before
+    # načítanie ani validate pole `roll` nepridajú; v konfigurácii je len vtedy, keď je v súbore (rs-*-r2 s `adjust`)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    assert ("roll" in cfg) == ("roll" in raw) and registry.config_hash(cfg) == before
     reg = ROOT / "tester" / "register" / f"{cfg['hypothesis_id']}.jsonl"
     if reg.exists():
         shas = {json.loads(line).get("config_sha") for line in reg.read_text(encoding="utf-8").splitlines() if line.strip()}
