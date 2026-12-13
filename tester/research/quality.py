@@ -139,9 +139,15 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     if tick > 0:
         px = pd.concat([o, h, lo, c])
         frac = (px / tick - (px / tick).round()).abs()
-        bad_t = int((frac > 1e-4).sum())
-        out.append(_row("tick", "ok" if bad_t == 0 else ("warning" if bad_t / len(px) < 0.01 else "error"),
-                        {"tick_size": tick, "off_tick": bad_t}, "ceny mimo mriežky ticku"))
+        off = frac > 1e-4
+        bad_t = int(off.sum())
+        # burza mohla tick neskôr zväčšiť (Binance BTCUSDT 0,01 → 0,1 12. 5. 2022): ceny na 10× jemnejšej mriežke sú
+        # starý tick, nie chyba dát
+        fine = px[off] / (tick / 10)
+        on_fine = bool(bad_t) and bool(((fine - fine.round()).abs() <= 1e-4).all())
+        status = "ok" if bad_t == 0 else ("warning" if bad_t / len(px) < 0.01 or on_fine else "error")
+        out.append(_row("tick", status, {"tick_size": tick, "off_tick": bad_t, "on_finer_tick": on_fine},
+                        "ceny mimo mriežky ticku (na 10× jemnejšej mriežke = starší tick burzy, len upozornenie)"))
     out.append(_row("point_value", "ok" if inst.point_value > 0 else "error", inst.point_value, "USD za 1,0 ceny"))
     out.append(_row("costs", "ok" if (inst.cost_side > 0 or inst.cost_side_pct > 0) else "error",
                     {"cost_side": inst.cost_side, "cost_side_pct": inst.cost_side_pct},

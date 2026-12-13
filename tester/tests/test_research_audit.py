@@ -185,6 +185,18 @@ def test_a1_10_btc_quality_has_no_cme_errors():
     assert not [r["check"] for r in rows if r["status"] == "error"]
 
 
+def test_btc_old_finer_tick_is_warning_and_off_grid_is_error():
+    from tester.research import guard
+    t = pd.date_range("2020-01-06", "2020-01-20", freq="1min", tz="UTC", inclusive="left")
+    c = 9000.0 + (np.arange(len(t)) % 7) * 0.01                     # Binance BTCUSDT do 12. 5. 2022: tick 0,01
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 1, "low": c - 1, "close": c, "volume": 1.0})
+    rows = {r["check"]: r for r in quality.check(df, market="BTC", inst=guard.instrument("BTC"), rolls=[])}
+    assert rows["tick"]["status"] == "warning" and rows["tick"]["value"]["on_finer_tick"]
+    df[["open", "close"]] = df[["open", "close"]] + 0.003            # mimo aj jemnejšej mriežky
+    rows = {r["check"]: r for r in quality.check(df, market="BTC", inst=guard.instrument("BTC"), rolls=[])}
+    assert rows["tick"]["status"] == "error" and not rows["tick"]["value"]["on_finer_tick"]
+
+
 def test_c_a2_5_cost_sensitive_needs_circular_shift():
     st = {"n": 1000, "n_eff": 900, "mean": -0.1, "ci": [-0.2, 0.0], "mean_without_top1pct": -0.1}
     kw = dict(quality_error=False, st=st, p_adj=0.9, gross_p_adj=0.001, cfg=_cfg(), net_metric=True)
