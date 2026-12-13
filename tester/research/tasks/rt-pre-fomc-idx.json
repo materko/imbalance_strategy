@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-pre-fomc-idx",
+  "goal": "Zmerať drift amerických indexových futures pred plánovaným rozhodnutím FOMC: výnos 24 hodín pred vyhlásením o 14:00 New York je kladný. Zdroj: Lucca, Moench (2015), The Pre-FOMC Announcement Drift, Journal of Finance 70(1), asi 0,49 % na S&P 500 v rokoch 1994 až 2011. Opačný nález: Kurov, Wolfe, Gilbert (2021), The disappearing pre-FOMC announcement drift, Finance Research Letters 40, drift po roku 2015 nenašli; očakávaný výsledok na L je preto NO_EDGE. Ekonomický dôvod: prémia za riziko vyhlásenia a pokles neistoty pred ním. Dátumy sú len plánované zasadnutia (tester/research/fomc_2015_2020.json a tester/calendar_us.json), Fed ich zverejňuje vopred. Na ES 30m je ATR 0,146 % ceny a rozptyl 46-barového výnosu 5,7 ATR (zmerané na L bez udalostí); pri asi 85 zasadnutiach ES má test silu 0,8 pri efekte 2 ATR (0,29 %), preto min_effect 2,0. MNQ a MYM majú na L asi 27 zasadnutí a slúžia len ako doplnok. Kontrolná vzorka hour_matched je vynechaná vopred, lebo pri udalosti v pevnom čase dňa losuje tie isté hodiny.",
+  "budget": {"max_hypotheses": 3, "max_variants": 12, "max_iterations": 4},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["30m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "pre-fomc-idx",
+  "criteria": {"test": "hac_t", "min_effect": 2.0, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
