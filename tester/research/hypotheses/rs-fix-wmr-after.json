@@ -1,0 +1,77 @@
+{
+  "family_id": "fx-fix-6e",
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "6E"
+  ],
+  "timeframes": [
+    "15m"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    4,
+    8
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "hypothesis_id": "rs-fix-wmr-after",
+  "direction": "long",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "hour"
+          },
+          10
+        ]
+      },
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "minute"
+          },
+          45
+        ]
+      }
+    ]
+  },
+  "primary_metric": "net_atr@4",
+  "explanation": "Po fixingu WM/Reuters 16:00 Londýn (11:00 New York) dolár oslabuje, lebo dealeri uvoľnia doláre nakúpené na krytie objednávok klientov za cenu fixingu (Krohn, Mueller, Whelan 2024, Journal of Finance). Long 6E od open 11:00 New York, výstup po 1 hodine (primárne) a po 2 hodinách. Asi 3 týždne v roku je fixing o 12:00 New York; tie dni udalosť nezachytí presne.",
+  "task": "rt-fx-fix-6e",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "hour_matched",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
