@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-monday-btc",
+  "goal": "Zmerať efekt pondelka pri BTC: výnos perpetuálu BTC/USDT od nedele 18:00 do pondelka 18:00 New York je kladný a vyšší ako výnos bežného dňa. Zdroj: Caporale, Plastun (2019), The day of the week effect in the cryptocurrency market, Finance Research Letters 31: pri Bitcoine našli v rokoch 2013 až 2017 nadpriemerný výnos v pondelok. Ekonomický dôvod: návrat po víkende s tenkou likviditou a príchod inštitucionálnych peňazí na začiatku týždňa. Deň je obchodný deň CME od 18:00 New York (premenná dow), nie deň UTC zo zdroja; rozdiel je 4 až 5 hodín. Na BTC 1h je ATR 0,96 % ceny a rozptyl 24-barového výnosu od nedele 18:00 je 4,9 ATR. L BTC (2019 až 2022) má 160 pondelkov; test rozlíši asi 0,96 ATR (asi 0,9 % za pondelok), preto min_effect 1,0. Financovanie perpetuálu (funding) výsledok nezahŕňa. Kontrolná vzorka hour_matched je vynechaná vopred, lebo udalosť je v pevnom čase dňa.",
+  "budget": {"max_hypotheses": 2, "max_variants": 4, "max_iterations": 3},
+  "data": {"timerange": null},
+  "markets": ["BTC"],
+  "timeframes": ["1h"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "monday-btc",
+  "criteria": {"test": "hac_t", "min_effect": 1.0, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
