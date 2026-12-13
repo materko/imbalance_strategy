@@ -1,0 +1,121 @@
+"""Barrier Analysis (§9.1): poradie zásahu priaznivej a nepriaznivej bariéry.
+
+- Bariéry sú v ATR pri signáli; predvolená mriežka je 0,25 až 5 ATR pre obe strany (81 kombinácií).
+- Cesta ide od baru vstupu po bar `i + H`; bez zásahu sa obchod zavrie na close baru `i + H`.
+- Zásah oboch bariér v jednom bare TF rozhodnú 1m sviečky toho baru.
+- Keď obe bariéry zasiahne tá istá 1m sviečka (alebo TF je 1m), výsledok je `ambiguous`.
+- Konzervatívny odhad počíta `ambiguous` ako nepriaznivú bariéru, optimistický ako priaznivú.
+- Očakávaný výsledok je v ATR po nákladoch (dve strany z `fill_v2.json`).
+- Najlepšia kombinácia je len návrh výstupu pre stratégiu, nie dôkaz jeho optimálnosti (§18 zadania).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Sequence
+
+import numpy as np
+import pandas as pd
+
+from . import features as ft
+from .outcome import TARGETS_ATR
+
+__all__ = ["analyze"]
+
+
+def _first(mask: np.ndarray) -> np.ndarray:
+    """Prvý stĺpec s True v každom riadku (1-based), inak +inf."""
+    any_ = mask.any(axis=1)
+    return np.where(any_, mask.argmax(axis=1) + 1.0, np.inf)
+
+
+def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, gross_atr: np.ndarray,
+            cost_atr: np.ndarray, fav: Sequence[float] = TARGETS_ATR, adv: Sequence[float] = TARGETS_ATR) -> dict[str, Any]:
+    """Tabuľka bariér pre smerové udalosti jedného variantu."""
+    d_all = ev["direction"].to_numpy(dtype="float64")
+    keep = np.asarray(valid, dtype=bool) & (d_all != 0) & ~np.isnan(gross_atr) & ~np.isnan(cost_atr)
+    out: dict[str, Any] = {"horizon": int(horizon), "fav": list(fav), "adv": list(adv), "rows": []}
+    if not keep.any():
+        out["note"] = "bez smerových udalostí s úplným horizontom"
+        return out
+    b = fr.bars
+    n = len(b)
+    idx = ev["signal_index"].to_numpy(dtype=int)[keep]
+    jb = ev["entry_index"].to_numpy(dtype=int)[keep]
+    entry = ev["entry_price"].to_numpy(dtype="float64")[keep]
+    etime = pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]")[keep]
+    atr = ev["atr"].to_numpy(dtype="float64")[keep]
+    d = d_all[keep]
+    g_last = np.asarray(gross_atr, dtype="float64")[keep]
+    c = np.asarray(cost_atr, dtype="float64")[keep]
+    m = len(idx)
+    k = np.arange(1, horizon + 1)
+    pos = idx[:, None] + k[None, :]
+    inside = (pos < n) & (pos >= jb[:, None])
+    pp = np.minimum(pos, n - 1)
+    hi = np.where(inside, b["high"].to_numpy()[pp], np.nan)
+    lo = np.where(inside, b["low"].to_numpy()[pp], np.nan)
+    up = (hi - entry[:, None]) / atr[:, None]
+    dn = (entry[:, None] - lo) / atr[:, None]
+    favx = np.where(d[:, None] > 0, up, dn)
+    advx = np.where(d[:, None] > 0, dn, up)
+    favx = np.nan_to_num(favx, nan=-np.inf)
+    advx = np.nan_to_num(advx, nan=-np.inf)
+    t_up = {u: _first(favx >= u) for u in fav}
+    t_dn = {a: _first(advx >= a) for a in adv}
+    # 1m sviečky na rozhodnutie poradia v jednom bare TF
+    m1 = fr.m1 if fr.m1 is not None and fr.tf_minutes > 1 else None
+    m1d = m1["date"].to_numpy(dtype="datetime64[ns]") if m1 is not None else None
+    bar_d = b["date"].to_numpy(dtype="datetime64[ns]")
+    tfd = np.timedelta64(int(fr.tf_minutes), "m")
+    cache: dict[tuple[int, int], tuple[np.ndarray, np.ndarray] | None] = {}
+
+    def intrabar(e: int, kk: int):
+        key = (e, kk)
+        if key not in cache:
+            if m1 is None:
+                cache[key] = None
+            else:
+                p = idx[e] + kk
+                a0 = max(bar_d[p], etime[e])
+                lo_i, hi_i = np.searchsorted(m1d, a0, "left"), np.searchsorted(m1d, bar_d[p] + tfd, "left")
+                if hi_i <= lo_i:
+                    cache[key] = None
+                else:
+                    h1 = m1["high"].to_numpy()[lo_i:hi_i]
+                    l1 = m1["low"].to_numpy()[lo_i:hi_i]
+                    u1 = (h1 - entry[e]) / atr[e]
+                    d1 = (entry[e] - l1) / atr[e]
+                    cache[key] = (u1, d1) if d[e] > 0 else (d1, u1)
+        return cache[key]
+
+    for u in fav:
+        for a in adv:
+            tu, td = t_up[u], t_dn[a]
+            res = np.where(tu < td, 1, np.where(td < tu, -1, np.where(np.isinf(tu), 0, 2)))   # 2 = ten istý bar
+            for e in np.flatnonzero(res == 2):
+                ib = intrabar(int(e), int(tu[e]))
+                if ib is None:
+                    res[e] = 3
+                    continue
+                f1, a1 = ib
+                fu = np.flatnonzero(f1 >= u)
+                fa = np.flatnonzero(a1 >= a)
+                iu = fu[0] if len(fu) else np.inf
+                ia = fa[0] if len(fa) else np.inf
+                res[e] = 1 if iu < ia else (-1 if ia < iu else 3)
+            amb = res == 3
+            pay_base = np.where(res == 1, u, np.where(res == -1, -a, np.where(res == 0, g_last, 0.0)))
+            cons = np.where(amb, -a, pay_base) - c
+            opt = np.where(amb, u, pay_base) - c
+            first = np.minimum(tu, td)
+            out["rows"].append({
+                "fav": u, "adv": a, "n": int(m), "p_fav_first": float(np.mean(res == 1)),
+                "p_adv_first": float(np.mean(res == -1)), "p_none": float(np.mean(res == 0)),
+                "p_ambiguous": float(np.mean(amb)), "exp_conservative": float(cons.mean()),
+                "exp_optimistic": float(opt.mean()),
+                "median_bars_to_hit": float(np.median(first[np.isfinite(first)])) if np.isfinite(first).any() else None,
+            })
+    best = max(out["rows"], key=lambda r: r["exp_conservative"])
+    out["best_conservative"] = {k2: best[k2] for k2 in ("fav", "adv", "exp_conservative", "exp_optimistic", "p_fav_first")}
+    out["note"] = "najlepšia kombinácia je návrh výstupu, nie dôkaz; výber z mriežky sa testuje v stratégii"
+    return out

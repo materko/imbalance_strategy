@@ -7,8 +7,10 @@
 - Kľúč `shift` v uzle premennej posunie hodnotu o `shift` barov dozadu (len kladné číslo).
 - Logika je trojhodnotová: podmienka bez dosť histórie je neznáma, `not` z nej pravdu nespraví.
 - Vlastný operátor sa registruje dekorátorom `@custom` v `tester/research/plugins/<meno>.py`.
-- Typy udalostí Etapy 1: jednoduchá, kombinovaná, sekvencia, vyšší TF, časová, nesmerová a vlastná funkcia.
-- Udalosť na viacerých trhoch, zmena režimu a signál existujúcej stratégie patria do Etapy 2.
+- Kľúč `market` v uzle premennej berie premennú iného trhu §1 po zatvorení jeho baru (udalosť na viacerých trhoch).
+- Zmena režimu je výraz nad premennými `regime_vol`, `regime_trend`, `regime_volume` a `stress`.
+- Operátor `signal` importuje vstupy existujúcej stratégie z behu v histórii (`tester.research.signals`).
+- Podporované sú všetky typy udalostí §6.2 zadania.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ from tradebot.core.paths import RESEARCH_PLUGINS
 from . import features as ft
 
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
+           "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
            "horizons_of"]
 
@@ -41,21 +44,22 @@ REQUIRED = ("hypothesis_id", "family_id", "explanation", "event", "direction", "
             "params", "filters", "horizons", "baseline", "primary_metric", "test", "min_effect", "criteria", "data")
 DIRECTIONS = ("long", "short", "both", "nondirectional")
 OUTCOMES = ("directional_return", "absolute_return", "future_volatility", "target_hit", "time_to_target",
-            "mean_reversion", "continuation", "reversal")
-OUTCOMES_LATER = ("barrier_outcome", "relative_return", "regime_transition")
-BASELINES = ("random", "hour_matched", "vol_matched", "unconditional", "time_shift", "circular_shift")
+            "mean_reversion", "continuation", "reversal", "barrier_outcome", "relative_return", "regime_transition")
+OUTCOMES_LATER: tuple[str, ...] = ()
+BASELINES = ("random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift",
+             "circular_shift")
 REPEAT_MODES = ("every", "first", "cooldown", "session_once", "non_overlapping", "reset")
 ENTRY_MODES = ("next_open", "signal_close", "latency")
 TESTS = ("hac_t", "block_bootstrap")
 #: metriky na výber primárnej metriky `<metrika>@<horizont>`
 METRICS = ("net_atr", "gross_atr", "net_pts", "gross_pts", "net_usd", "net_ticks", "net_pct", "abs_atr",
-           "cont_net_atr", "fvol")
+           "cont_net_atr", "rev_net_atr", "fvol", "rel_pct")
 _ID = re.compile(r"^rs-[a-z0-9][a-z0-9_-]{0,60}$")
 
 CUSTOM: dict[str, Callable[..., Any]] = {}
 
 _BOOL_OPS = ("gt", "lt", "ge", "le", "eq", "between", "cross_above", "cross_below", "rising", "falling",
-             "consecutive", "within", "sequence", "and", "or", "not")
+             "consecutive", "within", "sequence", "and", "or", "not", "signal")
 _VALUE_OPS = ("add", "sub", "mul", "div", "abs", "neg", "max", "min", "highest", "lowest", "percentile", "zscore",
               "change", "shift")
 _N_OPS = ("rising", "falling", "consecutive", "within", "sequence", "highest", "lowest", "percentile", "zscore",
@@ -64,7 +68,7 @@ _ARITY = {"gt": 2, "lt": 2, "ge": 2, "le": 2, "eq": 2, "between": 3, "cross_abov
           "rising": 1, "falling": 1, "consecutive": 1, "within": 1, "sequence": 2, "not": 1, "add": 2, "sub": 2,
           "mul": 2, "div": 2, "abs": 1, "neg": 1, "max": 2, "min": 2, "highest": 1, "lowest": 1, "percentile": 1,
           "zscore": 1, "change": 1, "shift": 1}
-_FEATURE_KEYS = ("f", "tf", "shift")
+_FEATURE_KEYS = ("f", "tf", "shift", "market")
 
 
 def custom(name: str):
@@ -142,7 +146,11 @@ def evaluate(node: Any, fr: ft.Frame, params: dict[str, Any]) -> pd.Series:
         name = node["f"]
         p = {k: _resolve(v, params) for k, v in node.items() if k not in _FEATURE_KEYS}
         tf = _resolve(node.get("tf"), params)
-        s = fr.series_htf(tf, name, **p) if tf else fr.series(name, **p)
+        mk = _resolve(node.get("market"), params)
+        if mk and str(mk).upper() != getattr(fr, "market", None):
+            s = fr.series_other(str(mk).upper(), name, tf, **p)
+        else:
+            s = fr.series_htf(tf, name, **p) if tf else fr.series(name, **p)
         sh = int(_resolve(node.get("shift", 0), params) or 0)
         if sh < 0:
             raise HypothesisError("`shift` musí byť ≥ 0 (záporný posun je pohľad do budúcnosti)")
@@ -159,6 +167,10 @@ def evaluate(node: Any, fr: ft.Frame, params: dict[str, Any]) -> pd.Series:
         s = fn(fr, **p)
         arr = np.asarray(s, dtype="float64")
         return pd.Series(arr)
+    if op == "signal":
+        from .signals import signal_mask
+        return pd.Series(signal_mask(fr, str(_resolve(node.get("run"), params)), side=str(node.get("side", "any")),
+                                     include_non_market=bool(node.get("include_non_market", False))))
     if op in ("and", "or"):
         xs = [_num(a, fr, params).to_numpy() for a in args]
         m = np.vstack(xs)
@@ -306,6 +318,16 @@ def _check_node(node: Any, path: str, errors: list[str], params: set[str]) -> No
                 timeframe_minutes(str(node["tf"]))
             except Exception:
                 errors.append(f"{path}: neznámy TF {node['tf']!r}")
+        mk = node.get("market")
+        if mk is not None and not str(mk).startswith("$"):
+            from .. import register as rg
+            if str(mk).upper() not in rg.MARKETS:
+                errors.append(f"{path}: trh {mk!r} nie je trh §1")
+        oth = node.get("other")
+        if name in ft.XM_FEATURES and oth is not None and not str(oth).startswith("$"):
+            from .. import register as rg
+            if str(oth).upper() not in rg.MARKETS:
+                errors.append(f"{path}: druhý trh {oth!r} nie je trh §1")
         sh = node.get("shift", 0)
         if isinstance(sh, (int, float)) and sh < 0:
             errors.append(f"{path}: `shift` < 0 je pohľad do budúcnosti")
@@ -318,6 +340,12 @@ def _check_node(node: Any, path: str, errors: list[str], params: set[str]) -> No
             errors.append(f"{path}: parameter {node['param']} nie je v `params`")
         return
     op = node.get("op")
+    if op == "signal":
+        if not node.get("run"):
+            errors.append(f"{path}: operátor signal potrebuje `run` (ID behu v histórii)")
+        if node.get("side", "any") not in ("any", "long", "short"):
+            errors.append(f"{path}: `side` je any, long alebo short")
+        return
     if op == "custom":
         if node.get("name") not in CUSTOM:
             errors.append(f"{path}: vlastný operátor {node.get('name')!r} nie je zaregistrovaný")
@@ -367,6 +395,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     for k in ("family_id", "explanation"):
         if not str(cfg.get(k) or "").strip():
             e.append(f"`{k}` je prázdne")
+    if str(cfg.get("explanation") or "").lstrip().startswith("DOPLŇ"):
+        e.append("`explanation` je zástupný text šablóny; napíš ekonomické vysvetlenie")
     if cfg["direction"] not in DIRECTIONS:
         e.append(f"`direction` je jedno z {DIRECTIONS}")
     if cfg["direction"] == "both" and "event_short" not in cfg:
@@ -387,7 +417,7 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     outs = cfg.get("outcome") or []
     for o in outs:
         if o in OUTCOMES_LATER:
-            e.append(f"výsledok {o} patrí do Etapy 2")
+            e.append(f"výsledok {o} patrí do neskoršej etapy")
         elif o not in OUTCOMES:
             e.append(f"neznámy typ výsledku {o!r}")
     if "mean_reversion" in outs:
@@ -396,6 +426,11 @@ def validate(cfg: dict[str, Any]) -> list[str]:
             e.append("`mean_reversion` potrebuje `outcome_params.reference` (uzol premennej)")
         else:
             _check_node(ref, "outcome_params.reference", e, names)
+    if "relative_return" in outs:
+        rel = (cfg.get("outcome_params") or {}).get("relative_to")
+        from .. import register as rg
+        if not rel or str(rel).upper() not in rg.MARKETS:
+            e.append("`relative_return` potrebuje `outcome_params.relative_to` (trh §1)")
     if cfg["direction"] == "nondirectional" and "directional_return" in outs:
         e.append("nesmerová udalosť nemá `directional_return` (použi absolute_return, continuation, reversal)")
     mk = cfg.get("markets") or []
@@ -432,7 +467,7 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     bl = cfg.get("baseline") or {}
     for b in bl.get("methods") or []:
         if b not in BASELINES:
-            e.append(f"neznáma kontrolná vzorka {b!r} (Etapa 1: {', '.join(BASELINES)})")
+            e.append(f"neznáma kontrolná vzorka {b!r} (povolené: {', '.join(BASELINES)})")
     if not bl.get("methods"):
         e.append("`baseline.methods` je prázdne")
     if int(bl.get("iterations") or 0) < 100:
@@ -443,7 +478,9 @@ def validate(cfg: dict[str, Any]) -> list[str]:
             e.append(f"metrika {metric!r} nie je jedna z {METRICS}")
         if h not in hs:
             e.append(f"horizont primárnej metriky {h} nie je v `horizons`")
-        if cfg["direction"] == "nondirectional" and metric not in ("abs_atr", "cont_net_atr", "fvol"):
+        if metric == "rel_pct" and "relative_return" not in outs:
+            e.append("metrika rel_pct potrebuje výsledok `relative_return`")
+        if cfg["direction"] == "nondirectional" and metric not in ("abs_atr", "cont_net_atr", "rev_net_atr", "fvol"):
             e.append("nesmerová udalosť má primárnu metriku abs_atr, cont_net_atr alebo fvol")
     except HypothesisError as x:
         e.append(str(x))
@@ -477,3 +514,34 @@ def variants(cfg: dict[str, Any]) -> list[dict[str, Any]]:
     params = cfg.get("params") or {}
     keys = sorted(params)
     return [dict(zip(keys, vals)) for vals in itertools.product(*(params[k] for k in keys))] or [{}]
+
+
+def _walk(node: Any):
+    if isinstance(node, dict):
+        yield node
+        for a in node.get("args") or []:
+            yield from _walk(a)
+
+
+def ref_markets(cfg: dict[str, Any]) -> list[str]:
+    """Iné trhy, ktoré hypotéza číta (uzly s `market`, parameter `other` medzitrhových premenných, `relative_to`)."""
+    vals: set[str] = set()
+    params = cfg.get("params") or {}
+    roots = [cfg.get("event"), cfg.get("event_short"), (cfg.get("repeat") or {}).get("reset"),
+             (cfg.get("outcome_params") or {}).get("reference")] + [f.get("expr") for f in cfg.get("filters") or []]
+
+    def add(v):
+        if isinstance(v, str) and v.startswith("$"):
+            vals.update(str(x).upper() for x in params.get(v[1:], []))
+        elif v:
+            vals.add(str(v).upper())
+    for r in roots:
+        for n in _walk(r):
+            if "f" in n:
+                if n.get("market") is not None:
+                    add(n["market"])
+                if n["f"] in ft.XM_FEATURES:
+                    add(n.get("other", ft.get(n["f"]).params.get("other")))
+    if "relative_return" in (cfg.get("outcome") or []):
+        add((cfg.get("outcome_params") or {}).get("relative_to"))
+    return sorted(vals)

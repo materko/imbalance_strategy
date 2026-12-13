@@ -73,9 +73,10 @@ def _cfg(**kw):
     return cfg
 
 
-def _run(cfg, df, tmp_path, rolls=(), cost=0.01, **kw):
+def _run(cfg, df, tmp_path, rolls=(), cost=0.01, loader_map=None, **kw):
     return engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
-                      loader=lambda m, tr: (df, {"data_version": "synthetic", "files": []}, list(rolls)),
+                      loader=lambda m, tr: ((loader_map or {}).get(m, df), {"data_version": "synthetic", "files": []},
+                                            list(rolls)),
                       instrument=lambda m: _inst(cost), code="test", **kw)
 
 
@@ -210,6 +211,11 @@ def test_no_lookahead_every_feature(name):
     full = _frame(df, 5)
     k = len(full) * 2 // 3
     cut = ft.Frame(full.bars.iloc[:k].copy(), tf_minutes=5, m1=df[df["date"] < full.close_time.iloc[k - 1]].copy())
+    if name in ft.XM_FEATURES:          # druhý trh je orezaný na ten istý čas ako prvý
+        o = _walk(end="2016-01-20", seed=9)
+        full.others["ES"] = _frame(o, 5)
+        oc_ = o[o["date"] < full.close_time.iloc[k - 1]].reset_index(drop=True)
+        cut.others["ES"] = _frame(oc_, 5)
     assert _same_prefix(full.series(name).to_numpy(), cut.series(name).to_numpy(), k), name
 
 
@@ -398,9 +404,10 @@ def test_reproducible_with_same_seed(tmp_path):
     assert a["baseline"]["random"] == b["baseline"]["random"]
 
 
-def test_validation_rejects_stage2_and_bad_config():
-    errs = hy.validate(_cfg(outcome=["barrier_outcome"], horizons=[1, 5], primary_metric="net_atr@10"))
-    assert any("Etapy 2" in e for e in errs) and any("horizont" in e for e in errs)
+def test_validation_rejects_bad_config():
+    errs = hy.validate(_cfg(outcome=["barrier_outcome", "footprint"], horizons=[1, 5], primary_metric="net_atr@10"))
+    assert any("footprint" in e for e in errs) and any("horizont" in e for e in errs)
+    assert not any("barrier_outcome" in e for e in errs)
     assert hy.validate({**_cfg(), "hypothesis_id": "bad id"})
     assert hy.validate(_cfg(event={"f": "close", "shift": -2}))
     assert hy.validate(_cfg(markets=["NAS100"]))

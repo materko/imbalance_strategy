@@ -5,6 +5,9 @@
 - `quality <trh> [--timerange]`: kontrola kvality 1m dát v L.
 - `features`: katalóg premenných (meno, skupina, jednotka, parametre, história, verzia).
 - `experiments <hypotéza>`: udalosti `research` z registra.
+- `template list`: šablóny knižnice hypotéz (§15).
+- `template new <šablóna> <hypotéza>`: konfigurácia zo šablóny do `tester/research/hypotheses/`; vysvetlenie doplní človek.
+- `construct <experiment>`: návrh hlavičky `header_draft.md` v adresári experimentu; do registra nepíše.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ def _utf8() -> None:
 
 def main(argv: list[str] | None = None) -> int:
     _utf8()
-    ap = argparse.ArgumentParser(prog="python -m tester.research", description="Výskum udalostí (Etapa 1)")
+    ap = argparse.ArgumentParser(prog="python -m tester.research", description="Výskum udalostí")
     sub = ap.add_subparsers(dest="cmd", required=True)
     c = sub.add_parser("check", help="kontrola konfigurácie bez výpočtu")
     c.add_argument("config")
@@ -40,6 +43,21 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("features", help="katalóg premenných")
     e = sub.add_parser("experiments", help="experimenty hypotézy z registra")
     e.add_argument("hypothesis")
+    t = sub.add_parser("template", help="knižnica šablón hypotéz")
+    tsub = t.add_subparsers(dest="tcmd", required=True)
+    tl = tsub.add_parser("list", help="zoznam šablón")
+    tl.add_argument("--group")
+    tn = tsub.add_parser("new", help="konfigurácia zo šablóny")
+    tn.add_argument("template")
+    tn.add_argument("hypothesis", help="rs-<meno>")
+    tn.add_argument("--markets", default="ES", help="trhy oddelené čiarkou")
+    tn.add_argument("--timeframes", default="15m", help="TF oddelené čiarkou")
+    tn.add_argument("--family")
+    tn.add_argument("--other", help="druhý trh medzitrhovej šablóny")
+    tn.add_argument("--run", help="id behu pre šablónu strategy_signal")
+    k = sub.add_parser("construct", help="návrh hlavičky z experimentu")
+    k.add_argument("experiment", help="id experimentu (rx-…) alebo adresár")
+    k.add_argument("--force", action="store_true", help="návrh aj zo stavu, ktorý nie je RESEARCH_CANDIDATE")
     a = ap.parse_args(argv)
 
     from . import features as ft
@@ -47,6 +65,39 @@ def main(argv: list[str] | None = None) -> int:
     from . import hypothesis as hy
 
     hy.load_plugins()
+    if a.cmd == "template":
+        from . import library as lb
+        if a.tcmd == "list":
+            for x in lb.catalog():
+                if a.group and x["group"] != a.group:
+                    continue
+                print(f"{x['name']:<30} {x['group']:<15} {x['direction']:<15} {x['title']}"
+                      + (f"  [{x['note']}]" if x["note"] else ""))
+            return 0
+        try:
+            cfg = lb.make(a.template, hypothesis_id=a.hypothesis, family_id=a.family,
+                          markets=[m.strip() for m in a.markets.split(",") if m.strip()],
+                          timeframes=[x.strip() for x in a.timeframes.split(",") if x.strip()], other=a.other, run=a.run)
+            path = lb.write(cfg)
+        except (KeyError, ValueError, FileExistsError) as x:
+            print(f"CHYBA: {x}")
+            return 1
+        print(f"{path}: doplň `explanation`, skontroluj mriežku a commitni súbor pred prvým experimentom")
+        return 0
+    if a.cmd == "construct":
+        from tradebot.core.paths import RESEARCH_RUNS
+
+        from . import construct as cs
+        d = Path(a.experiment)
+        if not d.is_dir():
+            d = RESEARCH_RUNS / a.experiment
+        try:
+            out = cs.write_draft(d, force=a.force)
+        except cs.ConstructError as x:
+            print(f"CHYBA: {x}")
+            return 1
+        print(f"{out}: návrh hlavičky; do tester/register/ ho prenesie autor po úprave a schválení")
+        return 0
     if a.cmd == "features":
         for f in ft.catalog():
             print(f"{f['name']:<18} {f['group']:<10} {f['unit']:<8} h={f['history_default']:<5} v{f['version']} "
@@ -98,7 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"ODMIETNUTÉ: {x}")
         return 1
     print(f"experiment {res['experiment']}: {res['decision']}"
-          + (" (čaká na Stability Engine)" if res.get("pending_stability") else ""))
+          + (" (stabilita sa nedá posúdiť)" if res.get("pending_stability") else ""))
     print(f"  udalosti {res['events']}, testy {res['n_tests']}, efektívny počet testov {res['n_eff_tests']}")
     print(f"  report {res['files'].get('html')}")
     return 0

@@ -6,6 +6,9 @@
 - Krok 4: kontrola kvality dát; trh s chybou dá INVALID_DATA a počíta sa ďalej len zvyšok.
 - Krok 5: premenné, udalosti, výsledky, MAE/MFE, kontrolné vzorky a štatistika pre každý variant.
 - Krok 6: BHY cez všetky testy experimentu (varianty × trhy × TF × horizonty) a cez rodinu hypotéz.
+- Krok 6b: bariéry, režimy, stabilita (plató, roky, náklady, oneskorenie) a porovnanie trhov.
+- Druhý trh (uzol s `market`, medzitrhová premenná, `relative_to`) prejde Data Guard so svojím L.
+- Obdobie trhu s druhým trhom je prienik oboch L; `cross_market.common_calendar` dá všetkým trhom prienik období.
 - Krok 7: report a udalosť `done`; chyba dá `failed`, prerušenie `aborted`.
 - Seed každého testu sa odvodí z `baseline.seed` a poradia testu, takže výsledok sa dá zopakovať.
 """
@@ -24,14 +27,18 @@ from tradebot.core.candles import resample_ohlcv, timeframe_minutes
 from tradebot.core.paths import RESEARCH_RUNS
 
 from .. import register as rg
+from . import barrier as br
 from . import baseline as bl
+from . import crossmarket as xm
 from . import decision as dc
 from . import features as ft
 from . import guard, quality, registry
 from . import hypothesis as hy
 from . import outcome as oc
+from . import regimes as rgm
 from . import report as rp
 from . import scanner as sc
+from . import stability as stb
 from . import stats as stt
 
 __all__ = ["run", "ResearchError"]
@@ -86,10 +93,29 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         registry.reject(cfg, experiment=exp, reason=reason, root=root)
         raise ResearchError(reason)
     markets = [str(m).upper() for m in cfg["markets"]]
+    refs = [r for r in hy.ref_markets(cfg)]
     ranges: dict[str, str] = {}
     try:
         for m in markets:
             ranges[m] = guard.check(m, (cfg.get("data") or {}).get("timerange"))
+            for r in refs:
+                if r != m:
+                    both = xm.common_span({m: ranges[m], r: rg.l_timerange(r)})
+                    if both is None:
+                        raise guard.GuardError(f"{m} a druhý trh {r} nemajú spoločné obdobie v L")
+                    ranges[m] = guard.check(m, both)
+        if (cfg.get("cross_market") or {}).get("common_calendar") and len(markets) > 1:
+            both = xm.common_span({m: ranges[m] for m in markets})
+            if both is None:
+                raise guard.GuardError("trhy nemajú spoločné obdobie v L (common_calendar)")
+            ranges = {m: guard.check(m, both) for m in markets}
+        ref_ranges = {}
+        for r in refs:
+            mine = [ranges[m] for m in markets if m != r]
+            if mine:
+                lo = min(x.split("-")[0] for x in mine)
+                hi = max(x.split("-")[1] for x in mine)
+                ref_ranges[r] = guard.check(r, xm.common_span({"a": f"{lo}-{hi}", "b": rg.l_timerange(r)}))
     except guard.GuardError as e:
         registry.reject(cfg, experiment=exp, reason=str(e), root=root)
         raise
@@ -97,21 +123,24 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
     inst_of = instrument or guard.instrument
     data: dict[str, Any] = {}
     frames: dict[str, Any] = {}
-    for m in markets:
-        m1, info, rolls = load(m, ranges[m])
-        m1 = guard.clip(m1, m, ranges[m])          # orezanie platí aj pre vlastný načítač
+    for m, tr, role in [(m, ranges[m], "event") for m in markets] + \
+            [(r, ref_ranges[r], "reference") for r in refs if r not in markets]:
+        m1, info, rolls = load(m, tr)
+        m1 = guard.clip(m1, m, tr)          # orezanie platí aj pre vlastný načítač
         frames[m] = (m1, rolls)
-        data[m] = {"timerange": ranges[m], "data_version": info.get("data_version"), "files": info.get("files"),
+        data[m] = {"timerange": tr, "role": role, "data_version": info.get("data_version"), "files": info.get("files"),
                    "rows": int(len(m1)), "first": str(m1["date"].iloc[0]) if len(m1) else None,
                    "last": str(m1["date"].iloc[-1]) if len(m1) else None}
     vs = hy.variants(cfg)
     tfs = [str(t) for t in cfg["timeframes"]]
     planned = len(vs) * len(markets) * len(tfs)
     seed = int((cfg.get("baseline") or {}).get("seed", 1))
+    code = code or registry.code_version()
     registry.start(cfg, experiment=exp, data=data, variants_planned=planned, seed=seed, root=root, code=code)
     progress = {"done": 0}
     try:
-        result = _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress)
+        result = _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress, refs)
+        result["code_version"] = code
         done = result["variants_done"]
         out = Path(out_dir or RESEARCH_RUNS) / exp
         files = rp.write(out, cfg, result)
@@ -135,7 +164,15 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         raise
 
 
-def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress) -> dict[str, Any]:
+def _ref_frame(cache, frames, r, tfm):
+    if (r, tfm) not in cache:
+        m1 = frames[r][0].sort_values("date", kind="mergesort").drop_duplicates("date").reset_index(drop=True)
+        cache[(r, tfm)] = ft.Frame(resample_ohlcv(m1, tfm) if tfm > 1 else m1, tf_minutes=tfm, m1=m1)
+        cache[(r, tfm)].market = r
+    return cache[(r, tfm)]
+
+
+def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress, refs=()) -> dict[str, Any]:
     metric, ph = hy.parse_metric(cfg["primary_metric"])
     use_boot = cfg["test"] == "block_bootstrap"
     cr = cfg.get("criteria") or {}
@@ -148,6 +185,10 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
     reference = oparams.get("reference") if "mean_reversion" in cfg["outcome"] else None
     prior_bars = int(oparams.get("prior_move_bars", 1))
     entry_cfg = cfg.get("entry") or {"mode": "next_open"}
+    rel_to = str(oparams.get("relative_to") or "").upper() if "relative_return" in cfg["outcome"] else ""
+    srules = stb.rules(cfg)
+    bcfg2 = cfg.get("barrier") or {}
+    ref_cache: dict[tuple[str, int], Any] = {}
     rows: list[dict[str, Any]] = []
     all_events = []
     quality_rows: dict[str, Any] = {}
@@ -168,10 +209,28 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
             tfm = timeframe_minutes(tf)
             bars = resample_ohlcv(m1, tfm) if tfm > 1 else m1
             fr = ft.Frame(bars, tf_minutes=tfm, m1=m1)
+            fr.market = m
+            for r in refs:
+                if r != m:
+                    fr.others[r] = _ref_frame(ref_cache, frames, r, tfm)
             hs = hy.horizons_of(cfg, tfm)
             en = sc.entries(fr, entry_cfg)
-            by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars) for h in hs}
+            rel = fr.series_other(rel_to, "close").to_numpy() if rel_to and rel_to != m else None
+            by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars, relative=rel) for h in hs}
+            alt = {}
+            if ph in by_h:
+                for name, ecfg in (("signal_close", {"mode": "signal_close"}), ("latency_1m", {"mode": "latency", "latency_minutes": 1}),
+                                   ("next_open", {"mode": "next_open"})):
+                    if ecfg["mode"] == entry_cfg.get("mode", "next_open") and ecfg.get("latency_minutes") == entry_cfg.get("latency_minutes"):
+                        continue
+                    if ecfg["mode"] == "latency" and tfm <= 1:
+                        continue
+                    alt[name] = oc.BarOutcomes(fr, ph, sc.entries(fr, ecfg), inst, rw, prior_bars=prior_bars, relative=rel)
             vol_bucket = np.floor(fr.series("atr_percentile", **sc.REGIME_ATR).to_numpy() / 10)
+            lab = rgm.labels(fr)
+            reg_bucket = rgm.regime_bucket(fr)
+            hb = int(bcfg2.get("horizon") or max(hs))
+            bo_b = by_h.get(hb) or oc.BarOutcomes(fr, hb, en, inst, rw, prior_bars=prior_bars)
             for params in vs:
                 vid = _vid(params)
                 key = f"{m}|{tf}|{json.dumps(params, sort_keys=True)}"
@@ -214,12 +273,28 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                     ok = valid[ph]
                     base = bl.run(by_h[ph], metric, idx[ok], dirs[ok], methods=bcfg.get("methods") or [],
                                   iterations=int(bcfg.get("iterations", 1000)), seed=seed + 7919 * (done + 1),
-                                  vol_bucket=vol_bucket, warmup=warm)
+                                  vol_bucket=vol_bucket, regime_bucket=reg_bucket, warmup=warm)
                 monthly = stt.monthly_means(by_h[ph].values(metric, idx[valid[ph]], dirs[valid[ph]]),
                                             ev["timestamp"].to_numpy()[valid[ph]]) if ph in by_h and len(idx) else {}
+                extra: dict[str, Any] = {}
+                if ph in by_h and len(idx):
+                    okp = valid[ph]
+                    xp = by_h[ph].values(metric, idx[okp], dirs[okp])
+                    extra["regimes"] = rgm.breakdown(lab, idx[okp], xp, ph, seed=seed + done, alpha=alpha)
+                    extra["stability"] = stb.variant(by_h[ph], metric, idx, dirs, years=lab["year"][idx],
+                                                     monthly=monthly, alt=alt, r=srules)
+                    if "regime_transition" in cfg["outcome"]:
+                        extra["regime_transition"] = rgm.transitions(fr, idx[okp], hs, by_h[ph].eligible)
+                if len(idx) and cfg["direction"] != "nondirectional":
+                    vb = bo_b.eligible[idx] & ~bo_b.roll[idx]
+                    with np.errstate(invalid="ignore", divide="ignore"):
+                        extra["barrier"] = br.analyze(
+                            fr, ev, horizon=hb, valid=vb, gross_atr=bo_b.values("gross_atr", idx, dirs),
+                            cost_atr=bo_b.cost_pts[idx] / bo_b.atr[idx],
+                            fav=tuple(bcfg2.get("fav") or oc.TARGETS_ATR), adv=tuple(bcfg2.get("adv") or oc.TARGETS_ATR))
                 rows.append({"variant_key": key, "market": m, "timeframe": tf, "params": params, "variant_id": vid,
                              "events": int(len(ev)), "scan": info, "warmup": warm, "horizons": hres, "baseline": base,
-                             "excursion": exc_sum, "monthly": monthly, "quality_error": False})
+                             "excursion": exc_sum, "monthly": monthly, "quality_error": False, **extra})
                 all_events.append(ev)
                 done += 1
                 progress["done"] = done
@@ -238,17 +313,22 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
     fam_adj = stt.bhy_adjust(prior + [st["p"] for _, st in prim])[len(prior):]
     for (i, st), a in zip(prim, fam_adj):
         st["p_adj_family"] = a
+    grid = stb.grid(rows, cfg, ph, srules)
     for r in rows:
         st = r["horizons"].get(ph) or {}
         p_dec = max(st.get("p_adj", 1.0), st.get("p_adj_family", 1.0)) if st.get("p") is not None else None
+        sv = stb.verdict(r.get("stability") or {}, srules, (r.get("plateau") or {}).get("ok")) if "stability" in r else None
+        r["stability_checks"] = sv
         r["decision"] = dc.decide(quality_error=r["quality_error"], st=st, p_adj=p_dec,
                                   gross_p_adj=(st.get("gross") or {}).get("p_adj"), baselines=r.get("baseline") or {},
-                                  cfg=cfg, net_metric=metric.startswith("net_"))
+                                  cfg=cfg, net_metric=metric.startswith("net_"), stability=sv)
+    cross = xm.analyze(rows, ph, alpha)
     import pandas as pd
 
     events = pd.concat(all_events, ignore_index=True) if all_events else pd.DataFrame()
     return {
         "experiment": exp, "rows": rows, "decision": dc.best(rows), "quality": quality_rows, "quality_errors": q_err,
+        "grid": grid, "cross_market": cross, "stability_rules": srules, "reference_markets": list(refs),
         "primary_metric": metric, "primary_horizon": ph, "n_tests": len(tests), "n_family_prior": len(prior),
         "n_eff_tests": stt.n_eff_tests([r["monthly"] for r in rows]), "variants_done": done,
         "events_total": int(len(events)), "events": events, "data": data,

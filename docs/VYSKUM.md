@@ -1,4 +1,4 @@
-# Výskum udalostí (Quant Research Engine, Etapa 1)
+# Výskum udalostí (Quant Research Engine, Etapa 1 a 2)
 
 - Balík `tester/research/` meria, čo trh robí po udalosti, a porovná to s kontrolnou vzorkou.
 - Výskum je predstupeň SMERNICE V2 ([SMERNICA_TESTOVANIA.md](SMERNICA_TESTOVANIA.md)).
@@ -6,25 +6,30 @@
 - Pracovný proces: hypotéza → register → udalosti → reakcia → štatistika → hlavička hypotézy → automat smernice.
 - Prahy rozhodnutia sú pracovné. Pred produkčným použitím treba dodatok smernice a kontrolu A → B → C.
 
-## Rozsah Etapy 1
+## Rozsah
 
-| modul | súbor | stav |
+| modul | súbor | etapa |
 |---|---|---|
-| Data Guard | `guard.py` | hotové: len obdobie L (`tester.register.check_search`) |
-| Integrácia registra | `registry.py`, `tester/register.py` | hotové: udalosť `research` |
-| Data Quality Engine | `quality.py` | hotové |
-| Feature Engine | `features.py` | hotové bez medzitrhových premenných |
-| Hypothesis Engine | `hypothesis.py` | hotové bez udalostí na viacerých trhoch, zmeny režimu a signálu AOS |
-| Event Scanner | `scanner.py` | hotové |
-| Outcome Engine | `outcome.py` | hotové bez `barrier_outcome`, `relative_return`, `regime_transition` |
-| MAE/MFE | `outcome.py` | hotové bez bariérovej analýzy |
-| Baseline | `baseline.py` | hotové bez vzorky zhodnej s režimom |
-| Štatistika | `stats.py` | hotové |
-| Report | `report.py` | hotové; sekcie Etapy 2 sú označené |
-| Akceptačné testy | `tester/tests/test_research.py` | hotové pre Etapu 1 |
+| Data Guard | `guard.py` | 1: len obdobie L (`tester.register.check_search`), aj pre druhý trh |
+| Integrácia registra | `registry.py`, `tester/register.py` | 1: udalosť `research` |
+| Data Quality Engine | `quality.py` | 1 |
+| Feature Engine | `features.py` | 1; 2: režimy (`regime_*`, `stress`) a medzitrhové premenné (`xm_*`) |
+| Hypothesis Engine | `hypothesis.py` | 1; 2: uzol s `market`, operátor `signal` |
+| Event Scanner | `scanner.py` | 1 |
+| Outcome Engine | `outcome.py` | 1; 2: `relative_return` (`rel_pct`) |
+| Barrier Analysis | `barrier.py` | 2 |
+| Baseline | `baseline.py` | 1; 2: `regime_matched` |
+| Štatistika | `stats.py` | 1 |
+| Regime Engine | `regimes.py` | 2 |
+| Stability Engine | `stability.py` | 2: roky, plató, TF, náklad, oneskorenie vstupu, cena vstupu, koncentrácia |
+| Cross-Market Engine | `crossmarket.py` | 2 |
+| Import signálu AOS | `signals.py` | 2 |
+| Knižnica šablón | `library.py` | 2: 67 šablón §15 |
+| Strategy Construction Interface | `construct.py` | 2: návrh hlavičky |
+| Report | `report.py` | 1 a 2: 23 sekcií §16 |
+| Akceptačné testy | `tester/tests/test_research.py`, `test_research_stage2.py` | 1 a 2 |
 
-Etapa 2 (bariéry, režimy, stabilita, medzitrhová analýza, náklady, oneskorenie vstupu, knižnica šablón, návrh
-hlavičky) a Etapa 3 (AI agent a rozpočet výskumu) nie sú implementované.
+Etapa 3 (AI agent, rozpočet výskumu a automatizácia) nie je implementovaná.
 
 ## Príkazy
 
@@ -34,6 +39,9 @@ PY -m tester.research quality ES                                 # kontrola kval
 PY -m tester.research check tester/research/hypotheses/<id>.json # konfigurácia, commit, Data Guard
 PY -m tester.research run tester/research/hypotheses/<id>.json   # experiment
 PY -m tester.research experiments <id>                           # udalosti research z registra
+PY -m tester.research template list [--group trend]              # šablóny knižnice
+PY -m tester.research template new <šablóna> rs-<meno> --markets ES --timeframes 15m [--other MNQ] [--run <beh>]
+PY -m tester.research construct <experiment> [--force]           # návrh hlavičky z kandidáta
 ```
 
 ## Dáta (P0)
@@ -44,6 +52,10 @@ PY -m tester.research experiments <id>                           # udalosti rese
 - To isté orezanie platí pre vlastný načítač dát (testy, pluginy).
 - Horizont za koncom L je neúplné pozorovanie a do štatistiky nejde.
 - Rad futures je front-month bez spätnej úpravy. Horizont cez rolovanie (±1 deň) sa vylúči.
+- Druhý trh (uzol s `market`, premenná `xm_*` s `other`, `outcome_params.relative_to`) prejde Data Guard so svojím L.
+- Obdobie trhu s druhým trhom je prienik oboch L. Bez prieniku sa experiment odmietne a zapíše.
+- `cross_market.common_calendar: true` dá všetkým trhom experimentu prienik ich období.
+- Hodnota druhého trhu je close jeho posledného zatvoreného baru. Starší ako jeden bar TF je NaN.
 
 ## Register (§3.2)
 
@@ -67,8 +79,11 @@ PY -m tester.research experiments <id>                           # udalosti rese
 | `explanation` | ekonomické alebo behaviorálne vysvetlenie |
 | `event`, `event_short` | výraz udalosti; `event_short` pri `direction: both` |
 | `direction` | `long`, `short`, `both`, `nondirectional` |
-| `outcome` | typy výsledkov Etapy 1: `directional_return`, `absolute_return`, `future_volatility`, `target_hit`, `time_to_target`, `mean_reversion`, `continuation`, `reversal` |
-| `outcome_params` | `targets_atr`, `reference` (pre `mean_reversion`), `prior_move_bars` |
+| `outcome` | `directional_return`, `absolute_return`, `future_volatility`, `target_hit`, `time_to_target`, `mean_reversion`, `continuation`, `reversal`, `barrier_outcome`, `relative_return`, `regime_transition` |
+| `outcome_params` | `targets_atr`, `reference` (pre `mean_reversion`), `prior_move_bars`, `relative_to` (pre `relative_return`) |
+| `barrier` | voliteľné: `horizon` (predvolene najväčší horizont), `fav`, `adv` (mriežky v ATR) |
+| `stability` | voliteľné prahy stability (predvolené hodnoty v `stability.DEFAULTS`) |
+| `cross_market` | voliteľné: `common_calendar` |
 | `markets`, `timeframes` | trhy §1; TF od 1m (D1 je deň v UTC podľa `tradebot.core.candles`) |
 | `params` | mriežka variantov `meno -> [hodnoty]`; vo výraze `"$meno"` |
 | `filters` | zoznam `{"name", "expr"}`, spája sa s udalosťou cez AND |
@@ -91,6 +106,9 @@ Výrazy:
 - Operátory s oknom majú `n`. `sequence` je „druhá podmienka teraz a prvá v predošlých `n` baroch“.
 - Logika je trojhodnotová. Podmienka bez dosť histórie je neznáma a udalosť nedá.
 - Vlastný operátor: `{"op": "custom", "name": "<meno>", "params": {}}` z pluginu.
+- Premenná iného trhu: `{"f": "close", "market": "MNQ"}`; medzitrhová premenná: `{"f": "xm_corr", "other": "MNQ"}`.
+- Signál AOS: `{"op": "signal", "run": "<beh>", "side": "long"}`. Beh musí byť na trhu experimentu.
+- Signál berie len vstupy market príkazom (`include_non_market: true` vezme aj ostatné). Signálny bar je bar pred vstupom.
 
 ## Pluginy
 
@@ -101,7 +119,7 @@ Výrazy:
 ## Výsledky a štatistika (P5 až P8)
 
 - Horizont `h` je výstup na close baru `i + h` po signálnom bare `i`.
-- Metriky: `gross_*`, `net_*` (body, ATR, USD, ticky, percentá), `abs_atr`, `cont_net_atr`, `rev_net_atr`, `fvol`.
+- Metriky: `gross_*`, `net_*` (body, ATR, USD, ticky, percentá), `abs_atr`, `cont_net_atr`, `rev_net_atr`, `fvol`, `rel_pct`.
 - Náklad sú dve strany z `fill_v2.json`: poplatok s polovicou spreadu a sklz market príkazu.
 - ATR je ATR(14) pri signáli.
 - Kontrolné vzorky používajú tú istú funkciu metriky ako udalosti.
@@ -111,20 +129,53 @@ Výrazy:
 - Rozhodnutie berie väčšiu z dvoch upravených p-hodnôt.
 - DSR a PBO ostávajú v procese validácie stratégie.
 
+## Bariéry, režimy, stabilita a trhy (Etapa 2)
+
+- Bariéry: mriežka cieľa a stopu v ATR (predvolene 9 × 9) do horizontu `barrier.horizon`.
+- Zásah oboch bariér v jednom bare TF rozhodnú 1m sviečky. Zásah v tej istej minúte je `ambiguous`.
+- Konzervatívna EV počíta `ambiguous` ako stop, optimistická ako cieľ. Obe sú po nákladoch.
+- Režimy: volatilita, trend, objem, seansa, čas od otvorenia, deň, mesiac, rok a stres; všetko známe pri signáli.
+- Bunky režimov majú BHY. Filter vybraný z tabuľky je nový variant v novom experimente.
+- Stabilita pri primárnom horizonte: priemer po rokoch, kĺzavých 12 mesiacov, long a short zvlášť.
+- Náklad × 0 až 3 a break-even násobok nákladu; vstup o 0 až 5 barov neskôr; vstup na close signálu a s latenciou 1 min.
+- Plató: medián susedných variantov mriežky ≥ 0,5 × priemer variantu a všetci susedia kladní.
+- Porovnanie trhov: znamienko, významné trhy a nezávislé potvrdenia podľa triedy aktív.
+- ES, MNQ a MYM sú jedna trieda aktív. Ich zhoda je korelované potvrdenie.
+
 ## Rozhodnutie (P14, pracovné)
 
-| stav | podmienka v Etape 1 |
+| stav | podmienka |
 |---|---|
 | INVALID_DATA | kontrola kvality s chybou |
 | INSUFFICIENT_SAMPLE | `n_eff` < `min_n_eff`, alebo CI nevylúči `min_effect` a `n_eff` < potrebné n pri sile testu |
-| COST_SENSITIVE | pred nákladmi významné, po nákladoch nie |
+| COST_SENSITIVE | pred nákladmi významné, po nákladoch nie; alebo priemer pri 1,5× náklade ≤ 0 |
 | NO_EDGE_DETECTED | horná hranica CI < `min_effect`, alebo významný priemer < `min_effect` |
-| UNSTABLE_EDGE | bez 1 % najlepších udalostí je priemer ≤ 0 |
-| INCONCLUSIVE | ostatné; `pending_stability` = kritériá Etapy 1 splnené |
-| RESEARCH_CANDIDATE | Etapa 1 ho nevydá, chýba Stability Engine |
+| UNSTABLE_EDGE | bez 1 % najlepších udalostí je priemer ≤ 0; alebo neprešli roky, plató, oneskorenie o 1 bar či koncentrácia |
+| INCONCLUSIVE | ostatné; `pending_stability` = stabilita sa nedá posúdiť (napríklad menej ako 2 roky) |
+| RESEARCH_CANDIDATE | štatistika, kontrolné vzorky a stabilita prešli; plató bez mriežky sa nehodnotí |
+
+- Roky prejdú pri ≥ 2 rokoch a podiele kladných rokov ≥ 2/3.
+- RESEARCH_CANDIDATE stratégiu neschvaľuje. Je to podklad pre hlavičku hypotézy a automat smernice.
 
 ## Výstupy
 
 - Adresár `tester/research_runs/<experiment>/` je gitignored. Pravdou je udalosť v registri.
 - Súbory: `summary.json`, `config.json`, `quality.json`, `events.csv`, `events.parquet`, `variants.csv`, `report.html`.
-- HTML report má 23 sekcií §16; sekcie Etapy 2 sú označené ako nevyhodnotené.
+- HTML report má 23 sekcií §16 vrátane bariér, mapy parametrov a režimov, rokov, trhov, nákladov a oneskorenia.
+
+## Šablóny (P12)
+
+- `library.py` má 67 šablón v skupinách trend, momentum, mean reversion, breakout, volatilita, objem, sezónnosť,
+  intermarket a signál stratégie.
+- `template new` zapíše konfiguráciu do `tester/research/hypotheses/` a existujúci súbor neprepíše.
+- Pole `explanation` má zástupný text `DOPLŇ:`. Kontrola ho odmietne, kým ho človek neprepíše.
+- Šablóna je východisko. Mriežka, filtre a horizonty sa upravia pred commitom.
+
+## Návrh hlavičky (P15)
+
+- `construct` zapíše `header_draft.md` do adresára experimentu, len zo stavu RESEARCH_CANDIDATE.
+- `--force` zapíše návrh aj z iného stavu a napíše to do jeho úvodu.
+- Návrh obsahuje vstup, kandidátov na stop, cieľ, časový stop a trailing, filtre z režimov, parametre a trhy.
+- Riadok `Príbuzné hypotézy (§15): rs-…` započíta varianty výskumu do N rodiny hlavičky.
+- Návrh do `tester/register/` nejde. Autor ho prepíše podľa §2, používateľ ho schváli a commitne.
+- Každý navrhnutý stop, cieľ, trailing a filter sa testuje v stratégii. MAE a MFE ich optimálnosť nedokazujú.

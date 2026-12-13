@@ -2,8 +2,9 @@
 
 - Stav sa počíta z pracovných kritérií §17.1 zadania, kým ich neschváli dodatok smernice.
 - Stav nikdy nenahradí schvaľovacie prahy smernice a stratégiu neschváli.
-- Etapa 1 nevydá RESEARCH_CANDIDATE, lebo chýba Stability Engine (Etapa 2).
-- Variant, ktorý prejde všetky kritériá Etapy 1, dostane INCONCLUSIVE s príznakom `pending_stability`.
+- RESEARCH_CANDIDATE vyžaduje aj stabilitu: roky, plató parametrov, 1,5× náklad, vstup o bar neskôr a koncentráciu.
+- Neprejdená kontrola nákladov dá COST_SENSITIVE, iná neprejdená kontrola UNSTABLE_EDGE.
+- Kontrola, ktorá sa nedá posúdiť (napríklad menej ako 2 roky), dá INCONCLUSIVE s príznakom `pending_stability`.
 - p-hodnota rozhodnutia je väčšia z BHY v experimente a BHY v rodine (`family_id`).
 """
 
@@ -18,11 +19,12 @@ STATES = ("INVALID_DATA", "INSUFFICIENT_SAMPLE", "NO_EDGE_DETECTED", "UNSTABLE_E
 #: poradie pri výbere stavu experimentu z variantov (vyššie = bližšie ku kandidátovi)
 _RANK = {"INVALID_DATA": 0, "INSUFFICIENT_SAMPLE": 1, "NO_EDGE_DETECTED": 2, "INCONCLUSIVE": 3, "COST_SENSITIVE": 4,
          "UNSTABLE_EDGE": 5, "INCONCLUSIVE_PENDING": 6, "RESEARCH_CANDIDATE": 7}
-_DIST = ("random", "hour_matched", "vol_matched", "circular_shift")
+_DIST = ("random", "hour_matched", "vol_matched", "regime_matched", "circular_shift")
 
 
 def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gross_p_adj: float | None,
-           baselines: dict[str, Any], cfg: dict[str, Any], net_metric: bool) -> dict[str, Any]:
+           baselines: dict[str, Any], cfg: dict[str, Any], net_metric: bool,
+           stability: dict[str, Any] | None = None) -> dict[str, Any]:
     """Stav jedného variantu (trh × TF × parametre) pri primárnom horizonte."""
     cr = cfg.get("criteria") or {}
     alpha = float(cr.get("alpha", 0.05))
@@ -62,8 +64,23 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
     trimmed = st.get("mean_without_top1pct")
     if trimmed is not None and trimmed <= 0:
         return {"state": "UNSTABLE_EDGE", "reasons": ["bez 1 % najlepších udalostí je priemer ≤ 0"]}
-    reasons.append("kritériá Etapy 1 splnené; stabilita parametrov, rokov a trhov (Etapa 2) chýba")
-    return {"state": "INCONCLUSIVE", "pending_stability": True, "reasons": reasons}
+    if stability is None:
+        return {"state": "INCONCLUSIVE", "pending_stability": True,
+                "reasons": ["štatistika a kontrolné vzorky prešli; stabilita nie je zmeraná"]}
+    names = {"years_ok": "roky", "cost_ok": "náklad × 1,5", "delay_ok": "vstup o bar neskôr", "plateau_ok": "plató",
+             "concentration_ok": "bez 5 % najlepších udalostí"}
+    failed = [k for k, v in stability.items() if v is False]
+    if stability.get("cost_ok") is False:
+        return {"state": "COST_SENSITIVE", "reasons": ["výhoda neodolá 1,5× nákladu"], "stability": stability}
+    if failed:
+        return {"state": "UNSTABLE_EDGE", "reasons": ["neprešla stabilita: " + ", ".join(names[k] for k in failed)],
+                "stability": stability}
+    unknown = [k for k, v in stability.items() if v is None and k != "plateau_ok"]
+    if unknown:
+        return {"state": "INCONCLUSIVE", "pending_stability": True, "stability": stability,
+                "reasons": ["stabilita sa nedá posúdiť: " + ", ".join(names[k] for k in unknown)]}
+    reasons.append("štatistika, kontrolné vzorky a stabilita prešli (pracovné kritériá)")
+    return {"state": "RESEARCH_CANDIDATE", "reasons": reasons, "stability": stability}
 
 
 def best(rows: list[dict[str, Any]]) -> dict[str, Any]:

@@ -5,7 +5,7 @@
 - `quality.json`: kontrola kvality dát po trhoch.
 - `events.csv` a `events.parquet`: všetky udalosti s premennými a výsledkami.
 - `variants.csv`: jeden riadok na variant pri primárnom horizonte.
-- `report.html`: 23 sekcií §16; sekcie Etapy 2 sú označené ako nevyhodnotené.
+- `report.html`: 23 sekcií §16 vrátane bariér, režimov, stability, porovnania trhov, nákladov a oneskorenia vstupu.
 - Rozhranie internej databázy je register (udalosť `research`); report ho nenahrádza.
 """
 
@@ -25,10 +25,6 @@ SECTIONS = ("Identifikácia hypotézy", "Ekonomické vysvetlenie", "Presná defi
             "Výsledky po korekcii viacnásobného testovania", "Parameter Heatmap", "Regime Heatmap",
             "Yearly Stability", "Cross-Market Stability", "Cost Sensitivity", "Entry Delay Sensitivity",
             "Dátové obmedzenia", "Reprodukovateľná konfigurácia", "Výskumný záver")
-_STAGE2 = {"Barrier Analysis": "Etapa 2, bod 1", "Parameter Heatmap": "Etapa 2, bod 3",
-           "Regime Heatmap": "Etapa 2, bod 2", "Yearly Stability": "Etapa 2, bod 3",
-           "Cross-Market Stability": "Etapa 2, bod 4", "Cost Sensitivity": "Etapa 2, bod 5",
-           "Entry Delay Sensitivity": "Etapa 2, bod 6"}
 
 
 def _clean(x: Any) -> Any:
@@ -89,6 +85,25 @@ def _svg_lines(series: dict[str, list[tuple[float, float]]], *, w: int = 640, h:
         parts.append(f'<text x="{w - pad + 2}" y="{pad + 12 * k}" font-size="10" fill="{c}">{html.escape(name)}</text>')
     parts.append(f'<text x="4" y="12" font-size="10">{html.escape(ylabel)}</text></svg>')
     return "".join(parts)
+
+
+def _heat(xs: Sequence[Any], ys: Sequence[Any], cell, *, xl: str = "", yl: str = "") -> str:
+    """Tabuľka s farbou bunky podľa znamienka hodnoty (zelená kladná, červená záporná)."""
+    vals = [cell(x, y) for y in ys for x in xs]
+    top = max([abs(v) for v in vals if isinstance(v, (int, float)) and math.isfinite(v)] or [1.0]) or 1.0
+    th = "".join(f"<th>{html.escape(str(x))}</th>" for x in xs)
+    out = [f"<table><thead><tr><th>{html.escape(yl)} \\ {html.escape(xl)}</th>{th}</tr></thead><tbody>"]
+    for y in ys:
+        tds = []
+        for x in xs:
+            v = cell(x, y)
+            col = ""
+            if isinstance(v, (int, float)) and math.isfinite(v):
+                a = 0.15 + 0.6 * abs(v) / top
+                col = f" style='background:rgba({'40,160,70' if v > 0 else '210,60,50'},{a:.2f})'"
+            tds.append(f"<td{col}>{_fmt(v)}</td>")
+        out.append(f"<tr><th>{html.escape(str(y))}</th>{''.join(tds)}</tr>")
+    return "".join(out) + "</tbody></table>"
 
 
 def _table(head: Sequence[str], rows: Sequence[Sequence[Any]]) -> str:
@@ -226,8 +241,7 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
         ("trh", "TF", "parametre", "udalosti", "n_eff", "priemer", "p", "p_adj (BHY)", "p_adj rodina", "stav"),
         [(v["market"], v["timeframe"], v["params"], v["events"], v["n_eff"], v["mean"], v["p"], v["p_adj"],
           v["p_adj_family"], v["state"]) for v in vr])
-    for k, v in _STAGE2.items():
-        sec[k] = f"<p class='stage2'>Nevyhodnotené — {v} zadania.</p>"
+    sec.update(_stage2(res, rows, best, ph, metric))
     sec["Dátové obmedzenia"] = "<ul>" + "".join(f"<li>{html.escape(x)}</li>" for x in (
         "Dáta sú len z obdobia L trhu (Data Guard); trezor B, rok A a C výskum nevidí.",
         "Rad futures je front-month bez spätnej úpravy; horizont cez rolovanie sa vylúčil.",
@@ -242,7 +256,7 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
         "</pre><p>Zopakovanie: <code>python -m tester.research run tester/research/hypotheses/" + \
         html.escape(cfg["hypothesis_id"]) + ".json</code> s tým istým commitom a verziou dát.</p>"
     sec["Výskumný záver"] = f"<p><b>{html.escape(dec['state'])}</b>" + \
-        (" (čaká na Stability Engine)" if dec.get("pending_stability") else "") + "</p><ul>" + \
+        (" (stabilita sa nedá posúdiť)" if dec.get("pending_stability") else "") + "</p><ul>" + \
         "".join(f"<li>{html.escape(x)}</li>" for x in dec.get("reasons") or []) + \
         "</ul><p>Výskum stratégiu neschvaľuje. Ďalší krok je hlavička hypotézy a automat smernice.</p>"
     body = "".join(f"<section><h2>{i}. {html.escape(t)}</h2>{sec.get(t, '')}</section>" for i, t in enumerate(SECTIONS, 1))
@@ -253,3 +267,105 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
     return (f"<!doctype html><html lang='sk'><head><meta charset='utf-8'><title>{html.escape(cfg['hypothesis_id'])} "
             f"{html.escape(res['experiment'])}</title><style>{css}</style></head><body>"
             f"<h1>Výskum {html.escape(cfg['hypothesis_id'])}</h1>{body}</body></html>")
+
+
+def _name(r: dict[str, Any]) -> str:
+    return f"{r['market']} {r['timeframe']} {json.dumps(r['params'], sort_keys=True)}"
+
+
+def _stage2(res: dict[str, Any], rows: list[dict[str, Any]], best: dict[str, Any] | None, ph: int,
+            metric: str) -> dict[str, str]:
+    sec: dict[str, str] = {}
+    b = (best or {}).get("barrier") or {}
+    if b.get("rows"):
+        cells = {(r["fav"], r["adv"]): r for r in b["rows"]}
+        sec["Barrier Analysis"] = (
+            f"<p>{html.escape(_name(best))}, horizont {b['horizon']} barov, čistý výsledok v ATR po náklade. "
+            "Bar so zásahom oboch bariér rozhodne 1m; ak ani 1m nerozhodne, konzervatívny výpočet berie stratu.</p>"
+            "<h3>Konzervatívna očakávaná hodnota</h3>"
+            + _heat(b["fav"], b["adv"], lambda x, y: (cells.get((x, y)) or {}).get("exp_conservative"),
+                    xl="cieľ ATR", yl="stop ATR")
+            + "<h3>Pravdepodobnosť, že cieľ príde prvý</h3>"
+            + _heat(b["fav"], b["adv"], lambda x, y: (cells.get((x, y)) or {}).get("p_fav_first"),
+                    xl="cieľ ATR", yl="stop ATR")
+            + _table(("cieľ", "stop", "n", "P cieľ", "P stop", "P nič", "P nejasné", "EV konz.", "EV opt.", "medián barov"),
+                     [(r["fav"], r["adv"], r["n"], r["p_fav_first"], r["p_adv_first"], r["p_none"], r["p_ambiguous"],
+                       r["exp_conservative"], r["exp_optimistic"], r["median_bars_to_hit"]) for r in b["rows"]])
+            + f"<p>{html.escape(b.get('note', ''))}</p>")
+    else:
+        sec["Barrier Analysis"] = f"<p>{html.escape(b.get('note') or 'bez smerových udalostí')}</p>"
+    grid = res.get("grid") or {}
+    parts = []
+    for key, hm in (grid.get("heatmaps") or {}).items():
+        cells = hm["cells"]
+        parts.append(f"<h3>{html.escape(key)}</h3>" + _heat(
+            hm["x_values"], hm["y_values"], lambda x, y, c=cells: c.get(json.dumps([x, y])),
+            xl=hm["x"], yl=hm["y"] or ""))
+    parts.append(_table(("variant", "susedia", "medián susedov", "min susedov", "plató"), [
+        (_name(r), (r.get("plateau") or {}).get("neighbors"), (r.get("plateau") or {}).get("neighbor_median"),
+         (r.get("plateau") or {}).get("neighbor_min"), (r.get("plateau") or {}).get("ok")) for r in rows]))
+    tfst = grid.get("timeframe_stability") or {}
+    if tfst:
+        parts.append("<h3>Naprieč TF</h3>" + _table(("trh a parametre", "priemer podľa TF", "podiel kladných"), [
+            (k, json.dumps(_clean(v["by_tf"])), v["sign_consistency"]) for k, v in tfst.items()]))
+    rule = grid.get("rule") or {}
+    parts.append(f"<p>Plató: medián susedov ≥ {_fmt(rule.get('plateau_neighbor_median_ratio'), 2)} × priemer variantu"
+                 + (", všetci susedia kladní" if rule.get("plateau_neighbor_min_positive") else "") + ".</p>")
+    sec["Parameter Heatmap"] = "".join(parts)
+    rg_ = (best or {}).get("regimes") or {}
+    if rg_:
+        hm = rg_["heatmap_vol_trend"]
+        sec["Regime Heatmap"] = (
+            f"<p>{html.escape(_name(best))}, {html.escape(metric)}@{ph}. Režim je známy pri signáli (bez pohľadu dopredu).</p>"
+            + _heat(["down", "flat", "up"], ["low", "mid", "high"], lambda t, v: (hm[v][t] or {}).get("mean"),
+                    xl="trend", yl="volatilita")
+            + _table(("rozmer", "hodnota", "n", "priemer", "t HAC", "p", "p_adj", "podiel súčtu", "malá"), [
+                (c["dimension"], c["value"], c["n"], c["mean"], c["t_hac"], c["p"], c.get("p_adj"), c["share_of_sum"],
+                 c["small"]) for c in rg_["cells"]])
+            + f"<p>{html.escape(rg_.get('note', ''))}</p>")
+        tr = best.get("regime_transition")
+        if tr:
+            sec["Regime Heatmap"] += "<h3>Zmena režimu</h3><pre>" + html.escape(
+                json.dumps(_clean(tr), ensure_ascii=False, indent=1, default=str)[:4000]) + "</pre>"
+    else:
+        sec["Regime Heatmap"] = "<p>bez udalostí</p>"
+    stab = {_name(r): r.get("stability") or {} for r in rows}
+    years = sorted({y for s in stab.values() for y in (s.get("yearly") or {})})
+    names = list(stab)
+    sec["Yearly Stability"] = _heat(years, names, lambda y, n: ((stab[n].get("yearly") or {}).get(y) or {}).get("mean"),
+                                    xl="rok", yl="variant") + _table(
+        ("variant", "podiel kladných rokov", "najhorší rok", "smer long", "smer short", "bez 5 % najlepších", "kontroly"),
+        [(n, s.get("years_positive_share"), s.get("worst_year_mean"), (s.get("direction") or {}).get("long"),
+          (s.get("direction") or {}).get("short"), (s.get("concentration") or {}).get("mean_without_top5pct"),
+          json.dumps(r.get("stability_checks"))) for n, s, r in zip(names, stab.values(), rows)])
+    if best and (best.get("stability") or {}).get("rolling_12m"):
+        rl = best["stability"]["rolling_12m"]
+        ks = list(rl)
+        sec["Yearly Stability"] += "<h3>Kĺzavých 12 mesiacov (najlepší variant)</h3>" + _svg_lines(
+            {"priemer 12 m": [(i, rl[k]) for i, k in enumerate(ks)]}, ylabel=f"{ks[0]} … {ks[-1]}")
+    cm = res.get("cross_market") or {}
+    if cm:
+        sec["Cross-Market Stability"] = _table(
+            ("TF a parametre", "trhy (priemer, p_adj)", "podiel kladných", "nezávislé potvrdenia", "korelované potvrdenia",
+             "korelácia mesiacov", "prenosné"),
+            [(k, "; ".join(f"{m} {_fmt(v['mean'])} ({_fmt(v['p_adj'])})" for m, v in g["markets"].items()),
+              g["sign_consistency"], g["independent_confirmations"], g["correlated_confirmations"],
+              json.dumps(_clean(g["result_correlation"])), g["transferable"]) for k, g in cm.items()]) + \
+            "<p>Potvrdenie z tej istej triedy aktív (napríklad ES a MNQ) je korelované a nepočíta sa ako nezávislé.</p>"
+    else:
+        sec["Cross-Market Stability"] = "<p>Experiment má jeden trh.</p>"
+    cms = sorted({c for s in stab.values() for c in (s.get("cost") or {})}, key=float)
+    sec["Cost Sensitivity"] = (_heat(cms, names, lambda c, n: (stab[n].get("cost") or {}).get(c),
+                                     xl="násobok nákladu", yl="variant")
+                               + _table(("variant", "break-even násobok nákladu"),
+                                        [(n, s.get("break_even_cost_mult")) for n, s in stab.items()])) if cms else \
+        "<p>Metrika nie je čistá; citlivosť na náklad sa nepočíta.</p>"
+    dls = sorted({d for s in stab.values() for d in (s.get("entry_delay") or {})}, key=int)
+    refs = sorted({k for s in stab.values() for k in (s.get("reference_price") or {})})
+    sec["Entry Delay Sensitivity"] = _heat(
+        dls, names, lambda d, n: ((stab[n].get("entry_delay") or {}).get(d) or {}).get("mean"),
+        xl="oneskorenie (bary)", yl="variant") + (_table(["variant"] + refs, [
+            [n] + [((s.get("reference_price") or {}).get(k) or {}).get("mean") for k in refs]
+            for n, s in stab.items()]) if refs else "") + \
+        "<p>Oneskorenie posunie vstup aj výstup o d barov; ATR zostane zo signálu. Iná cena vstupu je v druhej tabuľke.</p>"
+    return sec

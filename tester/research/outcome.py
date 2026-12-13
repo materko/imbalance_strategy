@@ -7,7 +7,8 @@
 - Horizont za koncom povolených dát je neúplné pozorovanie (`complete` = False), do štatistiky nejde.
 - Horizont cez deň rolovania front-month (±1 deň) má príznak `roll_cross` a do štatistiky nejde.
 - MAE a MFE sú v ATR pri signáli, od baru vstupu po bar `i + h`, vždy ≥ 0.
-- Bariérová analýza s poradím zásahov v jednej sviečke patrí do Etapy 2.
+- `rel_pct` je výnos voči inému trhu (close druhého trhu pri signáli a pri výstupe, teoretický predpoklad).
+- Bariérová analýza je v `tester.research.barrier`.
 """
 
 from __future__ import annotations
@@ -43,7 +44,7 @@ class BarOutcomes:
 
     def __init__(self, fr: ft.Frame, h: int, entry: dict[str, np.ndarray], inst: Any,
                  rolls: Sequence[tuple[np.datetime64, np.datetime64]] = (), *, prior_bars: int = 1,
-                 atr_length: int = 14):
+                 atr_length: int = 14, relative: np.ndarray | None = None):
         b = fr.bars
         n = len(b)
         self.h = int(h)
@@ -74,12 +75,22 @@ class BarOutcomes:
         self.tick = float(inst.tick_size)
         self.point_value = float(inst.point_value)
         self.hour = fr.ny.dt.hour.to_numpy()
+        self.rel_ret = None
+        if relative is not None:
+            rel = np.asarray(relative, dtype="float64")
+            with np.errstate(invalid="ignore", divide="ignore"):
+                self.rel_ret = np.where(ok, rel[xx] / rel - 1, np.nan)
 
-    def values(self, metric: str, idx: np.ndarray, dirs: np.ndarray) -> np.ndarray:
-        """Metrika pre signálne bary `idx` so smermi `dirs` (+1, −1, 0)."""
+    def values(self, metric: str, idx: np.ndarray, dirs: np.ndarray, *, atr_idx: np.ndarray | None = None,
+               cost_mult: float = 1.0) -> np.ndarray:
+        """Metrika pre signálne bary `idx` so smermi `dirs` (+1, −1, 0).
+
+        - `atr_idx`: bary, z ktorých sa berie ATR (oneskorený vstup normalizuje ATR pôvodného signálu).
+        - `cost_mult`: násobok nákladu (citlivosť na náklady).
+        """
         g = self.gross_pts[idx]
-        c = self.cost_pts[idx] if np.ndim(self.cost_pts) else np.full(len(idx), float(self.cost_pts))
-        a = self.atr[idx]
+        c = (self.cost_pts[idx] if np.ndim(self.cost_pts) else np.full(len(idx), float(self.cost_pts))) * cost_mult
+        a = self.atr[idx if atr_idx is None else atr_idx]
         d = np.asarray(dirs, dtype="float64")
         with np.errstate(invalid="ignore", divide="ignore"):
             if metric == "gross_pts":
@@ -104,6 +115,11 @@ class BarOutcomes:
                 return (-self.prior_sign[idx] * g - c) / a
             if metric == "fvol":
                 return self.fvol[idx]
+            if metric == "rel_pct":
+                if self.rel_ret is None:
+                    raise hy.HypothesisError("rel_pct potrebuje `outcome_params.relative_to`")
+                own = self.exit_price[idx] / self.entry_price[idx] - 1
+                return d * (own - self.rel_ret[idx]) * 100
         raise hy.HypothesisError(f"neznáma metrika {metric!r}")
 
 
@@ -117,7 +133,7 @@ def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str
         cols[f"complete_h{h}"] = bo.complete[idx]
         cols[f"roll_h{h}"] = bo.roll[idx]
         cols[f"exit_price_h{h}"] = bo.exit_price[idx]
-        metrics = ["abs_atr", "cont_net_atr", "rev_net_atr", "fvol"]
+        metrics = ["abs_atr", "cont_net_atr", "rev_net_atr", "fvol"] + (["rel_pct"] if bo.rel_ret is not None else [])
         if directional:
             metrics = ["gross_pts", "net_pts", "gross_atr", "net_atr", "net_usd", "net_ticks", "net_pct"] + metrics
         for m in metrics:

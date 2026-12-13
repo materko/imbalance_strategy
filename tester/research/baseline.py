@@ -9,7 +9,7 @@
 - `unconditional`: priemer metriky cez všetky bary so zmesou smerov udalostí (zahŕňa jednoduchý benchmark).
 - `time_shift`: udalosti posunuté o pevný počet barov (citlivosť na načasovanie, bez p-hodnoty).
 - `circular_shift`: celé časové poradie udalostí posunuté o náhodný počet barov (bloková permutácia, drží zhluky).
-- Kontrolná vzorka zhodná s režimom patrí do Etapy 2 (Regime Engine).
+- `regime_matched`: náhodné bary v tej istej bunke volatilita × trend (`tester.research.regimes.regime_bucket`).
 - Výstup je excess = výsledok udalostí − výsledok kontrolnej vzorky a jednostranná empirická p-hodnota.
 """
 
@@ -64,7 +64,8 @@ def _sample_means(bo: BarOutcomes, metric: str, pools: Sequence[np.ndarray], dir
 
 
 def run(bo: BarOutcomes, metric: str, idx: np.ndarray, dirs: np.ndarray, *, methods: Sequence[str], iterations: int,
-        seed: int, vol_bucket: np.ndarray | None = None, warmup: int = 0) -> dict[str, Any]:
+        seed: int, vol_bucket: np.ndarray | None = None, regime_bucket: np.ndarray | None = None,
+        warmup: int = 0) -> dict[str, Any]:
     """Porovnanie udalostí s kontrolnými vzorkami pre jednu metriku a horizont."""
     rng = np.random.default_rng(seed)
     elig = bo.eligible.copy()
@@ -85,11 +86,11 @@ def run(bo: BarOutcomes, metric: str, idx: np.ndarray, dirs: np.ndarray, *, meth
             by_hour = {h: pool[bo.hour[pool] == h] for h in np.unique(bo.hour[idx])}
             pools = [by_hour[h] if len(by_hour[h]) else pool for h in bo.hour[idx]]
             out[m] = _dist(obs, _sample_means(bo, metric, pools, dirs, iterations, rng))
-        elif m == "vol_matched":
-            if vol_bucket is None:
-                out[m] = {"iterations": 0, "note": "chýba percentil ATR"}
+        elif m in ("vol_matched", "regime_matched"):
+            vb = vol_bucket if m == "vol_matched" else regime_bucket
+            if vb is None:
+                out[m] = {"iterations": 0, "note": "chýba bunka (percentil ATR, režim)"}
                 continue
-            vb = vol_bucket
             buckets = {b: pool[vb[pool] == b] for b in np.unique(vb[idx][~np.isnan(vb[idx])])}
             pools = [buckets.get(b, pool) if not np.isnan(b) and len(buckets.get(b, [])) else pool for b in vb[idx]]
             out[m] = _dist(obs, _sample_means(bo, metric, pools, dirs, iterations, rng))

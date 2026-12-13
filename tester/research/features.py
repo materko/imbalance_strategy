@@ -6,7 +6,8 @@
 - Vyšší TF sa skladá z 1m cez `tradebot.core.candles.resample_ohlcv` a použije sa až po zatvorení svojho baru.
 - Časové premenné počítajú v čase New York (seansa CME a NYSE).
 - VWAP z OHLCV je aproximácia z typickej ceny baru, footprint ani bid/ask delta sa nevytvárajú.
-- Medzitrhové premenné patria do Etapy 2 (Cross-Market Engine).
+- Medzitrhová premenná berie bar druhého trhu až po jeho zatvorení a najviac `stale` minút starý (inak NaN).
+- Premenné režimu sú kauzálne: hranice sú z kĺzavých percentilov, nie z celého obdobia.
 - Nová premenná sa pridá dekorátorom `@feature` v module alebo v `tester/research/plugins/`.
 """
 
@@ -20,7 +21,7 @@ import pandas as pd
 
 from tradebot.core.candles import resample_ohlcv, timeframe_minutes
 
-__all__ = ["Feature", "REGISTRY", "feature", "get", "catalog", "Frame", "NY", "PRICE_SOURCES"]
+__all__ = ["Feature", "REGISTRY", "feature", "get", "catalog", "Frame", "NY", "PRICE_SOURCES", "XM_FEATURES"]
 
 NY = "America/New_York"
 PRICE_SOURCES = ("open", "high", "low", "close", "volume", "hl2", "hlc3", "ohlc4")
@@ -91,6 +92,10 @@ class Frame:
         self._cache: dict[tuple, pd.Series] = {}
         self._ny: pd.Series | None = None
         self._htf: dict[int, Frame] = {}
+        #: Frame-y iných trhov v tom istom TF (medzitrhové premenné, Cross-Market Engine)
+        self.others: dict[str, Frame] = {}
+        #: najväčší vek hodnoty druhého trhu v minútach (predvolene jeden bar tohto TF)
+        self.stale_minutes = int(tf_minutes)
 
     def __len__(self) -> int:
         return len(self.bars)
@@ -146,6 +151,21 @@ class Frame:
         left = pd.DataFrame({"t": self.close_time.to_numpy(dtype="datetime64[ns]"), "i": np.arange(len(self))})
         m = pd.merge_asof(left, right, left_on="t", right_on="avail", direction="backward", allow_exact_matches=True)
         return pd.Series(m.sort_values("i")["v"].values, index=self.bars.index)
+
+    def series_other(self, market: str, name: str, tf: str | None = None, **params: Any) -> pd.Series:
+        """Hodnota premennej iného trhu známa pri zatvorení baru tohto trhu.
+
+        - Bar druhého trhu sa použije od svojho zatvorenia; hodnota staršia ako `stale_minutes` je NaN.
+        """
+        if market not in self.others:
+            raise KeyError(f"druhý trh {market!r} nie je načítaný (uzol s `market` alebo parameter `other`)")
+        of = self.others[market]
+        vals = of.series_htf(tf, name, **params) if tf else of.series(name, **params)
+        right = pd.DataFrame({"avail": of.close_time.to_numpy(dtype="datetime64[ns]"), "v": vals.to_numpy()})
+        left = pd.DataFrame({"t": self.close_time.to_numpy(dtype="datetime64[ns]"), "i": np.arange(len(self))})
+        m = pd.merge_asof(left, right.sort_values("avail"), left_on="t", right_on="avail", direction="backward",
+                          tolerance=pd.Timedelta(minutes=self.stale_minutes), allow_exact_matches=True)
+        return pd.Series(m.sort_values("i")["v"].to_numpy(), index=self.bars.index)
 
     # -- pomocné časové polia ------------------------------------------------ #
     @property
@@ -937,3 +957,111 @@ def _pwh(fr):
 def _pwl(fr):
     """Minimum predošlého obchodného týždňa."""
     return _prev_period(fr, _week(fr), "low", "min")
+
+
+# -- režimy (Regime Engine, kauzálne) ---------------------------------------- #
+
+def _tercile(pct: pd.Series) -> pd.Series:
+    return pd.Series(np.where(pct.isna(), np.nan, np.where(pct < 100 / 3, 0.0, np.where(pct > 200 / 3, 2.0, 1.0))),
+                     index=pct.index)
+
+
+@feature("regime_vol", group="regime", unit="class", params={"length": 14, "lookback": 500},
+         history=lambda p: 3 * int(p["length"]) + int(p["lookback"]))
+def _regime_vol(fr, length, lookback):
+    """Režim volatility: 0 nízka, 1 stredná, 2 vysoká (tercil kĺzavého percentilu ATR)."""
+    return _tercile(fr.series("atr_percentile", length=length, lookback=lookback))
+
+
+@feature("regime_trend", group="regime", unit="class", params={"length": 50, "lag": 10, "atr": 14, "threshold": 0.5},
+         history=lambda p: 3 * int(p["length"]) + int(p["lag"]))
+def _regime_trend(fr, length, lag, atr, threshold):
+    """Režim trendu: 1 rast, −1 pokles, 0 bez trendu (sklon EMA za `lag` barov v ATR voči prahu)."""
+    e = fr.series("ema", length=length)
+    s = (e - e.shift(int(lag))) / fr.series("atr", length=atr)
+    t = float(threshold)
+    return pd.Series(np.where(s.isna(), np.nan, np.where(s > t, 1.0, np.where(s < -t, -1.0, 0.0))), index=s.index)
+
+
+@feature("regime_volume", group="regime", unit="class", params={"lookback": 500}, history=lambda p: int(p["lookback"]))
+def _regime_volume(fr, lookback):
+    """Objemový režim: 0 nízky, 1 stredný, 2 vysoký (tercil kĺzavého percentilu objemu)."""
+    return _tercile(_rolling_rank(fr.bars["volume"].astype(float), int(lookback)))
+
+
+@feature("stress", group="regime", unit="bool", params={"length": 14, "lookback": 2000, "level": 90},
+         history=lambda p: 3 * int(p["length"]) + int(p["lookback"]))
+def _stress(fr, length, lookback, level):
+    """Trhový stres: 1, keď je percentil ATR v dlhom okne ≥ `level`, inak 0."""
+    pct = fr.series("atr_percentile", length=length, lookback=lookback)
+    return pd.Series(np.where(pct.isna(), np.nan, (pct >= float(level)).astype(float)), index=pct.index)
+
+
+# -- medzitrhové (Cross-Market Engine) -------------------------------------- #
+
+def _oc(fr: Frame, other: str) -> pd.Series:
+    return fr.series_other(str(other), "close")
+
+
+@feature("xm_close", group="intermarket", unit="price", params={"other": "ES"})
+def _xm_close(fr, other):
+    """Close druhého trhu známy pri zatvorení baru."""
+    return _oc(fr, other)
+
+
+@feature("xm_corr", group="intermarket", unit="ratio", params={"other": "ES", "length": 50}, history=_h(1, 1))
+def _xm_corr(fr, other, length):
+    """Kĺzavá korelácia log výnosov s druhým trhom."""
+    n = int(length)
+    a = np.log(fr.bars["close"]).diff()
+    b = np.log(_oc(fr, other)).diff()
+    return a.rolling(n, min_periods=n).corr(b)
+
+
+@feature("xm_beta", group="intermarket", unit="ratio", params={"other": "ES", "length": 50}, history=_h(1, 1))
+def _xm_beta(fr, other, length):
+    """Kĺzavá beta log výnosov voči druhému trhu."""
+    n = int(length)
+    a = np.log(fr.bars["close"]).diff()
+    b = np.log(_oc(fr, other)).diff()
+    return a.rolling(n, min_periods=n).cov(b) / b.rolling(n, min_periods=n).var().replace(0, np.nan)
+
+
+@feature("xm_rel_perf", group="intermarket", unit="pct", params={"other": "ES", "length": 20}, history=_h(1, 1))
+def _xm_rel(fr, other, length):
+    """Relatívna výkonnosť: zmena v % tohto trhu − zmena v % druhého trhu za `length` barov."""
+    n = int(length)
+    a = fr.bars["close"]
+    b = _oc(fr, other)
+    return (a / a.shift(n) - b / b.shift(n)) * 100
+
+
+@feature("xm_spread_z", group="intermarket", unit="ratio", params={"other": "ES", "length": 100}, history=_h(1, 1))
+def _xm_spread_z(fr, other, length):
+    """Normalizovaný spread: z-skóre rozdielu log cien voči kĺzavému priemeru za `length` barov."""
+    n = int(length)
+    sp = np.log(fr.bars["close"]) - np.log(_oc(fr, other))
+    return (sp - sp.rolling(n, min_periods=n).mean()) / sp.rolling(n, min_periods=n).std().replace(0, np.nan)
+
+
+@feature("xm_divergence", group="intermarket", unit="bool", params={"other": "ES", "length": 10}, history=_h(1, 1))
+def _xm_div(fr, other, length):
+    """Divergencia: 1, keď majú zmeny za `length` barov opačné znamienko, inak 0."""
+    n = int(length)
+    a = fr.bars["close"].diff(n)
+    b = _oc(fr, other).diff(n)
+    return pd.Series(np.where(a.isna() | b.isna(), np.nan, (np.sign(a) * np.sign(b) < 0).astype(float)), index=a.index)
+
+
+@feature("xm_lead_lag", group="intermarket", unit="ratio", params={"other": "ES", "length": 100, "lag": 1},
+         history=lambda p: int(p["length"]) + int(p["lag"]) + 1)
+def _xm_ll(fr, other, length, lag):
+    """Lead-lag: kĺzavá korelácia výnosu tohto trhu s výnosom druhého trhu pred `lag` barmi."""
+    n = int(length)
+    a = np.log(fr.bars["close"]).diff()
+    b = np.log(_oc(fr, other)).diff().shift(int(lag))
+    return a.rolling(n, min_periods=n).corr(b)
+
+
+#: premenné, ktoré čítajú druhý trh z parametra `other`
+XM_FEATURES = tuple(k for k in REGISTRY if k.startswith("xm_"))

@@ -1,4 +1,4 @@
-"""Výskum udalostí (Quant Research Engine, Etapa 1) — predstupeň SMERNICE V2.
+"""Výskum udalostí (Quant Research Engine, Etapa 1 a 2) — predstupeň SMERNICE V2.
 
 - Balík meria, čo trh robí po udalosti, a porovná to s kontrolnou vzorkou.
 - Balík nič neschvaľuje a stratégiu neoznačí za schválenú.
@@ -20,6 +20,13 @@ Moduly:
 - `baseline` — kontrolné vzorky.
 - `stats` — štatistika (HAC, blokový bootstrap, BHY, efektívne N).
 - `decision` — stav výskumu z pracovných kritérií.
+- `barrier` — poradie zásahu cieľa a stopu s rozlíšením 1m.
+- `regimes` — režimy pri signáli a výsledok po režimoch.
+- `stability` — roky, plató, TF, náklad, oneskorenie vstupu a koncentrácia.
+- `crossmarket` — porovnanie trhov a nezávislé potvrdenia.
+- `signals` — vstupy existujúcej stratégie z behu v histórii.
+- `library` — šablóny hypotéz §15.
+- `construct` — návrh hlavičky hypotézy z kandidáta.
 - `report` — JSON, CSV, Parquet a HTML.
 - `engine` — poradie krokov experimentu.
 
@@ -27,4 +34,6 @@ Moduly:
     PY -m tester.research run tester/research/hypotheses/rs-example-sma-cross.json
     PY -m tester.research quality ES
     PY -m tester.research features
+    PY -m tester.research template list
+    PY -m tester.research construct <experiment>
 """
