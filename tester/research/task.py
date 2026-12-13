@@ -98,6 +98,7 @@ def validate(task: dict[str, Any]) -> list[str]:
     for k in PINNED:
         if k not in task["criteria"]:
             e.append(f"`criteria.{k}` chýba (úloha pripína test a min_effect)")
+    e += hy.threshold_errors(task["criteria"], task.get("stability"), task["criteria"].get("min_effect"))
     if not (task["baseline"] or {}).get("methods"):
         e.append("`baseline.methods` je prázdne")
     elif "circular_shift" not in task["baseline"]["methods"]:

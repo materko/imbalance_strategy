@@ -250,3 +250,42 @@ def test_example_task_is_valid():
     for p in files:
         t, _ = tk.load(p)
         assert tk.validate(t) == [], p.name
+
+
+def test_thresholds_of_19_4_cannot_be_weakened():
+    """Hypotéza ani úloha nezoslabí prahy §19.4 (audit kontrolóra 13. 12. 2026, nález 1); prísnejšie prahy prejdú."""
+    from tester.research import hypothesis as hy
+
+    base = _cfg()
+    assert hy.validate(base) == []
+    weak = [
+        {"criteria": {**base["criteria"], "alpha": 0.45}},
+        {"criteria": {**base["criteria"], "min_n_eff": 3}},
+        {"min_effect": -5},
+        {"stability": {"cost_check": 0}},
+        {"stability": {"years_min": 0}},
+        {"stability": {"delay_check": 0}},
+        {"stability": {"years_positive_min": 0.5}},
+        {"stability": {"plateau_neighbor_median_ratio": 0.1}},
+        {"stability": {"plateau_neighbor_min_positive": False}},
+    ]
+    for kw in weak:
+        assert any("§19.4" in e or "záporný" in e for e in hy.validate(_cfg(**kw))), kw
+    strict = _cfg(criteria={**base["criteria"], "alpha": 0.01, "min_n_eff": 50},
+                  stability={"cost_check": 2.0, "delay_check": 2, "years_min": 3})
+    assert hy.validate(strict) == []
+    assert any("§19.4" in e for e in tk.validate(_task(criteria={**_task()["criteria"], "alpha": 0.45})))
+    assert any("§19.4" in e for e in tk.validate(_task(criteria={**_task()["criteria"], "min_n_eff": 2})))
+    assert any("§19.4" in e for e in tk.validate(_task(stability={"cost_check": 0})))
+
+
+def test_committed_hypotheses_and_tasks_meet_19_4():
+    from tester.research import hypothesis as hy
+
+    root = Path(__file__).resolve().parents[2] / "tester" / "research"
+    for p in sorted((root / "hypotheses").glob("rs-*.json")):
+        cfg = hy.load(p)
+        assert hy.threshold_errors(cfg.get("criteria"), cfg.get("stability"), cfg.get("min_effect")) == [], p.name
+    for p in sorted((root / "tasks").glob("rt-*.json")):
+        t = json.loads(p.read_text(encoding="utf-8"))
+        assert hy.threshold_errors(t.get("criteria"), t.get("stability"), (t.get("criteria") or {}).get("min_effect")) == [], p.name

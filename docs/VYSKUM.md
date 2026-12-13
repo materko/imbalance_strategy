@@ -191,6 +191,10 @@ Výrazy:
 
 ## Rozhodnutie (P14, §19.4 smernice)
 
+- `hypothesis.validate` a `task.validate` odmietnu prah slabší ako §19.4 (`hypothesis.THRESHOLDS`).
+- Odmietnu `alpha` > 0,05, `min_n_eff` < 30, `years_min` < 2, kladných rokov < 2/3, `cost_check` < 1,5 a `delay_check` < 1.
+- Odmietnu aj pomer plató < 0,5, vypnutých kladných susedov a záporný `min_effect`. Prísnejší prah prejde.
+
 | stav | podmienka |
 |---|---|
 | INVALID_DATA | kontrola kvality s chybou |

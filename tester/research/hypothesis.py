@@ -35,7 +35,7 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of", "advice", "CLOCK_FEATURES"]
+           "horizons_of", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors"]
 
 
 class HypothesisError(ValueError):
@@ -55,6 +55,50 @@ ENTRY_MODES = ("next_open", "signal_close", "latency")
 TESTS = ("hac_t", "block_bootstrap")
 #: horizont cez rolovanie futures (pole `roll`): `exclude` ho vylúči, `adjust` prepočíta ceny pomerom `jump`
 ROLL_MODES = ("exclude", "adjust")
+#: prahy §19.4 smernice (záväzné): (kľúč, porovnanie, hodnota); hypotéza ani úloha ich nesmie zoslabiť
+THRESHOLDS = (
+    ("criteria.alpha", "le", 0.05),
+    ("criteria.min_n_eff", "ge", 30),
+    ("stability.years_min", "ge", 2),
+    ("stability.years_positive_min", "ge", 2 / 3),
+    ("stability.cost_check", "ge", 1.5),
+    ("stability.delay_check", "ge", 1),
+    ("stability.plateau_neighbor_median_ratio", "ge", 0.5),
+    ("stability.plateau_neighbor_min_positive", "is", True),
+)
+
+
+def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] | None,
+                     min_effect: Any = None) -> list[str]:
+    """Porušenia prahov §19.4 (prázdny zoznam = prahy sú také alebo prísnejšie ako tabuľka).
+
+    - Chýbajúca hodnota berie predvolenú hodnotu kódu, ktorá sa rovná tabuľke.
+    - `min_effect` nesmie byť záporný, inak stav NO_EDGE (horná hranica CI pod `min_effect`) nemá zmysel.
+    """
+    src = {"criteria": criteria or {}, "stability": stability or {}}
+    e: list[str] = []
+    for key, op, limit in THRESHOLDS:
+        part, name = key.split(".")
+        if name not in src[part]:
+            continue
+        v = src[part][name]
+        try:
+            bad = (v is not limit) if op == "is" else (float(v) > limit if op == "le" else float(v) < limit)
+        except (TypeError, ValueError):
+            bad = True
+        if bad:
+            want = {"le": "≤", "ge": "≥", "is": "="}[op]
+            e.append(f"`{key}` {v!r} porušuje prah §19.4 ({want} {limit:g})" if op != "is"
+                     else f"`{key}` {v!r} porušuje prah §19.4 (= {limit})")
+    if min_effect is not None:
+        try:
+            if not float(min_effect) >= 0:
+                e.append(f"`min_effect` {min_effect!r} nesmie byť záporný")
+        except (TypeError, ValueError):
+            pass
+    return e
+
+
 #: metriky na výber primárnej metriky `<metrika>@<horizont>`
 METRICS = ("net_atr", "gross_atr", "net_pts", "gross_pts", "net_usd", "net_ticks", "net_pct", "abs_atr",
            "cont_net_atr", "rev_net_atr", "fvol", "rel_pct")
@@ -501,6 +545,7 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     cr = cfg.get("criteria") or {}
     if not 0 < float(cr.get("alpha", 0.05)) < 0.5:
         e.append("`criteria.alpha` je v (0; 0,5)")
+    e += threshold_errors(cr, cfg.get("stability"), cfg.get("min_effect"))
     if not isinstance(cfg.get("data"), dict):
         e.append("`data` je slovník (`timerange` alebo null = celé L)")
     if "roll" in cfg and cfg["roll"] not in ROLL_MODES:
