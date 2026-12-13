@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosrestofday", "lookahead": {"bars": 3664, "cuts": 10, "diffs": [], "error": null, "signal_bars": 22, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosrestofday/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-13T07:54:55+00:00", "window": "20250710-20250904"}
