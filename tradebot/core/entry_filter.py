@@ -20,6 +20,12 @@ EMA má dĺžku `trendEmaLen` a počíta sa zo zavretí na `trendTF` minútach (
 skladá z barov grafu a do EMA ide až uzavretý bar. Predhistóriu dostane seedom pred prvým barom
 (`Warmup.add_seeded`); kým nemá `trendEmaLen` barov, vstupy nepúšťa.
 
+Rolovanie futures (SMERNICA V2 U5.2): na bare s `MarketContext.roll_jump != 1.0` obal vynásobí skokom ceny, ktoré
+drží z čias starého kontraktu — EMA filtra trendu (aj súčet zavretí pred štartom EMA a zavretie rozpracovanej
+periódy) a high / low / zavretie bežiaceho dňa špičky. Stav je potom ten istý ako na rade `back_adjust` v mierke
+aktuálneho kontraktu. Denné rozsahy špičky (`_ranges`) sú pomer k zavretiu dňa, preto sa nenásobia. Filter
+volatility sa pri rolle nemení (zvyšok U5.2).
+
 Obal je generický (nepozná stratégiu menom), platí pre market aj limit vstupy a nasadzujú ho adaptéry
 ako najvnútornejší (pod potvrdenie sviečkou a typ orderu). Pri `off` sa engine nebalí. IBS a odnože
 a Liquidity majú vlastné filtre trendu.
@@ -274,7 +280,23 @@ class EntryFilterEngine:
         long = direction is Direction.LONG
         return (above == long) if self.mode is TrendFilter.WITH else (above != long)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`): ceny zo starého kontraktu × skok (viď hlavičku)."""
+        if self.mode is not TrendFilter.OFF:
+            if self.ema is not None:
+                self.ema *= jump
+            else:
+                self._sum *= jump
+            if self._last_close is not None:
+                self._last_close *= jump
+        if self.spike_on and self._day is not None:
+            self._dh *= jump
+            self._dl *= jump
+            self._dc *= jump
+
     def on_bar(self, bar: Bar, htf: Any = None, ctx: MarketContext | None = None) -> EngineOutput:
+        if ctx is not None and ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         if self.mode is not TrendFilter.OFF:
             self._push(bar)
         if self.vol_mode is not VolFilter.OFF:

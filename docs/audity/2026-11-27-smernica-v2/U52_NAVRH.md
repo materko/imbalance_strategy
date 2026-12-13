@@ -3,7 +3,7 @@
 - Dátum: 13. 12. 2026.
 - Rola: developer.
 - Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
-- Stav: hotový je len spoločný primitív, do behu sa nezapája.
+- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“. Žiadna stratégia ešte nemá `roll_adjusted=True`.
 - Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
 
 ## Čo je hotové
@@ -129,6 +129,37 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 - Pozícia otvorená cez roll ostáva na surovom rade so skokom. Primitív to nerieši. Dnes to platí tiež.
 - Roll 1/2011 na MGC sa vracia ku kontraktu. MGC pred 2020 SMERNICA nepoužíva.
 - Výsledky sa po zapnutí zmenia. Hypotézy v registri treba posúdiť znova (rozhodnutie používateľa).
+
+## Body 1 a 2: čo je hotové a v čom sa líši od návrhu
+
+Hotové (13. 12. 2026, test `tester/tests/test_rolls_jump.py`):
+
+- `MarketContext.roll_jump` (C# `RollJump`) a `StrategySpec.roll_adjusted` (predvolene `False`).
+- `rolls.RollJumps` (C# `RollJumps`) dá skok pre každý bar. `rolls.scale_to` (C# `RollAdjust.ScaleTo`) dá predhistóriu.
+- `rolls.adjust_active` zapne back-adjust len pri `on` a `roll_adjusted`. Inak dostane stratégia vždy 1,0.
+- `rolls.resolve(..., adjusted=True)` pri `auto` vráti prázdne okná. Výslovné `--skip-roll on` okná dá ďalej.
+- Cesta prepínača: `cli run --roll-adjust on` → `settings.roll_adjust` → `emulate` alebo `NativeRunner`.
+- `NativeRunner` pošle body rollov v JSON inštrumentu pod kľúčom `roll_points`.
+- Most do C# posiela skok cez nové preťaženie `EngineHost.OnBar` (pythonnet) a kľúč `rj` (stdio).
+- Pri `off` ide každé volanie po starej ceste. Súhrn behu dostane kľúč `roll_adjust` len pri `on`.
+
+Odchýlky od návrhu:
+
+- Denné rozsahy filtra špičky (`_ranges`) sú pomer k zavretiu dňa. Preto sa nenásobia.
+- Filter špičky násobí high, low a zavretie bežiaceho dňa. Roll o 00:00 UTC leží vnútri dňa CME.
+- EMA filtra trendu sa násobí pri každom `trendTF`, aj pod 1440. EMA je cena na každom TF.
+- Násobí sa aj súčet zavretí pred štartom EMA a zavretie rozpracovanej periódy.
+- Skok dostanú aj bary predhistórie grafu (300 barov pred oknom).
+- Predhistória indikátorov má mierku prvého baru predhistórie grafu. Roll v čase prvého baru je už v nej.
+- Bar grafu, ktorý prekrýva začiatok rollu, skok nedostane. Skok dostane nasledujúci bar.
+- Skok ide do C# ako bity `double` v hex. Tak je zhoda na bit aj na .NET Frameworku.
+
+Zvyšok (nie je hotový):
+
+- Filter volatility (`volFilter`) stav pri rolle nemení. ATR a `prev_close` nesú skok jedného baru.
+- Formulár webapp prepínač nemá. API `/api/runs` pole `roll_adjust` prijme (CLI cez bežiacu webapp).
+- Hyperopt, odolnosť, walk-forward a úlohy hubu (`robustjob`) `roll_adjust` neposielajú.
+- Stratégia len s filtrom a bez vlastného stavu naprieč dňami (`ibs` so špičkou) potrebuje príznak v bode 3 alebo 4.
 
 ## Poradie
 

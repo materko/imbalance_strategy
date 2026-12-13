@@ -407,8 +407,28 @@ namespace TradeBot.Core
             return _mode == "with" ? above == isLong : above != isLong;
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): EMA filtra trendu (aj sucet pred startom
+        /// a zavretie rozpracovanej periody) a high / low / zavretie beziaceho dna spicky krat skok - stav ako na rade
+        /// `back_adjust`. Denne rozsahy spicky su pomer k zavretiu dna, nenasobia sa. Python `EntryFilterEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_mode != "off")
+            {
+                if (Ema.HasValue) Ema = Ema.Value * jump;
+                else _sum *= jump;
+                if (_lastClose.HasValue) _lastClose = _lastClose.Value * jump;
+            }
+            if (_spikeOn && _hasDay)
+            {
+                _dh *= jump;
+                _dl *= jump;
+                _dc *= jump;
+            }
+        }
+
         public override EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
+            if (ctx != null && ctx.RollJump != 1.0) Roll(ctx.RollJump);
             if (_mode != "off") Push(bar);
             if (_volMode != "off") Vol(bar);
             if (_spikeOn) SpikePush(bar);
