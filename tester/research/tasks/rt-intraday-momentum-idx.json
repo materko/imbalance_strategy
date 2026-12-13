@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-intraday-momentum-idx",
+  "goal": "Zmerať intradenné momentum amerických indexových futures: smer výnosu od close predošlého obchodného dňa CME po 15:30 New York predpovedá smer poslednej polhodiny hlavnej seansy. Zdroj: Gao, Han, Li, Zhou (2018), Market intraday momentum, Journal of Financial Economics 129(2); Baltussen, Da, Lammers, Martens (2021), Hedging demand and market intraday momentum, Journal of Financial Economics 142(1). Ekonomický dôvod: hedging opčných dealerov s negatívnou gamou a neskoré obchodovanie informovaných účastníkov idú na konci dňa v smere dňa. Filtre volatility a režimu sú povolené, lebo efekt má byť silnejší pri vysokej volatilite.",
+  "budget": {"max_hypotheses": 4, "max_variants": 48, "max_iterations": 6},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["15m", "30m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "intraday-momentum-idx",
+  "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
