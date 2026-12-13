@@ -5,7 +5,8 @@
 // * faktor baru = sucin skokov vsetkych rollov so startMs > cas baru;
 // * sucin sa sklada od posledneho rollu dozadu (f[i] = skok[i] * f[i + 1]), bar po poslednom rolle ma faktor 1,0;
 // * upraveny rad = OHLC * faktor, cas a objem sa nemenia, surovy rad ostava nedotknuty;
-// * do behu sa zatial nezapaja (navrh `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`).
+// * do behu ide len pri `--roll-adjust on` (kluc `roll_points` JSON instrumentu, `NativeBacktest`): emulator posle
+//   `MarketContext.RollJump` (`Jumps`) a predhistoriu seeduje z `ScaleTo` (navrh `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`).
 using System;
 
 namespace TradeBot.Backtest
@@ -56,6 +57,59 @@ namespace TradeBot.Backtest
                 o.Close[i] = c.Close[i] * f[i];
             }
             return o;
+        }
+
+        /// <summary>Python `rolls.scale_to`: OHLC * faktor(cas) / faktor(`atMs`) - back-adjust v mierke kontraktu v `atMs`.
+        /// Poradie operacii (sucin, potom podiel) ako v Pythone.</summary>
+        public static Candles ScaleTo(Candles c, long[] startMs, double[] jumps, long atMs)
+        {
+            double[] f = Factors(startMs, jumps, c.Time);
+            double f0 = Factors(startMs, jumps, new long[] { atMs })[0];
+            int m = c.Count;
+            Candles o = new Candles();
+            o.Time = (long[])c.Time.Clone();
+            o.Volume = (double[])c.Volume.Clone();
+            o.Open = new double[m];
+            o.High = new double[m];
+            o.Low = new double[m];
+            o.Close = new double[m];
+            for (int i = 0; i < m; i++)
+            {
+                o.Open[i] = c.Open[i] * f[i] / f0;
+                o.High[i] = c.High[i] * f[i] / f0;
+                o.Low[i] = c.Low[i] * f[i] / f0;
+                o.Close[i] = c.Close[i] * f[i] / f0;
+            }
+            return o;
+        }
+    }
+
+    /// <summary>Python `rolls.RollJumps`: `MarketContext.RollJump` pre bary vo vzostupnom case. Prvy bar (`firstMs`) dostane
+    /// 1.0 (rolly do jeho casu su v predhistorii), dalsi bar sucin skokov rollov so zaciatkom v (predosly bar, bar].</summary>
+    public sealed class RollJumps
+    {
+        private readonly long[] _starts;
+        private readonly double[] _jumps;
+        private int _i;
+
+        public RollJumps(long[] startMs, double[] jumps, long firstMs)
+        {
+            _starts = startMs;
+            _jumps = jumps;
+            int lo = 0, hi = startMs.Length;   // bisect_right
+            while (lo < hi) { int mid = (lo + hi) >> 1; if (startMs[mid] <= firstMs) lo = mid + 1; else hi = mid; }
+            _i = lo;
+        }
+
+        public double At(long ms)
+        {
+            double j = 1.0;
+            while (_i < _starts.Length && _starts[_i] <= ms)
+            {
+                j *= _jumps[_i];
+                _i++;
+            }
+            return j;
         }
     }
 }

@@ -127,8 +127,11 @@ namespace TradeBot.Host
                         htfV = Values(htf["v"]);
                         sma = Bits(htf["sma"]);
                     }
+                    // `rj` (skok rollu, U5.2) posiela most len pri `--roll-adjust on`; bez neho 1.0
+                    object rj = Json.Get(req, "rj");
                     return host.OnBar(Json.ToLong(req["t"]), b[0], b[1], b[2], b[3], b[4], htfT, htfV, sma,
-                                      Bits(req["pos"]), Json.GetBool(req, "dl", false), Json.GetString(req, "ids", ""));
+                                      Bits(req["pos"]), Json.GetBool(req, "dl", false), Json.GetString(req, "ids", ""),
+                                      rj != null ? Bits(rj) : 1.0);
                 }
                 case "final":
                 {

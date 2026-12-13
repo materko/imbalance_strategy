@@ -131,6 +131,10 @@ class StrategySpec:
     #: back-adjustovanom rade (SMERNICA V2 U5.2), emulátor jej predvolene neplní vstupy v deň rolovania a 1 seansu po
     #: ňom (`skip_roll` „auto“, `tradebot.core.rolls`). Kópie trhov a C# porty ho dedia (`replace`).
     prior_session: bool = False
+    #: Stratégia spracúva `MarketContext.roll_jump` (stav naprieč dňami prenásobí pri rolle) a má na to test
+    #: (SMERNICA V2 U5.2). Len vtedy emulátor pri `--roll-adjust on` posiela skok a `skip_roll` „auto“ vráti
+    #: prázdne okná; inak stratégia dostane vždy 1.0. Kópie trhov a C# porty ho dedia (`replace`).
+    roll_adjusted: bool = False
     freqtrade_class: str = ""
     multicharts_class: str = ""
     #: názov šablóny študie v `platforms/multicharts/` balíka stratégie (kopíruje sa do PowerLanguage editora)

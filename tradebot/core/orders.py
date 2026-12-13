@@ -89,3 +89,8 @@ class MarketContext:
     #: vstupy stratégie, ktoré obal zahodil (limitka sa nevyplnila, potvrdenie neprišlo, filter) — obchod nebol;
     #: posiela sa raz, na ďalšom bare po zahodení
     dropped_entry_ids: frozenset[str] = field(default_factory=frozenset)
+    #: skok rollu futures (close nového kontraktu / close starého, `rolls.json`) na prvom bare nového kontraktu,
+    #: inak 1.0; viac rollov medzi dvoma barmi = súčin. Stratégia s `StrategySpec.roll_adjusted` ním na tom bare
+    #: vynásobí ceny a rozsahy, ktoré drží naprieč dňami (back-adjust pomerom, SMERNICA V2 U5.2). Emulátor ho
+    #: nastaví len pri `--roll-adjust on`; živé hostiteľské vrstvy (NinjaTrader, MT5) posielajú vždy 1.0.
+    roll_jump: float = 1.0

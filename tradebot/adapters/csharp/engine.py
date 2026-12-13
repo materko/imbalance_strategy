@@ -204,10 +204,13 @@ class CSharpEngine:
         position = float(ctx.position_size) if ctx is not None else 0.0
         daily = bool(ctx.daily_win_limit_reached) if ctx is not None else False
         open_ids = ",".join(sorted(ctx.open_order_ids)) if ctx is not None and ctx.open_order_ids else ""
+        jump = float(getattr(ctx, "roll_jump", 1.0)) if ctx is not None else 1.0
 
-        raw = self._transport.on_bar(
-            int(bar.time), (float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume)),
-            window, position, daily, open_ids)
+        ohlcv = (float(bar.open), float(bar.high), float(bar.low), float(bar.close), float(bar.volume))
+        if jump != 1.0:   # skok rollu (U5.2) ide do C# `MarketContext.RollJump`; bez neho to isté volanie ako doteraz
+            raw = self._transport.on_bar(int(bar.time), ohlcv, window, position, daily, open_ids, jump)
+        else:
+            raw = self._transport.on_bar(int(bar.time), ohlcv, window, position, daily, open_ids)
 
         clk = raw.get("clk")
         clock = None if clk is None else ClockState(tuple(clk["z"]), tuple(clk["t"]), clk["n"])

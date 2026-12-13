@@ -97,12 +97,23 @@ namespace TradeBot.Core
                             long[] htfTimes, double[] htfValues, double htfVolSma,
                             double positionSize, bool dailyWinLimitReached, string openOrderIds)
         {
+            return OnBar(time, open, high, low, close, volume, htfTimes, htfValues, htfVolSma, positionSize,
+                         dailyWinLimitReached, openOrderIds, 1.0);
+        }
+
+        /// <summary>To iste so skokom rollu (`MarketContext.RollJump`, Python emulator pri `--roll-adjust on`, U5.2).
+        /// Zive hostitelske vrstvy (NinjaTrader, MT5 `StaticHost`) volaju verziu bez neho, teda 1.0.</summary>
+        public string OnBar(long time, double open, double high, double low, double close, double volume,
+                            long[] htfTimes, double[] htfValues, double htfVolSma,
+                            double positionSize, bool dailyWinLimitReached, string openOrderIds, double rollJump)
+        {
             HtfWindow htf = null;
             if (htfTimes != null && htfTimes.Length > 0) htf = new HtfWindow(Bars(htfTimes, htfValues), htfVolSma);
 
             MarketContext ctx = new MarketContext();
             ctx.PositionSize = positionSize;
             ctx.DailyWinLimitReached = dailyWinLimitReached;
+            ctx.RollJump = rollJump;
             if (!string.IsNullOrEmpty(openOrderIds))
                 // `Split(char[])`, nie `Split(',')`: Mono ma navyse pretazenie `Split(char, StringSplitOptions)`,
                 // na ktore by `mcs` volanie naviazal - a taka DLL potom na .NET Frameworku nenabehne

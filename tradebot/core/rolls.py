@@ -12,7 +12,10 @@ Primitív U5.2 (`roll_points`, `adjust_factors`, `back_adjust`; C# `TradeBot.Bac
 - nový kontrakt platí od 00:00 UTC dňa `date` (importér priraďuje kontrakt celému UTC dňu);
 - faktor baru = súčin skokov všetkých rollov po ňom, bar po poslednom rolle má faktor presne 1,0;
 - upravený rad = OHLC × faktor, objem a čas sa nemenia, surový rad ostáva nedotknutý;
-- do behu sa primitív zatiaľ nezapája (návrh: `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`).
+- do behu ide len pri `--roll-adjust on` a stratégii s `StrategySpec.roll_adjusted` (návrh
+  `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`): emulátor pošle `MarketContext.roll_jump` (`RollJumps`)
+  a predhistóriu indikátorov seeduje z upraveného radu v mierke prvého baru (`scale_to`); ordery a fill ostávajú
+  na surovom rade.
 """
 
 from __future__ import annotations
@@ -26,9 +29,11 @@ from zoneinfo import ZoneInfo
 from .atomic import read_json
 
 __all__ = ["rolls_path", "load_rolls", "blocked_ranges", "merge", "resolve", "in_blocked", "MODES",
-           "roll_points", "adjust_factors", "back_adjust"]
+           "roll_points", "adjust_factors", "back_adjust", "ADJUST_MODES", "adjust_active", "RollJumps", "scale_to"]
 
 MODES = ("auto", "on", "off")
+#: `--roll-adjust`: `off` (predvolené, `roll_jump` vždy 1.0) alebo `on` (back-adjust pomerom, U5.2)
+ADJUST_MODES = ("off", "on")
 _NY = ZoneInfo("America/New_York")
 _UTC = ZoneInfo("UTC")
 #: seansa CME Globex (ES, MNQ, MYM, MGC, 6E) v čase New York: obchodný deň D od 18:00 predošlého kalendárneho dňa
@@ -159,13 +164,24 @@ def in_blocked(ranges: Sequence[tuple[int, int]], ms: int) -> bool:
     return i >= 0 and ms < ranges[i][1]
 
 
-def resolve(mode: str | None, strategy: str, inst: Any, cfg: Any = None) -> list[tuple[int, int]]:
+def adjust_active(roll_adjust: str | None, roll_adjusted: bool) -> bool:
+    """Beží back-adjust pomerom? Len pri `--roll-adjust on` a stratégii, ktorá `roll_jump` spracúva
+    (`StrategySpec.roll_adjusted`); inak dostane stratégia vždy 1.0."""
+    m = roll_adjust or "off"
+    if m not in ADJUST_MODES:
+        raise ValueError(f"roll_adjust {roll_adjust!r}: {', '.join(ADJUST_MODES)}")
+    return m == "on" and bool(roll_adjusted)
+
+
+def resolve(mode: str | None, strategy: str, inst: Any, cfg: Any = None,
+            adjusted: bool = False) -> list[tuple[int, int]]:
     """Okná pre beh: `auto` (predvolené) = zapnuté pre stratégiu, ktorá číta predošlú seansu (aj podľa configu, napr.
-    filter špičky — `reads_prior_session(key, cfg)`), `on` / `off` vždy."""
+    filter špičky — `reads_prior_session(key, cfg)`), `on` / `off` vždy. `adjusted` (`adjust_active`): stav
+    stratégie sa pri rolle prenásobí, takže `auto` vráti prázdne okná (U5.2)."""
     m = mode or "auto"
     if m not in MODES:
         raise ValueError(f"skip_roll {mode!r}: {', '.join(MODES)}")
-    if m == "off":
+    if m == "off" or (m == "auto" and adjusted):
         return []
     if m == "auto":
         from tradebot.strategies import reads_prior_session
@@ -223,3 +239,42 @@ def back_adjust(df, rolls: Sequence[dict[str, Any]]):
     for col in ("open", "high", "low", "close"):
         out[col] = out[col].to_numpy(dtype="float64") * f
     return out
+
+
+def scale_to(df, points: Sequence[tuple[int, float]], at_ms: int):
+    """Kópia radu s OHLC × faktor(čas) / faktor(`at_ms`): `back_adjust` v mierke kontraktu platného v `at_ms`.
+
+    Predhistória indikátorov pred prvým barom behu (`seed_engine`) tak má tú istú mierku ako surový rad od `at_ms`.
+    Poradie operácií (súčin, potom podiel) je to isté ako v C# `RollAdjust.ScaleTo` (zhoda na bit)."""
+    import numpy as np
+
+    out = df.copy()
+    if not points or out.empty:
+        return out
+    ms = out["date"].astype("datetime64[ns, UTC]").astype("int64").to_numpy() // 1_000_000
+    f = adjust_factors(ms, points)
+    f0 = float(adjust_factors([int(at_ms)], points)[0])
+    for col in ("open", "high", "low", "close"):
+        out[col] = out[col].to_numpy(dtype=np.float64) * f / f0
+    return out
+
+
+class RollJumps:
+    """`MarketContext.roll_jump` pre bary behu vo vzostupnom čase (C# `RollAdjust.Jumps` rovnako).
+
+    Prvý bar (`first_ms`) dostane 1.0: rolly do jeho času sú už v predhistórii (`scale_to`). Každý ďalší bar dostane
+    súčin skokov rollov so začiatkom v (čas predošlého baru, čas baru]; bez rollu 1.0."""
+
+    def __init__(self, points: Sequence[tuple[int, float]], first_ms: int) -> None:
+        import bisect
+
+        self._starts = [int(p[0]) for p in points]
+        self._jumps = [float(p[1]) for p in points]
+        self._i = bisect.bisect_right(self._starts, int(first_ms))
+
+    def at(self, ms: int) -> float:
+        j = 1.0
+        while self._i < len(self._starts) and self._starts[self._i] <= ms:
+            j *= self._jumps[self._i]
+            self._i += 1
+        return j

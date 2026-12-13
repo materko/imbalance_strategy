@@ -21,6 +21,7 @@ class RunRequest(BaseModel):
     timeframe_detail: str | None = "1m"
     fill: str | None = Field(None, description="plnenie emulátora MultiCharts: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne, golden testy)")
     skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
+    roll_adjust: str | None = Field(None, description="futures: back-adjust pomerom (SMERNICA V2 U5.2) - off (predvolené) | on")
     engine: str | None = Field(None, description="freqtrade | multicharts (emulátor); None = podľa dát")
     exchange: str | None = Field(None, description="burza pre Freqtrade beh; None = fiktívna Tester")
     sweep: dict[str, Any] | None = Field(None, description="značka behu z mriežky: id, hodnoty, kritérium")

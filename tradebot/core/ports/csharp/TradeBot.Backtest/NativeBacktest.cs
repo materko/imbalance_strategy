@@ -82,8 +82,11 @@ namespace TradeBot.Backtest
             InstrumentSpec inst = InstrumentSpec.FromJson(instDict);
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
             long[][] blocked = Blocked(instDict);
+            long[] rollStart;
+            double[] rollJump;
+            RollPoints(instDict, out rollStart, out rollJump);
             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
-            return ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked));
+            return ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked, rollStart, rollJump));
         }
 
         /// <summary>`fromMs`/`toMs` &lt; 0 = bez hranice (ako prazdna strana timerange).</summary>
@@ -96,8 +99,11 @@ namespace TradeBot.Backtest
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
             long[][] blocked = Blocked(instDict);
             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
+            long[] rollStart;
+            double[] rollJump;
+            RollPoints(instDict, out rollStart, out rollJump);
             return McEmulator.Run(engine, config, EmuData.Prepare(m1, chartTf, fromMs < 0 ? long.MinValue : fromMs,
-                                  toMs < 0 ? long.MaxValue : toMs), fee, fill, blocked);
+                                  toMs < 0 ? long.MaxValue : toMs), fee, fill, blocked, rollStart, rollJump);
         }
 
         /// <summary>Dávka behov tej istej strategie nad tymi istymi datami - kazdy config na jednom vlakne
@@ -111,6 +117,9 @@ namespace TradeBot.Backtest
             InstrumentSpec inst = InstrumentSpec.FromJson(instDict);
             FillV2 fill = FillV2.FromJson(Json.Get(instDict, "fill") as Dictionary<string, object>);
             long[][] blocked = Blocked(instDict);
+            long[] rollStart;
+            double[] rollJump;
+            RollPoints(instDict, out rollStart, out rollJump);
             string[] results = new string[configJsons.Length];
             int next = -1;
             int workers = threads > 0 ? threads : Environment.ProcessorCount;
@@ -128,7 +137,7 @@ namespace TradeBot.Backtest
                         {
                             Dictionary<string, object> config = Json.ParseObject(configJsons[i]);
                             IEngine engine = EngineRegistry.Create(key, config, inst, chartTf);
-                            results[i] = ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked));
+                            results[i] = ToJson(McEmulator.Run(engine, config, data, fee, fill, blocked, rollStart, rollJump));
                         }
                         catch (Exception e)
                         {
@@ -164,6 +173,26 @@ namespace TradeBot.Backtest
             }
             out_.Sort(delegate(long[] a, long[] b) { return a[0].CompareTo(b[0]); });
             return out_.ToArray();
+        }
+
+        /// <summary>Kluc `roll_points` JSON instrumentu: [[od_ms, "skok ako 16 hex cislic bitov double"], ...] vzostupne
+        /// (Python `rolls.roll_points`, `tester.native.instrument_json`); bez kluca null = bez back-adjustu (U5.2).</summary>
+        private static void RollPoints(Dictionary<string, object> inst, out long[] start, out double[] jump)
+        {
+            start = null;
+            jump = null;
+            List<object> raw = Json.Get(inst, "roll_points") as List<object>;
+            if (raw == null || raw.Count == 0) return;
+            start = new long[raw.Count];
+            jump = new double[raw.Count];
+            for (int i = 0; i < raw.Count; i++)
+            {
+                List<object> p = raw[i] as List<object>;
+                if (p == null || p.Count != 2) throw new ArgumentException("roll_points: prvok musi byt [od_ms, skok]");
+                start[i] = Convert.ToInt64(p[0]);
+                jump[i] = BitConverter.Int64BitsToDouble(long.Parse((string)p[1], System.Globalization.NumberStyles.HexNumber,
+                                                                     System.Globalization.CultureInfo.InvariantCulture));
+            }
         }
 
         public static string ToJson(EmuResult r)

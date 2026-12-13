@@ -154,7 +154,8 @@ class MCRunner:
     # ------------------------------------------------------------------ #
 
     def on_bar(self, bar: Bar, *, position_size: float = 0.0, closed_trades: int | None = None,
-               closed_trade_pnls: Sequence[float] | None = None, filled_order_id: str | None = None) -> BarOutput:
+               closed_trade_pnls: Sequence[float] | None = None, filled_order_id: str | None = None,
+               roll_jump: float = 1.0) -> BarOutput:
         """Spracuje jeden uzavretý bar grafu.
 
         `position_size` je `self.MarketPosition` zo študie: > 0 long, < 0 short.
@@ -170,6 +171,8 @@ class MCRunner:
         `filled_order_id` je order, ktorý pozíciu otvoril (alebo otvoril a hneď zavrel), keď to hostiteľ vie —
         emulátor áno, študia MultiCharts nie. Bez neho sa pri dvoch čakajúcich orderoch berie posledný a obchod
         by dostal SL/TP toho druhého (audit N-CORE-2).
+
+        `roll_jump` ide do `MarketContext.roll_jump` bez zmeny (emulátor pri `--roll-adjust on`, inak 1.0; U5.2).
         """
         if self.last_ts is not None and bar.time <= self.last_ts:
             return BarOutput()  # MultiCharts vie zavolať CalcBar na tom istom bare
@@ -209,6 +212,7 @@ class MCRunner:
             position_size=position_size,
             daily_win_limit_reached=daily_limit,
             open_order_ids=open_ids,
+            roll_jump=roll_jump,
         )
         htf = self.htf.window_for(bar.time) if self.htf is not None else None
         out = self.engine.on_bar(bar, htf, ctx)

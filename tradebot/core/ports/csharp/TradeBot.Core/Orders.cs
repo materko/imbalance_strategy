@@ -233,6 +233,9 @@ namespace TradeBot.Core
         public HashSet<string> PendingEntryIds = new HashSet<string>();
         /// <summary>vstupy strategie, ktore obal zahodil (filter, nevyplnena limitka) - Python `dropped_entry_ids`</summary>
         public HashSet<string> DroppedEntryIds = new HashSet<string>();
+        /// <summary>Skok rollu futures na prvom bare noveho kontraktu, inak 1.0 - Python `roll_jump` (SMERNICA V2 U5.2).
+        /// Nastavi ho len emulator pri `--roll-adjust on`; zive hostitelske vrstvy (NinjaTrader, MT5) posielaju 1.0.</summary>
+        public double RollJump = 1.0;
 
         /// <summary>Python `dataclasses.replace(ctx)` - kopia pre vnutorny engine pod obalom vstupov.</summary>
         public MarketContext Copy()
@@ -245,6 +248,7 @@ namespace TradeBot.Core
             c.OpenOrderIds = new HashSet<string>(OpenOrderIds);
             c.PendingEntryIds = new HashSet<string>(PendingEntryIds);
             c.DroppedEntryIds = new HashSet<string>(DroppedEntryIds);
+            c.RollJump = RollJump;
             return c;
         }
     }

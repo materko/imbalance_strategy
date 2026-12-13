@@ -152,8 +152,9 @@ namespace TradeBot.Backtest
         public void Reject(string orderId) { _live.Remove(orderId); Dead.Add(orderId); }
 
         /// <summary>`filledOrderId` = order, ktory poziciu otvoril (emulator to vie) - Python `filled_order_id`,
-        /// bez neho posledny zalozeny (audit N-CORE-2).</summary>
-        public BarOutput OnBar(Bar bar, double positionSize, int closedTrades, List<double> closedTradePnls, string filledOrderId)
+        /// bez neho posledny zalozeny (audit N-CORE-2). `rollJump` ide do `MarketContext.RollJump` bez zmeny (U5.2).</summary>
+        public BarOutput OnBar(Bar bar, double positionSize, int closedTrades, List<double> closedTradePnls, string filledOrderId,
+                               double rollJump)
         {
             if (_lastTs.HasValue && bar.Time <= _lastTs.Value) return new BarOutput();
             _lastTs = bar.Time;
@@ -182,6 +183,7 @@ namespace TradeBot.Backtest
             MarketContext ctx = new MarketContext();
             ctx.PositionSize = positionSize;
             ctx.DailyWinLimitReached = dailyLimit;
+            ctx.RollJump = rollJump;
             if (positionSize != 0.0 && _openId != null) ctx.OpenOrderIds.Add(_openId);
             if (roundTripId != null) { ctx.OpenOrderIds.Clear(); ctx.OpenOrderIds.Add(roundTripId); }
             HtfWindow htf = Htf != null ? Htf.WindowFor(bar.Time) : null;
@@ -437,8 +439,9 @@ namespace TradeBot.Backtest
             return true;
         }
 
-        /// <summary>Python `_seed_before` + `seed_engine`: seeded indikatory z 1m dat pred prvym barom grafu.</summary>
-        private static string SeedBefore(IEngine engine, Candles m1, long firstMs)
+        /// <summary>Python `_seed_before` + `seed_engine`: seeded indikatory z 1m dat pred prvym barom grafu. S rollami
+        /// (`--roll-adjust on`) z radu `RollAdjust.ScaleTo` v mierke kontraktu prveho baru (U5.2).</summary>
+        private static string SeedBefore(IEngine engine, Candles m1, long firstMs, long[] rollStart, double[] rollJump)
         {
             Warmup w = engine.Warmup;
             if (w == null) return "";
@@ -448,6 +451,7 @@ namespace TradeBot.Backtest
                 if (n.Seeded) { any = true; span = Math.Max(span, SpanMs(n)); }
             if (!any) return "";
             Candles before = CandleOps.Slice(m1, firstMs - span, firstMs);
+            if (rollStart != null && rollStart.Length > 0) before = RollAdjust.ScaleTo(before, rollStart, rollJump, firstMs);
             List<string> parts = new List<string>();
             foreach (WarmupNeed n in w.Needs)
             {
@@ -527,6 +531,15 @@ namespace TradeBot.Backtest
         public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill,
                                     long[][] blocked)
         {
+            return Run(engine, config, data, fee, fill, blocked, null, null);
+        }
+
+        /// <summary>`rollStart` / `rollJump` = body rollov (Python `rolls.roll_points`), null = bez back-adjustu: engine
+        /// dostane `MarketContext.RollJump` na prvom bare noveho kontraktu (`RollJumps`, aj v predhistorii grafu) a
+        /// predhistoria indikatorov ide z `RollAdjust.ScaleTo`. Ordery a fill ostavaju na surovom rade (U5.2).</summary>
+        public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill,
+                                    long[][] blocked, long[] rollStart, double[] rollJump)
+        {
             if (engine.ChartTfMinutes != data.ChartTf)
                 throw new ArgumentException("engine je na " + engine.ChartTfMinutes + "m, data na " + data.ChartTf + "m");
             EmuResult res = new EmuResult();
@@ -538,10 +551,15 @@ namespace TradeBot.Backtest
             McRunner runner = new McRunner(engine, config, data.ChartTf);
             List<string> log = new List<string>();
             Bar[] pre = data.PreBars(Math.Max(WarmupBars, engine.RequiredHistory));
+            bool adjusted = rollStart != null && rollStart.Length > 0;
+            if (adjusted)
+                log.Add("back-adjust pomerom: " + rollStart.Length + " rollov, roll_jump na prvom bare noveho kontraktu (SMERNICA V2 U5.2)");
+            RollJumps jumps = null;
             if (chart.Length > 0)
             {
-                string s = SeedBefore(engine, data.M1, pre.Length > 0 ? pre[0].Time : chart[0].Time);
+                string s = SeedBefore(engine, data.M1, pre.Length > 0 ? pre[0].Time : chart[0].Time, rollStart, rollJump);
                 if (s.Length > 0) log.Add(s);
+                if (adjusted) jumps = new RollJumps(rollStart, rollJump, pre.Length > 0 ? pre[0].Time : chart[0].Time);
             }
             Bar[] htfBars = new Bar[0];
             long[] htfCloses = new long[0];
@@ -566,7 +584,7 @@ namespace TradeBot.Backtest
                     for (int h = htfPos; h < end; h++) runner.FeedHtf(htfBars[h]);
                     htfPos = Math.Max(htfPos, end);
                 }
-                runner.OnBar(pb, 0.0, 0, none, null);
+                runner.OnBar(pb, 0.0, 0, none, null, jumps != null ? jumps.At(pb.Time) : 1.0);
             }
             if (pre.Length > 0)
             {
@@ -731,7 +749,7 @@ namespace TradeBot.Backtest
                 double position = open != null ? open.Qty * (open.IsLong ? 1.0 : -1.0) : 0.0;
                 List<double> pnls = new List<double>();
                 for (int t = reported; t < trades.Count; t++) pnls.Add(NetPnl(trades[t], engine.Inst, fee));
-                BarOutput o = runner.OnBar(bar, position, trades.Count, pnls, filledId);
+                BarOutput o = runner.OnBar(bar, position, trades.Count, pnls, filledId, jumps != null ? jumps.At(bar.Time) : 1.0);
                 reported = trades.Count;
 
                 if (o.CloseSession && open != null)

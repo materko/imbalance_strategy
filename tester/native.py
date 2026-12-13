@@ -47,9 +47,10 @@ def csharp_key(strategy: str) -> str | None:
     return getattr(get_spec(strategy).engine_factory, "csharp_key", None)
 
 
-def instrument_json(inst: InstrumentSpec, fill: Any = None, blocked: Any = None) -> str:
+def instrument_json(inst: InstrumentSpec, fill: Any = None, blocked: Any = None, roll_points: Any = None) -> str:
     """Ten istý JSON inštrumentu, aký dostáva C# engine cez most (`CSharpEngine._open`); s `fill`
-    (`tradebot.core.fill.FillModel`) aj kľúč `fill` pre fill v2 natívneho emulátora."""
+    (`tradebot.core.fill.FillModel`) aj kľúč `fill` pre fill v2 natívneho emulátora. `roll_points`
+    (`tradebot.core.rolls.roll_points`, `--roll-adjust on`, U5.2) ide ako `[od_ms, bity skoku v hex]` — presne na bit."""
     d = {
         "symbol": inst.symbol, "venue": inst.venue, "tick_size": inst.tick_size,
         "point_value": inst.point_value, "qty_step": inst.qty_step, "min_qty": inst.min_qty,
@@ -59,6 +60,10 @@ def instrument_json(inst: InstrumentSpec, fill: Any = None, blocked: Any = None)
         d["fill"] = fill.to_dict()
     if blocked:
         d["blocked"] = [[int(a), int(b)] for a, b in blocked]
+    if roll_points:
+        import struct
+
+        d["roll_points"] = [[int(a), struct.pack(">d", float(j)).hex()] for a, j in roll_points]
     return json.dumps(d)
 
 
@@ -235,7 +240,7 @@ class NativeRunner:
 
     def __init__(self, strategy: str, inst: InstrumentSpec, timeframe: int, fee: float, threads: int = 0,
                  mode: str = "processes", pool: WorkerPool | None = None, fill: Any = "default",
-                 skip_roll: str | None = "auto") -> None:
+                 skip_roll: str | None = "auto", roll_adjust: str | None = "off") -> None:
         self.spec = get_spec(strategy)
         self.key = csharp_key(strategy)
         if self.key is None:
@@ -263,15 +268,19 @@ class NativeRunner:
             fill, _mode = _fill(None if fill == "default" else fill, _inst_key(inst))
         self.fill = fill
         self.fill_mode = "v2" if fill is not None else "v1"
-        from tradebot.core.rolls import resolve as _rolls
+        from tradebot.core.rolls import adjust_active, load_rolls, resolve as _rolls, roll_points
 
         self.skip_roll = skip_roll or "auto"
+        #: back-adjust pomerom (`--roll-adjust on` a `StrategySpec.roll_adjusted`, U5.2): body rollov idú do C#
+        self.roll_adjust = roll_adjust or "off"
+        adjusted = adjust_active(self.roll_adjust, self.spec.roll_adjusted)
+        points = roll_points(load_rolls(inst)) if adjusted else []
         self.strategy = strategy
-        self.blocked = _rolls(skip_roll, strategy, inst)
-        self._inst_json = instrument_json(inst, fill, self.blocked)
+        self.blocked = _rolls(skip_roll, strategy, inst, adjusted=adjusted)
+        self._inst_json = instrument_json(inst, fill, self.blocked, points)
         #: `auto` bez príznaku stratégie: okná rolovania podľa configu (filter špičky, denný HTF; 34_A A3)
         self._inst_json_roll: str | None = None
-        if self.skip_roll == "auto" and not self.blocked:
+        if self.skip_roll == "auto" and not self.blocked and not adjusted:
             from tradebot.core.rolls import blocked_ranges, load_rolls
 
             okna = blocked_ranges(load_rolls(inst))
@@ -436,7 +445,7 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
 
     fill, fill_mode = fill_resolve(settings.get("fill"), instrument_for_pair(settings["pair"]), log=log)
     runner = NativeRunner(settings.get("strategy") or "ibs", inst, timeframe_minutes(tf), fee, threads=1, fill=fill,
-                          skip_roll=settings.get("skip_roll") or "auto")
+                          skip_roll=settings.get("skip_roll") or "auto", roll_adjust=settings.get("roll_adjust") or "off")
     log(f"$ natívny emulátor MultiCharts (C#) {inst.exchange_symbol} {tf} {settings['timerange']} (fill {fill_mode})")
     varovanie = coverage_warning(fill, *window_ms(settings["timerange"]))
     if varovanie:
@@ -454,4 +463,6 @@ def run_record(params: dict[str, Any], settings: dict[str, Any], profile: Any, *
     summary["native"] = True
     summary["fill"] = fill_mode
     summary["skip_roll"] = settings.get("skip_roll") or "auto"
+    if settings.get("roll_adjust") == "on":
+        summary["roll_adjust"] = "on"
     return summary, rows, series, None

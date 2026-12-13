@@ -176,6 +176,7 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
         log=log, should_stop=should_stop,
         registry=registry, fee=fee,  # zisk obchodu pre maxDailyWins
         fill=fill, skip_roll=settings.get("skip_roll") or "auto",
+        roll_adjust=settings.get("roll_adjust") or "off",
     )
     if should_stop():
         return None
@@ -185,6 +186,8 @@ def run_multicharts(params: dict[str, Any], settings: dict[str, Any], profile: P
     summary, series = summarize(rows, wallet, result, currency=inst.quote_currency)
     summary["fill"] = fill_mode
     summary["skip_roll"] = settings.get("skip_roll") or "auto"
+    if settings.get("roll_adjust") == "on":
+        summary["roll_adjust"] = "on"
     header = None
     if chart_out is not None:
         header = write_chart(mc_runner, registry, result, settings["pair"], tf, chart_out)

@@ -185,12 +185,18 @@ def warmup_bars(m1, chart_tf: int, first_ms: int, n: int, *, bars: BarCache | No
     return src.bars(chart_tf, lo, first_ms)[-n:]
 
 
-def _seed_before(runner: MCRunner, m1, first_ms: int, log: Callable[[str], None]) -> None:
-    """Indikátory s vlastnou predhistóriou z 1m dát pred prvým barom grafu (bez pohľadu dopredu)."""
+def _seed_before(runner: MCRunner, m1, first_ms: int, log: Callable[[str], None],
+                 points: list[tuple[int, float]] | None = None) -> None:
+    """Indikátory s vlastnou predhistóriou z 1m dát pred prvým barom grafu (bez pohľadu dopredu). S `points`
+    (`--roll-adjust on`) z radu `back_adjust` v mierke kontraktu prvého baru (`rolls.scale_to`, U5.2)."""
     warmup = getattr(runner.engine, "warmup", None)
     if warmup is None or not warmup.seeds:
         return
     before = _window(m1, first_ms - warmup.seed_span_ms, first_ms)
+    if points:
+        from ...core.rolls import scale_to
+
+        before = scale_to(before, points, first_ms)
     got = seed_engine(runner.engine, before, first_ms)
     parts = [f"{n.name} @{n.tf_minutes}m {got.get(n.name, 0)}/{n.bars}" for n in warmup.seeds]
     log("predhistoria indikatorov z dat pred behom: " + ", ".join(parts))
@@ -278,6 +284,12 @@ def _swap(trade: EmuTrade, fill: FillModel) -> None:
         trade.extra_cost += fill.swap * trade.qty * fill.nights(trade.open_ms, trade.close_ms)
 
 
+def _jump(jumps: Any, bar: Bar) -> dict[str, float]:
+    """`roll_jump` pre `MCRunner.on_bar` len pri back-adjuste (`rolls.RollJumps`); inak nič — volanie je to isté ako
+    pred U5.2 (testy si runner nahrádzajú vlastným `on_bar`)."""
+    return {"roll_jump": jumps.at(bar.time)} if jumps is not None else {}
+
+
 def _exit_minute(bar: Bar, detail: list[Bar] | None, step: int, to_ms: int | None) -> int:
     """Čas výstupu na close baru (`session_end`, `force_exit`): posledná reálna minúta baru (BUG 01, 13. 12. 2026).
 
@@ -310,6 +322,7 @@ def emulate(
     fill: FillModel | None = None,
     blocked: list[tuple[int, int]] | None = None,
     skip_roll: str | None = "auto",
+    roll_adjust: str | None = "off",
 ) -> tuple[EmulationResult, MCRunner]:
     """Prehrá stratégiu cez `MCRunner` s emulovaným brokerom MultiCharts.
 
@@ -327,6 +340,10 @@ def emulate(
     zo `spec` a `inst`, aby každá cesta k emulátoru dala tie isté obchody ako C#; `[]` alebo `skip_roll="off"` vypne).
     Vstup, ktorý by sa v okne vyplnil, broker **zamietne**: runner order zruší (`MCRunner.reject`), znova sa nepošle
     a po okne sa nevyplní (34_A A1).
+    `roll_adjust` = `off` (predvolené) | `on` (SMERNICA V2 U5.2): pri `on` a stratégii s `StrategySpec.roll_adjusted`
+    dostane engine na prvom bare nového kontraktu `MarketContext.roll_jump` (`rolls.RollJumps`, aj v predhistórii
+    grafu), predhistória indikátorov ide z `rolls.scale_to` a `skip_roll` „auto“ nedá okná. Ordery a fill ostávajú
+    na surovom rade. Inak je `roll_jump` vždy 1.0.
     """
     out_log = log or (lambda _s: None)
     src = bars if bars is not None and bars.m1 is m1 else BarCache(m1)
@@ -342,16 +359,28 @@ def emulate(
 
         cfg = test_risk_config(cfg)
     runner = MCRunner(cfg, inst, chart_tf, spec=spec)
+    from ...core.rolls import RollJumps, adjust_active
+
+    adjusted = adjust_active(roll_adjust, getattr(runner.spec, "roll_adjusted", False))
     if blocked is None:
         from ...core.rolls import resolve as _rolls
 
-        blocked = _rolls(skip_roll, runner.spec.key, inst, cfg)
+        blocked = _rolls(skip_roll, runner.spec.key, inst, cfg, adjusted=adjusted)
+    points: list[tuple[int, float]] = []
+    if adjusted:
+        from ...core.rolls import load_rolls, roll_points
+
+        points = roll_points(load_rolls(inst))
+        out_log(f"back-adjust pomerom: {len(points)} rollov, roll_jump na prvom bare nového kontraktu (SMERNICA V2 U5.2)")
     pre: list[Bar] = []
     if chart and from_ms is not None:
         pre = warmup_bars(m1, chart_tf, chart[0].time,
                           max(WARMUP_BARS, int(getattr(runner.engine, "required_history", 0) or 0)), bars=src)
+    jumps: RollJumps | None = None
     if chart:
-        _seed_before(runner, m1, pre[0].time if pre else chart[0].time, out_log)
+        _seed_before(runner, m1, pre[0].time if pre else chart[0].time, out_log, points)
+        if points:
+            jumps = RollJumps(points, pre[0].time if pre else chart[0].time)
     htf_bars: list[Bar] = []
     htf_closes: list[int] = []
     htf_pos = 0
@@ -369,7 +398,8 @@ def emulate(
             for hb in htf_bars[htf_pos:end]:
                 runner.feed_htf(hb)
             htf_pos = max(htf_pos, end)
-        registry.extend(runner.on_bar(bar, position_size=0.0, closed_trades=0, closed_trade_pnls=[]).drawings)
+        registry.extend(runner.on_bar(bar, position_size=0.0, closed_trades=0, closed_trade_pnls=[],
+                                      **_jump(jumps, bar)).drawings)
     if pre:
         runner.forget_orders()
         out_log(f"predhistoria grafu: {len(pre)} barov pred oknom (bez obchodov)")
@@ -536,7 +566,7 @@ def emulate(
         position = open_trade.qty * open_trade.sign if open_trade is not None else 0.0
         out = runner.on_bar(bar, position_size=position, closed_trades=len(trades),
                             closed_trade_pnls=[_net_pnl(t, inst, fee) for t in trades[reported:]],
-                            filled_order_id=filled_id)
+                            filled_order_id=filled_id, **_jump(jumps, bar))
         reported = len(trades)
         registry.extend(out.drawings)
         if observe is not None:

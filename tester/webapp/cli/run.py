@@ -86,6 +86,10 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
     }
     if getattr(args, "skip_roll", "auto") != "auto":
         settings["skip_roll"] = args.skip_roll
+    if getattr(args, "roll_adjust", "off") == "on":
+        if engine != engines.MULTICHARTS:
+            raise SystemExit("--roll-adjust on je len pre emulátor MultiCharts (--engine multicharts)")
+        settings["roll_adjust"] = "on"
     fill = getattr(args, "fill", None)
     if fill == "v2" and engine != engines.MULTICHARTS:
         raise SystemExit("--fill v2 je len pre emulátor MultiCharts (--engine multicharts); Freqtrade sa nemení")

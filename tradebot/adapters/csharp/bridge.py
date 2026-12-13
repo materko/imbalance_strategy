@@ -58,7 +58,8 @@ class Transport:
     info: dict[str, Any]
 
     def on_bar(self, t: int, ohlcv: Sequence[float], htf: tuple[list[int], list[float], float] | None,
-               position: float, daily_limit: bool, open_ids: str) -> dict[str, Any]:
+               position: float, daily_limit: bool, open_ids: str, roll_jump: float = 1.0) -> dict[str, Any]:
+        """`roll_jump` = `MarketContext.roll_jump` (U5.2); pri 1.0 ide volanie bez neho, ako doteraz."""
         raise NotImplementedError
 
     def final_drawings(self, t: int, ohlcv: Sequence[float]) -> list[dict[str, Any]]:
@@ -155,13 +156,16 @@ class InprocTransport(Transport):
             raise BridgeError(f"C# engine {key!r} sa nepodarilo vytvoriť: {exc}") from exc
         self.info = json.loads(self._host.Info())
 
-    def on_bar(self, t, ohlcv, htf, position, daily_limit, open_ids):
+    def on_bar(self, t, ohlcv, htf, position, daily_limit, open_ids, roll_jump=1.0):
         o, h, lo, c, v = ohlcv
         if htf is None:
             ht = hv = None
             sma = 0.0
         else:
             ht, hv, sma = self._longs(htf[0]), self._doubles(htf[1]), htf[2]
+        if roll_jump != 1.0:
+            return json.loads(self._host.OnBar(int(t), o, h, lo, c, v, ht, hv, sma, position, daily_limit, open_ids,
+                                               float(roll_jump)))
         return json.loads(self._host.OnBar(int(t), o, h, lo, c, v, ht, hv, sma, position, daily_limit, open_ids))
 
     def final_drawings(self, t, ohlcv):
@@ -310,9 +314,11 @@ class StdioTransport(Transport):
             raise BridgeError(reply["error"])
         return reply
 
-    def on_bar(self, t, ohlcv, htf, position, daily_limit, open_ids):
+    def on_bar(self, t, ohlcv, htf, position, daily_limit, open_ids, roll_jump=1.0):
         req: dict[str, Any] = {"op": "bar", "t": int(t), "b": [_bits(x) for x in ohlcv],
                                "pos": _bits(position), "dl": bool(daily_limit), "ids": open_ids}
+        if roll_jump != 1.0:
+            req["rj"] = _bits(roll_jump)
         if htf is not None:
             req["htf"] = {"t": htf[0], "v": [_bits(x) for x in htf[1]], "sma": _bits(htf[2])}
         return self._call(req)
