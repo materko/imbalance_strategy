@@ -1,0 +1,55 @@
+# Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
+
+- Štyri úlohy schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
+- Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
+- Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
+
+## Prehľad
+
+| úloha | hypotéza | experiment | stav | čo ukázal |
+|---|---|---|---|---|
+| `rt-intraday-momentum-idx` | `rs-imom-30m` | rx-11aa0a9cdfaa | NO_EDGE_DETECTED | meranie s chybou histórie (68 % udalostí ES vylúčených), pozri nižšie |
+| | `rs-imom-30m-full` | rx-37a0717f24ba | NO_EDGE_DETECTED | ES pred nákladmi 0,000 ATR (p 0,51); MNQ +0,064 (p 0,025), po nákladoch +0,001 |
+| | `rs-imom-30m-strong` | rx-d4ea588df840 | NO_EDGE_DETECTED | pri veľkom pohybe dňa výsledok horší, opak zdroja |
+| `rt-fx-fix-6e` | `rs-fix-wmr-after` | rx-6893e4d98ee7 | NO_EDGE_DETECTED | 6E po fixingu WM/R pred nákladmi +0,015 až +0,038 ATR, bez významnosti |
+| | `rs-fix-wmr-before` | rx-1e5e2b56f73a | NO_EDGE_DETECTED | 6E pred fixingom pred nákladmi +0,001 až +0,040 ATR, bez významnosti |
+| `rt-overnight-idx` | `rs-overnight-long` | rx-e61f30e6eb40 | COST_SENSITIVE | noc pred nákladmi ES +0,146 (p 0,001), MNQ +0,203, MYM +0,223 ATR; po nákladoch bez významnosti |
+| | `rs-intraday-long` | rx-84cb73886683 | NO_EDGE_DETECTED | hlavná seansa bez výhody; MYM pod nepodmieneným výnosom |
+| `rt-turn-of-month-idx` | `rs-tom-long` | rx-55551f75f76d | INSUFFICIENT_SAMPLE | ES 4 dni na prelome mesiaca o 0,33 ATR pod náhodným 4-dňovým držaním |
+
+## Závery
+
+1. Žiadna úloha nedala RESEARCH_CANDIDATE. Do automatu smernice nejde žiadna hlavička.
+2. Jediný efekt s významnosťou pred nákladmi je prémia noci na ES, MNQ a MYM.
+   - Na ES je náklad (asi 0,18 ATR na 30m) väčší ako efekt.
+   - Na MNQ a MYM ostane po nákladoch +0,10 až +0,14 ATR, ale L má len 3 roky a korekcia BHY v rodine dá p 0,6 až 0,9.
+   - Prémiu noci na MNQ meral aj skorší prieskum ([VIDEA_MATFINOG.md](VIDEA_MATFINOG.md), 21. 10. 2026) na dátach
+     vrátane roka A; nápad „noc po červenom dni“ z neho preto nie je nápad pred pohľadom na dáta.
+3. Intradenné momentum (Gao a kol. 2018) a fixing 6E (Krohn a kol. 2024) sa v L nepotvrdili ani pred nákladmi.
+4. Efekt prelomu mesiaca (McConnell, Xu 2008) sa v L 2015 až 2025 nepotvrdil.
+
+## Chyby a poučenia
+
+1. **História premenných dňa (opravené, 4a813f63a):** história `prev_day_*`, `day_gap` a `prev_week_*` bola v 1m baroch,
+   ale použila sa v baroch TF. Na 30m sa 2000 barov bralo ako 41 dní a vylúčenie rolovania zahodilo 68 % udalostí ES.
+   Experiment `rs-imom-30m` ostáva v registri; `rs-imom-30m-full` ho opakuje so všetkými udalosťami.
+2. **Kalendár sviatkov (opravené, commit „Oprav kalendár sviatkov USA…“ 13. 12. 2026):** `tester.calendar.us_holidays` mal 31. 12. za sviatok pri Novom roku
+   v sobotu. NYSE vtedy obchoduje (Rule 7.2); chyba by platila aj 31. 12. 2027.
+3. **`hour_matched` pri udalosti v pevnom čase dňa:** vzorka losuje tie isté hodiny ako hypotéza, preto výhodu ukázať
+   nemôže. Úlohy `rt-overnight-idx` a `rt-turn-of-month-idx` ju vynechali vopred; kontrolu dali `random`,
+   `circular_shift` a `unconditional`.
+4. **`min_effect` pri dlhom horizonte:** 0,05 ATR pri 92 baroch 1h je mimo mierky jedného výsledku (rozptyl niekoľko ATR).
+   Sila testu potom chce stovky tisíc udalostí a stav je takmer vždy INSUFFICIENT_SAMPLE. Úloha s dlhým horizontom
+   má `min_effect` úmerný horizontu.
+5. **Krátke L pre MNQ a MYM:** 3 roky dajú pri dennej udalosti asi 800 udalostí a pri mesačnej asi 40. Efekt pod
+   0,1 ATR tam test nerozlíši od nuly.
+
+## Rozpočet
+
+| úloha | hypotézy | varianty | experimenty | stav úlohy |
+|---|---|---|---|---|
+| `rt-intraday-momentum-idx` | 3/4 | 12/48 | 3/6 | stojí (3 bez pokroku) |
+| `rt-fx-fix-6e` | 2/4 | 2/24 | 2/6 | beží; hypotéza ECB sa nespustila (plán len po výsledku) |
+| `rt-overnight-idx` | 2/4 | 6/24 | 2/6 | beží; nový filter by bol výber po výsledku |
+| `rt-turn-of-month-idx` | 1/3 | 3/18 | 1/4 | beží |

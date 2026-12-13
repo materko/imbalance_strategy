@@ -6,6 +6,7 @@
 - Pracovný proces: hypotéza → register → udalosti → reakcia → štatistika → hlavička hypotézy → automat smernice.
 - Prahy rozhodnutia sú záväzné podľa §19 smernice (súhlas používateľa 13. 12. 2026).
 - Podklad §19 je kontrola A → B → C v [audity/2026-12-13-vyskum/](audity/2026-12-13-vyskum/).
+- Prvé úlohy a poučenia z nich: [prieskum/VYSKUM_ULOHY_2026-12-13.md](prieskum/VYSKUM_ULOHY_2026-12-13.md).
 
 ## Rozsah
 
