@@ -175,7 +175,7 @@ Dátum: 14. 12. 2026.
 - A3: Emulátor a `NativeRunner` vtedy zapíšu varovanie „POZOR“ do logu behu.
 - A3: Hyperopt, úloha odolnosti na hube a `/api/native/backtests` `on` odmietnu (`rolls.require_off`).
 - A4: Riadky registra z hyperoptu a udalosť publikovaného testu nesú `roll_adjust` pri efektívnom `on`. Pri off ostávajú ako doteraz.
-- A4: Trezor (`--vault`), rok A (`--year-a`) a publikovaný test (`--published`) `on` zatiaľ odmietnu. Tak rozhodol používateľ.
+- A4: Trezor (`--vault`), rok A (`--year-a`) a publikovaný test (`--published`) `on` zatiaľ odmietnu. Je to opatrné predvolené správanie do rozhodnutia používateľa (bod 6).
 - A4: Kontrola behu trezoru (`tester.vault`) a zápis publikovaného výsledku beh s `on` tiež odmietnu.
 - A5: Skok dostane bar, ktorý roll obsahuje (`začiatok < čas baru + TF`). Python aj C#.
 - A6: Nové testy pokrývajú cestu `emulate` → `resolve`, `NativeRunner(roll_adjust="on")` a predhistóriu proti `back_adjust`.

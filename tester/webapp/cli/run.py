@@ -260,7 +260,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     if sum(bool(x) for x in (vault, year_a, other, published)) > 1:
         raise SystemExit("--vault, --year-a, --other-market a --published sa nekombinujú")
     if (vault or year_a or published) and getattr(args, "roll_adjust", "off") == "on":
-        # rozhodnutie používateľa (U5.2): trezor, rok A a publikovaný test idú s dnešným rolovaním, kým sa
+        # opatrne do rozhodnutia používateľa (U5.2): trezor, rok A a publikovaný test idú s dnešným rolovaním, kým sa
         # back-adjust nezmeria a neschváli (U52_NAVRH.md, bod 5 a 6)
         raise SystemExit("--roll-adjust on sa s --vault, --year-a ani --published zatiaľ nepúšťa (SMERNICA V2 U5.2)")
     if published:
