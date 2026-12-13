@@ -52,8 +52,9 @@ def _closed(ny) -> Any:
     return brk | weekend
 
 
-def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), timerange: str | None = None) -> list[dict[str, Any]]:
-    """Zoznam kontrol pre 1m sviečky jedného trhu."""
+def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), timerange: str | None = None,
+          roll_mode: str = "exclude") -> list[dict[str, Any]]:
+    """Zoznam kontrol pre 1m sviečky jedného trhu; `roll_mode` je pole hypotézy `roll` (text kontroly rolovania)."""
     import numpy as np
     import pandas as pd
 
@@ -163,10 +164,14 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
             jumps.append(abs(float(o.iloc[i]) / float(c.iloc[i - 1]) - 1) * 100)
     futures = inst.series == "front_month_unadjusted"
     long_span = (last - first) > pd.Timedelta(days=100)
-    out.append(_row("rolls", "error" if futures and long_span and not rr else "ok",
-                    {"rolls_in_span": len(rr), "max_jump_pct": round(max(jumps), 3) if jumps else None,
-                     "series": inst.series},
-                    "rolovanie front-month; výsledok cez deň rolovania sa vylúči (outcome `roll_cross`)"))
+    roll_val: dict[str, Any] = {"rolls_in_span": len(rr), "max_jump_pct": round(max(jumps), 3) if jumps else None,
+                                "series": inst.series}
+    roll_text = "rolovanie front-month; výsledok cez deň rolovania sa vylúči (outcome `roll_cross`)"
+    if roll_mode == "adjust":
+        roll_val["without_jump"] = sum(1 for r in rr if not r.get("jump"))
+        roll_text = ("rolovanie front-month; cena nového kontraktu v horizonte sa vydelí skokom `jump` (`roll: adjust`); "
+                     "rolovanie bez `jump` sa vylúči (outcome `roll_cross`)")
+    out.append(_row("rolls", "error" if futures and long_span and not rr else "ok", roll_val, roll_text))
     roots = sorted({re.sub(r"[FGHJKMNQUVXZ]\d{1,2}$", "", str(r.get("contract", ""))) for r in rr} - {""})
     subst = [x for x in roots if x != market]
     out.append(_row("contracts", "ok" if not subst else "warning", {"roots": roots},

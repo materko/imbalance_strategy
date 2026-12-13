@@ -5,7 +5,9 @@
 - Normalizácia: body, ticky, percentá, ATR pri signáli, USD a výsledok po nákladoch.
 - Náklad za obchod sú dve strany z `fill_v2.json` (poplatok, polovica spreadu a sklz market príkazu).
 - Horizont za koncom povolených dát je neúplné pozorovanie (`complete` = False), do štatistiky nejde.
-- Horizont cez deň rolovania front-month (±1 deň) má príznak `roll_cross` a do štatistiky nejde.
+- Horizont cez deň rolovania front-month (±1 deň) má príznak `roll_cross` a do štatistiky nejde (`roll: exclude`).
+- Pri `roll: adjust` sa ceny nového kontraktu v horizonte delia skokom `jump` rolovania (pomerová úprava na starý kontrakt).
+- Pri `roll: adjust` ostáva `roll_cross` len pri rolovaní bez `jump`.
 - MAE a MFE sú v ATR pri signáli, od baru vstupu po bar `i + h`, vždy ≥ 0.
 - `rel_pct` je výnos voči inému trhu (close druhého trhu pri signáli a pri výstupe, teoretický predpoklad).
 - Bariérová analýza je v `tester.research.barrier`.
@@ -14,7 +16,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Any, Sequence
+from typing import Any, NamedTuple, Sequence
 
 import numpy as np
 import pandas as pd
@@ -22,10 +24,23 @@ import pandas as pd
 from . import features as ft
 from . import hypothesis as hy
 
-__all__ = ["BarOutcomes", "event_outcomes", "excursions", "roll_windows", "path_prices", "roll_in_warmup", "TARGETS_ATR"]
+__all__ = ["BarOutcomes", "event_outcomes", "excursions", "roll_windows", "roll_switches", "RollAdjust", "path_prices",
+           "roll_in_warmup", "ROLL_MODES", "TARGETS_ATR"]
 
 #: predvolená mriežka cieľov a MAE/MFE v ATR (§9.1)
 TARGETS_ATR = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
+#: zaobchádzanie s horizontom cez rolovanie (pole hypotézy `roll`, predvolené `exclude`)
+ROLL_MODES = hy.ROLL_MODES
+
+
+class RollAdjust(NamedTuple):
+    """Pomerová úprava cien cez rolovanie (`roll: adjust`).
+
+    - `stamp` je čas minúty ceny vstupu pre každý bar ako signálny.
+    - `switches` sú dvojice (čas prepnutia kontraktu, `jump`) s platným `jump`.
+    """
+    stamp: np.ndarray
+    switches: tuple[tuple[np.datetime64, float], ...]
 
 
 def roll_windows(rolls: Sequence[dict[str, Any]]) -> list[tuple[np.datetime64, np.datetime64]]:
@@ -37,6 +52,33 @@ def roll_windows(rolls: Sequence[dict[str, Any]]) -> list[tuple[np.datetime64, n
     for r in rolls:
         t = pd.Timestamp(date.fromisoformat(r["date"]), tz="UTC")
         out.append(((t - pd.Timedelta(days=1)).to_datetime64(), (t + pd.Timedelta(days=1)).to_datetime64()))
+    return out
+
+
+def roll_switches(rolls: Sequence[dict[str, Any]]) -> list[tuple[np.datetime64, float | None]]:
+    """Čas prepnutia kontraktu (00:00 UTC dňa rolovania) a `jump` pre každé rolovanie v poradí `roll_windows`.
+
+    - `jump` je close nového kontraktu / close starého (`tradebot.core.rolls`); chýbajúci alebo neplatný je None.
+    """
+    out: list[tuple[np.datetime64, float | None]] = []
+    for r in rolls:
+        t = pd.Timestamp(date.fromisoformat(r["date"]), tz="UTC").tz_localize(None).to_datetime64()
+        try:
+            j = float(r.get("jump"))
+        except (TypeError, ValueError):
+            j = None
+        out.append((np.datetime64(t, "ns"), j if j is not None and np.isfinite(j) and j > 0 else None))
+    return out
+
+
+def _divisor(stamp: np.ndarray, new: Any, switches: Sequence[tuple[np.datetime64, float]], *,
+             strict: bool) -> np.ndarray:
+    """Súčin `jump` rolovaní medzi vstupom (`stamp`) a cenou (`new` je čas ceny; `strict`: cena je close baru)."""
+    new = np.asarray(new, dtype="datetime64[ns]")
+    out = np.ones(np.broadcast(stamp, new).shape)
+    for t, j in switches:
+        after = new > t if strict else new >= t
+        out = np.where((stamp < t) & after, out * j, out)
     return out
 
 
@@ -61,7 +103,8 @@ class BarOutcomes:
 
     def __init__(self, fr: ft.Frame, h: int, entry: dict[str, np.ndarray], inst: Any,
                  rolls: Sequence[tuple[np.datetime64, np.datetime64]] = (), *, prior_bars: int = 1,
-                 atr_length: int = 14, relative: np.ndarray | None = None):
+                 atr_length: int = 14, relative: np.ndarray | None = None,
+                 switches: Sequence[tuple[np.datetime64, float | None]] | None = None):
         b = fr.bars
         n = len(b)
         self.h = int(h)
@@ -75,8 +118,24 @@ class BarOutcomes:
         exit_time = np.where(ok, fr.close_time.to_numpy(dtype="datetime64[ns]")[xx], np.datetime64("NaT", "ns"))
         roll = np.zeros(n, dtype=bool)
         et = entry["time"]
-        for a, z in rolls:
-            roll |= ok & (et <= z) & (exit_time >= a)
+        #: `roll: adjust` (`switches` nie je None): delitel ceny výstupu a úprava cesty; inak None
+        self.adjust: RollAdjust | None = None
+        self.roll_divisor: np.ndarray | None = None
+        if switches is None:
+            for a, z in rolls:
+                roll |= ok & (et <= z) & (exit_time >= a)
+        else:
+            if len(switches) != len(rolls):
+                raise ValueError("`switches` a `rolls` majú rovnaký počet rolovaní")
+            for (a, z), (_, j) in zip(rolls, switches):
+                if j is None:
+                    roll |= ok & (et <= z) & (exit_time >= a)
+            good = tuple((t, j) for t, j in switches if j is not None)
+            stamp = np.asarray(entry.get("stamp", et), dtype="datetime64[ns]")
+            self.adjust = RollAdjust(stamp, good)
+            # close baru výstupu je z nového kontraktu, keď bar zatvára po prepnutí
+            self.roll_divisor = np.where(ok, _divisor(stamp, exit_time, good, strict=True), 1.0)
+            self.exit_price = self.exit_price / self.roll_divisor
         self.roll = roll
         self.atr = fr.series("atr", length=atr_length).to_numpy()
         self.complete = ok & ~np.isnan(self.entry_price) & ~np.isnan(self.atr) & (self.atr > 0)
@@ -87,6 +146,14 @@ class BarOutcomes:
             else np.full(n, np.nan)
         self.prior_sign = np.sign(prior)
         lr = np.log(b["close"]).diff()
+        if self.adjust is not None and self.adjust.switches:
+            # výnos baru, ktorý prvý zatvára na novom kontrakte, je bez skoku rolovania
+            ct = fr.close_time.to_numpy(dtype="datetime64[ns]")
+            lr = lr.copy()
+            for t, j in self.adjust.switches:
+                k = int(np.searchsorted(ct, t, "right"))
+                if 0 < k < n:
+                    lr.iloc[k] -= np.log(j)
         self.fvol = lr.rolling(self.h, min_periods=self.h).std().shift(-self.h).to_numpy() if self.h >= 2 \
             else np.full(n, np.nan)
         self.tick = float(inst.tick_size)
@@ -159,7 +226,10 @@ class BarOutcomes:
 
 
 def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str, Any]) -> pd.DataFrame:
-    """Výsledky udalostí pri každom horizonte (stĺpce `<metrika>_h<h>`, `complete_h<h>`, `roll_h<h>`)."""
+    """Výsledky udalostí pri každom horizonte (stĺpce `<metrika>_h<h>`, `complete_h<h>`, `roll_h<h>`).
+
+    - Pri `roll: adjust` pribudne stĺpec `roll_adj_h<h>` (delitel ceny výstupu, 1 = bez rolovania v horizonte).
+    """
     idx = ev["signal_index"].to_numpy(dtype=int)
     d = ev["direction"].to_numpy(dtype="float64")
     directional = cfg["direction"] != "nondirectional"
@@ -167,6 +237,8 @@ def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str
     for h, bo in by_h.items():
         cols[f"complete_h{h}"] = bo.complete[idx]
         cols[f"roll_h{h}"] = bo.roll[idx]
+        if bo.roll_divisor is not None:
+            cols[f"roll_adj_h{h}"] = bo.roll_divisor[idx]
         cols[f"exit_price_h{h}"] = bo.exit_price[idx]
         metrics = ["abs_atr", "cont_net_atr", "rev_net_atr", "fvol"] + (["rel_pct"] if bo.rel_ret is not None else [])
         if directional:
@@ -176,11 +248,13 @@ def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str
     return pd.concat([ev.reset_index(drop=True), pd.DataFrame(cols)], axis=1)
 
 
-def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
+                adjust: RollAdjust | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """High, low a open barov `i + 1` až `i + horizon` od baru vstupu (NaN pred vstupom a za dátami) a maska `inside`.
 
-    Pri vstupe uprostred baru (latencia) sa high a low baru vstupu berú z 1m sviečok od času vstupu a open baru
-    vstupu je cena vstupu (audit A1.9).
+    - Pri vstupe uprostred baru (latencia) sa high a low baru vstupu berú z 1m sviečok od času vstupu.
+    - Open baru vstupu je pri latencii cena vstupu (audit A1.9).
+    - `adjust` (`roll: adjust`) delí ceny nového kontraktu skokom `jump`; high a low podľa close baru, open podľa open.
     """
     b = fr.bars
     n = len(b)
@@ -215,17 +289,25 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int) -> tuple[np.ndarra
                 else:
                     hi[e, c] = lo[e, c] = np.nan
                 op[e, c] = entry[e]
+    if adjust is not None and adjust.switches and len(idx):
+        st = adjust.stamp[idx][:, None]
+        ct = fr.close_time.to_numpy(dtype="datetime64[ns]")[pp]
+        dv = _divisor(st, ct, adjust.switches, strict=True)
+        hi, lo = hi / dv, lo / dv
+        op = op / _divisor(st, b["date"].to_numpy(dtype="datetime64[ns]")[pp], adjust.switches, strict=False)
     return hi, lo, op, inside
 
 
 def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targets: Sequence[float] = TARGETS_ATR,
                reference: Any = None, params: dict[str, Any] | None = None,
-               valid: dict[int, np.ndarray] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
+               valid: dict[int, np.ndarray] | None = None,
+               adjust: RollAdjust | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
     """MAE, MFE, čas do nich, zásahy cieľov a návrat k referencii.
 
     - Vráti stĺpce udalostí a súhrn po horizontoch (priemer, percentily, pravdepodobnosti).
     - Pri nesmerovej udalosti merá pohyb hore (`up`) a dole (`down`) namiesto MFE a MAE.
     - `valid` (horizont -> maska) vylúči zo súhrnu neúplné pozorovania a rolovanie.
+    - `adjust` (`roll: adjust`) upraví cestu cez rolovanie (`path_prices`).
     """
     b = fr.bars
     n = len(b)
@@ -238,7 +320,7 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     if m == 0:
         return pd.DataFrame(index=ev.index), {}
     k = np.arange(1, hmax + 1)
-    hi, lo, _, inside = path_prices(fr, ev, hmax)
+    hi, lo, _, inside = path_prices(fr, ev, hmax, adjust=adjust)
     up = (hi - entry[:, None]) / atr[:, None]
     dn = (entry[:, None] - lo) / atr[:, None]
     nondir = d == 0

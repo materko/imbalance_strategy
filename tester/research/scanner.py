@@ -118,8 +118,10 @@ def entries(fr: ft.Frame, entry: dict[str, Any]) -> dict[str, np.ndarray]:
     if mode == "signal_close":
         j = idx + 1
         ok = j < n
-        return {"price": np.where(ok, b["close"].to_numpy(), np.nan), "time": fr.close_time.to_numpy(dtype="datetime64[ns]"),
-                "bar": np.where(ok, j, -1), "theoretical": np.ones(n, dtype=bool)}
+        ct = fr.close_time.to_numpy(dtype="datetime64[ns]")
+        # `stamp`: cena je close posledného 1m baru, teda pred `close_time` (rolovanie `roll: adjust`)
+        return {"price": np.where(ok, b["close"].to_numpy(), np.nan), "time": ct,
+                "bar": np.where(ok, j, -1), "theoretical": np.ones(n, dtype=bool), "stamp": ct - np.timedelta64(1, "ns")}
     if mode == "latency":
         if fr.m1 is None:
             raise hy.HypothesisError("vstup s latenciou potrebuje 1m sviečky")

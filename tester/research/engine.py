@@ -204,6 +204,7 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
     entry_cfg = cfg.get("entry") or {"mode": "next_open"}
     rel_to = str(oparams.get("relative_to") or "").upper() if "relative_return" in cfg["outcome"] else ""
     srules = stb.rules(cfg)
+    roll_mode = cfg.get("roll", "exclude")          # predvolená hodnota sa do konfigurácie nezapíše (config_sha)
     bcfg2 = cfg.get("barrier") or {}
     ref_cache: dict[tuple[str, int], Any] = {}
     rows: list[dict[str, Any]] = []
@@ -215,13 +216,14 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
     for m in markets:
         m1, rolls = frames[m]
         inst = inst_of(m)
-        q = quality.check(m1, market=m, inst=inst, rolls=rolls, timerange=data[m]["timerange"])
+        q = quality.check(m1, market=m, inst=inst, rolls=rolls, timerange=data[m]["timerange"], roll_mode=roll_mode)
         quality_rows[m] = q
         bad = quality.has_errors(q)
         if bad:
             q_err.append(m)
         m1 = m1.sort_values("date", kind="mergesort").drop_duplicates("date").reset_index(drop=True)
         rw = oc.roll_windows(rolls)
+        sw = oc.roll_switches(rolls) if roll_mode == "adjust" else None
         for tf in tfs:
             tfm = timeframe_minutes(tf)
             bars = resample_ohlcv(m1, tfm) if tfm > 1 else m1
@@ -233,7 +235,8 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
             hs = hy.horizons_of(cfg, tfm)
             en = sc.entries(fr, entry_cfg)
             rel = fr.series_other(rel_to, "close").to_numpy() if rel_to and rel_to != m else None
-            by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars, relative=rel) for h in hs}
+            by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars, relative=rel, switches=sw)
+                    for h in hs}
             alt = {}
             if ph in by_h:
                 for name, ecfg in (("signal_close", {"mode": "signal_close"}), ("latency_1m", {"mode": "latency", "latency_minutes": 1}),
@@ -242,12 +245,13 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                         continue
                     if ecfg["mode"] == "latency" and tfm <= 1:
                         continue
-                    alt[name] = oc.BarOutcomes(fr, ph, sc.entries(fr, ecfg), inst, rw, prior_bars=prior_bars, relative=rel)
+                    alt[name] = oc.BarOutcomes(fr, ph, sc.entries(fr, ecfg), inst, rw, prior_bars=prior_bars, relative=rel,
+                                               switches=sw)
             vol_bucket = np.floor(fr.series("atr_percentile", **sc.REGIME_ATR).to_numpy() / 10)
             lab = rgm.labels(fr)
             reg_bucket = rgm.regime_bucket(fr)
             hb = int(bcfg2.get("horizon") or max(hs))
-            bo_b = by_h.get(hb) or oc.BarOutcomes(fr, hb, en, inst, rw, prior_bars=prior_bars)
+            bo_b = by_h.get(hb) or oc.BarOutcomes(fr, hb, en, inst, rw, prior_bars=prior_bars, switches=sw)
             for params in vs:
                 vid = _vid(params)
                 key = f"{m}|{tf}|{json.dumps(params, sort_keys=True)}"
@@ -268,8 +272,12 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                     ev = ev.loc[~rwx].reset_index(drop=True)
                 info["roll_warmup_excluded"] = int(rwx.sum())
                 ev = oc.event_outcomes(ev, by_h, cfg)
+                if sw is not None and ph in by_h:
+                    info["roll_adjusted"] = int(((ev[f"roll_adj_h{ph}"] != 1) & ev[f"complete_h{ph}"]
+                                                 & ~ev[f"roll_h{ph}"]).sum())
                 valid = {h: (ev[f"complete_h{h}"] & ~ev[f"roll_h{h}"]).to_numpy() for h in hs}
-                exc, exc_sum = oc.excursions(fr, ev, hs, targets=targets, reference=reference, params=params, valid=valid)
+                exc, exc_sum = oc.excursions(fr, ev, hs, targets=targets, reference=reference, params=params, valid=valid,
+                                             adjust=bo_b.adjust)
                 ev = ev.join(exc) if len(exc.columns) else ev
                 idx = ev["signal_index"].to_numpy(dtype=int)
                 dirs = ev["direction"].to_numpy(dtype="float64")
@@ -314,7 +322,8 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                         extra["barrier"] = br.analyze(
                             fr, ev, horizon=hb, valid=vb, gross_atr=bo_b.values("gross_atr", idx, dirs),
                             cost_atr=bo_b.cost_pts[idx] / bo_b.atr[idx],
-                            fav=tuple(bcfg2.get("fav") or oc.TARGETS_ATR), adv=tuple(bcfg2.get("adv") or oc.TARGETS_ATR))
+                            fav=tuple(bcfg2.get("fav") or oc.TARGETS_ATR), adv=tuple(bcfg2.get("adv") or oc.TARGETS_ATR),
+                            adjust=bo_b.adjust)
                 rows.append({"variant_key": key, "market": m, "timeframe": tf, "params": params, "variant_id": vid,
                              "events": int(len(ev)), "scan": info, "warmup": warm, "horizons": hres, "baseline": base,
                              "excursion": exc_sum, "monthly": monthly, "quality_error": False, **extra})

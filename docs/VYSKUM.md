@@ -66,6 +66,13 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - To isté orezanie platí pre vlastný načítač dát (testy, pluginy).
 - Horizont za koncom L je neúplné pozorovanie a do štatistiky nejde.
 - Rad futures je front-month bez spätnej úpravy. Horizont cez rolovanie (±1 deň) sa vylúči.
+- Pole hypotézy `roll: adjust` vylúčenie zmení na prepočet. Pole chýba alebo je `exclude`: výsledok ostane ako doteraz.
+- Pri `adjust` sa cena nového kontraktu v horizonte vydelí skokom `jump` z `rolls.json`.
+- Kontrakt sa mení o 00:00 UTC dňa rolovania. Cena pred týmto časom je zo starého kontraktu.
+- Úprava platí pre cenu výstupu, cestu (MAE, MFE, bariéry) a budúcu volatilitu.
+- Rolovanie bez `jump` ostane vylúčené (`roll_h<h>`). Udalosti s úpravou spočíta `scan.roll_adjusted`.
+- Stĺpec `roll_adj_h<h>` udalosti je delitel ceny výstupu. Hodnota 1 znamená horizont bez úpravy.
+- Premenné pri signáli sa neupravia. Rolovanie v okne zahriatia vylúči udalosť aj pri `adjust`.
 - Udalosť, ktorej okno zahriatia obsahuje deň rolovania, sa vylúči (`scan.roll_warmup_excluded`).
 - Futures dlhšie ako 100 dní bez rolovania v `rolls.json` sú chyba kvality. Kontroly seansy CME platia len pre CME.
 - Verzia dát obsahuje aj `fill_v2.json` a `rolls.json` trhu. Chyba načítania dát sa zapíše ako `rejected`.
@@ -117,6 +124,7 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 | `min_effect` | minimálny ekonomicky relevantný efekt v jednotke primárnej metriky |
 | `criteria` | `alpha`, `min_n_eff`, `power`, `bootstrap` |
 | `data` | `timerange` alebo `null` (celé L) |
+| `roll` | voliteľné: `exclude` (predvolené) alebo `adjust` (horizont cez rolovanie futures, pozri Dáta) |
 
 Výrazy:
 

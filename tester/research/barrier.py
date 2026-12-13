@@ -7,6 +7,7 @@
 - Keď bar otvorí za nepriaznivou bariérou (gap), strata je od open baru; open baru vstupu je cena vstupu (audit A1.8).
 - Pri vstupe uprostred baru sa high a low baru vstupu berú z 1m sviečok od času vstupu (audit A1.9).
 - Konzervatívny odhad počíta `ambiguous` ako nepriaznivú bariéru, optimistický ako priaznivú.
+- Pri `roll: adjust` sú ceny nového kontraktu v ceste vydelené skokom `jump` rolovania (aj 1m sviečky).
 - Očakávaný výsledok je v ATR po nákladoch (dve strany z `fill_v2.json`).
 - Najlepšia kombinácia je len návrh výstupu pre stratégiu, nie dôkaz jeho optimálnosti (§18 zadania).
 """
@@ -19,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 from . import features as ft
-from .outcome import TARGETS_ATR, path_prices
+from .outcome import TARGETS_ATR, RollAdjust, _divisor, path_prices
 
 __all__ = ["analyze"]
 
@@ -31,7 +32,8 @@ def _first(mask: np.ndarray) -> np.ndarray:
 
 
 def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, gross_atr: np.ndarray,
-            cost_atr: np.ndarray, fav: Sequence[float] = TARGETS_ATR, adv: Sequence[float] = TARGETS_ATR) -> dict[str, Any]:
+            cost_atr: np.ndarray, fav: Sequence[float] = TARGETS_ATR, adv: Sequence[float] = TARGETS_ATR,
+            adjust: RollAdjust | None = None) -> dict[str, Any]:
     """Tabuľka bariér pre smerové udalosti jedného variantu."""
     d_all = ev["direction"].to_numpy(dtype="float64")
     keep = np.asarray(valid, dtype=bool) & (d_all != 0) & ~np.isnan(gross_atr) & ~np.isnan(cost_atr)
@@ -48,7 +50,8 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
     g_last = np.asarray(gross_atr, dtype="float64")[keep]
     c = np.asarray(cost_atr, dtype="float64")[keep]
     m = len(idx)
-    hi, lo, op, _ = path_prices(fr, ev.loc[keep], horizon)
+    hi, lo, op, _ = path_prices(fr, ev.loc[keep], horizon, adjust=adjust)
+    sw = adjust.switches if adjust is not None else ()
     up = (hi - entry[:, None]) / atr[:, None]
     dn = (entry[:, None] - lo) / atr[:, None]
     # nepriaznivý pohyb na open baru (gap); NaN mimo cesty je 0
@@ -81,6 +84,9 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
                 else:
                     h1 = m1["high"].to_numpy()[lo_i:hi_i]
                     l1 = m1["low"].to_numpy()[lo_i:hi_i]
+                    if sw:
+                        dv = _divisor(adjust.stamp[idx[e]], m1d[lo_i:hi_i], sw, strict=False)
+                        h1, l1 = h1 / dv, l1 / dv
                     u1 = (h1 - entry[e]) / atr[e]
                     d1 = (entry[e] - l1) / atr[e]
                     cache[key] = (u1, d1) if d[e] > 0 else (d1, u1)

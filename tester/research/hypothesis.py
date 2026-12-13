@@ -11,6 +11,7 @@
 - Zmena režimu je výraz nad premennými `regime_vol`, `regime_trend`, `regime_volume` a `stress`.
 - Operátor `signal` importuje vstupy existujúcej stratégie z behu v histórii (`tester.research.signals`).
 - Podporované sú všetky typy udalostí §6.2 zadania.
+- Voliteľné pole `roll` (`exclude` alebo `adjust`) určí horizont cez rolovanie futures; chýbajúce pole je `exclude`.
 """
 
 from __future__ import annotations
@@ -52,6 +53,8 @@ BASELINES = ("random", "hour_matched", "vol_matched", "regime_matched", "uncondi
 REPEAT_MODES = ("every", "first", "cooldown", "session_once", "non_overlapping", "reset")
 ENTRY_MODES = ("next_open", "signal_close", "latency")
 TESTS = ("hac_t", "block_bootstrap")
+#: horizont cez rolovanie futures (pole `roll`): `exclude` ho vylúči, `adjust` prepočíta ceny pomerom `jump`
+ROLL_MODES = ("exclude", "adjust")
 #: metriky na výber primárnej metriky `<metrika>@<horizont>`
 METRICS = ("net_atr", "gross_atr", "net_pts", "gross_pts", "net_usd", "net_ticks", "net_pct", "abs_atr",
            "cont_net_atr", "rev_net_atr", "fvol", "rel_pct")
@@ -500,6 +503,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
         e.append("`criteria.alpha` je v (0; 0,5)")
     if not isinstance(cfg.get("data"), dict):
         e.append("`data` je slovník (`timerange` alebo null = celé L)")
+    if "roll" in cfg and cfg["roll"] not in ROLL_MODES:
+        e.append(f"`roll` je jedno z {ROLL_MODES} (predvolené exclude)")
     return e
 
 
