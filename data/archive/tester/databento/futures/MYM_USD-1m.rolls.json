@@ -5,122 +5,182 @@
  },
  {
   "date": "2019-06-16",
-  "contract": "MYMU9"
+  "contract": "MYMU9",
+  "from": "MYMM9",
+  "jump": 1.00015306
  },
  {
   "date": "2019-09-13",
-  "contract": "MYMZ9"
+  "contract": "MYMZ9",
+  "from": "MYMU9",
+  "jump": 0.99944912
  },
  {
   "date": "2019-12-13",
-  "contract": "MYMH0"
+  "contract": "MYMH0",
+  "from": "MYMZ9",
+  "jump": 0.99985843
  },
  {
   "date": "2020-03-13",
-  "contract": "MYMM0"
+  "contract": "MYMM0",
+  "from": "MYMH0",
+  "jump": 0.99346876
  },
  {
   "date": "2020-06-12",
-  "contract": "MYMU0"
+  "contract": "MYMU0",
+  "from": "MYMM0",
+  "jump": 0.9945963
  },
  {
   "date": "2020-09-11",
-  "contract": "MYMZ0"
+  "contract": "MYMZ0",
+  "from": "MYMU0",
+  "jump": 0.99590639
  },
  {
   "date": "2020-12-11",
-  "contract": "MYMH1"
+  "contract": "MYMH1",
+  "from": "MYMZ0",
+  "jump": 0.99674007
  },
  {
   "date": "2021-03-12",
-  "contract": "MYMM1"
+  "contract": "MYMM1",
+  "from": "MYMH1",
+  "jump": 0.99652586
  },
  {
   "date": "2021-06-11",
-  "contract": "MYMU1"
+  "contract": "MYMU1",
+  "from": "MYMM1",
+  "jump": 0.99683636
  },
  {
   "date": "2021-09-10",
-  "contract": "MYMZ1"
+  "contract": "MYMZ1",
+  "from": "MYMU1",
+  "jump": 0.99655796
  },
  {
   "date": "2021-12-10",
-  "contract": "MYMH2"
+  "contract": "MYMH2",
+  "from": "MYMZ1",
+  "jump": 0.99728762
  },
  {
   "date": "2022-03-11",
-  "contract": "MYMM2"
+  "contract": "MYMM2",
+  "from": "MYMH2",
+  "jump": 0.99683963
  },
  {
   "date": "2022-06-10",
-  "contract": "MYMU2"
+  "contract": "MYMU2",
+  "from": "MYMM2",
+  "jump": 0.9992572
  },
  {
   "date": "2022-09-09",
-  "contract": "MYMZ2"
+  "contract": "MYMZ2",
+  "from": "MYMU2",
+  "jump": 1.00311497
  },
  {
   "date": "2022-12-11",
-  "contract": "MYMH3"
+  "contract": "MYMH3",
+  "from": "MYMZ2",
+  "jump": 1.00689861
  },
  {
   "date": "2023-03-12",
-  "contract": "MYMM3"
+  "contract": "MYMM3",
+  "from": "MYMH3",
+  "jump": 1.00718279
  },
  {
   "date": "2023-06-12",
-  "contract": "MYMU3"
+  "contract": "MYMU3",
+  "from": "MYMM3",
+  "jump": 1.00866618
  },
  {
   "date": "2023-09-11",
-  "contract": "MYMZ3"
+  "contract": "MYMZ3",
+  "from": "MYMU3",
+  "jump": 1.00941652
  },
  {
   "date": "2023-12-10",
-  "contract": "MYMH4"
+  "contract": "MYMH4",
+  "from": "MYMZ3",
+  "jump": 1.00983851
  },
  {
   "date": "2024-03-10",
-  "contract": "MYMM4"
+  "contract": "MYMM4",
+  "from": "MYMH4",
+  "jump": 1.01144979
  },
  {
   "date": "2024-06-16",
-  "contract": "MYMU4"
+  "contract": "MYMU4",
+  "from": "MYMM4",
+  "jump": 1.01055087
  },
  {
   "date": "2024-09-15",
-  "contract": "MYMZ4"
+  "contract": "MYMZ4",
+  "from": "MYMU4",
+  "jump": 1.00939046
  },
  {
   "date": "2024-12-16",
-  "contract": "MYMH5"
+  "contract": "MYMH5",
+  "from": "MYMZ4",
+  "jump": 1.01070957
  },
  {
   "date": "2025-03-16",
-  "contract": "MYMM5"
+  "contract": "MYMM5",
+  "from": "MYMH5",
+  "jump": 1.00812989
  },
  {
   "date": "2025-06-15",
-  "contract": "MYMU5"
+  "contract": "MYMU5",
+  "from": "MYMM5",
+  "jump": 1.00749241
  },
  {
   "date": "2025-09-14",
-  "contract": "MYMZ5"
+  "contract": "MYMZ5",
+  "from": "MYMU5",
+  "jump": 1.00730564
  },
  {
   "date": "2025-12-14",
-  "contract": "MYMH6"
+  "contract": "MYMH6",
+  "from": "MYMZ5",
+  "jump": 1.00795565
  },
  {
   "date": "2026-03-15",
-  "contract": "MYMM6"
+  "contract": "MYMM6",
+  "from": "MYMH6",
+  "jump": 1.00636381
  },
  {
   "date": "2026-06-14",
-  "contract": "MYMU6"
+  "contract": "MYMU6",
+  "from": "MYMM6",
+  "jump": 1.00722148
  },
  {
   "date": "2026-09-13",
-  "contract": "MYMZ6"
+  "contract": "MYMZ6",
+  "from": "MYMU6",
+  "jump": 1.00795055
  }
 ]

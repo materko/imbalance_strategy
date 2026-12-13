@@ -140,8 +140,10 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 3. Aktualizovať mimo seansy: hub (v logu over migráciu denného stopu), DLL v8, preklad EA, agenti (`docs/MT5.md`).
 
 ## 8. Známe medzery (nesťahovať bez súhlasu)
-- Skoky pri rolovaní MYM, MGC, 6E a posledný roll MNQ (2026-09-15) chýbajú. Treba surový export Databento
-  a `./bento-import.sh <export> --rolls-only`.
+- ✅ *13. 12. 2026:* skoky pri rolovaní doplnené zo surového exportu Databento (`--rolls-only`): MYM 30 z 30,
+  MGC 83 z 83, MNQ 30 z 30 (aj roll 2026-09-15). Všetky `from` sedia, jump 0,993–1,021 (MGC najviac +2 % pri rolle cez dva mesiace).
+- Skoky pri rolovaní 6E (0 z 66) chýbajú: surový export `6E.FUT` (ohlcv-1m, 2010-06 až 2026-09) nie je na stroji.
+  Treba ho a `./bento-import.sh <export> --symbol 6E --rolls-only`.
 - ✅ *13. 12. 2026:* kalendár správ `tester/calendar_us.json` má FOMC, CPI a NFP od 2010; ES trezor 2010–2014 a staršie US500
   majú okno správ fill v2. Kalendár SPRÁV (`tradebot/strategies/spravy/calendar.json`) ostáva od 2021.
 - CFD hypotézy dostanú najviac 🟡, kým nebude zmerané bid/ask u brokera. BTCUSD CFD nie je vo fill v2.

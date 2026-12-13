@@ -179,6 +179,8 @@
  },
  {
   "date": "2026-09-15",
-  "contract": "MNQZ6"
+  "contract": "MNQZ6",
+  "from": "MNQU6",
+  "jump": 1.01002057
  }
 ]
