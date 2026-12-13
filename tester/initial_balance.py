@@ -164,7 +164,7 @@ def _session_frames(df1m, sess: Session):
 
     et = df1m["date"].dt.tz_convert(NY_TZ)
     mins = (et.dt.hour * 60 + et.dt.minute).to_numpy()
-    mask = (mins >= sess.ib_start) & (mins < sess.session_end) & (et.dt.dayofweek.to_numpy() < 5)
+    mask = (mins >= sess.ib_start) & (mins < sess.session_end) & (et.dt.day_of_week.to_numpy() < 5)
     one = df1m.loc[mask].reset_index(drop=True)
     five = resample_ohlcv(one, 5)
 

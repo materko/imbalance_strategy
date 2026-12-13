@@ -198,7 +198,7 @@ def load_ibkr_frame(paths: list[Path], *, tick_size: float = 0.01, date_from: st
 
     ny = df["date"].dt.tz_convert(NEW_YORK)
     minute = ny.dt.hour * 60 + ny.dt.minute
-    st.outside_rth = int(((minute < 9 * 60 + 30) | (minute >= 16 * 60) | (ny.dt.dayofweek >= 5)).sum())
+    st.outside_rth = int(((minute < 9 * 60 + 30) | (minute >= 16 * 60) | (ny.dt.day_of_week >= 5)).sum())
     ticks = df[["open", "high", "low", "close"]].to_numpy() / tick_size
     st.off_tick = int((np.abs(ticks - np.round(ticks)) > 1e-6).any(axis=1).sum())
 
