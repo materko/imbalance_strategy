@@ -5,266 +5,398 @@
  },
  {
   "date": "2010-06-11",
-  "contract": "6EU0"
+  "contract": "6EU0",
+  "from": "6EM0",
+  "jump": 1.00065936
  },
  {
   "date": "2010-09-10",
-  "contract": "6EZ0"
+  "contract": "6EZ0",
+  "from": "6EU0",
+  "jump": 0.99976339
  },
  {
   "date": "2010-12-10",
-  "contract": "6EH1"
+  "contract": "6EH1",
+  "from": "6EZ0",
+  "jump": 0.99954683
  },
  {
   "date": "2011-03-11",
-  "contract": "6EM1"
+  "contract": "6EM1",
+  "from": "6EH1",
+  "jump": 0.99862319
  },
  {
   "date": "2011-06-10",
-  "contract": "6EU1"
+  "contract": "6EU1",
+  "from": "6EM1",
+  "jump": 0.99711082
  },
  {
   "date": "2011-09-16",
-  "contract": "6EZ1"
+  "contract": "6EZ1",
+  "from": "6EU1",
+  "jump": 0.99891939
  },
  {
   "date": "2011-12-16",
-  "contract": "6EH2"
+  "contract": "6EH2",
+  "from": "6EZ1",
+  "jump": 1.00115145
  },
  {
   "date": "2012-03-16",
-  "contract": "6EM2"
+  "contract": "6EM2",
+  "from": "6EH2",
+  "jump": 1.00030583
  },
  {
   "date": "2012-06-15",
-  "contract": "6EU2"
+  "contract": "6EU2",
+  "from": "6EM2",
+  "jump": 1.00079183
  },
  {
   "date": "2012-09-14",
-  "contract": "6EZ2"
+  "contract": "6EZ2",
+  "from": "6EU2",
+  "jump": 1.00076965
  },
  {
   "date": "2012-12-14",
-  "contract": "6EH3"
+  "contract": "6EH3",
+  "from": "6EZ2",
+  "jump": 1.00091764
  },
  {
   "date": "2013-03-15",
-  "contract": "6EM3"
+  "contract": "6EM3",
+  "from": "6EH3",
+  "jump": 1.00069167
  },
  {
   "date": "2013-06-14",
-  "contract": "6EU3"
+  "contract": "6EU3",
+  "from": "6EM3",
+  "jump": 1.00052407
  },
  {
   "date": "2013-09-13",
-  "contract": "6EZ3"
+  "contract": "6EZ3",
+  "from": "6EU3",
+  "jump": 1.0003008
  },
  {
   "date": "2013-12-13",
-  "contract": "6EH4"
+  "contract": "6EH4",
+  "from": "6EZ3",
+  "jump": 0.99978183
  },
  {
   "date": "2014-03-14",
-  "contract": "6EM4"
+  "contract": "6EM4",
+  "from": "6EH4",
+  "jump": 0.99992784
  },
  {
   "date": "2014-06-15",
-  "contract": "6EU4"
+  "contract": "6EU4",
+  "from": "6EM4",
+  "jump": 1.0001478
  },
  {
   "date": "2014-09-12",
-  "contract": "6EZ4"
+  "contract": "6EZ4",
+  "from": "6EU4",
+  "jump": 1.00069638
  },
  {
   "date": "2014-12-12",
-  "contract": "6EH5"
+  "contract": "6EH5",
+  "from": "6EZ4",
+  "jump": 1.00064553
  },
  {
   "date": "2015-03-13",
-  "contract": "6EM5"
+  "contract": "6EM5",
+  "from": "6EH5",
+  "jump": 1.0010352
  },
  {
   "date": "2015-06-12",
-  "contract": "6EU5"
+  "contract": "6EU5",
+  "from": "6EM5",
+  "jump": 1.00124478
  },
  {
   "date": "2015-09-11",
-  "contract": "6EZ5"
+  "contract": "6EZ5",
+  "from": "6EU5",
+  "jump": 1.00115177
  },
  {
   "date": "2015-12-11",
-  "contract": "6EH6"
+  "contract": "6EH6",
+  "from": "6EZ5",
+  "jump": 1.00255778
  },
  {
   "date": "2016-03-11",
-  "contract": "6EM6"
+  "contract": "6EM6",
+  "from": "6EH6",
+  "jump": 1.00268396
  },
  {
   "date": "2016-06-10",
-  "contract": "6EU6"
+  "contract": "6EU6",
+  "from": "6EM6",
+  "jump": 1.0033158
  },
  {
   "date": "2016-09-16",
-  "contract": "6EZ6"
+  "contract": "6EZ6",
+  "from": "6EU6",
+  "jump": 1.00364623
  },
  {
   "date": "2016-12-16",
-  "contract": "6EH7"
+  "contract": "6EH7",
+  "from": "6EZ6",
+  "jump": 1.00441586
  },
  {
   "date": "2017-03-10",
-  "contract": "6EM7"
+  "contract": "6EM7",
+  "from": "6EH7",
+  "jump": 1.00458434
  },
  {
   "date": "2017-06-16",
-  "contract": "6EU7"
+  "contract": "6EU7",
+  "from": "6EM7",
+  "jump": 1.00506817
  },
  {
   "date": "2017-09-15",
-  "contract": "6EZ7"
+  "contract": "6EZ7",
+  "from": "6EU7",
+  "jump": 1.00490751
  },
  {
   "date": "2017-12-15",
-  "contract": "6EH8"
+  "contract": "6EH8",
+  "from": "6EZ7",
+  "jump": 1.00683623
  },
  {
   "date": "2018-03-16",
-  "contract": "6EM8"
+  "contract": "6EM8",
+  "from": "6EH8",
+  "jump": 1.0071504
  },
  {
   "date": "2018-06-15",
-  "contract": "6EU8"
+  "contract": "6EU8",
+  "from": "6EM8",
+  "jump": 1.00678772
  },
  {
   "date": "2018-09-14",
-  "contract": "6EZ8"
+  "contract": "6EZ8",
+  "from": "6EU8",
+  "jump": 1.00709917
  },
  {
   "date": "2018-12-14",
-  "contract": "6EH9"
+  "contract": "6EH9",
+  "from": "6EZ8",
+  "jump": 1.0080521
  },
  {
   "date": "2019-03-15",
-  "contract": "6EM9"
+  "contract": "6EM9",
+  "from": "6EH9",
+  "jump": 1.00764979
  },
  {
   "date": "2019-06-14",
-  "contract": "6EU9"
+  "contract": "6EU9",
+  "from": "6EM9",
+  "jump": 1.00722454
  },
  {
   "date": "2019-09-13",
-  "contract": "6EZ9"
+  "contract": "6EZ9",
+  "from": "6EU9",
+  "jump": 1.00664767
  },
  {
   "date": "2019-12-13",
-  "contract": "6EH0"
+  "contract": "6EH0",
+  "from": "6EZ9",
+  "jump": 1.00625894
  },
  {
   "date": "2020-03-13",
-  "contract": "6EM0"
+  "contract": "6EM0",
+  "from": "6EH0",
+  "jump": 1.00366612
  },
  {
   "date": "2020-06-12",
-  "contract": "6EU0"
+  "contract": "6EU0",
+  "from": "6EM0",
+  "jump": 1.00212606
  },
  {
   "date": "2020-09-11",
-  "contract": "6EZ0"
+  "contract": "6EZ0",
+  "from": "6EU0",
+  "jump": 1.00190275
  },
  {
   "date": "2020-12-11",
-  "contract": "6EH1"
+  "contract": "6EH1",
+  "from": "6EZ0",
+  "jump": 1.00238791
  },
  {
   "date": "2021-03-12",
-  "contract": "6EM1"
+  "contract": "6EM1",
+  "from": "6EH1",
+  "jump": 1.00196119
  },
  {
   "date": "2021-06-11",
-  "contract": "6EU1"
+  "contract": "6EU1",
+  "from": "6EM1",
+  "jump": 1.0017662
  },
  {
   "date": "2021-09-10",
-  "contract": "6EZ1"
+  "contract": "6EZ1",
+  "from": "6EU1",
+  "jump": 1.00173369
  },
  {
   "date": "2021-12-10",
-  "contract": "6EH2"
+  "contract": "6EH2",
+  "from": "6EZ1",
+  "jump": 1.00230211
  },
  {
   "date": "2022-03-11",
-  "contract": "6EM2"
+  "contract": "6EM2",
+  "from": "6EH2",
+  "jump": 1.00340491
  },
  {
   "date": "2022-06-10",
-  "contract": "6EU2"
+  "contract": "6EU2",
+  "from": "6EM2",
+  "jump": 1.00574415
  },
  {
   "date": "2022-09-16",
-  "contract": "6EZ2"
+  "contract": "6EZ2",
+  "from": "6EU2",
+  "jump": 1.00660793
  },
  {
   "date": "2022-12-16",
-  "contract": "6EH3"
+  "contract": "6EH3",
+  "from": "6EZ2",
+  "jump": 1.00634428
  },
  {
   "date": "2023-03-10",
-  "contract": "6EM3"
+  "contract": "6EM3",
+  "from": "6EH3",
+  "jump": 1.00595126
  },
  {
   "date": "2023-06-15",
-  "contract": "6EU3"
+  "contract": "6EU3",
+  "from": "6EM3",
+  "jump": 1.00474939
  },
  {
   "date": "2023-09-15",
-  "contract": "6EZ3"
+  "contract": "6EZ3",
+  "from": "6EU3",
+  "jump": 1.00394904
  },
  {
   "date": "2023-12-15",
-  "contract": "6EH4"
+  "contract": "6EH4",
+  "from": "6EZ3",
+  "jump": 1.00391105
  },
  {
   "date": "2024-03-15",
-  "contract": "6EM4"
+  "contract": "6EM4",
+  "from": "6EH4",
+  "jump": 1.00372123
  },
  {
   "date": "2024-06-14",
-  "contract": "6EU4"
+  "contract": "6EU4",
+  "from": "6EM4",
+  "jump": 1.00428365
  },
  {
   "date": "2024-09-13",
-  "contract": "6EZ4"
+  "contract": "6EZ4",
+  "from": "6EU4",
+  "jump": 1.00370053
  },
  {
   "date": "2024-12-13",
-  "contract": "6EH5"
+  "contract": "6EH5",
+  "from": "6EZ4",
+  "jump": 1.00400974
  },
  {
   "date": "2025-03-14",
-  "contract": "6EM5"
+  "contract": "6EM5",
+  "from": "6EH5",
+  "jump": 1.00502073
  },
  {
   "date": "2025-06-13",
-  "contract": "6EU5"
+  "contract": "6EU5",
+  "from": "6EM5",
+  "jump": 1.00611594
  },
  {
   "date": "2025-09-12",
-  "contract": "6EZ5"
+  "contract": "6EZ5",
+  "from": "6EU5",
+  "jump": 1.00515574
  },
  {
   "date": "2025-12-12",
-  "contract": "6EH6"
+  "contract": "6EH6",
+  "from": "6EZ5",
+  "jump": 1.0045139
  },
  {
   "date": "2026-03-13",
-  "contract": "6EM6"
+  "contract": "6EM6",
+  "from": "6EH6",
+  "jump": 1.00438311
  },
  {
   "date": "2026-06-12",
-  "contract": "6EU6"
+  "contract": "6EU6",
+  "from": "6EM6",
+  "jump": 1.00367155
  },
  {
   "date": "2026-09-11",
-  "contract": "6EZ6"
+  "contract": "6EZ6",
+  "from": "6EU6",
+  "jump": 1.00344516
  }
 ]
