@@ -50,8 +50,10 @@ def test_sviatok_cez_vikend_sa_drzi_v_susedny_pracovny_den():
     """4. júla 2021 bola nedeľa — burza mala zatvorené v pondelok 5."""
     assert date(2021, 7, 5) in cal.us_holidays(2021)
     assert date(2021, 7, 4) not in cal.us_holidays(2021)
-    # 1. januára 2022 bola sobota — drží sa v piatok 31. decembra 2021
-    assert date(2021, 12, 31) in cal.us_holidays(2021)
+    # 1. januára 2022 bola sobota — NYSE sa nezatvára v piatok 31. decembra 2021 (Rule 7.2)
+    assert date(2021, 12, 31) not in cal.us_holidays(2021)
+    assert date(2021, 12, 31) not in cal.us_holidays(2022)
+    assert date(2023, 1, 2) in cal.us_holidays(2023)          # 1. 1. 2023 bola nedeľa
 
 
 def test_polovicne_dni():

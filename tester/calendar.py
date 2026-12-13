@@ -89,7 +89,6 @@ def us_holidays(year: int) -> dict[date, str]:
     """
     velka_noc = easter(year)
     out: dict[date, str] = {
-        _observed(date(year, 1, 1)): "Nový rok",
         _nth_weekday(year, 1, 0, 3): "Deň M. L. Kinga",
         _nth_weekday(year, 2, 0, 3): "Deň prezidentov",
         velka_noc - timedelta(days=2): "Veľký piatok",
@@ -101,10 +100,10 @@ def us_holidays(year: int) -> dict[date, str]:
     }
     if year >= 2022:
         out[_observed(date(year, 6, 19))] = "Juneteenth"
-    # Nový rok, ktorý padne na sobotu, sa drží už 31. decembra — teda v TOMTO roku,
-    # hoci je to sviatok toho nasledujúceho.
-    if date(year + 1, 1, 1).weekday() == 5:
-        out[date(year, 12, 31)] = "Nový rok (drží sa vopred)"
+    # Nový rok v sobotu sa nedrží (NYSE Rule 7.2): 31. 12. predošlého roka je obchodný deň (napr. 31. 12. 2021).
+    novy_rok = _observed(date(year, 1, 1))
+    if novy_rok.year == year:
+        out[novy_rok] = "Nový rok"
     return out
 
 

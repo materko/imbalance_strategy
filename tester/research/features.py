@@ -972,7 +972,6 @@ def _month_position(fr: Frame) -> tuple[pd.Series, pd.Series]:
 
     - Kalendár sú pravidlá sviatkov `tester.calendar.us_holidays`, teda známy vopred; dáta ho neurčujú.
     - Deň bez obchodovania NYSE (sviatok, víkendová seansa CME) dostane hodnoty nasledujúceho obchodného dňa.
-    - 31. 12. pri Novom roku v sobotu je obchodný deň (NYSE ho nedrží vopred).
     """
     from datetime import date, timedelta
 
@@ -984,7 +983,7 @@ def _month_position(fr: Frame) -> tuple[pd.Series, pd.Series]:
         empty = pd.Series(np.nan, index=fr.bars.index)
         return empty, empty
     y0, y1 = uniq[0].year - 1, uniq[-1].year + 1
-    hol = {d for y in range(y0, y1 + 1) for d in us_holidays(y) if not (d.month == 12 and d.day == 31)}
+    hol = {d for y in range(y0, y1 + 1) for d in us_holidays(y)}
     days, d = [], date(y0, 1, 1)
     while d <= date(y1, 12, 31):
         if d.weekday() < 5 and d not in hol:
