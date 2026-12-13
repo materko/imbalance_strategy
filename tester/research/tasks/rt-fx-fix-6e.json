@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-fx-fix-6e",
+  "goal": "Zmerať pohyb EUR/USD (6E) okolo fixingov meny: dolár podľa zdroja posilňuje v hodinách pred fixingom a oslabuje po ňom. Zdroj: Krohn, Mueller, Whelan (2024), Foreign Exchange Fixings and Returns Around the Clock, Journal of Finance 79(1). Ekonomický dôvod: dealeri pred fixingom nakupujú dolár na krytie objednávok klientov za cenu fixingu a po fixingu pozíciu uvoľnia. Hlavný fixing je WM/Reuters 16:00 Londýn, teda 11:00 New York okrem asi 3 týždňov v roku s rozdielnym letným časom; vedľajší je ECB 14:15 Frankfurt, teda 8:15 New York. Efekt je v bodoch malý, preto kľúčová otázka je výsledok po nákladoch.",
+  "budget": {"max_hypotheses": 4, "max_variants": 24, "max_iterations": 6},
+  "data": {"timerange": null},
+  "markets": ["6E"],
+  "timeframes": ["5m", "15m"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "fx-fix-6e",
+  "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
