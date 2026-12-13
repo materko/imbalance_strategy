@@ -76,7 +76,7 @@ def test_wpr_synteticke_bary(frames, name, tmp_path):
 
 @pytest.mark.parametrize("path", sorted(CONFIG_DIR.glob("PRESIEL_SMERNICAMI_*.json")), ids=lambda p: p.stem)
 def test_wpr_presle_profily_mnq(path, tmp_path):
-    tf = int(json.loads(path.read_text())["_timeframe"].rstrip("m"))
+    tf = int(json.loads(path.read_text(encoding="utf-8"))["_timeframe"].rstrip("m"))
     try:
         res = csharp_parity.compare("wpr", "wprnet", str(_plain(path, tmp_path)), "mnq", tf, "2026-03-01", "2026-04-15")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta

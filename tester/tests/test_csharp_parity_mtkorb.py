@@ -44,7 +44,7 @@ def _run(profile: Path, tf: int, date_from: str, date_to: str) -> dict:
 
 @pytest.mark.parametrize("path", [SRC, *PROFILES], ids=lambda p: p.stem)
 def test_mtkorb_profily(path, tmp_path):
-    tf = int(str(json.loads(path.read_text())["_timeframe"]).rstrip("m"))
+    tf = int(str(json.loads(path.read_text(encoding="utf-8"))["_timeframe"]).rstrip("m"))
     res = _run(_plain(path, tmp_path), tf, "2024-09-04", "2026-09-04")
     assert res["mismatches"] == [], res["mismatches"][:3]
     assert res["counts"]["entries"] > 50, res["counts"]
