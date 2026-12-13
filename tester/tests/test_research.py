@@ -425,3 +425,15 @@ def test_example_hypothesis_is_valid():
 
     for p in RESEARCH_HYPOTHESES.glob("*.json"):
         assert hy.validate(hy.load(p)) == [], p.name
+
+
+def test_trading_day_of_month_uses_nyse_calendar():
+    t = pd.date_range("2021-12-27 15:00", "2022-01-05 15:00", freq="1h", tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    fr = ft.Frame(df, tf_minutes=60)
+    out = pd.DataFrame({"td": fr.trading_day, "pos": fr.series("trading_day_of_month").to_numpy(),
+                        "left": fr.series("trading_days_to_month_end").to_numpy()}).drop_duplicates("td").set_index("td")
+    from datetime import date
+    assert out.loc[date(2021, 12, 31)].tolist() == [22.0, 0.0]      # 24. 12. sviatok, 31. 12. obchodný deň
+    assert out.loc[date(2022, 1, 1)].tolist() == [1.0, 19.0]       # víkend patrí k 3. 1.
+    assert out.loc[date(2022, 1, 4)].tolist() == [2.0, 18.0]       # január má 20 dní (Deň M. L. Kinga)

@@ -967,6 +967,52 @@ def _pwl(fr):
     return _prev_period(fr, _week(fr), "low", "min")
 
 
+def _month_position(fr: Frame) -> tuple[pd.Series, pd.Series]:
+    """(poradie obchodného dňa v mesiaci od 1, počet obchodných dní mesiaca po ňom) podľa kalendára NYSE.
+
+    - Kalendár sú pravidlá sviatkov `tester.calendar.us_holidays`, teda známy vopred; dáta ho neurčujú.
+    - Deň bez obchodovania NYSE (sviatok, víkendová seansa CME) dostane hodnoty nasledujúceho obchodného dňa.
+    - 31. 12. pri Novom roku v sobotu je obchodný deň (NYSE ho nedrží vopred).
+    """
+    from datetime import date, timedelta
+
+    from tester.calendar import us_holidays
+
+    td = pd.Series(pd.to_datetime(pd.Series(fr.trading_day, index=fr.bars.index)).dt.date, index=fr.bars.index)
+    uniq = sorted(set(td))
+    if not uniq:
+        empty = pd.Series(np.nan, index=fr.bars.index)
+        return empty, empty
+    y0, y1 = uniq[0].year - 1, uniq[-1].year + 1
+    hol = {d for y in range(y0, y1 + 1) for d in us_holidays(y) if not (d.month == 12 and d.day == 31)}
+    days, d = [], date(y0, 1, 1)
+    while d <= date(y1, 12, 31):
+        if d.weekday() < 5 and d not in hol:
+            days.append(d)
+        d += timedelta(days=1)
+    cal = pd.DataFrame({"d": days})
+    cal["ym"] = [x.year * 12 + x.month for x in days]
+    cal["pos"] = cal.groupby("ym").cumcount() + 1
+    cal["left"] = cal.groupby("ym")["pos"].transform("max") - cal["pos"]
+    arr = np.array(days, dtype="datetime64[D]")
+    k = np.searchsorted(arr, np.array(uniq, dtype="datetime64[D]"), "left")
+    pos = dict(zip(uniq, cal["pos"].to_numpy()[k].astype(float)))
+    left = dict(zip(uniq, cal["left"].to_numpy()[k].astype(float)))
+    return td.map(pos).astype(float), td.map(left).astype(float)
+
+
+@feature("trading_day_of_month", group="time", unit="days")
+def _tdom(fr):
+    """Poradie obchodného dňa NYSE v mesiaci (1 = prvý); obchodný deň CME od 18:00 New York."""
+    return _month_position(fr)[0]
+
+
+@feature("trading_days_to_month_end", group="time", unit="days")
+def _tdte(fr):
+    """Počet obchodných dní NYSE do konca mesiaca po tomto dni (0 = posledný obchodný deň mesiaca)."""
+    return _month_position(fr)[1]
+
+
 # -- režimy (Regime Engine, kauzálne) ---------------------------------------- #
 
 def _tercile(pct: pd.Series) -> pd.Series:
