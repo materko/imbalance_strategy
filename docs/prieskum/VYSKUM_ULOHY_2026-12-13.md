@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Štyri úlohy schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Päť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -17,6 +17,7 @@
 | `rt-overnight-idx` | `rs-overnight-long` | rx-e61f30e6eb40 | COST_SENSITIVE | noc pred nákladmi ES +0,146 (p 0,001), MNQ +0,203, MYM +0,223 ATR; po nákladoch bez významnosti |
 | | `rs-intraday-long` | rx-84cb73886683 | NO_EDGE_DETECTED | hlavná seansa bez výhody; MYM pod nepodmieneným výnosom |
 | `rt-turn-of-month-idx` | `rs-tom-long` | rx-55551f75f76d | INSUFFICIENT_SAMPLE | ES 4 dni na prelome mesiaca o 0,33 ATR pod náhodným 4-dňovým držaním |
+| `rt-pre-fomc-idx` | `rs-prefomc-long` | rx-8e92110d951e | NO_EDGE_DETECTED | ES 24 h pred FOMC +0,39 ATR (p_adj 0,37), horná hranica CI 1,12 pod `min_effect` 2,0 |
 
 ## Závery
 
@@ -28,6 +29,9 @@
      vrátane roka A; nápad „noc po červenom dni“ z neho preto nie je nápad pred pohľadom na dáta.
 3. Intradenné momentum (Gao a kol. 2018) a fixing 6E (Krohn a kol. 2024) sa v L nepotvrdili ani pred nákladmi.
 4. Efekt prelomu mesiaca (McConnell, Xu 2008) sa v L 2015 až 2025 nepotvrdil.
+5. Drift pred FOMC (Lucca, Moench 2015) sa v L 2015 až 2025 nepotvrdil, ako predpovedali Kurov, Wolfe, Gilbert (2021).
+   - ES má 84 plánovaných zasadnutí; CI vylučuje drift veľkosti zdroja (asi 3 ATR na 30m).
+   - To isté okno posunuté o 5 alebo 20 barov skôr dá +0,86 a +0,81 ATR; výsledok teda nie je viazaný na FOMC.
 
 ## Chyby a poučenia
 
@@ -44,6 +48,11 @@
    má `min_effect` úmerný horizontu.
 5. **Krátke L pre MNQ a MYM:** 3 roky dajú pri dennej udalosti asi 800 udalostí a pri mesačnej asi 40. Efekt pod
    0,1 ATR tam test nerozlíši od nuly.
+6. **Odhad rozptylu pre silu testu:** rozptyl 46-barového výnosu ES 30m zo všetkých barov bol 5,7 ATR, v čase
+   udalostí FOMC 3,0 ATR. Odhad zo všetkých barov silu testu podceňuje; úloha `rt-pre-fomc-idx` potrebovala 23 udalostí,
+   plán rátal s 85.
+7. **Dátumy FOMC 2015 až 2020** sú v `tester/research/fomc_2015_2020.json` (len plánované zasadnutia). `tester/calendar_us.json`
+   sa nerozšíril, lebo ho číta okno správ fill v2 a staršie behy CFD by sa zmenili.
 
 ## Rozpočet
 
@@ -53,3 +62,4 @@
 | `rt-fx-fix-6e` | 2/4 | 2/24 | 2/6 | beží; hypotéza ECB sa nespustila (plán len po výsledku) |
 | `rt-overnight-idx` | 2/4 | 6/24 | 2/6 | beží; nový filter by bol výber po výsledku |
 | `rt-turn-of-month-idx` | 1/3 | 3/18 | 1/4 | beží |
+| `rt-pre-fomc-idx` | 1/3 | 3/12 | 1/4 | beží |
