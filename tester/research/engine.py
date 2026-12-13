@@ -73,7 +73,7 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         committed: Callable[[Path], bool] | None = None,
         loader: Callable[[str, str], tuple[Any, dict[str, Any], list[dict[str, Any]]]] | None = None,
         instrument: Callable[[str], Any] | None = None, code: str | None = None,
-        experiment: str | None = None) -> dict[str, Any]:
+        experiment: str | None = None, register_extra: dict[str, Any] | None = None) -> dict[str, Any]:
     """Spustí experiment a vráti súhrn (to isté ide do registra a do reportu)."""
     exp = experiment or registry.new_experiment_id()
     if isinstance(config, dict):
@@ -136,7 +136,8 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
     planned = len(vs) * len(markets) * len(tfs)
     seed = int((cfg.get("baseline") or {}).get("seed", 1))
     code = code or registry.code_version()
-    registry.start(cfg, experiment=exp, data=data, variants_planned=planned, seed=seed, root=root, code=code)
+    registry.start(cfg, experiment=exp, data=data, variants_planned=planned, seed=seed, root=root, code=code,
+                   extra=register_extra)
     progress = {"done": 0}
     try:
         result = _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress, refs)

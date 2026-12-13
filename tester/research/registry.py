@@ -6,6 +6,7 @@
 - Experiment, ktorý Data Guard alebo kontrola konfigurácie odmietne, sa zapíše ako `rejected`.
 - Register je len na pridávanie, takže sa nič nemaže ani neprepisuje.
 - Varianty výskumu idú do N rodiny (`tester.register.research_variants`), do rozpočtu 300 nie.
+- Hypotéza výskumnej úlohy nesie pole `task`; každá udalosť ho zapíše, aby sa dal spočítať rozpočet úlohy.
 """
 
 from __future__ import annotations
@@ -49,14 +50,16 @@ def new_experiment_id() -> str:
 
 
 def _base(cfg: dict[str, Any]) -> dict[str, Any]:
-    return {"hypothesis": cfg.get("hypothesis_id"), "family": cfg.get("family_id"),
-            "config_sha": config_hash(cfg)}
+    out = {"hypothesis": cfg.get("hypothesis_id"), "family": cfg.get("family_id"), "config_sha": config_hash(cfg)}
+    if cfg.get("task"):
+        out["task"] = cfg["task"]
+    return out
 
 
 def start(cfg: dict[str, Any], *, experiment: str, data: dict[str, Any], variants_planned: int, seed: int,
-          root: Path | None = None, code: str | None = None) -> dict[str, Any]:
-    """Zapíše začiatok experimentu. `data` = trh -> {timerange, data_version, files}."""
-    return rg.append_event(cfg["hypothesis_id"], KIND, {
+          root: Path | None = None, code: str | None = None, extra: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Zapíše začiatok experimentu. `data` = trh -> {timerange, data_version, files}; `extra` doplní polia úlohy."""
+    return rg.append_event(cfg["hypothesis_id"], KIND, {**(extra or {}),
         **_base(cfg), "experiment": experiment, "status": "started", "data": data,
         "code_version": code or code_version(), "params": cfg.get("params") or {}, "markets": cfg.get("markets"),
         "timeframes": cfg.get("timeframes"), "variants_planned": int(variants_planned), "seed": int(seed),
@@ -75,14 +78,15 @@ def finish(cfg: dict[str, Any], *, experiment: str, status: str, variants_done: 
     }, root)
 
 
-def reject(cfg: dict[str, Any], *, experiment: str, reason: str, root: Path | None = None) -> dict[str, Any] | None:
+def reject(cfg: dict[str, Any], *, experiment: str, reason: str, root: Path | None = None,
+           extra: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """Zapíše zamietnutý experiment. Bez platného ID hypotézy sa zapísať nedá (vráti None)."""
     hyp = cfg.get("hypothesis_id")
     try:
         rg._name(str(hyp or ""))
     except Exception:
         return None
-    return rg.append_event(hyp, KIND, {**_base(cfg), "experiment": experiment, "status": "rejected",
+    return rg.append_event(hyp, KIND, {**(extra or {}), **_base(cfg), "experiment": experiment, "status": "rejected",
                                        "variants_done": 0, "reason": reason}, root)
 
 

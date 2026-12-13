@@ -160,6 +160,13 @@ def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False) 
         "## Trhy",
         *_markets(summary, row),
         "",
+        "## Východisko (krok 3a.1)",
+        "DOPLŇ: profil ZAKLAD stratégie (`tradebot/strategies/<kľúč>/configs/ZAKLAD_<trh>.json`) s `_timeframe`.",
+        "",
+        "## Typ vstupu a filter IBS + pin bar",
+        "DOPLŇ: typ vstupu stratégie (market, limit, stop) a filtre; vstup výskumu je "
+        f"`{(cfg.get('entry') or {}).get('mode', 'next_open')}`.",
+        "",
         "## Mriežka",
         "DOPLŇ: voľné parametre stratégie, stred = variant výskumu, kandidáti výstupov a filtrov ako parametre.",
         "",

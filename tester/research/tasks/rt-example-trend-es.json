@@ -1,0 +1,15 @@
+{
+  "task_id": "rt-example-trend-es",
+  "goal": "Ukážka formátu úlohy. Hľadá trendové udalosti na ES, MNQ a MYM v pevnom rozpočte. Nie je to schválená úloha.",
+  "budget": {"max_hypotheses": 5, "max_variants": 60, "max_iterations": 8},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["15m", "30m"],
+  "features": ["group:trend", "group:volatility", "group:time", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 4, "until": "2027-03-31"}
+}

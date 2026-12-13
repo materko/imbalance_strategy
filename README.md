@@ -126,7 +126,7 @@ Celá cesta dát: [docs/DATA.md](docs/DATA.md), [docs/ARCHITEKTURA.md](docs/ARCH
 | vedieť, čo smie meniť tester a čo je aplikácia (zóny, vetvy `tester/<meno>`) | [docs/ZONY.md](docs/ZONY.md) |
 | vedieť, kedy stratégia prešla (smernica testovania V2, platí od 27. 11. 2026) | [docs/SMERNICA_TESTOVANIA.md](docs/SMERNICA_TESTOVANIA.md) |
 | zapísať hypotézu a pokus, otvoriť trezor, zistiť N a k (register V2) | [docs/REGISTER.md](docs/REGISTER.md) |
-| skúmať trhovú udalosť pred stratégiou (výskum udalostí, šablóny, návrh hlavičky) | [docs/VYSKUM.md](docs/VYSKUM.md) |
+| skúmať trhovú udalosť pred stratégiou (výskum udalostí, šablóny, úloha s rozpočtom, návrh hlavičky) | [docs/VYSKUM.md](docs/VYSKUM.md) |
 | naprogramovať V2 (zadanie pre vývojára, debata agentov, merania, snímka automatu) | [docs/audity/2026-11-27-smernica-v2/](docs/audity/2026-11-27-smernica-v2/PRECITAJ_MA.md) |
 | čo tá stratégia je, v čom je dobrá, kde má chyby | [docs/ANALYTIKA.md](docs/ANALYTIKA.md), [docs/TYPY_STRATEGII.md](docs/TYPY_STRATEGII.md) |
 | hľadať parametre (sweep, hyperopt, FreqAI) | [docs/HYPEROPT.md](docs/HYPEROPT.md) |
@@ -174,11 +174,13 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ## Kde sme (2026-12-13)
 
-- **Výskum udalostí, Etapa 1 a 2 (13. 12. 2026):** `tester/research/` meria reakciu trhu po udalosti z konfigurácie
+- **Výskum udalostí, Etapa 1 až 3 (13. 12. 2026):** `tester/research/` meria reakciu trhu po udalosti z konfigurácie
   JSON na L trhu (Data Guard), porovná ju s kontrolnými vzorkami a zapíše experiment do registra ako udalosť `research`
   ([docs/VYSKUM.md](docs/VYSKUM.md)). Etapa 2 pridala bariéry s 1m rozlíšením, režimy, stabilitu (roky, plató, náklad,
   oneskorenie vstupu), porovnanie trhov, import signálu AOS, 67 šablón a návrh hlavičky. Stratégiu neschvaľuje; prahy
-  sú pracovné do dodatku smernice. Etapa 3 (AI agent, rozpočet) chýba.
+  sú pracovné do dodatku smernice. Etapa 3 pridala výskumnú úlohu s rozpočtom (`tester/research/tasks/`): AI
+  výskumník (relácia Claude Code) navrhuje hypotézy, kód stráži rozpočet a prahy, spúšťa experimenty, píše report
+  úlohy a návrhy hlavičiek; `task handoff` dá doplnenú hlavičku do registra bez commitu a bez zadania do automatu.
 - **Katalóg AOS 001–006 (12. 12. 2026):** porty `nakedpoc` (v2.1, vek POC v hodinách), `aosrsi`, `aosema`, `aosvwap`,
   `aoscandle`, `aosmomentum` (Python, C# až po 🟡); sviečkový a RSI trailing cez časovú sériu stopu
   (`aoscandle/trailing.py`, výnimka z „bez trailingu“). Hypotézy `mnq-aos*` v automate. Webapp: karta **Nové**

@@ -1,4 +1,4 @@
-# Výskum udalostí (Quant Research Engine, Etapa 1 a 2)
+# Výskum udalostí (Quant Research Engine)
 
 - Balík `tester/research/` meria, čo trh robí po udalosti, a porovná to s kontrolnou vzorkou.
 - Výskum je predstupeň SMERNICE V2 ([SMERNICA_TESTOVANIA.md](SMERNICA_TESTOVANIA.md)).
@@ -27,9 +27,11 @@
 | Knižnica šablón | `library.py` | 2: 67 šablón §15 |
 | Strategy Construction Interface | `construct.py` | 2: návrh hlavičky |
 | Report | `report.py` | 1 a 2: 23 sekcií §16 |
-| Akceptačné testy | `tester/tests/test_research.py`, `test_research_stage2.py` | 1 a 2 |
+| Výskumná úloha s rozpočtom | `task.py` | 3: rozpočet, automatické experimenty, report úlohy, návrhy, prenos do registra |
+| Akceptačné testy | `tester/tests/test_research.py`, `test_research_stage2.py`, `test_research_task.py` | 1 až 3 |
 
-Etapa 3 (AI agent, rozpočet výskumu a automatizácia) nie je implementovaná.
+- AI výskumník je relácia Claude Code; kód z repozitára LLM nevolá (rozhodnutie používateľa 13. 12. 2026).
+- Úloha beží lokálne cez CLI; hub sa nemení.
 
 ## Príkazy
 
@@ -42,6 +44,10 @@ PY -m tester.research experiments <id>                           # udalosti rese
 PY -m tester.research template list [--group trend]              # šablóny knižnice
 PY -m tester.research template new <šablóna> rs-<meno> --markets ES --timeframes 15m [--other MNQ] [--run <beh>]
 PY -m tester.research construct <experiment> [--force]           # návrh hlavičky z kandidáta
+PY -m tester.research task status <úloha>                        # rozpočet, čakajúce hypotézy, stav
+PY -m tester.research task run <úloha> [--max N]                 # čakajúce hypotézy úlohy
+PY -m tester.research task report <úloha>                        # report úlohy
+PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený návrh do tester/register/
 ```
 
 ## Dáta (P0)
@@ -179,3 +185,53 @@ Výrazy:
 - Riadok `Príbuzné hypotézy (§15): rs-…` započíta varianty výskumu do N rodiny hlavičky.
 - Návrh do `tester/register/` nejde. Autor ho prepíše podľa §2, používateľ ho schváli a commitne.
 - Každý navrhnutý stop, cieľ, trailing a filter sa testuje v stratégii. MAE a MFE ich optimálnosť nedokazujú.
+
+## Výskumná úloha a AI výskumník (Etapa 3, P16)
+
+- Úloha je `tester/research/tasks/<rt-meno>.json`. Vzor je `rt-example-trend-es.json`; vzor nie je schválená úloha.
+- Úloha sa commitne pred prvým experimentom. Zmena po prvom experimente sa odmietne; nová úloha má nové ID.
+
+| pole | význam |
+|---|---|
+| `task_id`, `goal` | identifikácia a cieľ výskumu |
+| `budget` | `max_hypotheses`, `max_variants` (trh × TF × parametre), `max_iterations` (experimenty) |
+| `data` | `timerange` alebo `null` (celé L); hypotéza má to isté obdobie |
+| `markets`, `timeframes` | povolené trhy (aj druhý trh) a TF |
+| `features` | povolené premenné: mená, `group:<skupina>` alebo `*` |
+| `allow_custom`, `allow_signal` | povolí operátor `custom` a signál AOS |
+| `criteria` | pripnuté prahy: `test`, `min_effect`, `alpha`, `min_n_eff`, `power`, `bootstrap` |
+| `baseline` | pripnuté kontrolné vzorky (`methods`, najmenej `iterations`) |
+| `stop` | `on_candidate` (predvolene áno), `max_without_progress`, `until` (dátum) |
+
+- Hypotéza patrí do úlohy poľom `task`. `template new … --task <úloha>` ho doplní s obdobím, prahmi a vzorkami úlohy.
+- `task run` vezme commitnuté hypotézy úlohy bez udalosti v registri, v poradí mien súborov.
+- Hypotéza mimo rozsahu úlohy sa zapíše ako `rejected` s dôvodom. Necommitnutá hypotéza sa preskočí bez zápisu.
+- Spotreba sa počíta len z registra: každá udalosť nesie `task` a `task_sha`; varianty sa rátajú pri štarte.
+- Experiment, ktorý by prekročil rozpočet, sa zapíše ako `rejected` a úloha stojí.
+- Úloha stojí aj pri kandidátovi, po `max_without_progress` experimentoch bez pokroku a po termíne `until`.
+- Bez pokroku sú stavy INVALID_DATA, INSUFFICIENT_SAMPLE, NO_EDGE_DETECTED, COST_SENSITIVE a UNSTABLE_EDGE.
+- Report úlohy je `tester/research_runs/tasks/<úloha>/report.md` a `status.json`; vznikne po každom `task run`.
+- Kandidát dostane `header_draft.md` automaticky.
+- `task handoff` prenesie doplnený návrh do `tester/register/<hypotéza>.md`. Prenos má tieto podmienky:
+  - experiment je RESEARCH_CANDIDATE a návrh nemá `DOPLŇ`;
+  - riadok `Príbuzné hypotézy (§15): rs-…` ostal;
+  - hlavička prejde kontrolou registra a `tester.smernica.pipeline.spec_of`;
+  - súbor s tým menom v registri ešte nie je.
+- `handoff` hlavičku necommitne a nezadá. Používateľ ju schváli, commitne a zadá `python -m tester.smernica submit`.
+
+Pracovný postup AI výskumníka:
+
+1. Prečítaj úlohu (`task status`) a reporty jej skorších experimentov.
+2. Navrhni ekonomicky vysvetliteľnú hypotézu. Napíš `explanation` pred výpočtom.
+3. Vytvor konfiguráciu (`template new … --task`, alebo ručne) len s povolenými trhmi a premennými.
+4. Commitni konfiguráciu a spusti `task run`.
+5. Prečítaj report experimentu a report úlohy. Navrhni doplňujúci experiment ako novú hypotézu.
+6. Pri kandidátovi doplň `header_draft.md` a povedz používateľovi o prenose. `handoff` spusti až na jeho pokyn.
+
+AI výskumník nesmie:
+
+- čítať trezor B, rok A ani C, ani obísť Data Guard;
+- obísť register alebo mazať neúspešné experimenty a reporty;
+- meniť prahy úlohy alebo hypotézy po výsledku;
+- spúšťať experimenty mimo úlohy bez evidencie;
+- schváliť stratégiu, zadať hypotézu do automatu bez používateľa alebo nasadiť stratégiu naživo.

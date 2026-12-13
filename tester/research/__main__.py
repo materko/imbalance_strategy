@@ -8,6 +8,8 @@
 - `template list`: šablóny knižnice hypotéz (§15).
 - `template new <šablóna> <hypotéza>`: konfigurácia zo šablóny do `tester/research/hypotheses/`; vysvetlenie doplní človek.
 - `construct <experiment>`: návrh hlavičky `header_draft.md` v adresári experimentu; do registra nepíše.
+- `task status|run|report <úloha>`: výskumná úloha s rozpočtom (Etapa 3); `run` spustí čakajúce hypotézy úlohy.
+- `task handoff <experiment> <hypotéza>`: upravený návrh kandidáta do `tester/register/` (necommitnutý, nezadaný).
 """
 
 from __future__ import annotations
@@ -55,6 +57,18 @@ def main(argv: list[str] | None = None) -> int:
     tn.add_argument("--family")
     tn.add_argument("--other", help="druhý trh medzitrhovej šablóny")
     tn.add_argument("--run", help="id behu pre šablónu strategy_signal")
+    tn.add_argument("--task", help="výskumná úloha rt-…: pripne jej obdobie, test, kritériá a kontrolné vzorky")
+    w = sub.add_parser("task", help="výskumná úloha s rozpočtom")
+    wsub = w.add_subparsers(dest="wcmd", required=True)
+    for name, hlp in (("status", "spotreba rozpočtu a čakajúce hypotézy"), ("report", "zapíše report úlohy"),
+                      ("run", "spustí čakajúce hypotézy úlohy")):
+        x = wsub.add_parser(name, help=hlp)
+        x.add_argument("task")
+        if name == "run":
+            x.add_argument("--max", type=int, help="najviac toľko experimentov v tomto spustení")
+    wh = wsub.add_parser("handoff", help="návrh hlavičky kandidáta do tester/register/")
+    wh.add_argument("experiment")
+    wh.add_argument("hypothesis", help="meno hypotézy smernice (napríklad es-sma-cross)")
     k = sub.add_parser("construct", help="návrh hlavičky z experimentu")
     k.add_argument("experiment", help="id experimentu (rx-…) alebo adresár")
     k.add_argument("--force", action="store_true", help="návrh aj zo stavu, ktorý nie je RESEARCH_CANDIDATE")
@@ -78,11 +92,44 @@ def main(argv: list[str] | None = None) -> int:
             cfg = lb.make(a.template, hypothesis_id=a.hypothesis, family_id=a.family,
                           markets=[m.strip() for m in a.markets.split(",") if m.strip()],
                           timeframes=[x.strip() for x in a.timeframes.split(",") if x.strip()], other=a.other, run=a.run)
+            if a.task:
+                from . import task as tk
+                tdef, _ = tk.load(a.task)
+                cfg = tk.apply(cfg, tdef)
+                for p in tk.check_hypothesis(tdef, cfg):
+                    print(f"POZOR: {p}")
             path = lb.write(cfg)
         except (KeyError, ValueError, FileExistsError) as x:
             print(f"CHYBA: {x}")
             return 1
         print(f"{path}: doplň `explanation`, skontroluj mriežku a commitni súbor pred prvým experimentom")
+        return 0
+    if a.cmd == "task":
+        from . import task as tk
+        try:
+            if a.wcmd == "handoff":
+                p = tk.handoff(a.experiment, a.hypothesis)
+                print(f"{p}: hlavička je zapísaná a necommitnutá. Používateľ ju skontroluje a schváli, commitne ju a "
+                      f"zadá: python -m tester.smernica submit {a.hypothesis} --header tester/register/{p.name}")
+                return 0
+            if a.wcmd == "run":
+                r = tk.run(a.task, max_runs=a.max)
+                for x in r["runs"]:
+                    print(f"  {x['hypothesis']} {x.get('experiment', '')} {x['status']} {x.get('decision') or ''} "
+                          f"{'; '.join(x.get('reason') or [])} {x.get('draft') or ''}".rstrip())
+                st = r["status"]
+                print(f"report {r['report']}")
+            else:
+                st = tk.status(a.task)
+                if a.wcmd == "report":
+                    print(f"report {tk.write_report(st)}")
+        except tk.TaskError as x:
+            print(f"CHYBA: {x}")
+            return 1
+        u, b = st["usage"], st["task"]["budget"]
+        print(f"{a.task}: hypotézy {u['hypotheses']}/{b['max_hypotheses']}, varianty {u['variants']}/{b['max_variants']}, "
+              f"iterácie {u['iterations']}/{b['max_iterations']}; čaká {len(st['pending'])}; "
+              + (f"STOJÍ: {st['stop']}" if st["stop"] else "beží"))
         return 0
     if a.cmd == "construct":
         from tradebot.core.paths import RESEARCH_RUNS

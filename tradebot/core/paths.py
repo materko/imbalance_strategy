@@ -61,7 +61,7 @@ __all__ = [
     "HUB_PLUGINS_DIR",
     "DOCS_DIR", "MERANIA_DIR",
     "ARCHIVE_ROOTS", "REGISTER_DIR", "REGISTER_HEAD_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "K_EFF_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
-    "RESEARCH_DIR", "RESEARCH_HYPOTHESES", "RESEARCH_PLUGINS", "RESEARCH_RUNS",
+    "RESEARCH_DIR", "RESEARCH_HYPOTHESES", "RESEARCH_PLUGINS", "RESEARCH_RUNS", "RESEARCH_TASKS",
 ]
 
 #: Koreň repozitára — `tradebot/core/paths.py` → `tradebot/core` → `tradebot` → repo.
@@ -292,6 +292,7 @@ RESEARCH_HYPOTHESES = RESEARCH_DIR / "hypotheses"
 RESEARCH_PLUGINS = RESEARCH_DIR / "plugins"
 #: Výstupy experimentov `<experiment>/` (JSON, CSV, Parquet, HTML). Gitignored — pravdou je udalosť `research` v registri.
 RESEARCH_RUNS = Path(getenv("RESEARCH_RUNS") or TESTER_DIR / "research_runs")
+RESEARCH_TASKS = RESEARCH_DIR / "tasks"
 
 # -- Live telemetria (tradebot.live, docs/LIVE.md) -------------------------- #
 

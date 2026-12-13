@@ -298,9 +298,11 @@ tester/
 │   │                        watchdog (machines → Telegram), ff_calendar (ForexFactory news → Telegram)
 │   └── agent_plugins/       code running inside the agent (base.py + __init__.py = the contract and host):
 │                            telegram (messages from the spool, commands, trade journal, performance, reports)
-├── research/                event research (Quant Research Engine, stage 1, docs/VYSKUM.md): data guard, quality,
-│                            features, hypothesis rules, scanner, outcomes, baselines, stats, report;
-│                            hypotheses/ (JSON configs, in git), plugins/ (custom features and operators)
+├── research/                event research (Quant Research Engine, stages 1–3, docs/VYSKUM.md): data guard, quality,
+│                            features, hypothesis rules, scanner, outcomes, barriers, regimes, stability,
+│                            cross-market, baselines, stats, report, templates, header draft, research tasks;
+│                            hypotheses/ (JSON configs, in git), tasks/ (research tasks with budget, in git),
+│                            plugins/ (custom features and operators)
 ├── compare/                 cross-platform checks: C# vs Python parity, native C# backtest, replay on Mono,
 │                            MultiCharts log vs simulator, zone and trade scans
 ├── faultsim/                broker-fault simulator for the NinjaTrader adapter: stub NT types with a fake
