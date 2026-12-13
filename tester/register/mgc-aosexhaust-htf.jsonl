@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosexhaust", "lookahead": {"bars": 918, "cuts": 7, "diffs": [], "error": null, "signal_bars": 3, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosexhaust/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-13T22:44:34+00:00", "window": "20250710-20250904"}
