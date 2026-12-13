@@ -126,6 +126,7 @@ Celá cesta dát: [docs/DATA.md](docs/DATA.md), [docs/ARCHITEKTURA.md](docs/ARCH
 | vedieť, čo smie meniť tester a čo je aplikácia (zóny, vetvy `tester/<meno>`) | [docs/ZONY.md](docs/ZONY.md) |
 | vedieť, kedy stratégia prešla (smernica testovania V2, platí od 27. 11. 2026) | [docs/SMERNICA_TESTOVANIA.md](docs/SMERNICA_TESTOVANIA.md) |
 | zapísať hypotézu a pokus, otvoriť trezor, zistiť N a k (register V2) | [docs/REGISTER.md](docs/REGISTER.md) |
+| skúmať trhovú udalosť pred stratégiou (výskum udalostí, Etapa 1) | [docs/VYSKUM.md](docs/VYSKUM.md) |
 | naprogramovať V2 (zadanie pre vývojára, debata agentov, merania, snímka automatu) | [docs/audity/2026-11-27-smernica-v2/](docs/audity/2026-11-27-smernica-v2/PRECITAJ_MA.md) |
 | čo tá stratégia je, v čom je dobrá, kde má chyby | [docs/ANALYTIKA.md](docs/ANALYTIKA.md), [docs/TYPY_STRATEGII.md](docs/TYPY_STRATEGII.md) |
 | hľadať parametre (sweep, hyperopt, FreqAI) | [docs/HYPEROPT.md](docs/HYPEROPT.md) |
@@ -163,7 +164,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 | | |
 |---|---|
 | [`tradebot/`](tradebot) | celý produkt — `core/` runtime (Python, prepis do C# v `ports/csharp/`), `strategies/<key>/` jeden sebestačný balík na stratégiu (Python kód, prepisy v `ports/<jazyk>/`, šablóny pre platformy v `platforms/`, profily, dokumenty), `adapters/` (Freqtrade, MultiCharts, most do C#, NinjaTrader, MT5), `live/` telemetria a nasadenie |
-| [`tester/`](tester) | Tester — webapp, hub a agenti, analytika, importy dát; jeho dáta v gite: `runs/`, `profiles/`, `archive/`, `sweeps/`, `analytics/` |
+| [`tester/`](tester) | Tester — webapp, hub a agenti, analytika, výskum udalostí (`research/`), importy dát; jeho dáta v gite: `runs/`, `profiles/`, `archive/`, `sweeps/`, `analytics/` |
 | [`deploy/`](deploy), [`docker/`](docker) | čo sa inštaluje do platforiem (Freqtrade, MultiCharts, NinjaTrader, MT5, agent) a kontajnery |
 | [`data/`](data) | všetky dáta — v gite `archive/` (sviečky po rokoch zo zdrojov) a `live/` (uzavreté mesiace z naživo), ostatné sa dopočíta lokálne |
 | [`docs/`](docs) | príručky naprieč stratégiami; datované v `merania/`, `audity/`, `prieskum/` |
@@ -171,8 +172,11 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-12)
+## Kde sme (2026-12-13)
 
+- **Výskum udalostí, Etapa 1 (13. 12. 2026):** `tester/research/` meria reakciu trhu po udalosti z konfigurácie
+  JSON na L trhu (Data Guard), porovná ju s kontrolnými vzorkami a zapíše experiment do registra ako udalosť `research`
+  ([docs/VYSKUM.md](docs/VYSKUM.md)). Stratégiu neschvaľuje; prahy sú pracovné do dodatku smernice. Etapa 2 a 3 chýbajú.
 - **Katalóg AOS 001–006 (12. 12. 2026):** porty `nakedpoc` (v2.1, vek POC v hodinách), `aosrsi`, `aosema`, `aosvwap`,
   `aoscandle`, `aosmomentum` (Python, C# až po 🟡); sviečkový a RSI trailing cez časovú sériu stopu
   (`aoscandle/trailing.py`, výnimka z „bez trailingu“). Hypotézy `mnq-aos*` v automate. Webapp: karta **Nové**

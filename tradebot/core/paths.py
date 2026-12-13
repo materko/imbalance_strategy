@@ -61,6 +61,7 @@ __all__ = [
     "HUB_PLUGINS_DIR",
     "DOCS_DIR", "MERANIA_DIR",
     "ARCHIVE_ROOTS", "REGISTER_DIR", "REGISTER_HEAD_DIR", "VAULTS_FILE", "C_SOURCE_DIR", "K_EFF_DIR", "REGISTER_LEDGER_FILE", "FILL_V2_FILE",
+    "RESEARCH_DIR", "RESEARCH_HYPOTHESES", "RESEARCH_PLUGINS", "RESEARCH_RUNS",
 ]
 
 #: Koreň repozitára — `tradebot/core/paths.py` → `tradebot/core` → `tradebot` → repo.
@@ -281,6 +282,16 @@ SMERNICA_JOBS = SMERNICA_WORK / "jobs"
 #: Automat smernice v hube: `work/<hypotéza>/` (stav krokov, kandidát, behy z úloh), `repo/` (klon registra, z ktorého
 #: hub commitne a pushne), `bundles/` (zadania úloh pre agentov) a `git.json` (remote a deploy kľúč).
 HUB_SMERNICA = HUB_DIR / "smernica"
+
+# -- Výskum udalostí (tester.research, docs/VYSKUM.md) ---------------------- #
+#: Kód výskumného enginu (Etapa 1: Data Guard, premenné, hypotézy, skener, výsledky, baseline, štatistika, report).
+RESEARCH_DIR = TESTER_DIR / "research"
+#: Konfigurácie výskumných hypotéz `<id>.json` — v gite, commit pred prvým experimentom.
+RESEARCH_HYPOTHESES = RESEARCH_DIR / "hypotheses"
+#: Vlastné premenné a udalosti `<meno>.py` — nová hypotéza bez zmeny jadra výskumu.
+RESEARCH_PLUGINS = RESEARCH_DIR / "plugins"
+#: Výstupy experimentov `<experiment>/` (JSON, CSV, Parquet, HTML). Gitignored — pravdou je udalosť `research` v registri.
+RESEARCH_RUNS = Path(getenv("RESEARCH_RUNS") or TESTER_DIR / "research_runs")
 
 # -- Live telemetria (tradebot.live, docs/LIVE.md) -------------------------- #
 

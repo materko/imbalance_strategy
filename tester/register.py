@@ -67,7 +67,7 @@ __all__ = [
     "events", "append_event", "open_year_a", "header_flags", "header_limits", "measure_regime", "regime_line", "context",
     "monthly_by_config", "full_months", "year_a_timerange", "record_year_a", "record_other_market", "sign",
     "KROK10_SECTION", "header_krok10", "check_krok10", "VERDICTS", "family_root", "family_n", "header_family",
-    "C_FROM", "C_LIST_MAX", "c_list", "set_c_list", "header_c_eval", "C_SECTION",
+    "C_FROM", "C_LIST_MAX", "c_list", "set_c_list", "header_c_eval", "C_SECTION", "research_variants",
 ]
 
 
@@ -1018,8 +1018,18 @@ def family_n(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
     for name in fam["related"]:
         if name == hypothesis:
             continue
-        parts[name] = n_trials(attempts(name, root), published_n_of(name, root))
+        parts[name] = n_trials(attempts(name, root), published_n_of(name, root)) + research_variants(name, root)
     return {"n": sum(parts.values()), "parts": parts, "missing": missing}
+
+
+def research_variants(hypothesis: str, root: Path | None = None) -> int:
+    """Počet variantov výskumu udalostí (`tester.research`), ktoré sa naozaj počítali.
+
+    - Sčíta `variants_done` z udalostí `research` so stavom `done`, `failed` a `aborted`.
+    - Do rozpočtu 300 ani do N pre DSR hypotézy nejde, len do N rodiny (§15).
+    """
+    return sum(int(e.get("variants_done") or 0) for e in events(hypothesis, "research", root)
+               if e.get("status") in ("done", "failed", "aborted"))
 
 
 def measure_regime(market: str, daily: Any) -> dict[str, Any]:
@@ -1274,7 +1284,7 @@ def attempts(hypothesis: str, root: Path | None = None) -> list[dict[str, Any]]:
 
 #: Udalosti registra (32_A A8, A16; 34_A A5, A11): výsledky, z ktorých sa počíta stav — nie z prepínačov.
 EVENTS = ("vault_run", "vault_result", "year_a", "year_a_run", "other_market", "robust", "status", "signed", "wf_result",
-          "published_run", "published_result", "step1", "verdict")
+          "published_run", "published_result", "step1", "verdict", "research")
 
 #: Stav zo smernice, ktorý sa zapisuje ručne udalosťou `verdict` (§7 tabuľka triedenia, 66_A A3): ❌ má prednosť pred
 #: všetkým, ⚠ pred ⏳ / 🟡 / ✅, ⏳ je strop (najviac ⏳). Prázdny `status` zruší skorší verdikt toho istého kľúča.

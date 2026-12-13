@@ -1,0 +1,24 @@
+{
+  "hypothesis_id": "rs-example-sma-cross",
+  "family_id": "trend-ma-cross",
+  "explanation": "Ukážka formátu. Prekríženie close nad SMA má podľa hypotézy trendového pokračovania krátke smerové pokračovanie, lebo oneskorení účastníci nasledujú prerazený priemer. Nie je to schválená hypotéza.",
+  "event": {"op": "cross_above", "args": ["close", {"f": "sma", "length": "$len"}]},
+  "direction": "long",
+  "outcome": ["directional_return", "absolute_return", "target_hit", "time_to_target"],
+  "markets": ["ES"],
+  "timeframes": ["15m"],
+  "params": {"len": [50, 100, 200]},
+  "filters": [
+    {"name": "hlavná seansa", "expr": {"op": "eq", "args": [{"f": "rth"}, 1]}}
+  ],
+  "horizons": [1, 2, 3, 5, 10, 20, 50, 100],
+  "repeat": {"mode": "cooldown", "bars": 10},
+  "entry": {"mode": "next_open"},
+  "baseline": {"methods": ["random", "hour_matched", "vol_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "primary_metric": "net_atr@10",
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {"alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "data": {"timerange": null}
+}

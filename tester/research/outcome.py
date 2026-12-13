@@ -1,0 +1,230 @@
+"""Universal Outcome Engine (P5) a Excursion Engine bez bariér (P6).
+
+- Horizont `h` je počet barov po signálnom bare; výstup je close baru `i + h`.
+- Udalosť aj kontrolná vzorka používajú tie isté polia `BarOutcomes`, takže metrika je rovnaká.
+- Normalizácia: body, ticky, percentá, ATR pri signáli, USD a výsledok po nákladoch.
+- Náklad za obchod sú dve strany z `fill_v2.json` (poplatok, polovica spreadu a sklz market príkazu).
+- Horizont za koncom povolených dát je neúplné pozorovanie (`complete` = False), do štatistiky nejde.
+- Horizont cez deň rolovania front-month (±1 deň) má príznak `roll_cross` a do štatistiky nejde.
+- MAE a MFE sú v ATR pri signáli, od baru vstupu po bar `i + h`, vždy ≥ 0.
+- Bariérová analýza s poradím zásahov v jednej sviečke patrí do Etapy 2.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Sequence
+
+import numpy as np
+import pandas as pd
+
+from . import features as ft
+from . import hypothesis as hy
+
+__all__ = ["BarOutcomes", "event_outcomes", "excursions", "roll_windows", "TARGETS_ATR"]
+
+#: predvolená mriežka cieľov a MAE/MFE v ATR (§9.1)
+TARGETS_ATR = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
+
+
+def roll_windows(rolls: Sequence[dict[str, Any]]) -> list[tuple[np.datetime64, np.datetime64]]:
+    """Okná rolovania (deň pred až deň po dni nového kontraktu) v UTC."""
+    out = []
+    for r in rolls:
+        if "from" not in r:
+            continue
+        t = pd.Timestamp(date.fromisoformat(r["date"]), tz="UTC")
+        out.append(((t - pd.Timedelta(days=1)).to_datetime64(), (t + pd.Timedelta(days=1)).to_datetime64()))
+    return out
+
+
+class BarOutcomes:
+    """Výsledok pri horizonte `h` pre každý bar ako signálny (long smer; smer sa násobí neskôr)."""
+
+    def __init__(self, fr: ft.Frame, h: int, entry: dict[str, np.ndarray], inst: Any,
+                 rolls: Sequence[tuple[np.datetime64, np.datetime64]] = (), *, prior_bars: int = 1,
+                 atr_length: int = 14):
+        b = fr.bars
+        n = len(b)
+        self.h = int(h)
+        idx = np.arange(n)
+        x = idx + self.h
+        ok = (x < n) & (entry["bar"] >= 0) & (entry["bar"] <= np.minimum(x, n - 1))
+        xx = np.minimum(x, n - 1)
+        close = b["close"].to_numpy(dtype="float64")
+        self.entry_price = entry["price"]
+        self.exit_price = np.where(ok, close[xx], np.nan)
+        exit_time = np.where(ok, fr.close_time.to_numpy(dtype="datetime64[ns]")[xx], np.datetime64("NaT", "ns"))
+        roll = np.zeros(n, dtype=bool)
+        et = entry["time"]
+        for a, z in rolls:
+            roll |= ok & (et <= z) & (exit_time >= a)
+        self.roll = roll
+        self.atr = fr.series("atr", length=atr_length).to_numpy()
+        self.complete = ok & ~np.isnan(self.entry_price) & ~np.isnan(self.atr) & (self.atr > 0)
+        self.eligible = self.complete & ~roll
+        self.gross_pts = self.exit_price - self.entry_price
+        self.cost_pts = 2 * float(inst.cost_side) + np.abs(self.entry_price) * 2 * float(inst.cost_side_pct) / 100
+        prior = close - np.concatenate([np.full(prior_bars, np.nan), close[:-prior_bars]]) if n > prior_bars \
+            else np.full(n, np.nan)
+        self.prior_sign = np.sign(prior)
+        lr = np.log(b["close"]).diff()
+        self.fvol = lr.rolling(self.h, min_periods=self.h).std().shift(-self.h).to_numpy() if self.h >= 2 \
+            else np.full(n, np.nan)
+        self.tick = float(inst.tick_size)
+        self.point_value = float(inst.point_value)
+        self.hour = fr.ny.dt.hour.to_numpy()
+
+    def values(self, metric: str, idx: np.ndarray, dirs: np.ndarray) -> np.ndarray:
+        """Metrika pre signálne bary `idx` so smermi `dirs` (+1, −1, 0)."""
+        g = self.gross_pts[idx]
+        c = self.cost_pts[idx] if np.ndim(self.cost_pts) else np.full(len(idx), float(self.cost_pts))
+        a = self.atr[idx]
+        d = np.asarray(dirs, dtype="float64")
+        with np.errstate(invalid="ignore", divide="ignore"):
+            if metric == "gross_pts":
+                return d * g
+            if metric == "net_pts":
+                return d * g - c
+            if metric == "gross_atr":
+                return d * g / a
+            if metric == "net_atr":
+                return (d * g - c) / a
+            if metric == "net_usd":
+                return (d * g - c) * self.point_value
+            if metric == "net_ticks":
+                return (d * g - c) / self.tick
+            if metric == "net_pct":
+                return (d * g - c) / self.entry_price[idx] * 100
+            if metric == "abs_atr":
+                return np.abs(g) / a
+            if metric == "cont_net_atr":
+                return (self.prior_sign[idx] * g - c) / a
+            if metric == "rev_net_atr":
+                return (-self.prior_sign[idx] * g - c) / a
+            if metric == "fvol":
+                return self.fvol[idx]
+        raise hy.HypothesisError(f"neznáma metrika {metric!r}")
+
+
+def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str, Any]) -> pd.DataFrame:
+    """Výsledky udalostí pri každom horizonte (stĺpce `<metrika>_h<h>`, `complete_h<h>`, `roll_h<h>`)."""
+    idx = ev["signal_index"].to_numpy(dtype=int)
+    d = ev["direction"].to_numpy(dtype="float64")
+    directional = cfg["direction"] != "nondirectional"
+    cols: dict[str, Any] = {}
+    for h, bo in by_h.items():
+        cols[f"complete_h{h}"] = bo.complete[idx]
+        cols[f"roll_h{h}"] = bo.roll[idx]
+        cols[f"exit_price_h{h}"] = bo.exit_price[idx]
+        metrics = ["abs_atr", "cont_net_atr", "rev_net_atr", "fvol"]
+        if directional:
+            metrics = ["gross_pts", "net_pts", "gross_atr", "net_atr", "net_usd", "net_ticks", "net_pct"] + metrics
+        for m in metrics:
+            cols[f"{m}_h{h}"] = bo.values(m, idx, d)
+    return pd.concat([ev.reset_index(drop=True), pd.DataFrame(cols)], axis=1)
+
+
+def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targets: Sequence[float] = TARGETS_ATR,
+               reference: Any = None, params: dict[str, Any] | None = None,
+               valid: dict[int, np.ndarray] | None = None) -> tuple[pd.DataFrame, dict[str, Any]]:
+    """MAE, MFE, čas do nich, zásahy cieľov a návrat k referencii.
+
+    - Vráti stĺpce udalostí a súhrn po horizontoch (priemer, percentily, pravdepodobnosti).
+    - Pri nesmerovej udalosti merá pohyb hore (`up`) a dole (`down`) namiesto MFE a MAE.
+    - `valid` (horizont -> maska) vylúči zo súhrnu neúplné pozorovania a rolovanie.
+    """
+    b = fr.bars
+    n = len(b)
+    hmax = int(max(horizons))
+    idx = ev["signal_index"].to_numpy(dtype=int)
+    jb = ev["entry_index"].to_numpy(dtype=int)
+    entry = ev["entry_price"].to_numpy(dtype="float64")
+    atr = ev["atr"].to_numpy(dtype="float64")
+    d = ev["direction"].to_numpy(dtype="float64")
+    m = len(idx)
+    if m == 0:
+        return pd.DataFrame(index=ev.index), {}
+    k = np.arange(1, hmax + 1)
+    pos = idx[:, None] + k[None, :]
+    inside = (pos < n) & (pos >= jb[:, None])
+    pp = np.minimum(pos, n - 1)
+    hi = np.where(inside, b["high"].to_numpy()[pp], np.nan)
+    lo = np.where(inside, b["low"].to_numpy()[pp], np.nan)
+    up = (hi - entry[:, None]) / atr[:, None]
+    dn = (entry[:, None] - lo) / atr[:, None]
+    nondir = d == 0
+    fav = np.where(d[:, None] < 0, dn, up)
+    adv = np.where(d[:, None] < 0, up, dn)
+    with np.errstate(invalid="ignore"):
+        cfav = np.fmax.accumulate(np.nan_to_num(fav, nan=-np.inf), axis=1)
+        cadv = np.fmax.accumulate(np.nan_to_num(adv, nan=-np.inf), axis=1)
+    cfav = np.where(np.isfinite(cfav), np.maximum(cfav, 0.0), np.nan)
+    cadv = np.where(np.isfinite(cadv), np.maximum(cadv, 0.0), np.nan)
+    last_ok = (idx[:, None] + k[None, :] < n)
+    cfav = np.where(last_ok, cfav, np.nan)
+    cadv = np.where(last_ok, cadv, np.nan)
+    cols: dict[str, Any] = {}
+    summary: dict[str, Any] = {"horizons": {}, "targets_atr": list(targets)}
+    lab_f, lab_a = ("mfe", "mae")
+    for h in horizons:
+        f_h, a_h = cfav[:, h - 1], cadv[:, h - 1]
+        cols[f"{lab_f}_atr_h{h}"] = np.where(nondir, np.nan, f_h)
+        cols[f"{lab_a}_atr_h{h}"] = np.where(nondir, np.nan, a_h)
+        cols[f"up_atr_h{h}"] = np.where(nondir, f_h, np.nan)
+        cols[f"down_atr_h{h}"] = np.where(nondir, a_h, np.nan)
+    # časy a zásahy cieľov pri najdlhšom horizonte
+    with np.errstate(invalid="ignore"):
+        t_mfe = np.where(np.isnan(cfav[:, -1]), np.nan, np.nanargmax(np.nan_to_num(fav, nan=-np.inf), axis=1) + 1.0)
+        t_mae = np.where(np.isnan(cadv[:, -1]), np.nan, np.nanargmax(np.nan_to_num(adv, nan=-np.inf), axis=1) + 1.0)
+    cols[f"t_{lab_f}_h{hmax}"] = t_mfe
+    cols[f"t_{lab_a}_h{hmax}"] = t_mae
+    for t in targets:
+        hit = cfav >= t
+        first = np.where(hit.any(axis=1), hit.argmax(axis=1) + 1.0, np.nan)
+        cols[f"t_target_{t:g}atr"] = first
+        hit_a = cadv >= t
+        cols[f"t_adverse_{t:g}atr"] = np.where(hit_a.any(axis=1), hit_a.argmax(axis=1) + 1.0, np.nan)
+    if reference is not None:
+        ref = hy.evaluate(reference, fr, params or {}).to_numpy()[idx]
+        above = b["close"].to_numpy()[idx] > ref
+        touch = np.where(above[:, None], lo <= ref[:, None], hi >= ref[:, None])
+        touch &= inside
+        cols[f"t_revert_h{hmax}"] = np.where(touch.any(axis=1), touch.argmax(axis=1) + 1.0, np.nan)
+        cols["revert_ref"] = ref
+    out = pd.DataFrame(cols, index=ev.index)
+    gross_last = None
+    if f"gross_atr_h{hmax}" in ev.columns:
+        gross_last = ev[f"gross_atr_h{hmax}"].to_numpy()
+    sf, sa = ("up", "down") if nondir.all() else (lab_f, lab_a)
+    valid = valid or {}
+    vmax = valid.get(hmax, np.ones(m, dtype=bool))
+    for h in horizons:
+        f_h = out[f"{sf}_atr_h{h}"].to_numpy()
+        a_h = out[f"{sa}_atr_h{h}"].to_numpy()
+        ok = ~np.isnan(f_h) & valid.get(h, np.ones(m, dtype=bool))
+        s: dict[str, Any] = {"n": int(ok.sum())}
+        if ok.any():
+            s.update({
+                "mfe_mean": float(np.mean(f_h[ok])), "mae_mean": float(np.mean(a_h[ok])),
+                "mfe_pct": {q: float(np.percentile(f_h[ok], q)) for q in (10, 25, 50, 75, 90)},
+                "mae_pct": {q: float(np.percentile(a_h[ok], q)) for q in (10, 25, 50, 75, 90)},
+                "p_fav": {f"{t:g}": float(np.mean(f_h[ok] >= t)) for t in targets},
+                "p_adv": {f"{t:g}": float(np.mean(a_h[ok] >= t)) for t in targets},
+            })
+        summary["horizons"][int(h)] = s
+    if gross_last is not None:
+        f_last = out[f"{lab_f}_atr_h{hmax}"].to_numpy()
+        ok = ~np.isnan(f_last) & ~np.isnan(gross_last) & vmax
+        if ok.any():
+            give = f_last[ok] - gross_last[ok]
+            summary["giveback_atr"] = {"mean": float(np.mean(give)), "median": float(np.median(give))}
+    tm = np.where(vmax, out[f"t_{lab_f}_h{hmax}"].to_numpy(), np.nan)
+    if np.any(~np.isnan(tm)):
+        summary["time_to_mfe_median"] = float(np.nanmedian(tm))
+        summary["time_to_mae_median"] = float(np.nanmedian(np.where(vmax, out[f"t_{lab_a}_h{hmax}"].to_numpy(), np.nan)))
+    if reference is not None:
+        tr = out[f"t_revert_h{hmax}"].to_numpy()[vmax]
+        summary["reversion"] = {"p_revert": float(np.mean(~np.isnan(tr))),
+                                "median_bars": float(np.nanmedian(tr)) if np.any(~np.isnan(tr)) else None}
+    return out, summary

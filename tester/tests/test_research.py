@@ -1,0 +1,416 @@
+"""Akceptačné testy výskumu udalostí (Etapa 1, §20 zadania) na syntetických dátach.
+
+- Data Guard odmietne trezor B, rok A a C a zapíše odmietnutie do registra.
+- Každý experiment má v registri začiatok a koniec, aj neúspešný.
+- Premenné sedia s ručným výpočtom a nepozerajú do budúcnosti, ani na vyššom TF.
+- Vstup, náklady, rolovanie, MAE/MFE a prekrývajúce sa udalosti sú správne.
+- HAC sa zhoduje s `tester.vault.newey_west_t` a BHY je `tester.overfit.bhy_adjust`.
+- Na náhodných dátach je podiel falošných objavov na úrovni alfa; vložený efekt sa nájde.
+- Nová hypotéza s vlastným operátorom z pluginu nepotrebuje zmenu jadra.
+- Výsledok sa dá zopakovať s tým istým seedom.
+"""
+
+from __future__ import annotations
+
+import copy
+from dataclasses import replace
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tester import overfit, register, vault
+from tester.research import baseline as bl
+from tester.research import engine, guard, quality, registry, scanner, stats
+from tester.research import features as ft
+from tester.research import hypothesis as hy
+from tester.research import outcome as oc
+
+NY = "America/New_York"
+
+
+def _globex(start: str, end: str) -> pd.DatetimeIndex:
+    idx = pd.date_range(start, end, freq="1min", tz="UTC", inclusive="left")
+    closed = quality._closed(pd.Series(idx.tz_convert(NY)))
+    return idx[~closed.to_numpy()]
+
+
+def _walk(start="2016-01-04", end="2016-02-20", seed=1, sigma=0.5, drift=None) -> pd.DataFrame:
+    """1m sviečky na mriežke ticku 0,25; `drift(ts) -> pole` pridá vložený efekt k výnosom."""
+    rng = np.random.default_rng(seed)
+    t = _globex(start, end)
+    r = rng.normal(0, sigma, len(t))
+    if drift is not None:
+        r = r + drift(t)
+    close = 2000 + np.cumsum(r)
+    open_ = np.concatenate([[2000.0], close[:-1]])
+    hi = np.maximum(open_, close) + np.abs(rng.normal(0, sigma / 2, len(t)))
+    lo = np.minimum(open_, close) - np.abs(rng.normal(0, sigma / 2, len(t)))
+    q = lambda x: np.round(x / 0.25) * 0.25     # noqa: E731
+    o, c = q(open_), q(close)
+    return pd.DataFrame({"date": t, "open": o, "high": np.maximum(q(hi), np.maximum(o, c)),
+                         "low": np.minimum(q(lo), np.minimum(o, c)), "close": c,
+                         "volume": rng.integers(1, 500, len(t)).astype(float)})
+
+
+def _inst(cost=0.01):
+    return replace(guard.instrument("ES"), cost_side=cost)
+
+
+def _cfg(**kw):
+    cfg = {
+        "hypothesis_id": "rs-test-hour-open", "family_id": "test-time", "explanation": "test",
+        "event": {"op": "eq", "args": [{"f": "minute"}, 0]}, "direction": "long",
+        "outcome": ["directional_return", "absolute_return", "target_hit"], "markets": ["ES"], "timeframes": ["1m"],
+        "params": {}, "filters": [], "horizons": [1, 5, 10], "repeat": {"mode": "every"},
+        "entry": {"mode": "next_open"},
+        "baseline": {"methods": ["random", "hour_matched", "unconditional", "circular_shift"], "iterations": 200,
+                     "seed": 7},
+        "primary_metric": "net_atr@10", "test": "hac_t", "min_effect": 0.0,
+        "criteria": {"alpha": 0.05, "min_n_eff": 30, "bootstrap": 300}, "data": {"timerange": "20160104-20160220"},
+    }
+    cfg.update(kw)
+    return cfg
+
+
+def _run(cfg, df, tmp_path, rolls=(), cost=0.01, **kw):
+    return engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
+                      loader=lambda m, tr: (df, {"data_version": "synthetic", "files": []}, list(rolls)),
+                      instrument=lambda m: _inst(cost), code="test", **kw)
+
+
+# -- Data Guard a register ---------------------------------------------------- #
+
+@pytest.mark.parametrize("market,tr", [("ES", "20120101-20130101"), ("ES", "20250910-20251001"),
+                                       ("ES", "20140101-20160101"), ("MNQ", "20221001-20230101"),
+                                       ("ES", "20260910-20261001"), ("MGC", "20200101-20210101")])
+def test_guard_refuses_protected_data(market, tr):
+    with pytest.raises(guard.GuardError):
+        guard.check(market, tr)
+
+
+def test_guard_refuses_unknown_market():
+    with pytest.raises(guard.GuardError):
+        guard.check("NAS100")
+
+
+def test_guard_default_is_l_and_clip_drops_outside():
+    assert guard.check("ES") == register.l_timerange("ES")
+    df = pd.concat([_walk("2014-12-29", "2015-01-03"), _walk("2016-01-04", "2016-01-06")], ignore_index=True)
+    out = guard.clip(df, "ES")
+    assert len(out) and out["date"].min() >= pd.Timestamp("2015-01-01", tz="UTC")
+
+
+def test_rejected_experiments_are_registered(tmp_path):
+    df = _walk()
+    with pytest.raises(guard.GuardError):
+        _run(_cfg(data={"timerange": "20120101-20130101"}), df, tmp_path)
+    with pytest.raises(engine.ResearchError):
+        _run(_cfg(horizons=[]), df, tmp_path)
+    ev = registry.experiments("rs-test-hour-open", tmp_path / "reg")
+    assert [e["status"] for e in ev] == ["rejected", "rejected"]
+    assert all(e["reason"] for e in ev)
+
+
+def test_uncommitted_config_is_rejected(tmp_path):
+    p = tmp_path / "rs-test-hour-open.json"
+    import json
+    p.write_text(json.dumps(_cfg()), encoding="utf-8")
+    with pytest.raises(engine.ResearchError, match="commit"):
+        engine.run(p, root=tmp_path / "reg", committed=lambda _p: False)
+    assert registry.experiments("rs-test-hour-open", tmp_path / "reg")[0]["status"] == "rejected"
+
+
+def test_experiment_registered_before_and_after(tmp_path):
+    res = _run(_cfg(params={"n": [1, 2]}, event={"op": "and", "args": [
+        {"op": "eq", "args": [{"f": "minute"}, 0]}, {"op": "ge", "args": [{"f": "consecutive_up"}, 0]}]},
+        filters=[{"name": "dummy", "expr": {"op": "ge", "args": ["$n", 0]}}]), _walk(), tmp_path)
+    ev = registry.experiments("rs-test-hour-open", tmp_path / "reg")
+    assert [e["status"] for e in ev] == ["started", "done"]
+    assert ev[0]["variants_planned"] == 2 and ev[1]["variants_done"] == 2
+    assert ev[0]["data"]["ES"]["timerange"] == "20160104-20160220" and ev[0]["seed"] == 7
+    assert ev[1]["experiment"] == res["experiment"] == ev[0]["experiment"]
+    # varianty idú do N rodiny, do rozpočtu 300 ani do N pre DSR nie
+    assert register.research_variants("rs-test-hour-open", tmp_path / "reg") == 2
+    assert register.n_trials(register.attempts("rs-test-hour-open", tmp_path / "reg")) == 0
+
+
+def test_failed_experiment_registered(tmp_path):
+    def boom(m):
+        raise RuntimeError("bez nástroja")
+    with pytest.raises(RuntimeError):
+        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out",
+                   loader=lambda m, tr: (_walk(), {}, []), instrument=boom, code="test")
+    ev = registry.experiments("rs-test-hour-open", tmp_path / "reg")
+    assert [e["status"] for e in ev] == ["started", "failed"] and "bez nástroja" in ev[1]["reason"]
+
+
+# -- kvalita dát ---------------------------------------------------------------- #
+
+def test_quality_clean_synthetic_has_no_errors():
+    rows = quality.check(_walk(), market="ES", inst=_inst(), rolls=[])
+    assert not quality.has_errors(rows), [r for r in rows if r["status"] == "error"]
+
+
+def test_quality_detects_duplicates_order_ohlc_and_timezone():
+    df = _walk()
+    bad = pd.concat([df.iloc[:100], df.iloc[50:60], df.iloc[100:]], ignore_index=True)
+    bad.loc[5, "high"] = bad.loc[5, "low"] - 1
+    rows = {r["check"]: r["status"] for r in quality.check(bad, market="ES", inst=_inst(), rolls=[])}
+    assert rows["duplicates"] == "error" and rows["chronology"] == "error" and rows["ohlc"] != "ok"
+    shifted = df.copy()
+    shifted["date"] = shifted["date"] + pd.Timedelta(hours=1)       # zlé časové pásmo
+    rows = {r["check"]: r["status"] for r in quality.check(shifted, market="ES", inst=_inst(), rolls=[])}
+    assert rows["trading_hours"] == "warning" or rows["dst"] == "error"
+
+
+# -- premenné a look-ahead ----------------------------------------------------- #
+
+def _frame(df=None, tf=1):
+    df = _walk() if df is None else df
+    bars = df if tf == 1 else ft.resample_ohlcv(df, tf)
+    return ft.Frame(bars, tf_minutes=tf, m1=df)
+
+
+def test_features_match_manual():
+    fr = _frame()
+    c = fr.bars["close"].to_numpy()
+    np.testing.assert_allclose(fr.series("sma", length=5).to_numpy()[4:20],
+                               [c[i - 4:i + 1].mean() for i in range(4, 20)])
+    e = [c[0]]
+    for x in c[1:30]:
+        e.append(e[-1] + 2 / 11 * (x - e[-1]))
+    np.testing.assert_allclose(fr.series("ema", length=10).to_numpy()[9:30], e[9:30])
+    d = np.diff(c[:60])
+    up, dn = np.clip(d, 0, None), np.clip(-d, 0, None)
+    au, ad = up[:14].mean(), dn[:14].mean()          # Pine ta.rma: začiatok z SMA
+    assert fr.series("rsi", length=14).to_numpy()[14] == pytest.approx(100 - 100 / (1 + au / ad))
+    au, ad = au + (up[14] - au) / 14, ad + (dn[14] - ad) / 14
+    assert fr.series("rsi", length=14).to_numpy()[15] == pytest.approx(100 - 100 / (1 + au / ad))
+    assert np.isnan(fr.series("rsi", length=14).to_numpy()[13])
+    tr = fr.series("tr").to_numpy()
+    assert fr.series("atr", length=14).to_numpy()[13] == pytest.approx(tr[:14].mean())
+    w = np.arange(1, 6)
+    assert fr.series("wma", length=5).to_numpy()[10] == pytest.approx((c[6:11] * w).sum() / w.sum())
+    m = hy.evaluate({"op": "cross_above", "args": ["close", {"f": "sma", "length": 5}]}, fr, {}).to_numpy()
+    s = fr.series("sma", length=5).to_numpy()
+    want = (c > s) & (np.roll(c, 1) <= np.roll(s, 1))
+    want[:5] = False
+    assert np.array_equal(m == 1, want)
+
+
+def _same_prefix(a: np.ndarray, b: np.ndarray, k: int) -> bool:
+    a, b = np.asarray(a, dtype="float64")[:k], np.asarray(b, dtype="float64")[:k]
+    return bool(np.all((np.isnan(a) & np.isnan(b)) | np.isclose(a, b, rtol=1e-9, atol=1e-9)))
+
+
+@pytest.mark.parametrize("name", sorted(ft.REGISTRY))
+def test_no_lookahead_every_feature(name):
+    df = _walk(end="2016-01-20")
+    full = _frame(df, 5)
+    k = len(full) * 2 // 3
+    cut = ft.Frame(full.bars.iloc[:k].copy(), tf_minutes=5, m1=df[df["date"] < full.close_time.iloc[k - 1]].copy())
+    assert _same_prefix(full.series(name).to_numpy(), cut.series(name).to_numpy(), k), name
+
+
+def test_higher_tf_only_after_close():
+    df = _walk(end="2016-01-12")
+    fr = _frame(df, 5)
+    v = fr.series_htf("1h", "close").to_numpy()
+    h1 = ft.resample_ohlcv(df, 60).set_index("date")["close"]
+    for i in range(50, 400, 37):
+        t_close = fr.close_time.iloc[i]
+        done = h1[h1.index + pd.Timedelta(hours=1) <= t_close]
+        assert v[i] == done.iloc[-1]
+    k = len(fr) // 2
+    cut = ft.Frame(fr.bars.iloc[:k].copy(), tf_minutes=5, m1=df[df["date"] < fr.close_time.iloc[k - 1]].copy())
+    assert _same_prefix(v, cut.series_htf("1h", "close").to_numpy(), k)
+    assert _same_prefix(fr.series_htf("1h", "rsi").to_numpy(), cut.series_htf("1h", "rsi").to_numpy(), k)
+
+
+def test_resampling_matches_1m():
+    df = _walk(end="2016-01-08")
+    b5 = ft.resample_ohlcv(df, 5)
+    g = df.set_index("date").resample("5min", origin="epoch").agg({"high": "max", "low": "min", "volume": "sum"}).dropna()
+    j = b5.set_index("date").join(g.add_suffix("_1m"), how="inner")
+    assert (j["high"] == j["high_1m"]).all() and (j["low"] == j["low_1m"]).all() and (j["volume"] == j["volume_1m"]).all()
+
+
+def test_operators_three_valued_and_sequence():
+    fr = _frame()
+    n = hy.evaluate({"op": "not", "args": [{"op": "gt", "args": [{"f": "sma", "length": 50}, 0]}]}, fr, {}).to_numpy()
+    assert np.isnan(n[:49]).all() and (n[49:] == 0).all()
+    seq = hy.evaluate({"op": "sequence", "n": 3, "args": [{"op": "eq", "args": [{"f": "minute"}, 0]},
+                                                         {"op": "eq", "args": [{"f": "minute"}, 2]}]}, fr, {}).to_numpy()
+    mins = fr.ny.dt.minute.to_numpy()
+    prev0 = np.array([any(mins[max(0, i - 3):i] == 0) for i in range(len(mins))])
+    assert np.array_equal(seq == 1, (mins == 2) & prev0)
+    with pytest.raises(hy.HypothesisError):
+        hy.evaluate({"f": "close", "shift": -1}, fr, {})
+
+
+# -- skener, vstup, výsledky ---------------------------------------------------- #
+
+def test_entry_timing_next_open_and_signal_close():
+    fr = _frame(tf=5)
+    cfg = _cfg(timeframes=["5m"])
+    ev, _ = scanner.scan(fr, cfg, {}, market="ES", tf="5m", experiment="x", variant_id="v", warmup=50, max_horizon=10)
+    i = ev["signal_index"].to_numpy()
+    assert np.array_equal(ev["entry_price"].to_numpy(), fr.bars["open"].to_numpy()[i + 1])
+    assert (pd.to_datetime(ev["signal_available"]) == pd.to_datetime(ev["timestamp"]) + pd.Timedelta(minutes=5)).all()
+    en = scanner.entries(fr, {"mode": "signal_close"})
+    assert en["theoretical"].all() and np.array_equal(en["price"][:-1], fr.bars["close"].to_numpy()[:-1])
+    lat = scanner.entries(fr, {"mode": "latency", "latency_minutes": 2})
+    t = pd.to_datetime(lat["time"][100])
+    assert t >= pd.to_datetime(fr.close_time.iloc[100]).tz_localize(None) + pd.Timedelta(minutes=2)
+
+
+def test_repeat_rules():
+    fr = _frame(tf=5)
+    dirs = np.full(len(fr), np.nan)
+    dirs[[100, 101, 102, 110, 130]] = 1
+    cfg = _cfg()
+    get = lambda mode, **kw: list(scanner.apply_repeat(dirs, fr, {**cfg, "repeat": {"mode": mode, **kw}}, {}, 20))  # noqa: E731
+    assert get("every") == [100, 101, 102, 110, 130]
+    assert get("first") == [100, 110, 130]
+    assert get("cooldown", bars=5) == [100, 110, 130]
+    assert get("non_overlapping") == [100, 130]
+
+
+def test_costs_rolls_and_incomplete():
+    fr = _frame(tf=5)
+    inst = _inst(cost=0.5)
+    en = scanner.entries(fr, {"mode": "next_open"})
+    roll_day = pd.Timestamp(fr.bars["date"].iloc[len(fr) // 2]).normalize()
+    rolls = [{"date": str(roll_day.date()), "contract": "ESH6", "from": "ESZ5"}]
+    bo = oc.BarOutcomes(fr, 10, en, inst, oc.roll_windows(rolls))
+    i = np.arange(100, 110)
+    np.testing.assert_allclose(bo.values("net_pts", i, np.ones(10)), bo.gross_pts[i] - 1.0)
+    np.testing.assert_allclose(bo.values("net_pts", i, -np.ones(10)), -bo.gross_pts[i] - 1.0)
+    et = pd.to_datetime(en["time"])
+    near = (et >= (roll_day - pd.Timedelta(days=1)).tz_localize(None)) & (et <= (roll_day + pd.Timedelta(days=1)).tz_localize(None))
+    assert bo.roll[np.flatnonzero(near)[:-20]].all() and not bo.eligible[bo.roll].any()
+    assert not bo.complete[-10:].any() and bo.complete[-12]
+
+
+def test_mae_mfe_handcrafted():
+    t = pd.date_range("2016-01-05 15:00", periods=60, freq="1min", tz="UTC")
+    c = np.full(60, 100.0)
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 0.25, "low": c - 0.25, "close": c, "volume": 1.0})
+    df.loc[51, ["high"]] = 103.0     # MFE +3 na 2. bare po signáli 49 (vstup 50)
+    df.loc[53, ["low"]] = 98.0       # MAE −2 na 4. bare
+    fr = ft.Frame(df, tf_minutes=1)
+    ev = pd.DataFrame({"signal_index": [49], "entry_index": [50], "entry_price": [100.0], "atr": [1.0], "direction": [1]})
+    ex, summ = oc.excursions(fr, ev, [1, 2, 5], targets=(1.0, 2.5))
+    assert ex["mfe_atr_h1"].iloc[0] == pytest.approx(0.25) and ex["mfe_atr_h2"].iloc[0] == pytest.approx(3.0)
+    assert ex["mae_atr_h2"].iloc[0] == pytest.approx(0.25) and ex["mae_atr_h5"].iloc[0] == pytest.approx(2.0)
+    assert ex["t_mfe_h5"].iloc[0] == 2 and ex["t_mae_h5"].iloc[0] == 4 and ex["t_target_2.5atr"].iloc[0] == 2
+    ev["direction"] = [-1]
+    ex, _ = oc.excursions(fr, ev, [5])
+    assert ex["mfe_atr_h5"].iloc[0] == pytest.approx(2.0) and ex["mae_atr_h5"].iloc[0] == pytest.approx(3.0)
+
+
+# -- štatistika ------------------------------------------------------------------- #
+
+def test_hac_matches_vault_and_bhy_is_overfit():
+    x = np.random.default_rng(3).normal(0.1, 1, 400)
+    var, _ = stats.hac(x, stats.nw_lag(len(x)))
+    assert x.mean() / np.sqrt(var) == pytest.approx(vault.newey_west_t(list(x)), rel=1e-9)
+    assert stats.bhy_adjust is overfit.bhy_adjust
+
+
+def test_overlapping_events_reduce_n_eff():
+    rng = np.random.default_rng(5)
+    r = rng.normal(0, 1, 6000)
+    fwd = np.convolve(r, np.ones(20), "valid")[1:]       # výnos 20 barov dopredu, každý bar
+    idx = np.arange(len(fwd))
+    st = stats.describe(fwd, idx, 20, bootstrap=200)
+    assert st["hac_lag"] >= 19 and st["n_eff"] < st["n"] / 3
+    assert st["non_overlapping"]["n"] == pytest.approx(len(fwd) / 20, abs=2)
+
+
+def test_false_discovery_rate_on_null_overlapping():
+    rng = np.random.default_rng(11)
+    hits = 0
+    reps = 300
+    for _ in range(reps):
+        r = rng.normal(0, 1, 2000)
+        idx = np.sort(rng.choice(np.arange(5, 1980), 300, replace=False))
+        fwd = np.array([r[i + 1:i + 11].sum() for i in idx])
+        st = stats.describe(fwd, idx, 10, bootstrap=50)
+        hits += st["p_hac"] < 0.05
+    assert 0.01 <= hits / reps <= 0.09
+
+
+def test_baseline_matches_on_null_and_finds_selection():
+    fr = _frame(tf=5)
+    en = scanner.entries(fr, {"mode": "next_open"})
+    bo = oc.BarOutcomes(fr, 5, en, _inst())
+    elig = np.flatnonzero(bo.eligible)[60:]
+    rng = np.random.default_rng(2)
+    idx = np.sort(rng.choice(elig, 300, replace=False))
+    res = bl.run(bo, "net_atr", idx, np.ones(len(idx)), methods=["random", "circular_shift"], iterations=300, seed=1)
+    assert res["random"]["p_value"] > 0.01
+    good = elig[np.argsort(bo.gross_pts[elig])[-300:]]       # vybrané podľa budúcnosti = umelá výhoda
+    res = bl.run(bo, "net_atr", np.sort(good), np.ones(300), methods=["random", "hour_matched"], iterations=300, seed=1)
+    assert res["random"]["p_value"] < 0.01 and res["hour_matched"]["excess"] > 0
+
+
+# -- celý experiment -------------------------------------------------------------- #
+
+def _drift(t, bump=0.25):
+    """Vložený efekt: prvých 10 minút každej hodiny rastie cena o `bump` bodu za minútu."""
+    m = t.tz_convert(NY).minute
+    return np.where((m >= 1) & (m <= 10), bump, 0.0)
+
+
+def test_injected_edge_is_detected_and_null_is_not(tmp_path):
+    edge = _run(_cfg(), _walk(drift=_drift), tmp_path / "a")
+    st = edge["result"]["rows"][0]["horizons"][10]
+    assert st["p_adj"] < 0.001 and st["mean"] > 0
+    assert edge["result"]["rows"][0]["baseline"]["random"]["p_value"] < 0.01
+    assert edge["decision"] == "INCONCLUSIVE" and edge["pending_stability"]
+    null = _run(_cfg(), _walk(seed=2), tmp_path / "b")
+    assert null["decision"] in ("NO_EDGE_DETECTED", "INCONCLUSIVE", "INSUFFICIENT_SAMPLE")
+    assert null["result"]["rows"][0]["horizons"][10]["p_adj"] > 0.05
+
+
+def test_cost_sensitive_when_costs_eat_the_edge(tmp_path):
+    res = _run(_cfg(), _walk(drift=lambda t: _drift(t, 0.05)), tmp_path, cost=3.0)
+    assert res["decision"] == "COST_SENSITIVE"
+
+
+def test_plugin_operator_without_core_change(tmp_path):
+    hy.load_plugins()
+    assert "inside_bar" in hy.CUSTOM
+    cfg = _cfg(event={"op": "custom", "name": "inside_bar", "params": {}}, timeframes=["5m"])
+    assert hy.validate(cfg) == []
+    res = _run(cfg, _walk(), tmp_path)
+    assert res["events"] > 0
+
+
+def test_reproducible_with_same_seed(tmp_path):
+    df = _walk(drift=_drift)
+    a = _run(_cfg(), df, tmp_path / "a")["result"]["rows"][0]
+    b = _run(_cfg(), df, tmp_path / "b")["result"]["rows"][0]
+    for h in (1, 5, 10):
+        assert a["horizons"][h]["mean"] == b["horizons"][h]["mean"] and a["horizons"][h]["ci"] == b["horizons"][h]["ci"]
+    assert a["baseline"]["random"] == b["baseline"]["random"]
+
+
+def test_validation_rejects_stage2_and_bad_config():
+    errs = hy.validate(_cfg(outcome=["barrier_outcome"], horizons=[1, 5], primary_metric="net_atr@10"))
+    assert any("Etapy 2" in e for e in errs) and any("horizont" in e for e in errs)
+    assert hy.validate({**_cfg(), "hypothesis_id": "bad id"})
+    assert hy.validate(_cfg(event={"f": "close", "shift": -2}))
+    assert hy.validate(_cfg(markets=["NAS100"]))
+    c = copy.deepcopy(_cfg())
+    del c["explanation"]
+    assert "chýba `explanation`" in hy.validate(c)
+
+
+def test_example_hypothesis_is_valid():
+    from tradebot.core.paths import RESEARCH_HYPOTHESES
+
+    for p in RESEARCH_HYPOTHESES.glob("*.json"):
+        assert hy.validate(hy.load(p)) == [], p.name

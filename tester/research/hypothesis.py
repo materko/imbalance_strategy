@@ -1,0 +1,479 @@
+"""Hypothesis Engine (P3): jazyk pravidiel a kontrola konfigurácie hypotézy.
+
+- Hypotéza je súbor JSON; jadro výskumu ju nepozná menom.
+- Výraz je strom uzlov; uzol premennej je `{"f": "sma", "length": 50}`, uzol operátora `{"op": "gt", "args": [...]}`.
+- Hodnota `"$meno"` sa nahradí parametrom variantu z `params` (mriežka variantov).
+- Kľúč `tf` v uzle premennej berie premennú z vyššieho TF až po zatvorení jej baru.
+- Kľúč `shift` v uzle premennej posunie hodnotu o `shift` barov dozadu (len kladné číslo).
+- Logika je trojhodnotová: podmienka bez dosť histórie je neznáma, `not` z nej pravdu nespraví.
+- Vlastný operátor sa registruje dekorátorom `@custom` v `tester/research/plugins/<meno>.py`.
+- Typy udalostí Etapy 1: jednoduchá, kombinovaná, sekvencia, vyšší TF, časová, nesmerová a vlastná funkcia.
+- Udalosť na viacerých trhoch, zmena režimu a signál existujúcej stratégie patria do Etapy 2.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import itertools
+import json
+import re
+from pathlib import Path
+from typing import Any, Callable
+
+import numpy as np
+import pandas as pd
+
+from tradebot.core.candles import timeframe_minutes
+from tradebot.core.paths import RESEARCH_PLUGINS
+
+from . import features as ft
+
+__all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
+           "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
+           "horizons_of"]
+
+
+class HypothesisError(ValueError):
+    """Konfigurácia hypotézy nie je platná."""
+
+
+REQUIRED = ("hypothesis_id", "family_id", "explanation", "event", "direction", "outcome", "markets", "timeframes",
+            "params", "filters", "horizons", "baseline", "primary_metric", "test", "min_effect", "criteria", "data")
+DIRECTIONS = ("long", "short", "both", "nondirectional")
+OUTCOMES = ("directional_return", "absolute_return", "future_volatility", "target_hit", "time_to_target",
+            "mean_reversion", "continuation", "reversal")
+OUTCOMES_LATER = ("barrier_outcome", "relative_return", "regime_transition")
+BASELINES = ("random", "hour_matched", "vol_matched", "unconditional", "time_shift", "circular_shift")
+REPEAT_MODES = ("every", "first", "cooldown", "session_once", "non_overlapping", "reset")
+ENTRY_MODES = ("next_open", "signal_close", "latency")
+TESTS = ("hac_t", "block_bootstrap")
+#: metriky na výber primárnej metriky `<metrika>@<horizont>`
+METRICS = ("net_atr", "gross_atr", "net_pts", "gross_pts", "net_usd", "net_ticks", "net_pct", "abs_atr",
+           "cont_net_atr", "fvol")
+_ID = re.compile(r"^rs-[a-z0-9][a-z0-9_-]{0,60}$")
+
+CUSTOM: dict[str, Callable[..., Any]] = {}
+
+_BOOL_OPS = ("gt", "lt", "ge", "le", "eq", "between", "cross_above", "cross_below", "rising", "falling",
+             "consecutive", "within", "sequence", "and", "or", "not")
+_VALUE_OPS = ("add", "sub", "mul", "div", "abs", "neg", "max", "min", "highest", "lowest", "percentile", "zscore",
+              "change", "shift")
+_N_OPS = ("rising", "falling", "consecutive", "within", "sequence", "highest", "lowest", "percentile", "zscore",
+          "change", "shift")
+_ARITY = {"gt": 2, "lt": 2, "ge": 2, "le": 2, "eq": 2, "between": 3, "cross_above": 2, "cross_below": 2,
+          "rising": 1, "falling": 1, "consecutive": 1, "within": 1, "sequence": 2, "not": 1, "add": 2, "sub": 2,
+          "mul": 2, "div": 2, "abs": 1, "neg": 1, "max": 2, "min": 2, "highest": 1, "lowest": 1, "percentile": 1,
+          "zscore": 1, "change": 1, "shift": 1}
+_FEATURE_KEYS = ("f", "tf", "shift")
+
+
+def custom(name: str):
+    """Zaregistruje vlastný operátor: `fn(frame, **params) -> Series` (bool alebo číslo)."""
+    def wrap(fn):
+        CUSTOM[name] = fn
+        return fn
+    return wrap
+
+
+_PLUGINS_LOADED: set[str] = set()
+
+
+def load_plugins(directory: Path | None = None) -> list[str]:
+    """Načíta `*.py` z adresára pluginov (vlastné premenné a operátory)."""
+    d = Path(directory or RESEARCH_PLUGINS)
+    out = []
+    for p in sorted(d.glob("*.py")) if d.exists() else []:
+        if p.name.startswith("_") or str(p) in _PLUGINS_LOADED:
+            continue
+        spec = importlib.util.spec_from_file_location(f"tester_research_plugin_{p.stem}", p)
+        mod = importlib.util.module_from_spec(spec)          # type: ignore[arg-type]
+        spec.loader.exec_module(mod)                         # type: ignore[union-attr]
+        _PLUGINS_LOADED.add(str(p))
+        out.append(p.stem)
+    return out
+
+
+# -- výrazy ------------------------------------------------------------------ #
+
+def _resolve(v: Any, params: dict[str, Any]) -> Any:
+    if isinstance(v, str) and v.startswith("$"):
+        k = v[1:]
+        if k not in params:
+            raise HypothesisError(f"parameter {v} nie je v `params`")
+        return params[k]
+    return v
+
+
+def _tri(x: pd.Series | np.ndarray, valid: Any) -> pd.Series:
+    """Bool -> 1.0 / 0.0, neznáme -> NaN."""
+    arr = np.where(np.asarray(valid, dtype=bool), np.asarray(x, dtype=bool).astype("float64"), np.nan)
+    return pd.Series(arr)
+
+
+def _const(x: float, n: int) -> pd.Series:
+    return pd.Series(np.full(n, float(x)))
+
+
+def _num(node: Any, fr: ft.Frame, params: dict[str, Any]) -> pd.Series:
+    s = evaluate(node, fr, params)
+    return pd.Series(np.asarray(s, dtype="float64"))
+
+
+def _n(node: dict[str, Any], params: dict[str, Any]) -> int:
+    n = _resolve(node.get("n"), params)
+    if n is None or int(n) < 1:
+        raise HypothesisError(f"operátor {node['op']} potrebuje `n` ≥ 1")
+    return int(n)
+
+
+def evaluate(node: Any, fr: ft.Frame, params: dict[str, Any]) -> pd.Series:
+    """Hodnota výrazu na každom bare: číslo, alebo 1.0 / 0.0 / NaN pri podmienke."""
+    n = len(fr)
+    node = _resolve(node, params)
+    if isinstance(node, bool):
+        return _const(float(node), n)
+    if isinstance(node, (int, float)):
+        return _const(node, n)
+    if isinstance(node, str):
+        return pd.Series(fr.series(node).to_numpy(dtype="float64"))
+    if not isinstance(node, dict):
+        raise HypothesisError(f"neznámy uzol výrazu {node!r}")
+    if "f" in node:
+        name = node["f"]
+        p = {k: _resolve(v, params) for k, v in node.items() if k not in _FEATURE_KEYS}
+        tf = _resolve(node.get("tf"), params)
+        s = fr.series_htf(tf, name, **p) if tf else fr.series(name, **p)
+        sh = int(_resolve(node.get("shift", 0), params) or 0)
+        if sh < 0:
+            raise HypothesisError("`shift` musí byť ≥ 0 (záporný posun je pohľad do budúcnosti)")
+        return pd.Series(s.shift(sh).to_numpy(dtype="float64") if sh else s.to_numpy(dtype="float64"))
+    if "param" in node:
+        return _const(_resolve("$" + node["param"], params), n)
+    op = node.get("op")
+    args = node.get("args") or []
+    if op == "custom":
+        fn = CUSTOM.get(node.get("name", ""))
+        if fn is None:
+            raise HypothesisError(f"vlastný operátor {node.get('name')!r} nie je zaregistrovaný (plugins/)")
+        p = {k: _resolve(v, params) for k, v in (node.get("params") or {}).items()}
+        s = fn(fr, **p)
+        arr = np.asarray(s, dtype="float64")
+        return pd.Series(arr)
+    if op in ("and", "or"):
+        xs = [_num(a, fr, params).to_numpy() for a in args]
+        m = np.vstack(xs)
+        known_false = (m == 0).any(axis=0) if op == "and" else None
+        known_true = (m == 1).any(axis=0) if op == "or" else None
+        any_nan = np.isnan(m).any(axis=0)
+        if op == "and":
+            out = np.where(known_false, 0.0, np.where(any_nan, np.nan, 1.0))
+        else:
+            out = np.where(known_true, 1.0, np.where(any_nan, np.nan, 0.0))
+        return pd.Series(out)
+    if op == "not":
+        x = _num(args[0], fr, params)
+        return 1.0 - x
+    if op in ("gt", "lt", "ge", "le", "eq"):
+        a, b = _num(args[0], fr, params), _num(args[1], fr, params)
+        valid = a.notna() & b.notna()
+        r = {"gt": a > b, "lt": a < b, "ge": a >= b, "le": a <= b, "eq": (a - b).abs() <= 1e-9}[op]
+        return _tri(r, valid)
+    if op == "between":
+        x, lo, hi = (_num(a, fr, params) for a in args)
+        return _tri((x >= lo) & (x <= hi), x.notna() & lo.notna() & hi.notna())
+    if op in ("cross_above", "cross_below"):
+        a, b = _num(args[0], fr, params), _num(args[1], fr, params)
+        a1, b1 = a.shift(1), b.shift(1)
+        valid = a.notna() & b.notna() & a1.notna() & b1.notna()
+        r = (a > b) & (a1 <= b1) if op == "cross_above" else (a < b) & (a1 >= b1)
+        return _tri(r, valid)
+    if op in ("rising", "falling"):
+        x = _num(args[0], fr, params)
+        k = _n(node, params)
+        d = x.diff()
+        ok = (d > 0) if op == "rising" else (d < 0)
+        cnt = ok.astype(float).rolling(k, min_periods=k).sum()
+        return _tri(cnt == k, cnt.notna() & d.rolling(k, min_periods=k).count().eq(k))
+    if op == "consecutive":
+        c = _num(args[0], fr, params)
+        k = _n(node, params)
+        s = c.rolling(k, min_periods=k).sum()
+        return _tri(s == k, s.notna())
+    if op == "within":
+        c = _num(args[0], fr, params)
+        k = _n(node, params)
+        mx = c.rolling(k, min_periods=1).max()
+        return pd.Series(np.where(mx == 1, 1.0, np.where(c.rolling(k, min_periods=1).count() == 0, np.nan, 0.0)))
+    if op == "sequence":
+        a, b = _num(args[0], fr, params), _num(args[1], fr, params)
+        k = _n(node, params)
+        prior = a.shift(1).rolling(k, min_periods=1).max()
+        out = np.where((b == 1) & (prior == 1), 1.0, np.where(b.isna() | prior.isna(), np.nan, 0.0))
+        return pd.Series(out)
+    if op in ("add", "sub", "mul", "div", "max", "min"):
+        a, b = _num(args[0], fr, params), _num(args[1], fr, params)
+        if op == "add":
+            return a + b
+        if op == "sub":
+            return a - b
+        if op == "mul":
+            return a * b
+        if op == "div":
+            return a / b.replace(0, np.nan)
+        return np.maximum(a, b) if op == "max" else np.minimum(a, b)
+    if op in ("abs", "neg"):
+        x = _num(args[0], fr, params)
+        return x.abs() if op == "abs" else -x
+    if op in ("highest", "lowest", "percentile", "zscore", "change", "shift"):
+        x = _num(args[0], fr, params)
+        k = _n(node, params)
+        if op == "highest":
+            return x.rolling(k, min_periods=k).max()
+        if op == "lowest":
+            return x.rolling(k, min_periods=k).min()
+        if op == "percentile":
+            return ft._rolling_rank(x, k)
+        if op == "zscore":
+            m = x.rolling(k, min_periods=k).mean()
+            sd = x.rolling(k, min_periods=k).std()
+            return (x - m) / sd.replace(0, np.nan)
+        if op == "change":
+            return x - x.shift(k)
+        return x.shift(k)
+    raise HypothesisError(f"neznámy operátor {op!r}")
+
+
+def leaves(node: Any, params: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """Uzly premenných vo výraze (na zápis hodnôt pri udalosti a na zahrievanie)."""
+    params = params or {}
+    node = _resolve(node, params) if isinstance(node, str) and node.startswith("$") else node
+    out: list[dict[str, Any]] = []
+    if isinstance(node, str):
+        out.append({"f": node})
+    elif isinstance(node, dict):
+        if "f" in node:
+            out.append({k: _resolve(v, params) for k, v in node.items()})
+        for a in node.get("args") or []:
+            out += leaves(a, params)
+    return out
+
+
+def history(node: Any, fr: ft.Frame | None, params: dict[str, Any], tf_minutes: int) -> int:
+    """Potrebná história výrazu v baroch TF experimentu (najdlhšia premenná + okná operátorov)."""
+    node = _resolve(node, params)
+    if isinstance(node, str):
+        return ft.get(node).history({**ft.get(node).params}) if node in ft.REGISTRY else 0
+    if not isinstance(node, dict):
+        return 0
+    if "f" in node:
+        f = ft.get(node["f"]) if node["f"] in ft.REGISTRY else None
+        p = {k: _resolve(v, params) for k, v in node.items() if k not in _FEATURE_KEYS}
+        h = int(f.history({**f.params, **p})) if f else 0
+        tf = _resolve(node.get("tf"), params)
+        if tf:
+            h = int(np.ceil(h * timeframe_minutes(tf) / tf_minutes)) + int(np.ceil(timeframe_minutes(tf) / tf_minutes))
+        return h + int(_resolve(node.get("shift", 0), params) or 0)
+    extra = int(_resolve(node.get("n", 0), params) or 0) + 1 if node.get("op") in _N_OPS + ("cross_above", "cross_below") else 0
+    if node.get("op") == "custom":
+        extra = int((node.get("params") or {}).get("history", 0))
+    return extra + max([history(a, fr, params, tf_minutes) for a in node.get("args") or []] or [0])
+
+
+def _check_node(node: Any, path: str, errors: list[str], params: set[str]) -> None:
+    if isinstance(node, str):
+        if node.startswith("$"):
+            if node[1:] not in params:
+                errors.append(f"{path}: parameter {node} nie je v `params`")
+        elif node not in ft.PRICE_SOURCES and node not in ft.REGISTRY:
+            errors.append(f"{path}: neznáma premenná {node!r}")
+        return
+    if isinstance(node, (int, float, bool)):
+        return
+    if not isinstance(node, dict):
+        errors.append(f"{path}: neznámy uzol {node!r}")
+        return
+    if "f" in node:
+        name = node["f"]
+        if name not in ft.PRICE_SOURCES and name not in ft.REGISTRY:
+            errors.append(f"{path}: neznáma premenná {name!r}")
+            return
+        if name in ft.REGISTRY:
+            unknown = set(node) - set(_FEATURE_KEYS) - set(ft.get(name).params)
+            if unknown:
+                errors.append(f"{path}: premenná {name} nemá parametre {sorted(unknown)}")
+        if "tf" in node and not str(node["tf"]).startswith("$"):
+            try:
+                timeframe_minutes(str(node["tf"]))
+            except Exception:
+                errors.append(f"{path}: neznámy TF {node['tf']!r}")
+        sh = node.get("shift", 0)
+        if isinstance(sh, (int, float)) and sh < 0:
+            errors.append(f"{path}: `shift` < 0 je pohľad do budúcnosti")
+        for k, v in node.items():
+            if isinstance(v, str) and v.startswith("$") and v[1:] not in params:
+                errors.append(f"{path}.{k}: parameter {v} nie je v `params`")
+        return
+    if "param" in node:
+        if node["param"] not in params:
+            errors.append(f"{path}: parameter {node['param']} nie je v `params`")
+        return
+    op = node.get("op")
+    if op == "custom":
+        if node.get("name") not in CUSTOM:
+            errors.append(f"{path}: vlastný operátor {node.get('name')!r} nie je zaregistrovaný")
+        return
+    if op not in _BOOL_OPS and op not in _VALUE_OPS:
+        errors.append(f"{path}: neznámy operátor {op!r}")
+        return
+    args = node.get("args") or []
+    want = _ARITY.get(op)
+    if want is not None and len(args) != want:
+        errors.append(f"{path}: operátor {op} má {want} argumenty, nie {len(args)}")
+    if op in ("and", "or") and len(args) < 2:
+        errors.append(f"{path}: operátor {op} potrebuje aspoň 2 argumenty")
+    if op in _N_OPS and node.get("n") is None:
+        errors.append(f"{path}: operátor {op} potrebuje `n`")
+    for i, a in enumerate(args):
+        _check_node(a, f"{path}.{op}[{i}]", errors, params)
+
+
+def parse_metric(s: str) -> tuple[str, int]:
+    m = re.fullmatch(r"([a-z_]+)@(\d+)", str(s or ""))
+    if not m:
+        raise HypothesisError(f"primárna metrika {s!r} nemá tvar <metrika>@<horizont v baroch>")
+    return m.group(1), int(m.group(2))
+
+
+def horizons_of(cfg: dict[str, Any], tf_minutes: int) -> list[int]:
+    """Horizonty v baroch TF: `horizons` (bary) a `horizons_minutes` (prepočet, musí deliť TF)."""
+    hs = {int(h) for h in cfg.get("horizons") or []}
+    for mins in cfg.get("horizons_minutes") or []:
+        if int(mins) % tf_minutes == 0:
+            hs.add(int(mins) // tf_minutes)
+    return sorted(h for h in hs if h >= 1)
+
+
+def validate(cfg: dict[str, Any]) -> list[str]:
+    """Zoznam chýb konfigurácie (prázdny = platná)."""
+    load_plugins()
+    e: list[str] = []
+    for k in REQUIRED:
+        if k not in cfg:
+            e.append(f"chýba `{k}`")
+    if e:
+        return e
+    if not _ID.match(str(cfg["hypothesis_id"])):
+        e.append("`hypothesis_id` má tvar rs-<meno> (malé písmená, číslice, - a _)")
+    for k in ("family_id", "explanation"):
+        if not str(cfg.get(k) or "").strip():
+            e.append(f"`{k}` je prázdne")
+    if cfg["direction"] not in DIRECTIONS:
+        e.append(f"`direction` je jedno z {DIRECTIONS}")
+    if cfg["direction"] == "both" and "event_short" not in cfg:
+        e.append("`direction: both` potrebuje `event_short`")
+    params = cfg.get("params") or {}
+    if not isinstance(params, dict) or any(not isinstance(v, list) or not v for v in params.values()):
+        e.append("`params` je slovník meno -> neprázdny zoznam hodnôt")
+        params = {}
+    names = set(params)
+    _check_node(cfg["event"], "event", e, names)
+    if "event_short" in cfg:
+        _check_node(cfg["event_short"], "event_short", e, names)
+    for i, f in enumerate(cfg.get("filters") or []):
+        if not isinstance(f, dict) or "name" not in f or "expr" not in f:
+            e.append(f"filters[{i}]: filter je {{\"name\": …, \"expr\": …}}")
+            continue
+        _check_node(f["expr"], f"filters[{i}]", e, names)
+    outs = cfg.get("outcome") or []
+    for o in outs:
+        if o in OUTCOMES_LATER:
+            e.append(f"výsledok {o} patrí do Etapy 2")
+        elif o not in OUTCOMES:
+            e.append(f"neznámy typ výsledku {o!r}")
+    if "mean_reversion" in outs:
+        ref = (cfg.get("outcome_params") or {}).get("reference")
+        if ref is None:
+            e.append("`mean_reversion` potrebuje `outcome_params.reference` (uzol premennej)")
+        else:
+            _check_node(ref, "outcome_params.reference", e, names)
+    if cfg["direction"] == "nondirectional" and "directional_return" in outs:
+        e.append("nesmerová udalosť nemá `directional_return` (použi absolute_return, continuation, reversal)")
+    mk = cfg.get("markets") or []
+    if not mk:
+        e.append("`markets` je prázdne")
+    for m in mk:
+        from .. import register as rg
+        if str(m).upper() not in rg.MARKETS:
+            e.append(f"trh {m!r} nie je trh §1")
+    for tf in cfg.get("timeframes") or []:
+        try:
+            if timeframe_minutes(str(tf)) < 1:
+                raise ValueError
+        except Exception:
+            e.append(f"neznámy TF {tf!r} (najjemnejší je 1m)")
+    if not cfg.get("timeframes"):
+        e.append("`timeframes` je prázdne")
+    hs = cfg.get("horizons") or []
+    if not hs or any(not isinstance(h, int) or h < 1 for h in hs):
+        e.append("`horizons` je zoznam celých čísel ≥ 1 (bary)")
+    rp = cfg.get("repeat") or {"mode": "every"}
+    if rp.get("mode") not in REPEAT_MODES:
+        e.append(f"`repeat.mode` je jedno z {REPEAT_MODES}")
+    if rp.get("mode") == "cooldown" and int(rp.get("bars") or 0) < 1:
+        e.append("`repeat.mode: cooldown` potrebuje `bars` ≥ 1")
+    if rp.get("mode") == "reset":
+        if "reset" not in rp:
+            e.append("`repeat.mode: reset` potrebuje `reset` (výraz)")
+        else:
+            _check_node(rp["reset"], "repeat.reset", e, names)
+    en = cfg.get("entry") or {"mode": "next_open"}
+    if en.get("mode") not in ENTRY_MODES:
+        e.append(f"`entry.mode` je jedno z {ENTRY_MODES}")
+    bl = cfg.get("baseline") or {}
+    for b in bl.get("methods") or []:
+        if b not in BASELINES:
+            e.append(f"neznáma kontrolná vzorka {b!r} (Etapa 1: {', '.join(BASELINES)})")
+    if not bl.get("methods"):
+        e.append("`baseline.methods` je prázdne")
+    if int(bl.get("iterations") or 0) < 100:
+        e.append("`baseline.iterations` ≥ 100 (predvolene 1000)")
+    try:
+        metric, h = parse_metric(cfg["primary_metric"])
+        if metric not in METRICS:
+            e.append(f"metrika {metric!r} nie je jedna z {METRICS}")
+        if h not in hs:
+            e.append(f"horizont primárnej metriky {h} nie je v `horizons`")
+        if cfg["direction"] == "nondirectional" and metric not in ("abs_atr", "cont_net_atr", "fvol"):
+            e.append("nesmerová udalosť má primárnu metriku abs_atr, cont_net_atr alebo fvol")
+    except HypothesisError as x:
+        e.append(str(x))
+    if cfg["test"] not in TESTS:
+        e.append(f"`test` je jedno z {TESTS}")
+    try:
+        float(cfg["min_effect"])
+    except (TypeError, ValueError):
+        e.append("`min_effect` je číslo v jednotke primárnej metriky")
+    cr = cfg.get("criteria") or {}
+    if not 0 < float(cr.get("alpha", 0.05)) < 0.5:
+        e.append("`criteria.alpha` je v (0; 0,5)")
+    if not isinstance(cfg.get("data"), dict):
+        e.append("`data` je slovník (`timerange` alebo null = celé L)")
+    return e
+
+
+def load(path: Path | str) -> dict[str, Any]:
+    p = Path(path)
+    try:
+        cfg = json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as x:
+        raise HypothesisError(f"{p}: {x}") from None
+    if p.stem != cfg.get("hypothesis_id"):
+        raise HypothesisError(f"{p.name}: meno súboru musí byť `hypothesis_id`.json")
+    return cfg
+
+
+def variants(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Mriežka parametrov -> zoznam variantov (poradie je pevné)."""
+    params = cfg.get("params") or {}
+    keys = sorted(params)
+    return [dict(zip(keys, vals)) for vals in itertools.product(*(params[k] for k in keys))] or [{}]

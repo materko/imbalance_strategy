@@ -120,7 +120,7 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 
 Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
 `data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`, `tester/hub_robust/`,
-`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/agent.json`, `tester/runs/.index/`, `.claude/` (except `settings.json`), `.ibs-role`, `.tradebot-role`.
+`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/research_runs/` (výstupy výskumu udalostí), `tester/agent.json`, `tester/runs/.index/`, `.claude/` (except `settings.json`), `.ibs-role`, `.tradebot-role`.
 
 What a tester may change and what is the application: `tester/zones.json`, [ZONY.md](ZONY.md).
 
@@ -298,6 +298,9 @@ tester/
 │   │                        watchdog (machines → Telegram), ff_calendar (ForexFactory news → Telegram)
 │   └── agent_plugins/       code running inside the agent (base.py + __init__.py = the contract and host):
 │                            telegram (messages from the spool, commands, trade journal, performance, reports)
+├── research/                event research (Quant Research Engine, stage 1, docs/VYSKUM.md): data guard, quality,
+│                            features, hypothesis rules, scanner, outcomes, baselines, stats, report;
+│                            hypotheses/ (JSON configs, in git), plugins/ (custom features and operators)
 ├── compare/                 cross-platform checks: C# vs Python parity, native C# backtest, replay on Mono,
 │                            MultiCharts log vs simulator, zone and trade scans
 ├── faultsim/                broker-fault simulator for the NinjaTrader adapter: stub NT types with a fake

@@ -1,0 +1,78 @@
+"""Research Decision Engine (P14), pracovná verzia pre Etapu 1.
+
+- Stav sa počíta z pracovných kritérií §17.1 zadania, kým ich neschváli dodatok smernice.
+- Stav nikdy nenahradí schvaľovacie prahy smernice a stratégiu neschváli.
+- Etapa 1 nevydá RESEARCH_CANDIDATE, lebo chýba Stability Engine (Etapa 2).
+- Variant, ktorý prejde všetky kritériá Etapy 1, dostane INCONCLUSIVE s príznakom `pending_stability`.
+- p-hodnota rozhodnutia je väčšia z BHY v experimente a BHY v rodine (`family_id`).
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+__all__ = ["STATES", "decide", "best"]
+
+STATES = ("INVALID_DATA", "INSUFFICIENT_SAMPLE", "NO_EDGE_DETECTED", "UNSTABLE_EDGE", "COST_SENSITIVE",
+          "INCONCLUSIVE", "RESEARCH_CANDIDATE")
+#: poradie pri výbere stavu experimentu z variantov (vyššie = bližšie ku kandidátovi)
+_RANK = {"INVALID_DATA": 0, "INSUFFICIENT_SAMPLE": 1, "NO_EDGE_DETECTED": 2, "INCONCLUSIVE": 3, "COST_SENSITIVE": 4,
+         "UNSTABLE_EDGE": 5, "INCONCLUSIVE_PENDING": 6, "RESEARCH_CANDIDATE": 7}
+_DIST = ("random", "hour_matched", "vol_matched", "circular_shift")
+
+
+def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gross_p_adj: float | None,
+           baselines: dict[str, Any], cfg: dict[str, Any], net_metric: bool) -> dict[str, Any]:
+    """Stav jedného variantu (trh × TF × parametre) pri primárnom horizonte."""
+    cr = cfg.get("criteria") or {}
+    alpha = float(cr.get("alpha", 0.05))
+    min_n = float(cr.get("min_n_eff", 30))
+    min_effect = float(cfg.get("min_effect") or 0)
+    reasons: list[str] = []
+    if quality_error:
+        return {"state": "INVALID_DATA", "reasons": ["kontrola kvality dát má chybu"]}
+    n_eff = float(st.get("n_eff") or 0)
+    if st.get("n", 0) < 3 or n_eff < min_n:
+        return {"state": "INSUFFICIENT_SAMPLE", "reasons": [f"n_eff {n_eff:.0f} < min_n_eff {min_n:.0f}"]}
+    mean = float(st["mean"])
+    ci_hi = float(st["ci"][1])
+    p = 1.0 if p_adj is None else float(p_adj)
+    if net_metric and gross_p_adj is not None and gross_p_adj < alpha and (mean <= 0 or p >= alpha):
+        return {"state": "COST_SENSITIVE", "reasons": [f"pred nákladmi p_adj {gross_p_adj:.4f}, po nákladoch "
+                                                       f"priemer {mean:.4f} a p_adj {p:.4f}"]}
+    if p >= alpha:
+        if ci_hi < min_effect:
+            return {"state": "NO_EDGE_DETECTED", "reasons": [f"p_adj {p:.4f} ≥ {alpha} a horná hranica CI {ci_hi:.4f} "
+                                                             f"< min_effect {min_effect}"]}
+        req = st.get("required_n")
+        if req and n_eff < float(req):
+            return {"state": "INSUFFICIENT_SAMPLE", "reasons": [
+                f"CI nevylúči min_effect {min_effect} a n_eff {n_eff:.0f} < {float(req):.0f} (sila testu)"]}
+        return {"state": "INCONCLUSIVE", "reasons": [f"p_adj {p:.4f} ≥ {alpha}, CI {st['ci'][0]:.4f} až {ci_hi:.4f} "
+                                                     f"nevylúči min_effect {min_effect}"]}
+    if mean < min_effect:
+        return {"state": "NO_EDGE_DETECTED", "reasons": [f"významné, ale priemer {mean:.4f} < min_effect {min_effect}"]}
+    weak = [m for m in _DIST if isinstance(baselines.get(m), dict) and baselines[m].get("iterations")
+            and baselines[m].get("p_value", 1.0) >= alpha]
+    if weak:
+        return {"state": "INCONCLUSIVE", "reasons": ["bez výhody oproti kontrolnej vzorke: " + ", ".join(weak)]}
+    unc = baselines.get("unconditional") or {}
+    if unc.get("excess") is not None and unc["excess"] <= 0:
+        return {"state": "INCONCLUSIVE", "reasons": ["bez výhody oproti nepodmienenému správaniu trhu"]}
+    trimmed = st.get("mean_without_top1pct")
+    if trimmed is not None and trimmed <= 0:
+        return {"state": "UNSTABLE_EDGE", "reasons": ["bez 1 % najlepších udalostí je priemer ≤ 0"]}
+    reasons.append("kritériá Etapy 1 splnené; stabilita parametrov, rokov a trhov (Etapa 2) chýba")
+    return {"state": "INCONCLUSIVE", "pending_stability": True, "reasons": reasons}
+
+
+def best(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    """Stav experimentu = najlepší stav variantu (p-hodnoty sú už korigované)."""
+    if not rows:
+        return {"state": "INSUFFICIENT_SAMPLE", "reasons": ["žiadny variant"]}
+
+    def rank(r):
+        s = r["decision"]["state"]
+        return _RANK["INCONCLUSIVE_PENDING"] if s == "INCONCLUSIVE" and r["decision"].get("pending_stability") else _RANK[s]
+    top = max(rows, key=rank)
+    return {**top["decision"], "variant": top.get("variant_key")}
