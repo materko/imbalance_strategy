@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Deväť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Desať úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -21,6 +21,8 @@
 | `rt-pre-holiday-idx` | `rs-preholiday-long` | rx-696c78fbd203 | NO_EDGE_DETECTED | ES deň pred sviatkom do 13:00 +0,19 ATR (p_adj 0,51), horná hranica CI 0,62 pod `min_effect` 1,0 |
 | `rt-pre-ecb-6e` | `rs-preecb-long` | rx-563a7e34889d | NO_EDGE_DETECTED | 6E 24 h pred ECB +0,60 ATR (p 0,21), horná hranica CI 2,13 pod `min_effect` 3,0 |
 | | `rs-preecb-short` | rx-9b08eb2fa722 | NO_EDGE_DETECTED | zrkadlo longu, −1,04 ATR (p 0,92) |
+| `rt-pre-ecb-6e-r2` | `rs-preecb-long-r2` | rx-de7d3f5bc5b8 | INCONCLUSIVE | `roll: adjust`, všetkých 46 udalostí: +1,53 ATR (p 0,030, p_adj 0,16), CI 0,09 až 3,27 |
+| | `rs-preecb-short-r2` | rx-bcc83026db4f | NO_EDGE_DETECTED | zrkadlo longu, −1,98 ATR (p_adj 1,00), horná hranica CI −0,50 |
 | `rt-gap-fade-es` | `rs-gapfade-es` | rx-6fb2da841b4b | NO_EDGE_DETECTED | ES proti gapu nad 2 ATR do 16:00 pred nákladmi +0,01 ATR, po nákladoch −0,25 |
 | `rt-monday-btc` | `rs-monday-btc` | rx-2f76f6376e27 | INVALID_DATA | kontrola ticku 0,1 odmietla ceny BTC na mriežke 0,01 pred 12. 5. 2022, pozri nižšie |
 | | `rs-monday-btc-r2` | rx-0fd1691d710b | NO_EDGE_DETECTED | BTC pondelok +0,13 ATR (p 0,37), horná hranica CI 0,80 pod `min_effect` 1,0 |
@@ -41,10 +43,14 @@
 6. Efekt dňa pred sviatkom (Ariel 1990) sa v L 2015 až 2025 nepotvrdil.
    - ES má 97 udalostí; CI vylučuje efekt 0,21 % a viac (1,0 ATR na 1h), efekt zdroja 0,36 % je ďaleko mimo.
    - Okno posunuté o 1 až 20 dní dá na ES +0,18 až +0,66 ATR a na MNQ +0,3 až +1,2 ATR; výsledok nie je viazaný na sviatok.
-7. Drift 6E pred rozhodnutím ECB sa v L 2016 až 2021 nepotvrdil v žiadnom smere, ako pri akciách Brusa, Savor, Wilson (2020).
-   - CI oboch smerov vylučuje drift 3,0 ATR (asi 0,17 %) a viac.
-   - 14 zo 46 udalostí je vylúčených, lebo okno 24 h prejde cez deň rolovania 6E. Sú to zasadnutia v marci, júni,
-     septembri a decembri (s projekciami ECB), takže výsledok platí hlavne pre ostatné zasadnutia.
+7. Drift 6E pred rozhodnutím ECB sa v L 2016 až 2021 nepotvrdil, ako pri akciách Brusa, Savor, Wilson (2020).
+   - Prvá úloha vylúčila 14 zo 46 udalostí, lebo deň rolovania 6E bol v okne ±1 deň od horizontu. Sú to zasadnutia
+     v marci, júni, septembri a decembri (s projekciami ECB). Na 32 ostatných CI oboch smerov vylučuje drift 3,0 ATR.
+   - Úloha `rt-pre-ecb-6e-r2` opakuje oba smery s `roll: adjust` na všetkých 46 udalostiach. Long dá +1,53 ATR
+     (p 0,030); po korekcii na 4 hypotézy rodiny `pre-ecb-6e` je p_adj 0,16 a stav INCONCLUSIVE. CI 0,09 až 3,27
+     (bez korekcie) nevylúči `min_effect` 3,0.
+   - 14 vrátených udalostí má priemer +3,66 ATR, 32 ostatných +0,60 ATR. Hypotéza „len štvrťročné zasadnutia“
+     by bola výber po výsledku na tom istom L, preto sa nenavrhuje.
 8. Návrat ES po veľkom gape do 9:30 (pri akciách Branch, Ma 2012) sa v L 2015 až 2025 nepotvrdil.
    - Do 16:00 je výsledok pred nákladmi nula (k = 2: +0,01 ATR, 1 402 udalostí; k = 3: −0,09 ATR, 928 udalostí).
    - Do 10:30 ide cena ďalej v smere gapu (k = 3: pred nákladmi −0,22 ATR pre návrat). To je pozorovanie po výsledku;
@@ -82,6 +88,12 @@
    prechod TP a limitky o 1 tick. Rozdiel 0,09 $ je pri cene 7 000 až 60 000 $ asi 0,0002 až 0,001 % ceny, viac ako
    40× menej ako poplatok na stranu (0,05 %).
 
+9. **Pravidlo ±1 deň pri rolovaní:** `roll_cross` vylúči udalosť, keď je deň rolovania do 1 dňa od horizontu, aj keď horizont
+   prepnutím kontraktu (00:00 UTC dňa rolovania) neprejde. Roll 6E je v piatok, rozhodnutie ECB vo štvrtok, takže všetkých 14
+   vylúčených udalostí `rt-pre-ecb-6e` bolo celých na jednom kontrakte. Pri `roll: adjust` (commit „Pridaj do hypotézy výskumu
+   pole roll…“) sa také udalosti započítajú bez úpravy a pri `rs-preecb-long-r2` mal každý horizont delitel 1. Spresnenie
+   predvoleného `exclude` by zmenilo staré výsledky, preto ostáva len pomenované.
+
 ## Rozpočet
 
 | úloha | hypotézy | varianty | experimenty | stav úlohy |
@@ -93,5 +105,6 @@
 | `rt-pre-fomc-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-holiday-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-ecb-6e` | 2/2 | 2/8 | 2/3 | hypotézy vyčerpané |
+| `rt-pre-ecb-6e-r2` | 2/2 | 2/8 | 2/3 | hypotézy vyčerpané |
 | `rt-gap-fade-es` | 1/2 | 2/8 | 1/3 | beží |
 | `rt-monday-btc` | 2/2 | 2/4 | 2/3 | hypotézy vyčerpané |
