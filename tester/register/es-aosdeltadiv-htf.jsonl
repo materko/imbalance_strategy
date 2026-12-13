@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosdeltadiv", "lookahead": {"bars": 916, "cuts": 9, "diffs": [], "error": null, "signal_bars": 36, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosdeltadiv/configs/ZAKLAD_ES.json", "smernica": "V2-16", "time": "2026-12-13T19:21:16+00:00", "window": "20250710-20250904"}
