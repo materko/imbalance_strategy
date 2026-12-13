@@ -364,7 +364,7 @@ def run(task_id: str, *, root: Path | None = None, task_dir: Path | None = None,
         if res["decision"] == "RESEARCH_CANDIDATE":
             draft = str(cs.write_draft(Path(res["files"]["html"]).parent, root=root))
         done.append({"hypothesis": cfg["hypothesis_id"], "experiment": exp, "status": "done",
-                     "decision": res["decision"], "draft": draft})
+                     "decision": res["decision"], "draft": draft, "advice": hy.advice(cfg)})
     st = status(task_id, root=root, task_dir=task_dir, hyp_dir=hyp_dir)
     rep = write_report(st, out_dir=out_dir)
     return {"runs": done, "status": st, "report": str(rep)}

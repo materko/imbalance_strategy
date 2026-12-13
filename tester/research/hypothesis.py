@@ -18,6 +18,7 @@ from __future__ import annotations
 import importlib.util
 import itertools
 import json
+import math
 import re
 from pathlib import Path
 from typing import Any, Callable
@@ -33,7 +34,7 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of"]
+           "horizons_of", "advice", "CLOCK_FEATURES"]
 
 
 class HypothesisError(ValueError):
@@ -549,3 +550,41 @@ def ref_markets(cfg: dict[str, Any]) -> list[str]:
     if "relative_return" in (cfg.get("outcome") or []):
         add((cfg.get("outcome_params") or {}).get("relative_to"))
     return sorted(vals)
+
+
+#: premenné, ktoré viažu udalosť na čas dňa; pri nich kontrolná vzorka `hour_matched` losuje tie isté hodiny
+CLOCK_FEATURES = ("hour", "minute", "minutes_from_open", "minutes_to_close", "minutes_to_fomc", "minutes_to_ecb")
+#: rozptyl výsledku jedného baru v ATR(14) (ES 30m na L: 0,75); rozptyl h barov je asi tento počet × √h
+BAR_SD_ATR = 0.75
+#: odhad potrebných udalostí, nad ktorým `advice` varuje (denná udalosť má na 10 rokoch L asi 2 500 udalostí)
+ADVICE_MAX_N = 10_000
+
+
+def advice(cfg: dict[str, Any]) -> list[str]:
+    """Upozornenia k návrhu hypotézy z poučení výskumných úloh; nič neblokujú (docs/prieskum/VYSKUM_ULOHY_2026-12-13.md).
+
+    - Udalosť s premennou z `CLOCK_FEATURES` a kontrolná vzorka `hour_matched`: vzorka losuje tie isté hodiny.
+    - `min_effect` voči primárnemu horizontu: odhad potrebných udalostí so silou `criteria.power` je nad `ADVICE_MAX_N`.
+    """
+    from .stats import required_n
+
+    out: list[str] = []
+    roots = [cfg.get("event"), cfg.get("event_short")] + [f.get("expr") for f in cfg.get("filters") or []]
+    clock = sorted({str(n["f"]) for r in roots for n in _walk(r) if str(n.get("f")) in CLOCK_FEATURES})
+    if clock and "hour_matched" in ((cfg.get("baseline") or {}).get("methods") or []):
+        out.append(f"udalosť viaže čas dňa ({', '.join(clock)}) a kontrolná vzorka `hour_matched` losuje tie isté hodiny; "
+                   "výhodu ukázať nemôže, vynechaj ju vopred v úlohe alebo hypotéze")
+    try:
+        _, h = parse_metric(cfg.get("primary_metric"))
+    except HypothesisError:
+        return out
+    crit = cfg.get("criteria") or {}
+    n = required_n(BAR_SD_ATR * math.sqrt(h), float(cfg.get("min_effect") or 0),
+                   float(crit.get("alpha", 0.05)), float(crit.get("power", 0.8)))
+    if n is not None and n > ADVICE_MAX_N:
+        need = float(cfg["min_effect"]) * math.sqrt(n / ADVICE_MAX_N)
+        out.append((f"`min_effect` {cfg['min_effect']} ATR pri horizonte {h} barov chce podľa hrubého odhadu asi "
+                    f"{n:,.0f} udalostí (rozptyl asi {BAR_SD_ATR * math.sqrt(h):.1f} ATR zo všetkých barov; v čase "
+                    f"udalostí býva menší). Bez takého počtu udalostí hrozí INSUFFICIENT_SAMPLE; pri {ADVICE_MAX_N:,} "
+                    f"udalostiach test rozlíši efekt asi {need:.2f} ATR").replace(",", " "))
+    return out

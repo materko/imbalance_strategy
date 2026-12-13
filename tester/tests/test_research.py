@@ -475,3 +475,17 @@ def test_minutes_to_fomc_counts_to_next_scheduled_decision():
     assert v[1] == 30.0 and v[2] == 0.0
     assert v[3] == pytest.approx((pd.Timestamp("2021-01-27 19:00", tz="UTC") - pd.Timestamp("2020-12-16 19:30", tz="UTC"))
                                  / pd.Timedelta(minutes=1))
+
+
+def test_advice_warns_on_clock_event_with_hour_matched_and_on_small_min_effect():
+    from tester.research import hypothesis as hy
+
+    cfg = {"event": {"op": "eq", "args": [{"f": "minutes_to_close"}, 0]}, "baseline": {"methods": ["random", "hour_matched"]},
+           "primary_metric": "net_atr@92", "min_effect": 0.05, "criteria": {"alpha": 0.05, "power": 0.8}}
+    w = hy.advice(cfg)
+    assert len(w) == 2 and "hour_matched" in w[0] and "INSUFFICIENT_SAMPLE" in w[1]
+    cfg.update(baseline={"methods": ["random"]}, primary_metric="net_atr@46", min_effect=2.0)
+    assert hy.advice(cfg) == []                                     # nastavenie úlohy rt-pre-fomc-idx
+    cfg["event"] = {"op": "gt", "args": [{"f": "atr"}, 1]}
+    cfg["baseline"] = {"methods": ["hour_matched"]}
+    assert hy.advice(cfg) == []                                     # udalosť bez času dňa

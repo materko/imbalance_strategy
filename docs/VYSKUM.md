@@ -40,7 +40,7 @@
 ```
 PY -m tester.research features                                   # katalóg premenných
 PY -m tester.research quality ES                                 # kontrola kvality 1m dát v L
-PY -m tester.research check tester/research/hypotheses/<id>.json # konfigurácia, commit, Data Guard
+PY -m tester.research check tester/research/hypotheses/<id>.json # konfigurácia, commit, Data Guard, upozornenia
 PY -m tester.research run tester/research/hypotheses/<id>.json   # experiment
 PY -m tester.research experiments <id>                           # udalosti research z registra
 PY -m tester.research template list [--group trend]              # šablóny knižnice
@@ -51,6 +51,12 @@ PY -m tester.research task run <úloha> [--max N]                 # čakajúce h
 PY -m tester.research task report <úloha>                        # report úlohy
 PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený návrh do tester/register/
 ```
+
+- `check` a `task run` vypíšu upozornenia `hypothesis.advice`; upozornenie beh nezastaví.
+- Upozornenie 1: udalosť s premennou času dňa (`hypothesis.CLOCK_FEATURES`) a kontrolná vzorka `hour_matched`.
+- Upozornenie 2: `min_effect` pri primárnom horizonte chce podľa hrubého odhadu viac ako 10 000 udalostí.
+- Obe pravidlá sú poučenia z úloh 13. 12. 2026 ([prieskum/VYSKUM_ULOHY_2026-12-13.md](prieskum/VYSKUM_ULOHY_2026-12-13.md)).
+
 
 ## Dáta (P0)
 

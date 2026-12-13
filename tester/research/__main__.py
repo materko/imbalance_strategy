@@ -1,6 +1,6 @@
 """Príkazy výskumu udalostí.
 
-- `check <config>`: kontrola konfigurácie, commitu a Data Guard bez výpočtu a bez zápisu.
+- `check <config>`: kontrola konfigurácie, commitu a Data Guard bez výpočtu a bez zápisu; vypíše aj upozornenia `hypothesis.advice`.
 - `run <config>`: experiment so zápisom do registra a reportom v `tester/research_runs/<experiment>/`.
 - `quality <trh> [--timerange]`: kontrola kvality 1m dát v L.
 - `features`: katalóg premenných (meno, skupina, jednotka, parametre, história, verzia).
@@ -118,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
                 for x in r["runs"]:
                     print(f"  {x['hypothesis']} {x.get('experiment', '')} {x['status']} {x.get('decision') or ''} "
                           f"{'; '.join(x.get('reason') or [])} {x.get('draft') or ''}".rstrip())
+                    for w in x.get("advice") or []:
+                        print(f"    UPOZORNENIE: {w}")
                 st = r["status"]
                 print(f"report {r['report']}")
             else:
@@ -184,6 +186,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"{m}: obdobie {tr} (L)")
             except guard.GuardError as x:
                 probs.append(str(x))
+        for w in hy.advice(cfg):
+            print(f"UPOZORNENIE: {w}")
         if probs:
             for p in probs:
                 print(f"CHYBA: {p}")
