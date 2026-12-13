@@ -133,8 +133,10 @@ def _read(path: Path):
     if path.name.endswith(".parquet"):
         df = pd.read_parquet(path)
     else:
-        # round_trip: to isté číslo ako v parquete, inak by prekryv vyzeral ako konflikt
-        df = pd.read_csv(path, float_precision="round_trip")
+        # to isté číslo ako v parquete, inak by prekryv vyzeral ako konflikt: pandas 3 parsuje presne sám
+        # (a `float_precision` ruší), pandas 2 to robí len s `round_trip`
+        kw = {} if int(pd.__version__.split(".")[0]) >= 3 else {"float_precision": "round_trip"}
+        df = pd.read_csv(path, **kw)
     df = df.rename(columns={"o": "open", "h": "high", "l": "low", "c": "close"})
     missing = [c for c in ("dt", "open", "high", "low", "close", "volume") if c not in df.columns]
     if missing:
