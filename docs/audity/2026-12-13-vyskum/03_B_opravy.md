@@ -86,5 +86,5 @@ Testy opráv sú v `tester/tests/test_research_audit.py` a v `tester/tests/test_
 
 - Simulácia: 150 opakovaní, 40 zhlukov po 10 udalostiach, horizont 10, nulový efekt. Podiel p < 0,05 pri `random`
   je 0,25 so starým losovaním a 0,04 s novým; `circular_shift` 0,04.
-- Text §19.7 smernice opisuje stav pred touto opravou. Zmena textu smernice čaká na súhlas používateľa.
+- §19.7 smernice je upravený so súhlasom používateľa 13. 12. 2026 („Push and update §19.7“).
 - Kontrola: `ruff check .` bez chýb; 288 testov (výskum, register, smernica, zóny) prešlo.

@@ -146,8 +146,8 @@ Výrazy:
 - Blok bootstrapu je najmenej 99. percentil počtu udalostí v okne 2 horizontov (`bootstrap_block`).
 - `baseline.methods` musí obsahovať `circular_shift`.
 - `random`, `hour_matched`, `vol_matched` a `regime_matched` losujú celé zhluky udalostí (odstup < horizont,
-  najviac 20 horizontov); bunka sa páruje podľa prvej udalosti zhluku. Obmedzenie §19.7 bod 1 tým odpadá.
-- Rozptyl jadrom ide cez kumulatívne súčty a bunky režimov bez bootstrapu. Obmedzenie §19.7 bod 2 tým odpadá.
+  najviac 20 horizontov); bunka sa páruje podľa prvej udalosti zhluku (§19.7 smernice).
+- Rozptyl jadrom ide cez kumulatívne súčty a bunky režimov bez bootstrapu.
 - Bez zmeranej vzorky s rozdelením je stav najviac INCONCLUSIVE.
 - Efektívny počet testov je počet zhlukov mesačných radov variantov pri |ρ| > 0,5.
 - BHY ide cez všetky testy experimentu (varianty × trhy × TF × horizonty) a zvlášť cez rodinu z registra.

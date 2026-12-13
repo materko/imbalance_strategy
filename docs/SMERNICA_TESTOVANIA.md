@@ -959,8 +959,10 @@ Podklady: `docs/VYSKUM.md` a kontrola A → B → C v `docs/audity/2026-12-13-vy
 3. Filter režimu, stop, cieľ a horizont z výskumu sú v hlavičke parametre mriežky kroku 4. Ich hodnota z výskumu
    je len východisko mriežky a ráta sa do 5 voľných parametrov (§2).
 
-### 19.7 Známe obmedzenia
+### 19.7 Kontrolné vzorky a čas výpočtu (zmena 13. 12. 2026, súhlas používateľa „Push and update §19.7“)
 
-1. Kontrolné vzorky `random`, `hour_matched`, `vol_matched` a `regime_matched` nedržia zhluky udalostí. Ich p-hodnota
-   je pri zhlukoch príliš malá; bránu so zhlukmi dáva `circular_shift` (kontrola A2.2).
-2. Výpočet rozptylu jadrom a tabuľky režimov trvá pri 500 000 udalostiach niekoľko sekúnd na variant (kontrola C.5).
+1. Kontrolné vzorky `random`, `hour_matched`, `vol_matched` a `regime_matched` losujú celé zhluky udalostí
+   (odstup menej ako horizont, najviac 20 horizontov). Bunka sa páruje podľa prvej udalosti zhluku (kontrola A2.2).
+2. Rozptyl jadrom trvá pri 500 000 udalostiach a horizonte 1440 asi 0,015 s. Tabuľka režimov trvá pri 100 000
+   udalostiach asi 1,9 s na variant (kontrola C.5).
+3. Podklad: `docs/audity/2026-12-13-vyskum/03_B_opravy.md`, časť „Uzavretie otvorených bodov“.
