@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosretest", "lookahead": {"bars": 918, "cuts": 10, "diffs": [], "error": null, "signal_bars": 19, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosretest/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-13T00:09:25+00:00", "window": "20250710-20250904"}
