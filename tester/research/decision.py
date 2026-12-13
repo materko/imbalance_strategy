@@ -5,11 +5,14 @@
 - RESEARCH_CANDIDATE vyžaduje aj stabilitu: roky, plató parametrov, 1,5× náklad, vstup o bar neskôr a koncentráciu.
 - Neprejdená kontrola nákladov dá COST_SENSITIVE, iná neprejdená kontrola UNSTABLE_EDGE.
 - Kontrola, ktorá sa nedá posúdiť (napríklad menej ako 2 roky), dá INCONCLUSIVE s príznakom `pending_stability`.
-- p-hodnota rozhodnutia je väčšia z BHY v experimente a BHY v rodine (`family_id`).
+- p-hodnota rozhodnutia je väčšia z BHY v experimente a BHY v rodine (`family_id`); pred nákladmi rovnako.
+- Bez kontrolnej vzorky s rozdelením (napríklad `circular_shift`) je stav najviac INCONCLUSIVE (audit A2.3).
+- Pri rovnakom stave rozhodne plató, potom menšia p-hodnota rozhodnutia, potom väčší priemer (audit A2.8).
 """
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 __all__ = ["STATES", "decide", "best"]
@@ -39,7 +42,9 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
     mean = float(st["mean"])
     ci_hi = float(st["ci"][1])
     p = 1.0 if p_adj is None else float(p_adj)
-    if net_metric and gross_p_adj is not None and gross_p_adj < alpha and (mean <= 0 or p >= alpha):
+    circ = baselines.get("circular_shift") if isinstance(baselines.get("circular_shift"), dict) else {}
+    circ_ok = bool(circ.get("iterations")) and circ.get("p_value", 1.0) < alpha     # brána so zhlukmi (audit C, A2.5)
+    if net_metric and gross_p_adj is not None and gross_p_adj < alpha and (mean <= 0 or p >= alpha) and circ_ok:
         return {"state": "COST_SENSITIVE", "reasons": [f"pred nákladmi p_adj {gross_p_adj:.4f}, po nákladoch "
                                                        f"priemer {mean:.4f} a p_adj {p:.4f}"]}
     if p >= alpha:
@@ -54,6 +59,8 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
                                                      f"nevylúči min_effect {min_effect}"]}
     if mean < min_effect:
         return {"state": "NO_EDGE_DETECTED", "reasons": [f"významné, ale priemer {mean:.4f} < min_effect {min_effect}"]}
+    if not any(isinstance(baselines.get(m), dict) and baselines[m].get("iterations") for m in _DIST):
+        return {"state": "INCONCLUSIVE", "reasons": ["žiadna kontrolná vzorka s rozdelením nie je zmeraná"]}
     weak = [m for m in _DIST if isinstance(baselines.get(m), dict) and baselines[m].get("iterations")
             and baselines[m].get("p_value", 1.0) >= alpha]
     if weak:
@@ -91,5 +98,10 @@ def best(rows: list[dict[str, Any]]) -> dict[str, Any]:
     def rank(r):
         s = r["decision"]["state"]
         return _RANK["INCONCLUSIVE_PENDING"] if s == "INCONCLUSIVE" and r["decision"].get("pending_stability") else _RANK[s]
-    top = max(rows, key=rank)
+    def key(r):
+        p = r["decision"].get("p_decision")
+        mean = r["decision"].get("mean_primary")
+        return (rank(r), bool((r.get("plateau") or {}).get("ok")), -(1.0 if p is None else float(p)),
+                -math.inf if mean is None else float(mean))
+    top = max(rows, key=key)
     return {**top["decision"], "variant": top.get("variant_key")}

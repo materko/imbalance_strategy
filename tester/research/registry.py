@@ -23,18 +23,19 @@ from tradebot.core.paths import REPO
 from .. import register as rg
 
 __all__ = ["code_version", "config_hash", "new_experiment_id", "start", "finish", "reject", "experiments",
-           "family_pvalues"]
+           "family_pvalues", "pinned", "pinned_change"]
 
 KIND = "research"
 STATUSES = ("started", "done", "failed", "aborted", "rejected")
 
 
 def code_version() -> str:
-    """Git hash HEAD; prípona `+dirty`, keď má balík výskumu necommitnuté zmeny."""
+    """Git hash HEAD; prípona `+dirty`, keď má výskum, jadro alebo register necommitnuté zmeny (audit A1.15)."""
     try:
         head = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=REPO, capture_output=True,
                               text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "tester/research"], cwd=REPO,
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", "tester/research", "tradebot/core",
+                                "tester/register.py"], cwd=REPO,
                                capture_output=True, text=True).stdout.strip()
     except OSError:
         return "unknown"
@@ -56,11 +57,37 @@ def _base(cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+def pinned(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Polia, ktoré po prvom experimente hypotézy nesmú zmeniť: rodina, test, prahy, stabilita, metrika, vzorky."""
+    bl = cfg.get("baseline") or {}
+    return {"family_id": cfg.get("family_id"), "test": cfg.get("test"), "min_effect": cfg.get("min_effect"),
+            "criteria": cfg.get("criteria") or {}, "stability": cfg.get("stability") or {},
+            "primary_metric": cfg.get("primary_metric"), "task": cfg.get("task"),
+            "baseline": {"methods": sorted(bl.get("methods") or []), "iterations": bl.get("iterations"),
+                         "seed": bl.get("seed")}}
+
+
+def pinned_change(cfg: dict[str, Any], root: Path | None = None) -> list[str]:
+    """Polia, ktoré sa od prvého experimentu tej istej hypotézy zmenili (prázdny zoznam = bez zmeny)."""
+    try:
+        rg._name(str(cfg.get("hypothesis_id") or ""))
+    except Exception:
+        return []
+    first = next((e for e in rg.events(cfg["hypothesis_id"], KIND, root) if e.get("status") == "started"), None)
+    if first is None:
+        return []
+    old = first.get("pinned")
+    if old is None:                         # skorší zápis bez `pinned`: aspoň rodina
+        return ["family_id"] if first.get("family") != cfg.get("family_id") else []
+    new = json.loads(json.dumps(pinned(cfg), default=str))
+    return [k for k in new if old.get(k) != new[k]]
+
+
 def start(cfg: dict[str, Any], *, experiment: str, data: dict[str, Any], variants_planned: int, seed: int,
           root: Path | None = None, code: str | None = None, extra: dict[str, Any] | None = None) -> dict[str, Any]:
     """Zapíše začiatok experimentu. `data` = trh -> {timerange, data_version, files}; `extra` doplní polia úlohy."""
     return rg.append_event(cfg["hypothesis_id"], KIND, {**(extra or {}),
-        **_base(cfg), "experiment": experiment, "status": "started", "data": data,
+        **_base(cfg), "experiment": experiment, "status": "started", "data": data, "pinned": pinned(cfg),
         "code_version": code or code_version(), "params": cfg.get("params") or {}, "markets": cfg.get("markets"),
         "timeframes": cfg.get("timeframes"), "variants_planned": int(variants_planned), "seed": int(seed),
     }, root)
@@ -94,12 +121,22 @@ def experiments(hypothesis: str, root: Path | None = None) -> list[dict[str, Any
     return rg.events(hypothesis, KIND, root)
 
 
-def family_pvalues(family: str, root: Path | None = None, *, skip: str | None = None) -> list[float]:
-    """Primárne p-hodnoty skorších dokončených experimentov tej istej rodiny (všetky hypotézy v registri)."""
+def family_pvalues(family: str, root: Path | None = None, *, skip: str | None = None,
+                   skip_config: str | None = None) -> list[float]:
+    """Primárne p-hodnoty skorších experimentov tej istej rodiny (všetky hypotézy v registri).
+
+    Berie `done` aj `failed` s p-hodnotami; opakovanie tej istej konfigurácie sa zaráta raz (audit A2.11).
+    """
     out: list[float] = []
+    seen: set[tuple[str, str]] = set()
     for name in rg._hypotheses(root):
         for e in rg.events(name, KIND, root):
-            if e.get("family") != family or e.get("status") != "done" or e.get("experiment") == skip:
+            if e.get("family") != family or e.get("status") not in ("done", "failed") or e.get("experiment") == skip:
                 continue
-            out += [float(p) for p in (e.get("summary") or {}).get("primary_pvalues") or []]
+            pv = (e.get("summary") or {}).get("primary_pvalues")
+            key = (name, str(e.get("config_sha")))
+            if not pv or key in seen or (skip_config and e.get("config_sha") == skip_config):
+                continue
+            seen.add(key)
+            out += [float(p) for p in pv]
     return out

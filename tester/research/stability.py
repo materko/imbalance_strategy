@@ -33,7 +33,15 @@ DEFAULTS = {
 
 
 def rules(cfg: dict[str, Any]) -> dict[str, Any]:
-    return {**DEFAULTS, **(cfg.get("stability") or {})}
+    """Pravidlá stability; `cost_check` je vždy v `cost_multipliers` a `delay_check` v `entry_delays` (audit A2.7)."""
+    r = {**DEFAULTS, **(cfg.get("stability") or {})}
+    cm = [float(x) for x in r["cost_multipliers"]]
+    if float(r["cost_check"]) not in cm:
+        cm.append(float(r["cost_check"]))
+    dl = [int(x) for x in r["entry_delays"]]
+    if int(r["delay_check"]) not in dl:
+        dl.append(int(r["delay_check"]))
+    return {**r, "cost_multipliers": sorted(cm), "entry_delays": sorted(dl)}
 
 
 def _t(x: np.ndarray) -> float | None:

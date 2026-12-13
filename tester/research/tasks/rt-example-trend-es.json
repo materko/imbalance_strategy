@@ -8,6 +8,8 @@
   "features": ["group:trend", "group:volatility", "group:time", "group:regime"],
   "allow_custom": false,
   "allow_signal": false,
+  "family_id": "es-trend-research",
+  "primary_metric": "net_atr@10",
   "criteria": {"test": "hac_t", "min_effect": 0.05, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
   "baseline": {"methods": ["random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
                "iterations": 1000, "seed": 20261213},

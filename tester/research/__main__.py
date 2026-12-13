@@ -72,6 +72,7 @@ def main(argv: list[str] | None = None) -> int:
     k = sub.add_parser("construct", help="návrh hlavičky z experimentu")
     k.add_argument("experiment", help="id experimentu (rx-…) alebo adresár")
     k.add_argument("--force", action="store_true", help="návrh aj zo stavu, ktorý nie je RESEARCH_CANDIDATE")
+    k.add_argument("--overwrite", action="store_true", help="prepíše existujúci návrh (úpravy sa stratia)")
     a = ap.parse_args(argv)
 
     from . import features as ft
@@ -139,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
         if not d.is_dir():
             d = RESEARCH_RUNS / a.experiment
         try:
-            out = cs.write_draft(d, force=a.force)
+            out = cs.write_draft(d, force=a.force, overwrite=a.overwrite)
         except cs.ConstructError as x:
             print(f"CHYBA: {x}")
             return 1

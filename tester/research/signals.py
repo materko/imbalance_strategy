@@ -1,8 +1,11 @@
 """Import vstupných signálov existujúcej stratégie (§6.2 bod 8, §15 „Existujúce stratégie“).
 
 - Zdroj je beh v histórii (`tester/runs/<id>/trades.json`); výskum ho skúma bez pôvodného SL, TP a trailingu.
-- Signálny bar je posledný bar, ktorý sa zatvoril najneskôr v čase vstupu obchodu.
+- Signálny bar je prvý bar výskumu, ktorý sa zatvoril v čase vstupu obchodu alebo po ňom (audit A1.2).
+- Vstup výskumu tak nikdy nie je pred okamihom, keď stratégia signál poznala, ani pri jemnejšom TF behu.
 - Predvolene sa berú len vstupy market príkazom: pri limite a stope by čas plnenia prezradil budúcu cenu.
+- Beh bez `order_type` sa bez `include_non_market` odmietne, lebo typ príkazu nie je známy.
+- Obdobie behu musí ležať celé v L trhu; pozícia z trezoru B by inak ovplyvnila vstupy v L (audit A1.13).
 - Trh behu musí byť trh experimentu (`tester.register.market_of`).
 - Beh nesie stav pozície stratégie: kým je obchod otvorený, ďalší vstup nevznikne; to je obmedzenie importu.
 - Stratégia so skutočným footprintom sa z OHLCV plnohodnotne zopakovať nedá; import berie len jej časy vstupov.
@@ -48,11 +51,16 @@ def signal_mask(fr: Any, run_id: str, *, side: str = "any", include_non_market: 
     run_market = rg.market_of(settings.get("pair"))
     if getattr(fr, "market", None) and run_market != fr.market:
         raise SignalError(f"beh {run_id} je na {settings.get('pair')} ({run_market}), experiment na {fr.market}")
+    tr = settings.get("timerange")
+    if run_market and (not tr or rg.zones(str(tr), run_market) != ["L"]):
+        raise SignalError(f"beh {run_id}: obdobie {tr or 'neuvedené'} nie je celé v L trhu {run_market}")
     out = np.zeros(len(fr))
     if not trades:
         return out
     t = pd.DataFrame(list(trades))
-    if not include_non_market and "order_type" in t.columns:     # starý beh bez typu príkazu: všetky vstupy
+    if not include_non_market:
+        if "order_type" not in t.columns:
+            raise SignalError(f"beh {run_id} nemá `order_type`; vstupy len s include_non_market: true")
         t = t[t["order_type"].astype(str) == "market"]
     if side == "long":
         t = t[~t["is_short"].astype(bool)]
@@ -62,9 +70,9 @@ def signal_mask(fr: Any, run_id: str, *, side: str = "any", include_non_market: 
         return out
     opened = pd.to_datetime(t["open_date"], utc=True).to_numpy(dtype="datetime64[ns]")
     ct = fr.close_time.to_numpy(dtype="datetime64[ns]")
-    k = np.searchsorted(ct, opened, side="right") - 1
-    ok = k >= 0
+    k = np.searchsorted(ct, opened, side="left")
+    ok = k < len(ct)
     gap = np.timedelta64(int(fr.tf_minutes), "m")
-    ok[ok] &= (opened[ok] - ct[k[ok]]) < gap          # vstup do jedného baru po signáli, inak mimo obdobia Frame
+    ok[ok] &= (ct[k[ok]] - opened[ok]) < gap          # bar obsahuje čas vstupu, inak mimo obdobia Frame
     out[k[ok]] = 1.0
     return out

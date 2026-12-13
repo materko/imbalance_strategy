@@ -95,7 +95,8 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     ny = d.dt.tz_convert(NY)
     closed = _closed(ny)
     nc = int(closed.sum())
-    out.append(_row("trading_hours", "ok" if nc <= n * 1e-3 else "warning", nc,
+    cme = inst.series == "front_month_unadjusted"      # kontroly Globex len pre CME futures (audit A1.10)
+    out.append(_row("trading_hours", "info" if not cme else ("ok" if nc <= n * 1e-3 else "warning"), nc,
                     "sviečky mimo Globex (víkend, prestávka 17:00–18:00 New York)"))
     mins = ny.dt.hour * 60 + ny.dt.minute
     in_break = (mins >= 17 * 60) & (mins < 18 * 60) & (ny.dt.day_of_week < 5)
@@ -104,7 +105,7 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     b_dst, b_std = int((in_break & dst).sum()), int((in_break & ~dst).sum())
     n_dst, n_std = max(int(dst.sum()), 1), max(int((~dst).sum()), 1)
     skew = max(b_dst / n_dst, b_std / n_std)
-    out.append(_row("dst", "ok" if skew < 0.01 else "error", {"break_bars_dst": b_dst, "break_bars_std": b_std},
+    out.append(_row("dst", "info" if not cme else ("ok" if skew < 0.01 else "error"), {"break_bars_dst": b_dst, "break_bars_std": b_std},
                     "denná prestávka musí byť prázdna v letnom aj zimnom čase"))
 
     tdate = _trading_date(ny)
@@ -125,7 +126,7 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     expected = len(days) * 390
     have = int(rth.sum())
     miss = max(expected - have, 0) / expected if expected else 0.0
-    out.append(_row("missing_rth", "ok" if miss <= RTH_MISSING_WARN else "warning",
+    out.append(_row("missing_rth", "info" if not cme else ("ok" if miss <= RTH_MISSING_WARN else "warning"),
                     {"expected": expected, "present": have, "missing_share": round(miss, 5)},
                     "chýbajúce minúty hlavnej seansy (1m zdroj nemá sviečku bez obchodu)"))
     gaps = d.diff().dt.total_seconds().div(60)
@@ -150,13 +151,13 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     rr = [r for r in rolls if first.date() - timedelta(days=1) <= date.fromisoformat(r["date"]) <= last.date()]
     jumps = []
     for r in rr:
-        if "from" not in r:
-            continue
         t = pd.Timestamp(r["date"], tz="UTC")
         i = int(d.searchsorted(t))
         if 0 < i < n:
             jumps.append(abs(float(o.iloc[i]) / float(c.iloc[i - 1]) - 1) * 100)
-    out.append(_row("rolls", "ok" if rolls or inst.series != "front_month_unadjusted" else "warning",
+    futures = inst.series == "front_month_unadjusted"
+    long_span = (last - first) > pd.Timedelta(days=100)
+    out.append(_row("rolls", "error" if futures and long_span and not rr else "ok",
                     {"rolls_in_span": len(rr), "max_jump_pct": round(max(jumps), 3) if jumps else None,
                      "series": inst.series},
                     "rolovanie front-month; výsledok cez deň rolovania sa vylúči (outcome `roll_cross`)"))

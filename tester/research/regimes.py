@@ -10,12 +10,16 @@
 
 from __future__ import annotations
 
+import math
+from statistics import NormalDist
 from typing import Any
 
 import numpy as np
 
 from . import features as ft
 from . import stats as stt
+
+_N = NormalDist()
 
 __all__ = ["labels", "regime_bucket", "breakdown", "transitions", "DIMENSIONS"]
 
@@ -58,7 +62,12 @@ def regime_bucket(fr: ft.Frame) -> np.ndarray:
 
 def breakdown(lab: dict[str, np.ndarray], idx: np.ndarray, x: np.ndarray, horizon: int, *, seed: int = 1,
               alpha: float = 0.05, min_n: int = 20) -> dict[str, Any]:
-    """Štatistika metriky `x` udalostí po bunkách každého rozmeru a mapa volatilita × trend."""
+    """Štatistika metriky `x` udalostí po bunkách každého rozmeru a mapa volatilita × trend.
+
+    - Bunka sa testuje aj proti ostatným udalostiam: rozdiel priemerov, `se = sqrt(se_bunky² + se_zvyšku²)`,
+      jednostranné `p_diff` a BHY `p_diff_adj` (audit A2.6).
+    - Bunka so všetkými udalosťami (zvyšok menej ako 3) `p_diff` nemá.
+    """
     x = np.asarray(x, dtype="float64")
     ok = ~np.isnan(x)
     idx, x = np.asarray(idx)[ok], x[ok]
@@ -69,13 +78,24 @@ def breakdown(lab: dict[str, np.ndarray], idx: np.ndarray, x: np.ndarray, horizo
             sel = lv == val
             st = stt.describe(x[sel], idx[sel], horizon, seed=seed, bootstrap=200, alpha=alpha) if sel.sum() >= 3 \
                 else {"n": int(sel.sum())}
+            rest = stt.describe(x[~sel], idx[~sel], horizon, seed=seed, bootstrap=200, alpha=alpha) \
+                if (~sel).sum() >= 3 and sel.sum() >= 3 else {}
+            diff = p_diff = None
+            if rest and math.isfinite(st.get("se", float("nan"))) and math.isfinite(rest.get("se", float("nan"))):
+                diff = float(st["mean"] - rest["mean"])
+                se_d = math.sqrt(st["se"] ** 2 + rest["se"] ** 2)
+                p_diff = float(1 - _N.cdf(diff / se_d)) if se_d > 0 else None
             cells.append({"dimension": dim, "value": str(val), "n": int(sel.sum()), "mean": st.get("mean"),
                           "t_hac": st.get("t_hac"), "p": st.get("p_hac"), "share_of_sum": float(x[sel].sum() / x.sum())
-                          if x.sum() != 0 else None, "small": bool(sel.sum() < min_n)})
+                          if x.sum() != 0 else None, "small": bool(sel.sum() < min_n),
+                          "mean_rest": rest.get("mean"), "diff": diff, "p_diff": p_diff})
     tested = [c for c in cells if c["p"] is not None and not c["small"]]
     adj = stt.bhy_adjust([c["p"] for c in tested])
     for c, a in zip(tested, adj):
         c["p_adj"] = a
+    dtested = [c for c in cells if c["p_diff"] is not None and not c["small"]]
+    for c, a in zip(dtested, stt.bhy_adjust([c["p_diff"] for c in dtested])):
+        c["p_diff_adj"] = a
     heat: dict[str, dict[str, Any]] = {}
     vl, tl = lab["vol"][idx], lab["trend"][idx]
     for v in ("low", "mid", "high"):

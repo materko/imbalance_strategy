@@ -63,7 +63,7 @@ def _default_loader(market: str, timerange: str):
     from tradebot.core.types import INSTRUMENTS
 
     m1, info = guard.load_1m(market, timerange)
-    rolls = rl.load_rolls(INSTRUMENTS[rg.MARKET_INSTRUMENT[market]])
+    rolls = rl.load_rolls(INSTRUMENTS[rg.MARKET_INSTRUMENT[market]])[1:]      # prvý záznam = začiatok archívu
     a, b = guard.bounds(timerange)
     rolls = [r for r in rolls if a - pd.Timedelta(days=2) <= pd.Timestamp(r["date"], tz="UTC") <= b]
     return m1, info, rolls
@@ -92,6 +92,15 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         reason = f"{path.name} nie je commitnutý (commit pred prvým experimentom)"
         registry.reject(cfg, experiment=exp, reason=reason, root=root)
         raise ResearchError(reason)
+    if cfg.get("task") and (register_extra or {}).get("task") != cfg["task"]:
+        reason = f"hypotéza úlohy {cfg['task']} ide len cez `task run` (rozpočet a prahy úlohy, audit A1.3)"
+        registry.reject(cfg, experiment=exp, reason=reason, root=root)
+        raise ResearchError(reason)
+    changed = registry.pinned_change(cfg, root)
+    if changed:
+        reason = f"hypotéza po prvom experimente zmenila {', '.join(changed)}; zmena = nová hypotéza (audit A1.5)"
+        registry.reject(cfg, experiment=exp, reason=reason, root=root)
+        raise ResearchError(reason)
     markets = [str(m).upper() for m in cfg["markets"]]
     refs = [r for r in hy.ref_markets(cfg)]
     ranges: dict[str, str] = {}
@@ -116,21 +125,25 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
                 lo = min(x.split("-")[0] for x in mine)
                 hi = max(x.split("-")[1] for x in mine)
                 ref_ranges[r] = guard.check(r, xm.common_span({"a": f"{lo}-{hi}", "b": rg.l_timerange(r)}))
+        load = loader or _default_loader
+        inst_of = instrument or guard.instrument
+        data: dict[str, Any] = {}
+        frames: dict[str, Any] = {}
+        for m, tr, role in [(m, ranges[m], "event") for m in markets] + \
+                [(r, ref_ranges[r], "reference") for r in refs if r not in markets]:
+            m1, info, rolls = load(m, tr)
+            m1 = guard.clip(m1, m, tr)          # orezanie platí aj pre vlastný načítač
+            frames[m] = (m1, rolls)
+            data[m] = {"timerange": tr, "role": role, "data_version": info.get("data_version"),
+                       "files": info.get("files"), "rows": int(len(m1)),
+                       "first": str(m1["date"].iloc[0]) if len(m1) else None,
+                       "last": str(m1["date"].iloc[-1]) if len(m1) else None}
     except guard.GuardError as e:
         registry.reject(cfg, experiment=exp, reason=str(e), root=root)
         raise
-    load = loader or _default_loader
-    inst_of = instrument or guard.instrument
-    data: dict[str, Any] = {}
-    frames: dict[str, Any] = {}
-    for m, tr, role in [(m, ranges[m], "event") for m in markets] + \
-            [(r, ref_ranges[r], "reference") for r in refs if r not in markets]:
-        m1, info, rolls = load(m, tr)
-        m1 = guard.clip(m1, m, tr)          # orezanie platí aj pre vlastný načítač
-        frames[m] = (m1, rolls)
-        data[m] = {"timerange": tr, "role": role, "data_version": info.get("data_version"), "files": info.get("files"),
-                   "rows": int(len(m1)), "first": str(m1["date"].iloc[0]) if len(m1) else None,
-                   "last": str(m1["date"].iloc[-1]) if len(m1) else None}
+    except (OSError, ValueError, KeyError, rg.RegisterError) as e:     # chyba dát pred výpočtom (audit A1.6)
+        registry.reject(cfg, experiment=exp, reason=f"dáta: {type(e).__name__}: {e}", root=root)
+        raise ResearchError(f"dáta: {type(e).__name__}: {e}") from None
     vs = hy.variants(cfg)
     tfs = [str(t) for t in cfg["timeframes"]]
     planned = len(vs) * len(markets) * len(tfs)
@@ -139,6 +152,7 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
     registry.start(cfg, experiment=exp, data=data, variants_planned=planned, seed=seed, root=root, code=code,
                    extra=register_extra)
     progress = {"done": 0}
+    result: dict[str, Any] = {}
     try:
         result = _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress, refs)
         result["code_version"] = code
@@ -160,8 +174,10 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
                         root=root)
         raise
     except Exception as e:
+        # p-hodnoty vypočítaného experimentu idú do rodiny aj pri chybe reportu (audit A2.11)
+        summ = {"primary_pvalues": result["primary_pvalues"]} if result.get("primary_pvalues") is not None else None
         registry.finish(cfg, experiment=exp, status="failed", variants_done=progress["done"],
-                        reason=f"{type(e).__name__}: {e}", root=root)
+                        reason=f"{type(e).__name__}: {e}", summary=summ, root=root)
         raise
 
 
@@ -247,6 +263,10 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                            + [3 * 14]) + 1
                 ev, info = sc.scan(fr, cfg, params, market=m, tf=tf, experiment=exp, variant_id=vid, warmup=warm,
                                    max_horizon=max(hs), entry=en)
+                rwx = oc.roll_in_warmup(fr, ev["signal_index"].to_numpy(dtype=int), warm, rw)
+                if rwx.any():
+                    ev = ev.loc[~rwx].reset_index(drop=True)
+                info["roll_warmup_excluded"] = int(rwx.sum())
                 ev = oc.event_outcomes(ev, by_h, cfg)
                 valid = {h: (ev[f"complete_h{h}"] & ~ev[f"roll_h{h}"]).to_numpy() for h in hs}
                 exc, exc_sum = oc.excursions(fr, ev, hs, targets=targets, reference=reference, params=params, valid=valid)
@@ -263,6 +283,8 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                     if st.get("n", 0) >= 3:
                         st["required_n"] = stt.required_n(st["sd"], float(cfg.get("min_effect") or 0), alpha, power)
                         st["p"] = st["p_bootstrap"] if use_boot else st["p_hac"]
+                    if metric.split("@")[0] in ("abs_atr", "fvol"):
+                        st["centered_on"] = bo.centered_on(metric.split("@")[0])
                     g = _GROSS.get(metric)
                     if g and st.get("n", 0) >= 3:
                         sg = stt.describe(bo.values(g, idx[ok], dirs[ok]), idx[ok], h, seed=seed + test_no,
@@ -305,24 +327,40 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
     adj = stt.bhy_adjust(pv)
     for (i, h), a in zip(tests, adj):
         rows[i]["horizons"][h]["p_adj"] = a
+    # sila testu pri hladine po BHY: alpha / (m · c(m)) (audit A2.10)
+    if tests:
+        a_eff = alpha / (len(tests) * sum(1.0 / k for k in range(1, len(tests) + 1)))
+        for i, h in tests:
+            st = rows[i]["horizons"][h]
+            st["required_n"] = stt.required_n(st["sd"], float(cfg.get("min_effect") or 0), a_eff, power)
+            st["required_n_alpha"] = a_eff
     gtests = [(i, h) for i, h in tests if "gross" in rows[i]["horizons"][h]]
     gadj = stt.bhy_adjust([rows[i]["horizons"][h]["gross"]["p"] for i, h in gtests])
     for (i, h), a in zip(gtests, gadj):
         rows[i]["horizons"][h]["gross"]["p_adj"] = a
     prim = [(i, rows[i]["horizons"][ph]) for i in range(len(rows)) if rows[i]["horizons"].get(ph, {}).get("p") is not None]
-    prior = registry.family_pvalues(cfg["family_id"], root, skip=exp)
+    prior = registry.family_pvalues(cfg["family_id"], root, skip=exp, skip_config=registry.config_hash(cfg))
     fam_adj = stt.bhy_adjust(prior + [st["p"] for _, st in prim])[len(prior):]
     for (i, st), a in zip(prim, fam_adj):
         st["p_adj_family"] = a
+    # pred nákladmi: tá istá rodinná korekcia ako po nákladoch (audit A2.5)
+    gprim = [st for _, st in prim if "gross" in st and st["gross"].get("p") is not None]
+    gfam = stt.bhy_adjust(prior + [st["gross"]["p"] for st in gprim])[len(prior):]
+    for st, a in zip(gprim, gfam):
+        st["gross"]["p_adj_family"] = a
     grid = stb.grid(rows, cfg, ph, srules)
     for r in rows:
         st = r["horizons"].get(ph) or {}
         p_dec = max(st.get("p_adj", 1.0), st.get("p_adj_family", 1.0)) if st.get("p") is not None else None
         sv = stb.verdict(r.get("stability") or {}, srules, (r.get("plateau") or {}).get("ok")) if "stability" in r else None
         r["stability_checks"] = sv
+        g = st.get("gross") or {}
+        g_dec = max(g.get("p_adj", 1.0), g.get("p_adj_family", 1.0)) if g.get("p") is not None else None
         r["decision"] = dc.decide(quality_error=r["quality_error"], st=st, p_adj=p_dec,
-                                  gross_p_adj=(st.get("gross") or {}).get("p_adj"), baselines=r.get("baseline") or {},
+                                  gross_p_adj=g_dec, baselines=r.get("baseline") or {},
                                   cfg=cfg, net_metric=metric.startswith("net_"), stability=sv)
+        r["decision"]["p_decision"] = p_dec
+        r["decision"]["mean_primary"] = st.get("mean")
     cross = xm.analyze(rows, ph, alpha)
     import pandas as pd
 

@@ -4,6 +4,8 @@
 - Cesta ide od baru vstupu po bar `i + H`; bez zásahu sa obchod zavrie na close baru `i + H`.
 - Zásah oboch bariér v jednom bare TF rozhodnú 1m sviečky toho baru.
 - Keď obe bariéry zasiahne tá istá 1m sviečka (alebo TF je 1m), výsledok je `ambiguous`.
+- Keď bar otvorí za nepriaznivou bariérou (gap), strata je od open baru; open baru vstupu je cena vstupu (audit A1.8).
+- Pri vstupe uprostred baru sa high a low baru vstupu berú z 1m sviečok od času vstupu (audit A1.9).
 - Konzervatívny odhad počíta `ambiguous` ako nepriaznivú bariéru, optimistický ako priaznivú.
 - Očakávaný výsledok je v ATR po nákladoch (dve strany z `fill_v2.json`).
 - Najlepšia kombinácia je len návrh výstupu pre stratégiu, nie dôkaz jeho optimálnosti (§18 zadania).
@@ -17,7 +19,7 @@ import numpy as np
 import pandas as pd
 
 from . import features as ft
-from .outcome import TARGETS_ATR
+from .outcome import TARGETS_ATR, path_prices
 
 __all__ = ["analyze"]
 
@@ -38,9 +40,7 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
         out["note"] = "bez smerových udalostí s úplným horizontom"
         return out
     b = fr.bars
-    n = len(b)
     idx = ev["signal_index"].to_numpy(dtype=int)[keep]
-    jb = ev["entry_index"].to_numpy(dtype=int)[keep]
     entry = ev["entry_price"].to_numpy(dtype="float64")[keep]
     etime = pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]")[keep]
     atr = ev["atr"].to_numpy(dtype="float64")[keep]
@@ -48,14 +48,12 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
     g_last = np.asarray(gross_atr, dtype="float64")[keep]
     c = np.asarray(cost_atr, dtype="float64")[keep]
     m = len(idx)
-    k = np.arange(1, horizon + 1)
-    pos = idx[:, None] + k[None, :]
-    inside = (pos < n) & (pos >= jb[:, None])
-    pp = np.minimum(pos, n - 1)
-    hi = np.where(inside, b["high"].to_numpy()[pp], np.nan)
-    lo = np.where(inside, b["low"].to_numpy()[pp], np.nan)
+    hi, lo, op, _ = path_prices(fr, ev.loc[keep], horizon)
     up = (hi - entry[:, None]) / atr[:, None]
     dn = (entry[:, None] - lo) / atr[:, None]
+    # nepriaznivý pohyb na open baru (gap); NaN mimo cesty je 0
+    advo = np.nan_to_num(np.where(d[:, None] > 0, entry[:, None] - op, op - entry[:, None]) / atr[:, None], nan=0.0)
+    rows_e = np.arange(m)
     favx = np.where(d[:, None] > 0, up, dn)
     advx = np.where(d[:, None] > 0, dn, up)
     favx = np.nan_to_num(favx, nan=-np.inf)
@@ -104,8 +102,10 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
                 ia = fa[0] if len(fa) else np.inf
                 res[e] = 1 if iu < ia else (-1 if ia < iu else 3)
             amb = res == 3
-            pay_base = np.where(res == 1, u, np.where(res == -1, -a, np.where(res == 0, g_last, 0.0)))
-            cons = np.where(amb, -a, pay_base) - c
+            col = np.clip(np.where(np.isfinite(td), td, 1).astype(int) - 1, 0, advo.shape[1] - 1)
+            loss = -np.maximum(a, advo[rows_e, col])
+            pay_base = np.where(res == 1, u, np.where(res == -1, loss, np.where(res == 0, g_last, 0.0)))
+            cons = np.where(amb, loss, pay_base) - c
             opt = np.where(amb, u, pay_base) - c
             first = np.minimum(tu, td)
             out["rows"].append({

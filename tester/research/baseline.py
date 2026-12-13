@@ -10,6 +10,8 @@
 - `time_shift`: udalosti posunuté o pevný počet barov (citlivosť na načasovanie, bez p-hodnoty).
 - `circular_shift`: celé časové poradie udalostí posunuté o náhodný počet barov (bloková permutácia, drží zhluky).
 - `regime_matched`: náhodné bary v tej istej bunke volatilita × trend (`tester.research.regimes.regime_bucket`).
+- `random`, `hour_matched`, `vol_matched` a `regime_matched` losujú bary nezávisle, takže zhluky udalostí nedržia;
+  ich p-hodnota je pri zhlukoch príliš malá a jedinú kontrolu so zhlukmi dáva povinný `circular_shift` (audit A2.2).
 - Výstup je excess = výsledok udalostí − výsledok kontrolnej vzorky a jednostranná empirická p-hodnota.
 """
 

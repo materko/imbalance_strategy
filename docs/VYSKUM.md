@@ -58,6 +58,9 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - To isté orezanie platí pre vlastný načítač dát (testy, pluginy).
 - Horizont za koncom L je neúplné pozorovanie a do štatistiky nejde.
 - Rad futures je front-month bez spätnej úpravy. Horizont cez rolovanie (±1 deň) sa vylúči.
+- Udalosť, ktorej okno zahriatia obsahuje deň rolovania, sa vylúči (`scan.roll_warmup_excluded`).
+- Futures dlhšie ako 100 dní bez rolovania v `rolls.json` sú chyba kvality. Kontroly seansy CME platia len pre CME.
+- Verzia dát obsahuje aj `fill_v2.json` a `rolls.json` trhu. Chyba načítania dát sa zapíše ako `rejected`.
 - Druhý trh (uzol s `market`, premenná `xm_*` s `other`, `outcome_params.relative_to`) prejde Data Guard so svojím L.
 - Obdobie trhu s druhým trhom je prienik oboch L. Bez prieniku sa experiment odmietne a zapíše.
 - `cross_market.common_calendar: true` dá všetkým trhom experimentu prienik ich období.
@@ -73,6 +76,10 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - Varianty výskumu nejdú do rozpočtu 300 ani do N pre DSR; rozhodnutie používateľa 13. 12. 2026.
 - Metodické overenie väzby na N, N_family a N_eff patrí do dodatku smernice.
 - ID výskumnej hypotézy má tvar `rs-<meno>`, aby sa nemiešalo s hypotézou automatu smernice.
+- `<meno>` má 2 až 61 znakov `a-z`, `0-9`, `_` a `-`; začína a končí písmenom alebo číslicou.
+- Prvý experiment pripne `family_id`, `test`, `min_effect`, `criteria`, `stability`, `primary_metric`, `task` a
+  kontrolné vzorky. Experiment so zmeneným pripnutým poľom sa odmietne; zmena = nová hypotéza.
+- Hypotéza s poľom `task` ide len cez `task run`.
 
 ## Konfigurácia hypotézy (P3)
 
@@ -115,6 +122,7 @@ Výrazy:
 - Premenná iného trhu: `{"f": "close", "market": "MNQ"}`; medzitrhová premenná: `{"f": "xm_corr", "other": "MNQ"}`.
 - Signál AOS: `{"op": "signal", "run": "<beh>", "side": "long"}`. Beh musí byť na trhu experimentu.
 - Signál berie len vstupy market príkazom (`include_non_market: true` vezme aj ostatné). Signálny bar je bar pred vstupom.
+- Beh bez `order_type` v obchodoch potrebuje `include_non_market: true`. Obdobie behu musí byť celé v L trhu.
 
 ## Pluginy
 
@@ -126,13 +134,24 @@ Výrazy:
 
 - Horizont `h` je výstup na close baru `i + h` po signálnom bare `i`.
 - Metriky: `gross_*`, `net_*` (body, ATR, USD, ticky, percentá), `abs_atr`, `cont_net_atr`, `rev_net_atr`, `fvol`, `rel_pct`.
+- `abs_atr` a `fvol` sú v teste prebytok nad priemerom všetkých barov s úplným horizontom (`centered_on`).
+  Stĺpce udalostí majú surovú hodnotu.
+- Pri vstupe s latenciou sa high a low baru vstupu berú z 1m sviečok od času vstupu.
 - Náklad sú dve strany z `fill_v2.json`: poplatok s polovicou spreadu a sklz market príkazu.
 - ATR je ATR(14) pri signáli.
 - Kontrolné vzorky používajú tú istú funkciu metriky ako udalosti.
 - HAC lag je väčší z lagu Newey–West a prekryvu horizontov. `n_eff` je efektívny počet pozorovaní.
+- Rozptyl je väčší z HAC v poradí udalostí a jadra v čase barov (páry udalostí bližšie ako horizont).
+- Blok bootstrapu je najmenej 99. percentil počtu udalostí v okne 2 horizontov (`bootstrap_block`).
+- `baseline.methods` musí obsahovať `circular_shift`. Ostatné vzorky losujú bary nezávisle a zhluky nedržia.
+- Bez zmeranej vzorky s rozdelením je stav najviac INCONCLUSIVE.
 - Efektívny počet testov je počet zhlukov mesačných radov variantov pri |ρ| > 0,5.
 - BHY ide cez všetky testy experimentu (varianty × trhy × TF × horizonty) a zvlášť cez rodinu z registra.
-- Rozhodnutie berie väčšiu z dvoch upravených p-hodnôt.
+- Rozhodnutie berie väčšiu z dvoch upravených p-hodnôt. Výsledok pred nákladmi má tú istú dvojitú korekciu.
+- COST_SENSITIVE potrebuje aj `circular_shift` s p < alpha.
+- `required_n` počíta silu testu pri hladine `alpha / (m · c(m))` po BHY (`required_n_alpha`).
+- Rodina z registra berie experimenty `done` aj `failed` s p-hodnotami, každú konfiguráciu raz.
+- Pri rovnakom stave variantov rozhodne plató, potom menšia p-hodnota rozhodnutia, potom väčší priemer.
 - DSR a PBO ostávajú v procese validácie stratégie.
 
 ## Bariéry, režimy, stabilita a trhy (Etapa 2)
@@ -140,10 +159,13 @@ Výrazy:
 - Bariéry: mriežka cieľa a stopu v ATR (predvolene 9 × 9) do horizontu `barrier.horizon`.
 - Zásah oboch bariér v jednom bare TF rozhodnú 1m sviečky. Zásah v tej istej minúte je `ambiguous`.
 - Konzervatívna EV počíta `ambiguous` ako stop, optimistická ako cieľ. Obe sú po nákladoch.
+- Bar, ktorý otvorí za stopom (gap), dá stratu od open baru.
 - Režimy: volatilita, trend, objem, seansa, čas od otvorenia, deň, mesiac, rok a stres; všetko známe pri signáli.
 - Bunky režimov majú BHY. Filter vybraný z tabuľky je nový variant v novom experimente.
+- Bunka sa testuje aj proti ostatným udalostiam (`diff`, `p_diff_adj`). Návrh filtra berie len bunku lepšiu ako zvyšok.
 - Stabilita pri primárnom horizonte: priemer po rokoch, kĺzavých 12 mesiacov, long a short zvlášť.
 - Náklad × 0 až 3 a break-even násobok nákladu; vstup o 0 až 5 barov neskôr; vstup na close signálu a s latenciou 1 min.
+- `cost_check` je vždy v `cost_multipliers` a `delay_check` vždy v `entry_delays`.
 - Plató: medián susedných variantov mriežky ≥ 0,5 × priemer variantu a všetci susedia kladní.
 - Porovnanie trhov: znamienko, významné trhy a nezávislé potvrdenia podľa triedy aktív.
 - ES, MNQ a MYM sú jedna trieda aktív. Ich zhoda je korelované potvrdenie.
@@ -200,12 +222,17 @@ Výrazy:
 | `features` | povolené premenné: mená, `group:<skupina>` alebo `*` |
 | `allow_custom`, `allow_signal` | povolí operátor `custom` a signál AOS |
 | `criteria` | pripnuté prahy: `test`, `min_effect`, `alpha`, `min_n_eff`, `power`, `bootstrap` |
-| `baseline` | pripnuté kontrolné vzorky (`methods`, najmenej `iterations`) |
+| `baseline` | pripnuté kontrolné vzorky (`methods` s `circular_shift`, najmenej `iterations`, `seed`) |
+| `stability` | pripnuté pravidlá stability; bez poľa platia predvolené pravidlá |
+| `family_id`, `primary_metric` | voliteľné; keď sú v úlohe, hypotéza má tie isté |
 | `stop` | `on_candidate` (predvolene áno), `max_without_progress`, `until` (dátum) |
 
 - Hypotéza patrí do úlohy poľom `task`. `template new … --task <úloha>` ho doplní s obdobím, prahmi a vzorkami úlohy.
 - `task run` vezme commitnuté hypotézy úlohy bez udalosti v registri, v poradí mien súborov.
 - Hypotéza mimo rozsahu úlohy sa zapíše ako `rejected` s dôvodom. Necommitnutá hypotéza sa preskočí bez zápisu.
+- Zamietnutie mimo `task run` (priamy `engine.run`, chyba dát) hypotézu neuzavrie; ďalší `task run` ju spustí.
+- Smerová hypotéza úlohy má primárnu metriku po nákladoch (`net_*`), keď úloha `primary_metric` nepripína.
+- Hypotéza úlohy nesmie mať vstup `signal_close`. Zmena pripnutého poľa sa v úlohe zapíše ako `rejected` raz.
 - Spotreba sa počíta len z registra: každá udalosť nesie `task` a `task_sha`; varianty sa rátajú pri štarte.
 - Experiment, ktorý by prekročil rozpočet, sa zapíše ako `rejected` a úloha stojí.
 - Úloha stojí aj pri kandidátovi, po `max_without_progress` experimentoch bez pokroku a po termíne `until`.
@@ -213,7 +240,8 @@ Výrazy:
 - Report úlohy je `tester/research_runs/tasks/<úloha>/report.md` a `status.json`; vznikne po každom `task run`.
 - Kandidát dostane `header_draft.md` automaticky.
 - `task handoff` prenesie doplnený návrh do `tester/register/<hypotéza>.md`. Prenos má tieto podmienky:
-  - experiment je RESEARCH_CANDIDATE a návrh nemá `DOPLŇ`;
+  - register má pre experiment udalosť `done` s RESEARCH_CANDIDATE a poľom `task`; návrh nemá `DOPLŇ`;
+  - meno nezačína `rs-` a register s tým menom ešte nie je;
   - riadok `Príbuzné hypotézy (§15): rs-…` ostal;
   - hlavička prejde kontrolou registra a `tester.smernica.pipeline.spec_of`;
   - súbor s tým menom v registri ešte nie je.

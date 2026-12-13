@@ -4,9 +4,10 @@
 - Výstup je `header_draft.md` v tom istom adresári; do `tester/register/` návrh nikdy nepíše.
 - Návrh vznikne len zo stavu RESEARCH_CANDIDATE; iný stav vyžaduje `force` a návrh to napíše do úvodu.
 - Stop a cieľ sú z MAE, MFE a bariér, časový stop z krivky výnosu, trailing z návratu z MFE.
-- Hodiny a filtre sú z tabuľky režimov, parametre zo stredu plató, trhy z porovnania trhov.
+- Hodiny a filtre sú z tabuľky režimov, parametre z najlepšieho variantu so stavom plató, trhy z porovnania trhov.
 - Každé číslo je kandidát na test v stratégii; výskum ho nedokazuje ani neschvaľuje.
-- Riadok `Príbuzné hypotézy (§15): rs-…` započíta varianty výskumu do N rodiny hlavičky.
+- Riadok `Príbuzné hypotézy (§15): rs-…` uvedie všetky hypotézy výskumu rodiny a úlohy (audit A1.12).
+- Existujúci návrh sa neprepíše bez `overwrite`, aby sa nestratili úpravy autora (audit A1.14).
 - Polia, ktoré patria autorovi hlavičky (meno, kľúč stratégie, mriežka, rozpočet, hranice brán), majú značku `DOPLŇ`.
 """
 
@@ -62,26 +63,31 @@ def _exits(row: dict[str, Any], ph: int) -> list[str]:
                    f"{_f(gb.get('median'))} ATR; medián času do MFE {_f(ex.get('time_to_mfe_median'), 1)} barov.")
     b = (row.get("barrier") or {}).get("best_conservative")
     if b:
-        out.append(f"- **Bariéry:** najlepšia konzervatívna kombinácia cieľ {_f(b['fav'])} ATR / stop {_f(b['adv'])} ATR, "
+        hb = (row.get("barrier") or {}).get("horizon")
+        out.append(f"- **Bariéry (horizont {hb} barov):** najlepšia konzervatívna kombinácia cieľ {_f(b['fav'])} ATR / "
+                   f"stop {_f(b['adv'])} ATR, "
                    f"čistá EV {_f(b['exp_conservative'], 3)} ATR, P(cieľ prvý) {_f(b['p_fav_first'])}.")
     return out or ["- bez údajov o výstupe"]
 
 
 def _filters(row: dict[str, Any], alpha: float) -> list[str]:
     cells = (row.get("regimes") or {}).get("cells") or []
-    pos = [c for c in cells if not c.get("small") and (c.get("mean") or 0) > 0 and c.get("p_adj") is not None]
-    pos.sort(key=lambda c: c["p_adj"])
-    good = [c for c in pos if c["p_adj"] < alpha]
+    # kandidát filtra musí byť lepší ako ostatné udalosti (rozdiel priemerov, audit A2.6)
+    pos = [c for c in cells if not c.get("small") and (c.get("mean") or 0) > 0 and (c.get("diff") or 0) > 0
+           and c.get("p_diff_adj") is not None]
+    pos.sort(key=lambda c: c["p_diff_adj"])
+    good = [c for c in pos if c["p_diff_adj"] < alpha]
     bad = [c for c in cells if not c.get("small") and (c.get("mean") or 0) < 0]
     out = []
     for c in good[:6]:
         out.append(f"- kandidát: `{c['dimension']} = {c['value']}` (n {c['n']}, priemer {_f(c['mean'], 3)}, "
-                   f"p_adj {_f(c['p_adj'], 3)})")
+                   f"oproti zvyšku +{_f(c['diff'], 3)}, p_diff_adj {_f(c['p_diff_adj'], 3)})")
     if not good:
-        out.append(f"- žiadna bunka režimu nemá p_adj < {alpha:g}; nasledujúce riadky sú len informácia")
+        out.append(f"- žiadna bunka režimu nie je lepšia ako zvyšok s p_diff_adj < {alpha:g}; nasledujúce riadky sú "
+                   "len informácia")
         for c in pos[:3]:
             out.append(f"- informácia: `{c['dimension']} = {c['value']}` (n {c['n']}, priemer {_f(c['mean'], 3)}, "
-                       f"p_adj {_f(c['p_adj'], 3)})")
+                       f"oproti zvyšku +{_f(c['diff'], 3)}, p_diff_adj {_f(c['p_diff_adj'], 3)})")
     for c in sorted(bad, key=lambda c: c["mean"])[:3]:
         out.append(f"- vylúčiť na skúšku: `{c['dimension']} = {c['value']}` (n {c['n']}, priemer {_f(c['mean'], 3)})")
     if out:
@@ -101,7 +107,23 @@ def _markets(summary: dict[str, Any], row: dict[str, Any]) -> list[str]:
     return out
 
 
-def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False) -> str:
+def related(cfg: dict[str, Any], root: Path | None = None) -> list[str]:
+    """Hypotézy výskumu z registra s tou istou rodinou alebo úlohou ako `cfg` (vrátane nej)."""
+    from .. import register as rg
+    from . import registry
+
+    out = [cfg["hypothesis_id"]]
+    for name in rg._hypotheses(root):
+        for e in rg.events(name, registry.KIND, root):
+            if (e.get("family") == cfg.get("family_id") or (cfg.get("task") and e.get("task") == cfg.get("task"))) \
+                    and e.get("status") in ("started", "done", "failed", "aborted"):
+                out.append(name)
+                break
+    return list(dict.fromkeys(out))
+
+
+def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False,
+          related_hypotheses: list[str] | None = None) -> str:
     """Text návrhu hlavičky z výsledku experimentu."""
     dec = summary.get("decision") or {}
     state = dec.get("state")
@@ -130,7 +152,7 @@ def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False) 
         f"kód `{summary.get('code_version', 'DOPLŇ')}`; report `tester/research_runs/{exp}/report.html` (lokálny).",
         "",
         "## Štúdie a výskumy",
-        f"Príbuzné hypotézy (§15): {hid}",
+        f"Príbuzné hypotézy (§15): {', '.join(related_hypotheses or [hid])}",
         f"Varianty výskumu sa rátajú do N rodiny (register, udalosť `research`); experiment mal "
         f"{summary.get('variants_done', '—')} variantov a {summary.get('n_tests', '—')} testov.",
         "",
@@ -182,8 +204,8 @@ def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False) 
     return "\n".join(lines)
 
 
-def write_draft(exp_dir: Path, *, force: bool = False) -> Path:
-    """Zapíše `header_draft.md` do adresára experimentu."""
+def write_draft(exp_dir: Path, *, force: bool = False, overwrite: bool = False, root: Path | None = None) -> Path:
+    """Zapíše `header_draft.md` do adresára experimentu; existujúci návrh prepíše len s `overwrite`."""
     d = Path(exp_dir)
     try:
         summary = json.loads((d / "summary.json").read_text(encoding="utf-8"))
@@ -191,5 +213,7 @@ def write_draft(exp_dir: Path, *, force: bool = False) -> Path:
     except FileNotFoundError as e:
         raise ConstructError(f"{d} nie je adresár experimentu ({e.filename})") from None
     out = d / "header_draft.md"
-    out.write_text(draft(summary, cfg, force=force), encoding="utf-8")
+    if out.exists() and not overwrite:
+        raise ConstructError(f"{out} už existuje; prepis len s --overwrite (úpravy autora by sa stratili)")
+    out.write_text(draft(summary, cfg, force=force, related_hypotheses=related(cfg, root)), encoding="utf-8")
     return out

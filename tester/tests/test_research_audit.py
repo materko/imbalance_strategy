@@ -1,0 +1,204 @@
+"""Testy opráv auditu výskumu udalostí (docs/audity/2026-12-13-vyskum).
+
+- Každý test menuje nález prokurátora A (A1.x dáta a výpočet, A2.x štatistika).
+- Dáta sú syntetické; nič nečíta archív ani register repozitára.
+"""
+
+from __future__ import annotations
+
+import json
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from tester.research import barrier as br
+from tester.research import decision as dc
+from tester.research import engine, quality, regimes, registry, signals, stability, stats
+from tester.research import features as ft
+from tester.research import hypothesis as hy
+from tester.research import outcome as oc
+from tester.tests.test_research import _cfg, _inst, _run, _walk
+
+
+def _flat(n=100, tf=1):
+    t = pd.date_range("2016-01-05 15:00", periods=n, freq="1min", tz="UTC")
+    c = np.full(n, 100.0)
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 0.25, "low": c - 0.25, "close": c, "volume": 1.0})
+    return df
+
+
+def test_a1_1_roll_records_without_from_and_quality_needs_rolls():
+    rw = oc.roll_windows([{"date": "2016-03-10"}, {"date": "2016-06-09", "contract": "ESU6"}])
+    assert len(rw) == 2
+    df = _walk("2016-01-04", "2016-05-01")
+    rows = {r["check"]: r["status"] for r in quality.check(df, market="ES", inst=_inst(), rolls=[])}
+    assert rows["rolls"] == "error"
+    rows = {r["check"]: r["status"] for r in quality.check(df, market="ES", inst=_inst(),
+                                                             rolls=[{"date": "2016-03-10", "contract": "ESM6"}])}
+    assert rows["rolls"] == "ok"
+
+
+def test_a1_2_signal_run_needs_l_timerange_and_order_type(tmp_path):
+    df = _walk("2016-01-04", "2016-01-08")
+    fr = ft.Frame(ft.resample_ohlcv(df, 5), tf_minutes=5, m1=df)
+    fr.market = "ES"
+    d = fr.bars["date"]
+    runs = tmp_path / "runs"
+    for rid, tr, trades in (("rb", "20250910-20251001", [{"open_date": str(d.iloc[50]), "is_short": False,
+                                                          "order_type": "market"}]),
+                            ("ro", "20160104-20160109", [{"open_date": str(d.iloc[50]), "is_short": False}])):
+        (runs / rid).mkdir(parents=True)
+        (runs / rid / "run.json").write_text(json.dumps({"settings": {"pair": "ES/USD", "timerange": tr}}),
+                                             encoding="utf-8")
+        (runs / rid / "trades.json").write_text(json.dumps(trades), encoding="utf-8")
+    with pytest.raises(signals.SignalError, match="L"):
+        signals.signal_mask(fr, "rb", runs_dir=str(runs))
+    with pytest.raises(signals.SignalError, match="order_type"):
+        signals.signal_mask(fr, "ro", runs_dir=str(runs))
+    assert np.flatnonzero(signals.signal_mask(fr, "ro", include_non_market=True, runs_dir=str(runs))).tolist() == [49]
+
+
+def test_a1_3_a1_5_a1_6_engine_gates(tmp_path):
+    df = _walk()
+    with pytest.raises(engine.ResearchError, match="task run"):
+        _run(_cfg(task="rt-x"), df, tmp_path)
+    _run(_cfg(), df, tmp_path)
+    with pytest.raises(engine.ResearchError, match="min_effect"):
+        _run(_cfg(min_effect=0.1), df, tmp_path)
+
+    def bad(m, tr):
+        raise OSError("chýba súbor")
+    with pytest.raises(engine.ResearchError, match="dáta"):
+        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out", loader=bad,
+                   instrument=lambda m: _inst(), code="test")
+    st = [e["status"] for e in registry.experiments("rs-test-hour-open", tmp_path / "reg")]
+    assert st == ["rejected", "started", "done", "rejected", "rejected"]
+
+
+def test_a1_7_roll_inside_warmup():
+    df = _walk("2016-01-04", "2016-01-12")
+    fr = ft.Frame(df, tf_minutes=1)
+    rw = oc.roll_windows([{"date": "2016-01-07"}])          # okno 6. až 8. 1., skok 7. 1. 00:00
+    d = fr.bars["date"]
+    i_in = int(d.searchsorted(pd.Timestamp("2016-01-08 06:00", tz="UTC")))
+    warm = i_in - int(d.searchsorted(pd.Timestamp("2016-01-06 12:00", tz="UTC")))   # zahriatie od 6. 1. 12:00
+    i_out = int(d.searchsorted(pd.Timestamp("2016-01-11 12:00", tz="UTC")))
+    m = oc.roll_in_warmup(fr, np.array([i_in, i_out]), warm, rw)
+    assert m.tolist() == [True, False]
+
+
+def test_a1_8_gap_loss_from_open():
+    df = _flat()
+    df.loc[52, ["open", "high", "low", "close"]] = [95.0, 95.25, 94.75, 95.0]
+    fr = ft.Frame(df, tf_minutes=1)
+    ev = pd.DataFrame({"signal_index": [49], "entry_index": [50], "entry_price": [100.0], "atr": [1.0],
+                       "direction": [1], "entry_time": [df["date"].iloc[50]]})
+    out = br.analyze(fr, ev, horizon=5, valid=np.array([True]), gross_atr=np.array([-5.0]),
+                     cost_atr=np.array([0.0]), fav=[1.0], adv=[1.0])
+    assert out["rows"][0]["exp_conservative"] == pytest.approx(-5.0)
+
+
+def test_a1_9_latency_entry_bar_uses_1m_after_entry():
+    df = _flat(100)
+    df.loc[50, "high"] = 110.0                     # prvá minúta 5m baru 10, pred vstupom
+    fr = ft.Frame(ft.resample_ohlcv(df, 5), tf_minutes=5, m1=df)
+    ev = pd.DataFrame({"signal_index": [9], "entry_index": [10], "entry_price": [100.0], "atr": [1.0],
+                       "direction": [1], "entry_time": [df["date"].iloc[52]]})
+    ex, _ = oc.excursions(fr, ev, [1])
+    assert ex["mfe_atr_h1"].iloc[0] == pytest.approx(0.25)
+
+
+def test_a1_12_id_needs_two_chars():
+    assert any("hypothesis_id" in e for e in hy.validate(_cfg(hypothesis_id="rs-a")))
+    assert not any("hypothesis_id" in e for e in hy.validate(_cfg(hypothesis_id="rs-a1")))
+
+
+def test_a2_1_clustered_null_keeps_size():
+    rng = np.random.default_rng(21)
+    hits = reps = 0
+    for _ in range(200):
+        r = rng.normal(0, 1, 3000)
+        starts = np.sort(rng.choice(np.arange(5, 2950, 40), 30, replace=False))
+        idx = np.unique((starts[:, None] + np.arange(10)[None, :]).ravel())
+        fwd = np.array([r[i + 1:i + 11].sum() for i in idx])
+        st = stats.describe(fwd, idx, 10, bootstrap=50)
+        hits += st["p_hac"] < 0.05
+        reps += 1
+    assert hits / reps <= 0.075
+
+
+def test_a2_2_a2_3_circular_shift_required():
+    cfg = _cfg(baseline={"methods": ["random", "unconditional"], "iterations": 200, "seed": 1})
+    assert any("circular_shift" in e for e in hy.validate(cfg))
+    st = {"n": 1000, "n_eff": 900, "mean": 0.3, "ci": [0.2, 0.4], "mean_without_top1pct": 0.25}
+    d = dc.decide(quality_error=False, st=st, p_adj=0.001, gross_p_adj=0.0001, baselines={"unconditional": {}},
+                  cfg=_cfg(), net_metric=True, stability={"years_ok": True})
+    assert d["state"] == "INCONCLUSIVE"
+
+
+def test_a2_4_abs_atr_is_centered():
+    df = _walk("2016-01-04", "2016-01-20")
+    fr = ft.Frame(df, tf_minutes=1)
+    en = {"bar": np.arange(len(df)) + 1, "price": df["open"].shift(-1).to_numpy(),
+          "time": df["date"].shift(-1).to_numpy(dtype="datetime64[ns]"), "theoretical": df["open"].shift(-1).to_numpy()}
+    en["bar"][-1] = -1
+    bo = oc.BarOutcomes(fr, 10, en, _inst())
+    el = np.flatnonzero(bo.eligible)
+    x = bo.values("abs_atr", el, np.zeros(len(el)))
+    assert bo.centered_on("abs_atr") > 0 and abs(np.nanmean(x)) < 1e-9
+
+
+def test_a2_6_regime_cell_against_rest():
+    n = 400
+    idx = np.arange(n)
+    rng = np.random.default_rng(2)
+    lab = {d: np.array(["a"] * n, dtype=object) for d in regimes.DIMENSIONS}
+    lab["vol"] = np.array(["low", "high"] * (n // 2), dtype=object)
+    lab["trend"] = np.array(["flat"] * n, dtype=object)
+    x = rng.normal(0.5, 1, n) + np.where(lab["vol"] == "high", 1.0, 0.0)
+    out = regimes.breakdown(lab, idx, x, 1)
+    cell = {(c["dimension"], c["value"]): c for c in out["cells"]}
+    assert cell[("vol", "high")]["p_diff_adj"] < 0.01 and cell[("vol", "low")]["p_diff"] > 0.5
+    assert cell[("trend", "flat")]["p_diff"] is None        # bunka so všetkými udalosťami
+
+
+def test_a2_7_check_points_always_measured():
+    r = stability.rules({"stability": {"cost_multipliers": [1.0, 2.0], "entry_delays": [0, 3]}})
+    assert 1.5 in r["cost_multipliers"] and 1 in r["entry_delays"]
+
+
+def test_a2_8_best_breaks_ties_by_plateau_then_p():
+    def row(key, p, ok):
+        return {"variant_key": key, "plateau": {"ok": ok},
+                "decision": {"state": "UNSTABLE_EDGE", "p_decision": p, "mean_primary": 0.1}}
+    assert dc.best([row("a", 0.001, False), row("b", 0.01, True)])["variant"] == "b"
+    assert dc.best([row("a", 0.01, True), row("b", 0.001, True)])["variant"] == "b"
+
+
+def test_a1_10_btc_quality_has_no_cme_errors():
+    from tester.research import guard
+    t = pd.date_range("2020-01-06", "2020-01-20", freq="1min", tz="UTC", inclusive="left")
+    c = np.full(len(t), 9000.0)
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 1, "low": c - 1, "close": c, "volume": 1.0})
+    rows = quality.check(df, market="BTC", inst=guard.instrument("BTC"), rolls=[])
+    assert not [r["check"] for r in rows if r["status"] == "error"]
+
+
+def test_c_a2_5_cost_sensitive_needs_circular_shift():
+    st = {"n": 1000, "n_eff": 900, "mean": -0.1, "ci": [-0.2, 0.0], "mean_without_top1pct": -0.1}
+    kw = dict(quality_error=False, st=st, p_adj=0.9, gross_p_adj=0.001, cfg=_cfg(), net_metric=True)
+    assert dc.decide(baselines={"circular_shift": {"iterations": 200, "p_value": 0.01}}, **kw)["state"] == "COST_SENSITIVE"
+    assert dc.decide(baselines={"circular_shift": {"iterations": 200, "p_value": 0.3}}, **kw)["state"] != "COST_SENSITIVE"
+
+
+def test_c4_event_columns_are_raw():
+    df = _walk("2016-01-04", "2016-01-12")
+    fr = ft.Frame(df, tf_minutes=1)
+    en = {"bar": np.arange(len(df)) + 1, "price": df["open"].shift(-1).to_numpy(),
+          "time": df["date"].shift(-1).to_numpy(dtype="datetime64[ns]"), "theoretical": df["open"].shift(-1).to_numpy()}
+    en["bar"][-1] = -1
+    bo = oc.BarOutcomes(fr, 10, en, _inst())
+    ev = pd.DataFrame({"signal_index": [100, 200], "direction": [1, -1]})
+    out = oc.event_outcomes(ev, {10: bo}, {"direction": "both"})
+    assert (out["abs_atr_h10"] >= 0).all()

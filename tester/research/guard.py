@@ -143,6 +143,18 @@ def data_version(files: list[Path]) -> str:
     return h.hexdigest()[:16]
 
 
+def _extra_files(market: str) -> list[Path]:
+    """Súbory, ktoré menia výsledok bez zmeny sviečok: náklady a rolovanie (audit A1.15)."""
+    from tradebot.core import rolls as rl
+    from tradebot.core.types import INSTRUMENTS
+
+    out = [FILL_V2_FILE]
+    rp = rl.rolls_path(INSTRUMENTS[rg.MARKET_INSTRUMENT[market]])
+    if rp is not None and rp.exists():
+        out.append(rp)
+    return [p for p in out if p.exists()]
+
+
 def load_1m(market: str, timerange: str | None = None) -> tuple[Any, dict[str, Any]]:
     """1m sviečky trhu len z povoleného obdobia a informácia o zdroji (súbory, verzia dát)."""
     import pandas as pd
@@ -151,4 +163,5 @@ def load_1m(market: str, timerange: str | None = None) -> tuple[Any, dict[str, A
     files = archive_files(market, tr)
     parts = [clip(pd.read_feather(p), market, tr) for p in files]     # orezanie hneď po čítaní
     df = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame()   # poradie nechá kontrole kvality
-    return df, {"timerange": tr, "files": [p.name for p in files], "data_version": data_version(files)}
+    return df, {"timerange": tr, "files": [p.name for p in files],
+                "data_version": data_version(files + _extra_files(market))}

@@ -37,6 +37,10 @@ BUDGET = ("max_hypotheses", "max_variants", "max_iterations")
 #: stavy bez pokroku pre `stop.max_without_progress`
 NO_PROGRESS = ("INVALID_DATA", "INSUFFICIENT_SAMPLE", "NO_EDGE_DETECTED", "COST_SENSITIVE", "UNSTABLE_EDGE")
 PINNED = ("test", "min_effect")
+#: polia rozhodnutia, ktoré úloha pripína ako celok (audit A1.4)
+PINNED_BLOCKS = ("stability",)
+#: polia, ktoré úloha pripína, keď ich má (audit A1.4)
+PINNED_OPTIONAL = ("family_id", "primary_metric")
 
 
 class TaskError(ValueError):
@@ -96,6 +100,14 @@ def validate(task: dict[str, Any]) -> list[str]:
             e.append(f"`criteria.{k}` chýba (úloha pripína test a min_effect)")
     if not (task["baseline"] or {}).get("methods"):
         e.append("`baseline.methods` je prázdne")
+    elif "circular_shift" not in task["baseline"]["methods"]:
+        e.append("`baseline.methods` musí obsahovať `circular_shift`")
+    if "primary_metric" in task:
+        try:
+            if hy.parse_metric(str(task["primary_metric"]))[0] not in hy.METRICS:
+                e.append(f"`primary_metric` {task['primary_metric']!r}: neznáma metrika")
+        except Exception as x:
+            e.append(f"`primary_metric`: {x}")
     st = task["stop"] or {}
     if "until" in st:
         try:
@@ -114,6 +126,14 @@ def apply(cfg: dict[str, Any], task: dict[str, Any]) -> dict[str, Any]:
         out[k] = task["criteria"][k]
     out["criteria"] = {**(cfg.get("criteria") or {}), **{k: v for k, v in task["criteria"].items() if k not in PINNED}}
     out["baseline"] = {**(cfg.get("baseline") or {}), **task["baseline"]}
+    for k in PINNED_BLOCKS:
+        if k in task:
+            out[k] = task[k]
+        else:
+            out.pop(k, None)
+    for k in PINNED_OPTIONAL:
+        if k in task:
+            out[k] = task[k]
     if task.get("timeframes") and not set(map(str, out.get("timeframes") or [])) <= set(map(str, task["timeframes"])):
         out["timeframes"] = [str(task["timeframes"][0])]
     return out
@@ -142,8 +162,8 @@ def _walk(node: Any, out: dict[str, set[str]]) -> None:
     elif isinstance(node, list):
         for v in node:
             _walk(v, out)
-    elif isinstance(node, str) and not node.startswith("$") and node in ft.PRICE_SOURCES:
-        out["features"].add(node)
+    elif isinstance(node, str) and not node.startswith("$") and (node in ft.PRICE_SOURCES or node in ft.REGISTRY):
+        out["features"].add(node)                     # aj premenná zapísaná ako reťazec (audit A1.11)
 
 
 def check_hypothesis(task: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
@@ -187,6 +207,21 @@ def check_hypothesis(task: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
         e.append("`baseline.methods` hypotézy sa nezhodujú s úlohou")
     if int(cb.get("iterations", 1000)) < int(tb.get("iterations", 1000)):
         e.append("`baseline.iterations` hypotézy je menej ako v úlohe")
+    if "seed" in tb and cb.get("seed") != tb["seed"]:
+        e.append("`baseline.seed` hypotézy sa nezhoduje s úlohou (nový seed nie je nová hypotéza)")
+    for k in PINNED_BLOCKS:
+        if (cfg.get(k) or {}) != (task.get(k) or {}):
+            e.append(f"`{k}` hypotézy sa nezhoduje s úlohou (pravidlá rozhodnutia pripína úloha)")
+    for k in PINNED_OPTIONAL:
+        if k in task and cfg.get(k) != task[k]:
+            e.append(f"`{k}` hypotézy {cfg.get(k)!r} ≠ úloha {task[k]!r} (pripína úloha)")
+    pm = str(cfg.get("primary_metric", ""))
+    if "primary_metric" not in task and cfg.get("direction") != "nondirectional" and \
+            not pm.startswith(("net_", "cont_net_", "rev_net_")):
+        e.append(f"smerová hypotéza úlohy má primárnu metriku po nákladoch (`net_*`), nie {pm!r}; "
+                 "kontrola nákladov by vždy prešla (audit C.7)")
+    if (cfg.get("entry") or {}).get("mode") == "signal_close":
+        e.append("vstup `signal_close` je teoretický; úloha berie `next_open` alebo `latency`")
     return e
 
 
@@ -211,7 +246,8 @@ def usage(task_id: str, root: Path | None = None) -> dict[str, Any]:
                      "decision": end.get("decision"), "reason": end.get("reason"),
                      "summary": end.get("summary") or {}, "task_sha": s.get("task_sha")})
     rejected = [{"hypothesis": e["hypothesis"], "experiment": e.get("experiment"), "config_sha": e.get("config_sha"),
-                 "reason": e.get("reason")} for e in ev if e.get("status") == "rejected"]
+                 "reason": e.get("reason"), "task_gate": bool(e.get("task_gate"))}
+                for e in ev if e.get("status") == "rejected"]
     return {"hypotheses": len({r["hypothesis"] for r in runs}), "variants": sum(r["variants"] for r in runs),
             "iterations": len(runs), "runs": runs, "rejected": rejected,
             "task_shas": sorted({r["task_sha"] for r in runs if r.get("task_sha")})}
@@ -244,9 +280,13 @@ def stop_reason(task: dict[str, Any], u: dict[str, Any], *, today: date | None =
 
 
 def pending(task: dict[str, Any], root: Path | None = None, hyp_dir: Path | None = None) -> list[Path]:
-    """Hypotézy úlohy, ktoré ešte nemajú v registri žiadnu udalosť s tou istou konfiguráciou."""
-    seen = {(r["hypothesis"], r["config_sha"]) for r in usage(task["task_id"], root)["runs"]}
-    seen |= {(r["hypothesis"], r["config_sha"]) for r in usage(task["task_id"], root)["rejected"]}
+    """Hypotézy úlohy bez experimentu a bez zamietnutia úlohou (rozsah, rozpočet) s tou istou konfiguráciou.
+
+    - Zamietnutie mimo `task run` (priamy `engine.run`, chyba načítania dát) hypotézu neuzavrie (audit C.2).
+    """
+    u = usage(task["task_id"], root)
+    seen = {(r["hypothesis"], r["config_sha"]) for r in u["runs"]}
+    seen |= {(r["hypothesis"], r["config_sha"]) for r in u["rejected"] if r["task_gate"]}
     out = []
     for p in sorted(Path(hyp_dir or RESEARCH_HYPOTHESES).glob("rs-*.json")):
         try:
@@ -299,6 +339,9 @@ def run(task_id: str, *, root: Path | None = None, task_dir: Path | None = None,
             continue
         exp = registry.new_experiment_id()
         bad = check_hypothesis(task, cfg)
+        changed = registry.pinned_change(cfg, root)
+        if changed:              # zápis s `task_gate`, aby sa hypotéza neopakovala (audit C.6)
+            bad.append(f"hypotéza po prvom experimente zmenila {', '.join(changed)}; zmena = nová hypotéza")
         b = task["budget"]
         need = _planned(cfg)
         new_h = cfg["hypothesis_id"] not in {r["hypothesis"] for r in u["runs"]}
@@ -308,7 +351,7 @@ def run(task_id: str, *, root: Path | None = None, task_dir: Path | None = None,
             elif new_h and u["hypotheses"] + 1 > b["max_hypotheses"]:
                 bad = [f"rozpočet úlohy: hypotéz by bolo {u['hypotheses'] + 1} > {b['max_hypotheses']}"]
         if bad:
-            registry.reject(cfg, experiment=exp, reason="; ".join(bad), root=root, extra=extra)
+            registry.reject(cfg, experiment=exp, reason="; ".join(bad), root=root, extra={**extra, "task_gate": True})
             done.append({"hypothesis": cfg["hypothesis_id"], "experiment": exp, "status": "rejected", "reason": bad})
             continue
         try:
@@ -319,7 +362,7 @@ def run(task_id: str, *, root: Path | None = None, task_dir: Path | None = None,
             continue
         draft = None
         if res["decision"] == "RESEARCH_CANDIDATE":
-            draft = str(cs.write_draft(Path(res["files"]["html"]).parent))
+            draft = str(cs.write_draft(Path(res["files"]["html"]).parent, root=root))
         done.append({"hypothesis": cfg["hypothesis_id"], "experiment": exp, "status": "done",
                      "decision": res["decision"], "draft": draft})
     st = status(task_id, root=root, task_dir=task_dir, hyp_dir=hyp_dir)
@@ -373,6 +416,15 @@ def write_report(st: dict[str, Any], *, out_dir: Path | None = None) -> Path:
     return d / "report.md"
 
 
+def _register_decision(experiment: str, root: Path | None) -> tuple[str | None, str | None]:
+    """Úloha a rozhodnutie z udalosti `done` experimentu v registri."""
+    for name in rg._hypotheses(root):
+        for e in rg.events(name, registry.KIND, root):
+            if e.get("experiment") == experiment and e.get("status") == "done":
+                return e.get("task"), e.get("decision")
+    return None, None
+
+
 def handoff(experiment: str, hypothesis: str, *, out_dir: Path | None = None, root: Path | None = None,
             check_spec: bool = True) -> Path:
     """Prenesie upravený návrh hlavičky kandidáta do `tester/register/<hypotéza>.md` (necommitnutý, nezadaný)."""
@@ -380,9 +432,15 @@ def handoff(experiment: str, hypothesis: str, *, out_dir: Path | None = None, ro
     draft = d / "header_draft.md"
     if not draft.exists():
         raise TaskError(f"experiment {experiment} nemá návrh hlavičky {draft}")
-    summary = json.loads((d / "summary.json").read_text(encoding="utf-8"))
-    if (summary.get("decision") or {}).get("state") != "RESEARCH_CANDIDATE":
-        raise TaskError(f"experiment {experiment} nie je RESEARCH_CANDIDATE; vynútený návrh sa neprenáša")
+    task_id, decision = _register_decision(experiment, root)    # stav z registra, nie zo súboru (audit A1.14)
+    if decision != "RESEARCH_CANDIDATE":
+        raise TaskError(f"experiment {experiment} nie je v registri RESEARCH_CANDIDATE ({decision or 'bez udalosti done'});"
+                        " vynútený návrh sa neprenáša")
+    if not task_id:
+        raise TaskError(f"experiment {experiment} nepatrí úlohe; prenáša sa len kandidát s prahmi úlohy (audit C.3)")
+    if hypothesis.startswith("rs-") or rg._jsonl(hypothesis, root).exists():
+        raise TaskError(f"meno {hypothesis}: hlavička smernice nesmie mať meno výskumu ani existujúceho registra "
+                        "(varianty výskumu by vypadli z N rodiny, audit A1.12)")
     text = draft.read_text(encoding="utf-8")
     if "DOPLŇ" in text:
         raise TaskError("návrh ešte obsahuje `DOPLŇ`; autor ho doplní podľa SMERNICE V2 §2")

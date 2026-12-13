@@ -194,7 +194,9 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
          ((r["horizons"].get(ph) or {}).get("non_overlapping") or {}).get("t")) for r in rows])
     curves = {}
     decay = {}
-    for r in rows[:6]:
+    # najlepší variant je v krivkách vždy (audit A2.9)
+    shown = rows[:6] if best is None or best in rows[:6] else [best] + rows[:5]
+    for r in shown:
         hs = sorted(r["horizons"])
         name = f"{r['market']} {r['timeframe']} {r['variant_id']}"
         curves[name] = [(h, (r["horizons"][h] or {}).get("mean")) for h in hs]
@@ -225,7 +227,7 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
     bl_rows = []
     for r in rows:
         b = r.get("baseline") or {}
-        for mth in ("random", "hour_matched", "vol_matched", "circular_shift", "unconditional"):
+        for mth in ("random", "hour_matched", "vol_matched", "regime_matched", "circular_shift", "unconditional"):
             x = b.get(mth)
             if isinstance(x, dict):
                 bl_rows.append((r["market"], r["timeframe"], r["variant_id"], mth, b.get("observed"), x.get("null_mean"),
@@ -319,9 +321,10 @@ def _stage2(res: dict[str, Any], rows: list[dict[str, Any]], best: dict[str, Any
             f"<p>{html.escape(_name(best))}, {html.escape(metric)}@{ph}. Režim je známy pri signáli (bez pohľadu dopredu).</p>"
             + _heat(["down", "flat", "up"], ["low", "mid", "high"], lambda t, v: (hm[v][t] or {}).get("mean"),
                     xl="trend", yl="volatilita")
-            + _table(("rozmer", "hodnota", "n", "priemer", "t HAC", "p", "p_adj", "podiel súčtu", "malá"), [
-                (c["dimension"], c["value"], c["n"], c["mean"], c["t_hac"], c["p"], c.get("p_adj"), c["share_of_sum"],
-                 c["small"]) for c in rg_["cells"]])
+            + _table(("rozmer", "hodnota", "n", "priemer", "t HAC", "p", "p_adj", "oproti zvyšku", "p_diff_adj",
+                      "podiel súčtu", "malá"), [
+                (c["dimension"], c["value"], c["n"], c["mean"], c["t_hac"], c["p"], c.get("p_adj"), c.get("diff"),
+                 c.get("p_diff_adj"), c["share_of_sum"], c["small"]) for c in rg_["cells"]])
             + f"<p>{html.escape(rg_.get('note', ''))}</p>")
         tr = best.get("regime_transition")
         if tr:

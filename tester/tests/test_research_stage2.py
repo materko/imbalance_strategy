@@ -29,7 +29,7 @@ from tester.research import library as lb
 from tester.research import outcome as oc
 from tester.research import report as rp
 from tester.research import scanner as sc
-from tester.tests.test_research import _cfg, _drift, _inst, _run, _walk
+from tester.tests.test_research import ES_ROLLS_2016, _cfg, _drift, _inst, _run, _walk
 
 
 # -- bariéry ------------------------------------------------------------------------ #
@@ -141,11 +141,11 @@ def test_signal_import_uses_bar_before_entry_and_market_orders(tmp_path):
               {"open_date": str(d.iloc[120]), "is_short": False, "order_type": "limit"}]
     run = tmp_path / "runs" / "r1"
     run.mkdir(parents=True)
-    (run / "run.json").write_text(json.dumps({"settings": {"pair": "ES/USD"}}), encoding="utf-8")
+    (run / "run.json").write_text(json.dumps({"settings": {"pair": "ES/USD", "timerange": "20160104-20160109"}}), encoding="utf-8")
     (run / "trades.json").write_text(json.dumps(trades), encoding="utf-8")
     m = signals.signal_mask(fr, "r1", runs_dir=str(tmp_path / "runs"))
-    assert list(np.flatnonzero(m)) == [49, 79]
-    assert list(np.flatnonzero(signals.signal_mask(fr, "r1", side="short", runs_dir=str(tmp_path / "runs")))) == [79]
+    assert list(np.flatnonzero(m)) == [49, 80]
+    assert list(np.flatnonzero(signals.signal_mask(fr, "r1", side="short", runs_dir=str(tmp_path / "runs")))) == [80]
     assert 119 in np.flatnonzero(signals.signal_mask(fr, "r1", include_non_market=True, runs_dir=str(tmp_path / "runs")))
     fr.market = "MNQ"
     with pytest.raises(signals.SignalError):
@@ -177,6 +177,7 @@ def test_cost_and_delay_sensitivity_on_injected_edge():
 
 
 _ST = {"n": 1000, "n_eff": 900, "mean": 0.3, "ci": [0.2, 0.4], "mean_without_top1pct": 0.25}
+_BL_OK = {"circular_shift": {"iterations": 1000, "p_value": 0.001}}
 
 
 @pytest.mark.parametrize("checks,state", [
@@ -192,7 +193,7 @@ _ST = {"n": 1000, "n_eff": 900, "mean": 0.3, "ci": [0.2, 0.4], "mean_without_top
      "INCONCLUSIVE"),
 ])
 def test_stability_drives_decision(checks, state):
-    d = dc.decide(quality_error=False, st=_ST, p_adj=0.001, gross_p_adj=0.0001, baselines={}, cfg=_cfg(),
+    d = dc.decide(quality_error=False, st=_ST, p_adj=0.001, gross_p_adj=0.0001, baselines=_BL_OK, cfg=_cfg(),
                   net_metric=True, stability=checks)
     assert d["state"] == state
     assert d.get("pending_stability", False) == (state == "INCONCLUSIVE")
@@ -202,7 +203,7 @@ def test_stability_drives_decision(checks, state):
 def candidate(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("cand")
     cfg = _cfg(data={"timerange": "20161101-20170220"}, outcome=["directional_return", "barrier_outcome"])
-    return _run(cfg, _walk("2016-11-01", "2017-02-20", drift=_drift), tmp), tmp
+    return _run(cfg, _walk("2016-11-01", "2017-02-20", drift=_drift), tmp, rolls=ES_ROLLS_2016), tmp
 
 
 def test_full_run_reaches_research_candidate(candidate):

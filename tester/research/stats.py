@@ -1,9 +1,11 @@
 """Statistical Engine (P8): metriky, časová závislosť a viacnásobné testovanie.
 
 - HAC rozptyl je Newey–West; lag je väčší z predvoleného lagu `tester.vault.newey_west_t` a prekryvu horizontov.
+- Rozptyl je väčší z HAC v poradí udalostí a jadra v čase barov (páry udalostí bližšie ako horizont, audit A2.1).
 - Efektívna veľkosť vzorky pozorovaní je n × (rozptyl iid) / (HAC rozptyl), v rozsahu 1 až n.
 - Efektívny počet skúšaných hypotéz je počet zhlukov mesačných radov variantov pri |ρ| > 0,5 (ako `register.n_eff`).
-- Interval spoľahlivosti je z blokového bootstrapu v časovom poradí udalostí, blok = HAC lag.
+- Interval spoľahlivosti je z blokového bootstrapu v časovom poradí udalostí, blok = väčší z HAC lagu a 99. percentilu
+  počtu udalostí v okne dvoch horizontov.
 - Neprekrývajúce sa udalosti (odstup ≥ horizont) sa vyhodnotia zvlášť.
 - Korekcia viacnásobného testovania je BHY z `tester.overfit.bhy_adjust`.
 - DSR a PBO tu nie sú: ostávajú v procese validácie stratégie (§11.3 zadania).
@@ -20,7 +22,7 @@ import numpy as np
 
 from ..overfit import bhy_adjust
 
-__all__ = ["nw_lag", "overlap_lag", "hac", "describe", "block_bootstrap", "non_overlapping", "required_n",
+__all__ = ["nw_lag", "overlap_lag", "hac", "bar_kernel_var", "describe", "block_bootstrap", "non_overlapping", "required_n",
            "n_eff_tests", "bhy_adjust", "monthly_means"]
 
 _N = NormalDist()
@@ -53,6 +55,25 @@ def hac(x: np.ndarray, lag: int) -> tuple[float, float]:
         gk = float(e[k:] @ e[:-k]) / n
         s += 2 * (1 - k / (lag + 1)) * gk
     return max(s, 0.0) / n, g0 / n
+
+
+def bar_kernel_var(x: np.ndarray, idx: np.ndarray, horizon: int) -> float:
+    """Rozptyl priemeru zo súčtu krížových súčinov udalostí, ktorých signálne bary sú bližšie ako `horizon`.
+
+    Jadro je rovnomerné v čase barov, takže zachytí aj nepravidelné zhluky udalostí; `idx` je zoradené.
+    """
+    x = np.asarray(x, dtype="float64")
+    idx = np.asarray(idx)
+    n = len(x)
+    if n < 2:
+        return float("nan")
+    e = x - x.mean()
+    s = float(e @ e)
+    k_max = int(np.max(np.searchsorted(idx, idx + int(horizon), "left") - np.arange(n)))
+    for k in range(1, k_max):
+        d = idx[k:] - idx[:-k]
+        s += 2 * float(np.sum(e[k:] * e[:-k] * (d < horizon)))
+    return s / n ** 2
 
 
 def block_bootstrap(x: np.ndarray, block: int, b: int, seed: int) -> np.ndarray:
@@ -102,6 +123,11 @@ def describe(x: np.ndarray, idx: np.ndarray, horizon: int, *, seed: int = 1, boo
         return out
     lag = max(nw_lag(n), overlap_lag(idx, horizon))
     var_hac, var_iid = hac(x, lag)
+    var_bar = bar_kernel_var(x, idx, horizon)
+    if math.isfinite(var_bar) and var_bar > var_hac:
+        var_hac = var_bar
+    cnt2 = np.searchsorted(idx, idx + 2 * horizon, side="left") - np.arange(n)
+    block = max(lag, int(np.percentile(cnt2, 99)), 1)
     mean = float(x.mean())
     sd = float(x.std(ddof=1))
     se = math.sqrt(var_hac) if var_hac > 0 else float("nan")
@@ -109,7 +135,7 @@ def describe(x: np.ndarray, idx: np.ndarray, horizon: int, *, seed: int = 1, boo
     m3 = float(((x - mean) ** 3).mean())
     m4 = float(((x - mean) ** 4).mean())
     var0 = float(((x - mean) ** 2).mean())
-    boot = block_bootstrap(x, max(lag, 1), bootstrap, seed)
+    boot = block_bootstrap(x, block, bootstrap, seed)
     lo, hi = (np.percentile(boot, [100 * alpha / 2, 100 * (1 - alpha / 2)]) if len(boot) else (np.nan, np.nan))
     centered = boot - mean
     p_boot = float((1 + np.sum(centered >= mean)) / (len(boot) + 1)) if greater else \
@@ -125,7 +151,7 @@ def describe(x: np.ndarray, idx: np.ndarray, horizon: int, *, seed: int = 1, boo
         t_no = float(xo.mean() / (xo.std(ddof=1) / math.sqrt(len(xo))))
     out.update({
         "n_eff": float(min(max(n * var_iid / var_hac, 1.0), n)) if var_hac > 0 else float(n),
-        "hac_lag": int(lag), "mean": mean, "median": float(np.median(x)), "sd": sd, "se": se,
+        "hac_lag": int(lag), "bootstrap_block": int(block), "mean": mean, "median": float(np.median(x)), "sd": sd, "se": se,
         "skew": m3 / var0 ** 1.5 if var0 > 0 else 0.0, "kurtosis": m4 / var0 ** 2 - 3 if var0 > 0 else 0.0,
         "percentiles": {q: float(np.percentile(x, q)) for q in (5, 25, 50, 75, 95)},
         "hit_rate": float(np.mean(x > 0)), "effect_size": mean / sd if sd > 0 else 0.0, "t_hac": t,

@@ -54,7 +54,8 @@ TESTS = ("hac_t", "block_bootstrap")
 #: metriky na výber primárnej metriky `<metrika>@<horizont>`
 METRICS = ("net_atr", "gross_atr", "net_pts", "gross_pts", "net_usd", "net_ticks", "net_pct", "abs_atr",
            "cont_net_atr", "rev_net_atr", "fvol", "rel_pct")
-_ID = re.compile(r"^rs-[a-z0-9][a-z0-9_-]{0,60}$")
+#: posledný znak je písmeno alebo číslica, aby ID našiel riadok „Príbuzné hypotézy (§15)“ registra (audit A1.12)
+_ID = re.compile(r"^rs-[a-z0-9][a-z0-9_-]{0,59}[a-z0-9]$")
 
 CUSTOM: dict[str, Callable[..., Any]] = {}
 
@@ -391,7 +392,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     if e:
         return e
     if not _ID.match(str(cfg["hypothesis_id"])):
-        e.append("`hypothesis_id` má tvar rs-<meno> (malé písmená, číslice, - a _)")
+        e.append("`hypothesis_id` má tvar rs-<meno> (malé písmená, číslice, - a _; aspoň 2 znaky, koniec písmeno "
+                 "alebo číslica)")
     for k in ("family_id", "explanation"):
         if not str(cfg.get(k) or "").strip():
             e.append(f"`{k}` je prázdne")
@@ -470,6 +472,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
             e.append(f"neznáma kontrolná vzorka {b!r} (povolené: {', '.join(BASELINES)})")
     if not bl.get("methods"):
         e.append("`baseline.methods` je prázdne")
+    elif "circular_shift" not in bl["methods"]:
+        e.append("`baseline.methods` musí obsahovať `circular_shift` (jediná vzorka, ktorá drží zhluky udalostí)")
     if int(bl.get("iterations") or 0) < 100:
         e.append("`baseline.iterations` ≥ 100 (predvolene 1000)")
     try:

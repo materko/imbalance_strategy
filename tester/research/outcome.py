@@ -22,21 +22,38 @@ import pandas as pd
 from . import features as ft
 from . import hypothesis as hy
 
-__all__ = ["BarOutcomes", "event_outcomes", "excursions", "roll_windows", "TARGETS_ATR"]
+__all__ = ["BarOutcomes", "event_outcomes", "excursions", "roll_windows", "path_prices", "roll_in_warmup", "TARGETS_ATR"]
 
 #: predvolená mriežka cieľov a MAE/MFE v ATR (§9.1)
 TARGETS_ATR = (0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0)
 
 
 def roll_windows(rolls: Sequence[dict[str, Any]]) -> list[tuple[np.datetime64, np.datetime64]]:
-    """Okná rolovania (deň pred až deň po dni nového kontraktu) v UTC."""
+    """Okná rolovania (deň pred až deň po dni nového kontraktu) v UTC; každý záznam je rolovanie.
+
+    Prvý záznam `rolls.json` (začiatok archívu) odstráni načítač; záznam nepotrebuje kľúč `from` (audit A1.1).
+    """
     out = []
     for r in rolls:
-        if "from" not in r:
-            continue
         t = pd.Timestamp(date.fromisoformat(r["date"]), tz="UTC")
         out.append(((t - pd.Timedelta(days=1)).to_datetime64(), (t + pd.Timedelta(days=1)).to_datetime64()))
     return out
+
+
+def roll_in_warmup(fr: ft.Frame, idx: np.ndarray, warmup: int,
+                   rolls: Sequence[tuple[np.datetime64, np.datetime64]]) -> np.ndarray:
+    """True pre udalosť, ktorej okno zahriatia (`warmup` barov pred signálom až close signálu) obsahuje deň rolovania.
+
+    - Skok kontraktu je o 00:00 UTC dňa rolovania, teda deň po začiatku okna rolovania (audit A1.7, C).
+    """
+    idx = np.asarray(idx, dtype=int)
+    if not len(idx) or not rolls:
+        return np.zeros(len(idx), dtype=bool)
+    d = fr.bars["date"].to_numpy(dtype="datetime64[ns]")
+    t = np.sort(np.array([r[0] for r in rolls], dtype="datetime64[ns]") + np.timedelta64(1, "D"))
+    ws = d[np.maximum(idx - int(warmup), 0)]
+    se = fr.close_time.to_numpy(dtype="datetime64[ns]")[idx]
+    return np.searchsorted(t, se, "right") > np.searchsorted(t, ws, "left")
 
 
 class BarOutcomes:
@@ -81,12 +98,30 @@ class BarOutcomes:
             with np.errstate(invalid="ignore", divide="ignore"):
                 self.rel_ret = np.where(ok, rel[xx] / rel - 1, np.nan)
 
+    def centered_on(self, metric: str) -> float:
+        """Nepodmienený priemer kladnej metriky (`abs_atr`, `fvol`) cez všetky bary `eligible`; inak 0."""
+        cache = self.__dict__.setdefault("_center", {})
+        if metric not in cache:
+            el = np.flatnonzero(self.eligible)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                if metric == "abs_atr":
+                    v = np.abs(self.gross_pts[el]) / self.atr[el]
+                elif metric == "fvol":
+                    v = self.fvol[el]
+                else:
+                    v = np.zeros(0)
+            v = v[np.isfinite(v)]
+            cache[metric] = float(v.mean()) if len(v) else 0.0
+        return cache[metric]
+
     def values(self, metric: str, idx: np.ndarray, dirs: np.ndarray, *, atr_idx: np.ndarray | None = None,
-               cost_mult: float = 1.0) -> np.ndarray:
+               cost_mult: float = 1.0, centered: bool = True) -> np.ndarray:
         """Metrika pre signálne bary `idx` so smermi `dirs` (+1, −1, 0).
 
         - `atr_idx`: bary, z ktorých sa berie ATR (oneskorený vstup normalizuje ATR pôvodného signálu).
         - `cost_mult`: násobok nákladu (citlivosť na náklady).
+        - `abs_atr` a `fvol` sú vždy kladné, preto metrika je prebytok nad priemerom všetkých barov `eligible`
+          (`centered_on`, audit A2.4); `centered=False` dá surovú hodnotu (stĺpce udalostí, audit C.4).
         """
         g = self.gross_pts[idx]
         c = (self.cost_pts[idx] if np.ndim(self.cost_pts) else np.full(len(idx), float(self.cost_pts))) * cost_mult
@@ -108,13 +143,13 @@ class BarOutcomes:
             if metric == "net_pct":
                 return (d * g - c) / self.entry_price[idx] * 100
             if metric == "abs_atr":
-                return np.abs(g) / a
+                return np.abs(g) / a - (self.centered_on(metric) if centered else 0.0)
             if metric == "cont_net_atr":
                 return (self.prior_sign[idx] * g - c) / a
             if metric == "rev_net_atr":
                 return (-self.prior_sign[idx] * g - c) / a
             if metric == "fvol":
-                return self.fvol[idx]
+                return self.fvol[idx] - (self.centered_on(metric) if centered else 0.0)
             if metric == "rel_pct":
                 if self.rel_ret is None:
                     raise hy.HypothesisError("rel_pct potrebuje `outcome_params.relative_to`")
@@ -137,8 +172,50 @@ def event_outcomes(ev: pd.DataFrame, by_h: dict[int, BarOutcomes], cfg: dict[str
         if directional:
             metrics = ["gross_pts", "net_pts", "gross_atr", "net_atr", "net_usd", "net_ticks", "net_pct"] + metrics
         for m in metrics:
-            cols[f"{m}_h{h}"] = bo.values(m, idx, d)
+            cols[f"{m}_h{h}"] = bo.values(m, idx, d, centered=False)
     return pd.concat([ev.reset_index(drop=True), pd.DataFrame(cols)], axis=1)
+
+
+def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """High, low a open barov `i + 1` až `i + horizon` od baru vstupu (NaN pred vstupom a za dátami) a maska `inside`.
+
+    Pri vstupe uprostred baru (latencia) sa high a low baru vstupu berú z 1m sviečok od času vstupu a open baru
+    vstupu je cena vstupu (audit A1.9).
+    """
+    b = fr.bars
+    n = len(b)
+    idx = ev["signal_index"].to_numpy(dtype=int)
+    jb = ev["entry_index"].to_numpy(dtype=int)
+    k = np.arange(1, int(horizon) + 1)
+    pos = idx[:, None] + k[None, :]
+    inside = (pos < n) & (pos >= jb[:, None])
+    pp = np.minimum(pos, n - 1)
+    hi = np.where(inside, b["high"].to_numpy(dtype="float64")[pp], np.nan)
+    lo = np.where(inside, b["low"].to_numpy(dtype="float64")[pp], np.nan)
+    op = np.where(inside, b["open"].to_numpy(dtype="float64")[pp], np.nan)
+    if len(idx) and "entry_time" in ev.columns:
+        bar_d = b["date"].to_numpy(dtype="datetime64[ns]")
+        et = pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]")
+        jj = np.minimum(jb, n - 1)
+        late = (jb < n) & (et > bar_d[jj])
+        col = jb - idx - 1
+        late &= (col >= 0) & (col < len(k))
+        if late.any():
+            entry = ev["entry_price"].to_numpy(dtype="float64")
+            m1 = fr.m1 if fr.m1 is not None else b
+            m1d = m1["date"].to_numpy(dtype="datetime64[ns]")
+            h1, l1 = m1["high"].to_numpy(dtype="float64"), m1["low"].to_numpy(dtype="float64")
+            tfd = np.timedelta64(int(fr.tf_minutes), "m")
+            a0 = np.searchsorted(m1d, et, "left")
+            a1 = np.searchsorted(m1d, bar_d[jj] + tfd, "left")
+            for e in np.flatnonzero(late):
+                c = col[e]
+                if a1[e] > a0[e]:
+                    hi[e, c], lo[e, c] = h1[a0[e]:a1[e]].max(), l1[a0[e]:a1[e]].min()
+                else:
+                    hi[e, c] = lo[e, c] = np.nan
+                op[e, c] = entry[e]
+    return hi, lo, op, inside
 
 
 def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targets: Sequence[float] = TARGETS_ATR,
@@ -154,7 +231,6 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     n = len(b)
     hmax = int(max(horizons))
     idx = ev["signal_index"].to_numpy(dtype=int)
-    jb = ev["entry_index"].to_numpy(dtype=int)
     entry = ev["entry_price"].to_numpy(dtype="float64")
     atr = ev["atr"].to_numpy(dtype="float64")
     d = ev["direction"].to_numpy(dtype="float64")
@@ -162,11 +238,7 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     if m == 0:
         return pd.DataFrame(index=ev.index), {}
     k = np.arange(1, hmax + 1)
-    pos = idx[:, None] + k[None, :]
-    inside = (pos < n) & (pos >= jb[:, None])
-    pp = np.minimum(pos, n - 1)
-    hi = np.where(inside, b["high"].to_numpy()[pp], np.nan)
-    lo = np.where(inside, b["low"].to_numpy()[pp], np.nan)
+    hi, lo, _, inside = path_prices(fr, ev, hmax)
     up = (hi - entry[:, None]) / atr[:, None]
     dn = (entry[:, None] - lo) / atr[:, None]
     nondir = d == 0

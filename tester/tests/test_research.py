@@ -73,6 +73,10 @@ def _cfg(**kw):
     return cfg
 
 
+#: rolovanie ES v decembri 2016 (dáta dlhšie ako 100 dní bez rolovania sú chyba kvality, audit A1.1)
+ES_ROLLS_2016 = [{"date": "2016-12-08", "contract": "ESH7"}]
+
+
 def _run(cfg, df, tmp_path, rolls=(), cost=0.01, loader_map=None, **kw):
     return engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
                       loader=lambda m, tr: ((loader_map or {}).get(m, df), {"data_version": "synthetic", "files": []},
