@@ -250,7 +250,7 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
         "VWAP je aproximácia z OHLCV; footprint, bid/ask delta ani skutočný POC sa nepočítajú.",
         "D1 je deň v UTC podľa tradebot.core.candles, nie obchodný deň CME.",
         f"Kontrola kvality s chybou: {', '.join(res['quality_errors']) or 'žiadna'}.",
-        "Prahy rozhodnutia sú pracovné, kým ich neschváli dodatok smernice.")) + "</ul>" + _table(
+        "Prahy rozhodnutia sú podľa §19.4 smernice; RESEARCH_CANDIDATE stratégiu neschvaľuje.")) + "</ul>" + _table(
         ("trh", "kontrola", "stav", "hodnota"),
         [(m, q["check"], q["status"], json.dumps(_clean(q["value"]), ensure_ascii=False, default=str))
          for m, qs in res["quality"].items() for q in qs])

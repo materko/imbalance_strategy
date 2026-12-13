@@ -4,7 +4,8 @@
 - Výskum je predstupeň SMERNICE V2 ([SMERNICA_TESTOVANIA.md](SMERNICA_TESTOVANIA.md)).
 - Výskum nemení schvaľovacie kritériá, neotvára chránené dáta a stratégiu neschváli.
 - Pracovný proces: hypotéza → register → udalosti → reakcia → štatistika → hlavička hypotézy → automat smernice.
-- Prahy rozhodnutia sú pracovné. Pred produkčným použitím treba dodatok smernice a kontrolu A → B → C.
+- Prahy rozhodnutia sú záväzné podľa §19 smernice (súhlas používateľa 13. 12. 2026).
+- Podklad §19 je kontrola A → B → C v [audity/2026-12-13-vyskum/](audity/2026-12-13-vyskum/).
 
 ## Rozsah
 
@@ -170,7 +171,7 @@ Výrazy:
 - Porovnanie trhov: znamienko, významné trhy a nezávislé potvrdenia podľa triedy aktív.
 - ES, MNQ a MYM sú jedna trieda aktív. Ich zhoda je korelované potvrdenie.
 
-## Rozhodnutie (P14, pracovné)
+## Rozhodnutie (P14, §19.4 smernice)
 
 | stav | podmienka |
 |---|---|

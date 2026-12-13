@@ -19,7 +19,7 @@ Moduly:
 - `outcome` — Outcome Engine a MAE/MFE.
 - `baseline` — kontrolné vzorky.
 - `stats` — štatistika (HAC, blokový bootstrap, BHY, efektívne N).
-- `decision` — stav výskumu z pracovných kritérií.
+- `decision` — stav výskumu z prahov §19.4 smernice.
 - `barrier` — poradie zásahu cieľa a stopu s rozlíšením 1m.
 - `regimes` — režimy pri signáli a výsledok po režimoch.
 - `stability` — roky, plató, TF, náklad, oneskorenie vstupu a koncentrácia.

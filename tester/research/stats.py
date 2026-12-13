@@ -9,7 +9,7 @@
 - Neprekrývajúce sa udalosti (odstup ≥ horizont) sa vyhodnotia zvlášť.
 - Korekcia viacnásobného testovania je BHY z `tester.overfit.bhy_adjust`.
 - DSR a PBO tu nie sú: ostávajú v procese validácie stratégie (§11.3 zadania).
-- Prahy rozhodnutia sú pracovné, kým ich neschváli dodatok smernice.
+- Prahy rozhodnutia sú v §19.4 smernice.
 """
 
 from __future__ import annotations

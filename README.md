@@ -178,7 +178,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   JSON na L trhu (Data Guard), porovná ju s kontrolnými vzorkami a zapíše experiment do registra ako udalosť `research`
   ([docs/VYSKUM.md](docs/VYSKUM.md)). Etapa 2 pridala bariéry s 1m rozlíšením, režimy, stabilitu (roky, plató, náklad,
   oneskorenie vstupu), porovnanie trhov, import signálu AOS, 67 šablón a návrh hlavičky. Stratégiu neschvaľuje; prahy
-  sú pracovné do dodatku smernice. Etapa 3 pridala výskumnú úlohu s rozpočtom (`tester/research/tasks/`): AI
+  sú v §19 smernice (súhlas používateľa 13. 12. 2026). Etapa 3 pridala výskumnú úlohu s rozpočtom (`tester/research/tasks/`): AI
   výskumník (relácia Claude Code) navrhuje hypotézy, kód stráži rozpočet a prahy, spúšťa experimenty, píše report
   úlohy a návrhy hlavičiek; `task handoff` dá doplnenú hlavičku do registra bez commitu a bez zadania do automatu.
   Kontrola A → B → C ([docs/audity/2026-12-13-vyskum/](docs/audity/2026-12-13-vyskum/)) opravila 26 nálezov a 7 nálezov

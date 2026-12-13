@@ -3,7 +3,7 @@
 - `variant`: roky, kĺzavý efekt, smer, náklady, oneskorenie vstupu, referenčná cena a koncentrácia jedného variantu.
 - `grid`: mapa parametrov a plató (susedné kombinácie) pre trh a TF; stabilita naprieč TF.
 - Pravidlo plató a prahy sú v `stability` konfigurácie; použité hodnoty idú do výstupu (evidencia pravidla výberu).
-- Prahy sú pracovné, kým ich neschváli dodatok smernice.
+- Predvolené prahy sú prahy §19.4 smernice.
 """
 
 from __future__ import annotations

@@ -1,6 +1,6 @@
-"""Research Decision Engine (P14), pracovná verzia pre Etapu 1.
+"""Research Decision Engine (P14).
 
-- Stav sa počíta z pracovných kritérií §17.1 zadania, kým ich neschváli dodatok smernice.
+- Stav sa počíta z prahov §19.4 smernice (súhlas používateľa 13. 12. 2026).
 - Stav nikdy nenahradí schvaľovacie prahy smernice a stratégiu neschváli.
 - RESEARCH_CANDIDATE vyžaduje aj stabilitu: roky, plató parametrov, 1,5× náklad, vstup o bar neskôr a koncentráciu.
 - Neprejdená kontrola nákladov dá COST_SENSITIVE, iná neprejdená kontrola UNSTABLE_EDGE.
@@ -86,7 +86,7 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
     if unknown:
         return {"state": "INCONCLUSIVE", "pending_stability": True, "stability": stability,
                 "reasons": ["stabilita sa nedá posúdiť: " + ", ".join(names[k] for k in unknown)]}
-    reasons.append("štatistika, kontrolné vzorky a stabilita prešli (pracovné kritériá)")
+    reasons.append("štatistika, kontrolné vzorky a stabilita prešli (prahy §19.4 smernice)")
     return {"state": "RESEARCH_CANDIDATE", "reasons": reasons, "stability": stability}
 
 
