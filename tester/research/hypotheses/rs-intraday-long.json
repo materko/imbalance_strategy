@@ -1,0 +1,64 @@
+{
+  "family_id": "overnight-premium-idx",
+  "direction": "long",
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "ES",
+    "MNQ",
+    "MYM"
+  ],
+  "timeframes": [
+    "30m"
+  ],
+  "params": {},
+  "filters": [],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "hypothesis_id": "rs-intraday-long",
+  "event": {
+    "op": "eq",
+    "args": [
+      {
+        "f": "minutes_from_open"
+      },
+      -30
+    ]
+  },
+  "horizons": [
+    1,
+    13
+  ],
+  "primary_metric": "net_atr@13",
+  "explanation": "Protistrana rs-overnight-long: výnos hlavnej seansy od open 9:30 po close 16:00 New York je podľa Lou, Polk, Skouras (2019, JFE) slabý alebo záporný. Long od open baru 9:30, výstup na close baru 15:30 až 16:00 (13 barov 30m). Kladný výsledok nad nepodmieneným výnosom by hypotézu nočnej prémie oslabil.",
+  "task": "rt-overnight-idx",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}

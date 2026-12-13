@@ -1,0 +1,64 @@
+{
+  "family_id": "overnight-premium-idx",
+  "direction": "long",
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "ES",
+    "MNQ",
+    "MYM"
+  ],
+  "timeframes": [
+    "30m"
+  ],
+  "params": {},
+  "filters": [],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "hypothesis_id": "rs-overnight-long",
+  "event": {
+    "op": "eq",
+    "args": [
+      {
+        "f": "minutes_to_close"
+      },
+      0
+    ]
+  },
+  "horizons": [
+    2,
+    33
+  ],
+  "primary_metric": "net_atr@33",
+  "explanation": "Výnos indexových futures od close 16:00 New York po open 9:30 nasledujúceho dňa je vyšší ako výnos hlavnej seansy (Cliff, Cooper, Gulen 2008; Lou, Polk, Skouras 2019, JFE), lebo držanie cez noc nesie riziko bez možnosti obchodovať v hlavnej seanse a noc a deň majú rozdielnych účastníkov. Long od open baru 16:00, výstup na close baru 9:00 až 9:30 (33 barov 30m); horizont 2 je informácia o prvej hodine po close.",
+  "task": "rt-overnight-idx",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 0.05,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
