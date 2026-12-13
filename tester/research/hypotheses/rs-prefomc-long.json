@@ -1,0 +1,77 @@
+{
+  "hypothesis_id": "rs-prefomc-long",
+  "family_id": "pre-fomc-idx",
+  "direction": "long",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "ge",
+        "args": [
+          {
+            "f": "minutes_to_fomc"
+          },
+          1440
+        ]
+      },
+      {
+        "op": "lt",
+        "args": [
+          {
+            "f": "minutes_to_fomc"
+          },
+          1470
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "ES",
+    "MNQ",
+    "MYM"
+  ],
+  "timeframes": [
+    "30m"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    46
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@46",
+  "explanation": "Pred plánovaným rozhodnutím FOMC akciové indexy rastú (Lucca, Moench 2015, Journal of Finance), lebo trh platí prémiu za riziko vyhlásenia a neistota pred ním klesá; Kurov, Wolfe, Gilbert (2021) drift po roku 2015 nenašli. Udalosť je bar 30m, ktorý sa zatvorí 24 hodín pred vyhlásením o 14:00 New York; long od open nasledujúceho baru (14:00 deň pred rozhodnutím), výstup na close 46. baru, teda 14:00 v deň rozhodnutia pred vyhlásením (6 barov do 17:00 a 40 barov od 18:00).",
+  "task": "rt-pre-fomc-idx",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 2.0,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
