@@ -92,6 +92,26 @@ def test_znama_udalost_sedi():
     assert e[date(2024, 3, 8)][0] == "NFP"                  # nie prvý piatok!
 
 
+def test_cas_fomc_2010_az_2013_sa_lisi_od_time_et():
+    """Zápisnice FOMC: 2010 až 30. 1. 2013 o 14:15, v deň tlačovej konferencie 2011 a 2012 o 12:30, potom 14:00."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from tradebot.core.fill import news_events_ms
+    from tester.spread import news_events
+
+    e = cal.events()
+    assert e[date(2010, 1, 27)] == ("FOMC", "14:15")
+    assert e[date(2011, 4, 27)] == ("FOMC", "12:30")
+    assert e[date(2013, 1, 30)] == ("FOMC", "14:15")
+    assert e[date(2013, 3, 20)] == ("FOMC", "14:00")
+    ms = int(datetime(2011, 4, 27, 12, 30, tzinfo=ZoneInfo("America/New_York")).timestamp() * 1000)
+    assert ms in news_events_ms() and ms in news_events()["FOMC"]
+    assert cal.coverage()[0] == date(2010, 1, 1)
+    assert e[date(2010, 1, 15)][0] == "CPI" and e[date(2010, 1, 8)][0] == "NFP"
+    assert sum(1 for d, v in e.items() if "FOMC" in v[0].split("+") and d.year < 2021) == 87
+
+
 def test_nfp_nie_je_vzdy_prvy_piatok():
     """Preto sa dátumy odpisujú a neodvodzujú pravidlom."""
     e = cal.events()

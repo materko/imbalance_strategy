@@ -142,7 +142,8 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 ## 8. Známe medzery (nesťahovať bez súhlasu)
 - Skoky pri rolovaní MYM, MGC, 6E a posledný roll MNQ (2026-09-15) chýbajú. Treba surový export Databento
   a `./bento-import.sh <export> --rolls-only`.
-- Kalendár správ 2010–2020 chýba, takže ES trezor 2010–2014 a staršie US500 sú bez okna správ (len varovanie).
+- ✅ *13. 12. 2026:* kalendár správ `tester/calendar_us.json` má FOMC, CPI a NFP od 2010; ES trezor 2010–2014 a staršie US500
+  majú okno správ fill v2. Kalendár SPRÁV (`tradebot/strategies/spravy/calendar.json`) ostáva od 2021.
 - CFD hypotézy dostanú najviac 🟡, kým nebude zmerané bid/ask u brokera. BTCUSD CFD nie je vo fill v2.
 - Analytika `catalog_report` a IB štatistika trhu nie sú backtest na trezore, preto nemajú zábranu.
 - Testy: `test_entry_confirm` ×4 (kópie trhov dedia vstupný model predlohy) a `test_kalendar_pokryva_buducnost`

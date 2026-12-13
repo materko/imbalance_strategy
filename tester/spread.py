@@ -191,12 +191,13 @@ def news_events(minutes: int = 5) -> dict[str, list[int]]:
     ny = ZoneInfo("America/New_York")
     out: dict[str, list[int]] = {}
     for key, blok in (cal._raw().get("events") or {}).items():
-        hh, mm = (blok.get("time_et") or "08:30").split(":")
+        vynimky = blok.get("times") or {}
         for d in blok.get("dates") or ():
             try:
                 y, m, dd = (int(x) for x in d.split("-"))
             except ValueError:
                 continue
+            hh, mm = (vynimky.get(d) or blok.get("time_et") or "08:30").split(":")
             t = datetime(y, m, dd, int(hh), int(mm), tzinfo=ny)
             out.setdefault(key, []).append(int(t.timestamp() * 1000))
     return {k: sorted(v) for k, v in out.items()}

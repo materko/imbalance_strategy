@@ -274,9 +274,9 @@ M = namerané na živých filloch bez duplikátov Demo/Server3, O = voľba alebo
 - Swap za každý rollover 17:00 New York (DST podľa NY), trojnásobný v deň z tabuľky nástroja (`swap_triple_weekday`,
   predvolene streda — FX; indexy a kovy majú u brokera často piatok, doplniť z MT5 pred prvým nenulovým swapom). Víkendový gap proti stopu sa rieši pri
   stratégiách, ktoré držia cez víkend. Výstup v čase (koniec seansy) berie okno CFD podľa poslednej minúty baru.
-- **Okno správ ±5 min** stojí na `tester/calendar_us.json` (FOMC, CPI, NFP od 2021). Beh CFD pred 2021 (US500/ES L od 2015)
-  vypíše varovanie, že tam okno správ chýba a plnenie je optimistickejšie; kalendár 2010–2020 treba doplniť z oficiálnych
-  stránok (sťahovanie, mimo kódu).
+- **Okno správ ±5 min** stojí na `tester/calendar_us.json` (FOMC, CPI, NFP od 2010; doplnené 13. 12. 2026 z federalreserve.gov
+  a bls.gov, čas FOMC 2010 až 2013 zo zápisníc v `times`). Beh CFD pred 2010 vypíše varovanie, že tam okno správ
+  chýba a plnenie je optimistickejšie.
 - CFD ide len cez emulátor (Python + C#, parita); Freqtrade spread podľa strany nevie.
 - **Stav (29. 11. 2026):** fill v2 je naprogramovaný v Python emulátore aj C# jadre (parita Python = C# na všetkých
   C# stratégiách a CFD US100, US500, XAU, US30, EURUSD) a je **predvolený**. BTCUSD CFD je z tabuľky vylúčený (zmluva

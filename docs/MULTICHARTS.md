@@ -198,7 +198,7 @@ režim ide do `settings.fill` behu. Plnenie podľa tabuliek v `tradebot/core/fil
   za trhom pri prvom odoslaní je marketable limit ako na NT8: `min(P, open + sklz)` pri nákupe, `max(P, open − sklz)`
   pri predaji.
 - **CFD:** graf je bid, nákupná strana sa spúšťa na `bid + S`, S podľa okna v čase New York (seansa, otvorenie
-  9:30–9:40, ±5 min pri správach z `calendar_us.json`, od 2021 — pred tým varovanie). Limitka za trhom pri prvom
+  9:30–9:40, ±5 min pri správach z `calendar_us.json`, od 2010 — pred tým varovanie). Limitka za trhom pri prvom
   odoslaní sa vyplní **ako market so sklzom** (ako živý EA, MT5 by pending odmietol 10015); ležiaca limitka, ktorú
   preskočí otvorenie baru, sa plní na úrovni. Swap za rollover 17:00 New York, trojitý v deň z tabuľky (predvolene
   streda).

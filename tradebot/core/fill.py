@@ -90,12 +90,13 @@ def news_events_ms() -> tuple[int, ...]:
     for blok in (raw.get("events") or {}).values():
         if not blok.get("time_et"):
             continue            # udalosť bez času by sa inak potichu posunula na 08:30 (33_A A6)
-        hh, mm = blok["time_et"].split(":")
+        vynimky = blok.get("times") or {}
         for d in blok.get("dates") or ():
             try:
                 y, m, dd = (int(x) for x in d.split("-"))
             except ValueError:
                 continue
+            hh, mm = (vynimky.get(d) or blok["time_et"]).split(":")
             out.append(int(datetime(y, m, dd, int(hh), int(mm), tzinfo=_NY).timestamp() * 1000))
     return tuple(sorted(out))
 

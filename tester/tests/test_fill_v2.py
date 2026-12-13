@@ -404,8 +404,9 @@ def test_kalendar_sprav_pokrytie_varuje():
 
     cov = news_coverage_ms()
     assert cov is not None
-    w = coverage_warning(CFD, ny(2015, 1, 2, 0, 0), ny(2016, 1, 1, 0, 0))
-    assert w and "pred 2021-01-01" in w
+    w = coverage_warning(CFD, ny(2008, 1, 2, 0, 0), ny(2009, 1, 1, 0, 0))
+    assert w and "pred 2010-01-01" in w
+    assert coverage_warning(CFD, ny(2015, 1, 2, 0, 0), ny(2016, 1, 1, 0, 0)) is None
     assert coverage_warning(CFD, ny(2023, 1, 2, 0, 0), ny(2024, 1, 1, 0, 0)) is None
     assert coverage_warning(FUT, ny(2015, 1, 2, 0, 0), ny(2016, 1, 1, 0, 0)) is None
     assert coverage_warning(None, None, None) is None

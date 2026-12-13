@@ -156,7 +156,7 @@ def markdown(rows: list[dict[str, Any]]) -> str:
              "Odmietnuté = vstupy zamietnuté v okne rolovania: unikátne ordery / okná rolovania (stratégia, ktorá posiela "
              "nové `order_id` každý bar, má na jeden signál stovky orderov — signály približuje počet okien). "
              "Limit → market = limitky za trhom pri prvom odoslaní (CFD ako živý EA, futures marketable limit ako NT8). "
-             "Kalendár správ `tester/calendar_us.json` siaha od 2021: CFD obdobie pred ním je bez okna správ.*", "",
+             "Kalendár správ `tester/calendar_us.json` siaha od 2010: CFD obdobie pred ním je bez okna správ.*", "",
              "```", "python -m tester.compare.fill_report --write", "```", "",
              "| stratégia | nástroj | obdobie | obchody v1 / v2 | PF v1 / v1+náklad / v2 | zisk v1 / v1+náklad / v2 "
              "| TP v1 nevyplnené v2 | odmietnuté v2 (ordery / okná) | limit → market v2 |",

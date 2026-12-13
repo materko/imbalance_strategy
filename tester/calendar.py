@@ -163,10 +163,10 @@ def events() -> dict[date, tuple[str, str]]:
             except ValueError:
                 continue
             stary = out.get(den)
+            cas = (blok.get("times") or {}).get(d) or blok.get("time_et") or "08:30"
             # Dva výpisy v jeden deň sa nezlučujú do „nejaká udalosť" — je rozdiel, či
             # padne CPI, alebo CPI aj Fed naraz.
-            out[den] = ((stary[0] + "+" + kluc, stary[1]) if stary
-                        else (kluc, blok.get("time_et") or "08:30"))
+            out[den] = ((stary[0] + "+" + kluc, stary[1]) if stary else (kluc, cas))
     return out
 
 
