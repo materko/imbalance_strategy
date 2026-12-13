@@ -278,6 +278,19 @@ def _swap(trade: EmuTrade, fill: FillModel) -> None:
         trade.extra_cost += fill.swap * trade.qty * fill.nights(trade.open_ms, trade.close_ms)
 
 
+def _exit_minute(bar: Bar, detail: list[Bar] | None, step: int, to_ms: int | None) -> int:
+    """Čas výstupu na close baru (`session_end`, `force_exit`): posledná reálna minúta baru (BUG 01, 13. 12. 2026).
+
+    Konvencia ako pri výstupe z 1m detailu: čas = začiatok minúty, v ktorej sa plní, teda minúta, ktorej close je
+    close baru. `bar.time` (otvorenie) dával výstup pred vstupom z detailu toho istého baru; `bar.time + step` by bol
+    už začiatok ďalšieho baru (a pri dennom bare ďalší deň). Bar bez 1m detailu: `bar.time + step − 1 min`, ohraničené
+    koncom dát `to_ms`, aby čas nebol za koncom okna (neúplný bar, 1w). C#: `McEmulator.ExitMinute`."""
+    if detail:
+        return detail[-1].time
+    end = bar.time + step if to_ms is None else min(bar.time + step, to_ms)
+    return max(bar.time, end - MIN_MS)
+
+
 def emulate(
     cfg: StrategyConfig,
     inst: InstrumentSpec,
@@ -391,11 +404,13 @@ def emulate(
     daily: dict[int, float] = {}
     out_log(f"emulacia MultiCharts: {len(chart)} barov {chart_tf}m, {len(detail)} 1m, {len(htf_bars)} HTF")
 
+    exit_ms: int | None = None
     for i, bar in enumerate(chart):
         if should_stop is not None and should_stop():
             out_log("zrusene")
             break
         subs = by_bar.get(bar.time) or [bar]
+        exit_ms = _exit_minute(bar, by_bar.get(bar.time), step, to_ms)
         poslane = [o.order_id for o in pending_entries]
 
         # -- broker: vyplnenie orderov zadaných na predchádzajúcom bare -------------
@@ -528,7 +543,8 @@ def emulate(
             observe(bar, out)
 
         if out.close_session and open_trade is not None:
-            open_trade.exit, open_trade.close_ms, open_trade.reason = bar.close, bar.time, "session_end"
+            # čas výstupu = posledná reálna minúta baru (BUG 01, 13. 12. 2026, `_exit_minute`)
+            open_trade.exit, open_trade.close_ms, open_trade.reason = bar.close, exit_ms, "session_end"
             open_trade.stop_last = active_stop
             if fill is not None:
                 # výstup v čase na close baru (MarketThisBar) so sklzom marketu; okno CFD podľa poslednej minúty baru
@@ -560,7 +576,8 @@ def emulate(
             out_log(f"  {i}/{len(chart)} barov, {len(trades)} obchodov")
 
     if open_trade is not None:  # koniec dát s otvorenou pozíciou -> zavrieť na poslednom close
-        open_trade.exit, open_trade.close_ms, open_trade.reason = last_close, chart[-1].time, "force_exit"
+        # čas = posledná reálna minúta posledného spracovaného baru (cena je jeho close), nie za koncom dát (A7)
+        open_trade.exit, open_trade.close_ms, open_trade.reason = last_close, exit_ms, "force_exit"
         open_trade.stop_last = active_stop
         if fill is not None:
             open_trade.exit = fill.market(chart[-1].time + step - MIN_MS, last_close, buy=not open_trade.is_long)

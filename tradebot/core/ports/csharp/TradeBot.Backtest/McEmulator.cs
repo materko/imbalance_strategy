@@ -298,6 +298,9 @@ namespace TradeBot.Backtest
             }
         }
 
+        /// <summary>Koniec dat (exkluzivne); long.MaxValue = bez hranice.</summary>
+        internal long ToMs { get { return _toMs; } }
+
         /// <summary>`fromMs`/`toMs`: long.MinValue / long.MaxValue = bez hranice.</summary>
         public static EmuData Prepare(Candles m1, int chartTf, long fromMs, long toMs)
         {
@@ -510,6 +513,15 @@ namespace TradeBot.Backtest
             return Run(engine, config, data, fee, fill, null);
         }
 
+        /// <summary>Cas vystupu na close baru (session_end, force_exit): posledna realna minuta baru (BUG 01, 13. 12. 2026).
+        /// Bar bez 1m detailu: bar.Time + step - 1 min, ohranicene koncom dat. Python `emulator._exit_minute`.</summary>
+        internal static long ExitMinute(Bar bar, long? lastDetail, long step, long toMs)
+        {
+            if (lastDetail.HasValue) return lastDetail.Value;
+            long end = toMs == long.MaxValue ? bar.Time + step : Math.Min(bar.Time + step, toMs);
+            return Math.Max(bar.Time, end - CandleOps.MinuteMs);
+        }
+
         /// <summary>`blocked` = okna [od, do) v ms bez plnenia vstupu (rolovanie, Python `tradebot.core.rolls`); kazdy
         /// prvok je dvojica {od, do}, zoradene podla zaciatku.</summary>
         public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill,
@@ -576,6 +588,7 @@ namespace TradeBot.Backtest
             if (fill != null && fill.Cfd && fill.Swap == 0)
                 log.Add("fill v2 " + fill.Instrument + ": swap za noc nie je v konfiguracii (0) - obchody cez noc su bez neho");
 
+            long exitMs = 0;
             for (int bi = 0; bi < chart.Length; bi++)
             {
                 Bar bar = chart[bi];
@@ -584,6 +597,7 @@ namespace TradeBot.Backtest
                 int subStart, subCount;
                 if (byBar.TryGetValue(bar.Time, out range)) { subs = detail; subStart = range[0]; subCount = range[1]; }
                 else { single[0] = bar; subs = single; subStart = 0; subCount = 1; }
+                exitMs = ExitMinute(bar, range != null ? detail[range[0] + range[1] - 1].Time : (long?)null, step, data.ToMs);
 
                 List<string> poslane = new List<string>();
                 foreach (LiveOrder x in pending) poslane.Add(x.OrderId);
@@ -722,7 +736,8 @@ namespace TradeBot.Backtest
 
                 if (o.CloseSession && open != null)
                 {
-                    open.Exit = bar.Close; open.CloseMs = bar.Time; open.Reason = "session_end"; open.StopLast = activeStop;
+                    // cas vystupu = posledna realna minuta baru (BUG 01, ExitMinute)
+                    open.Exit = bar.Close; open.CloseMs = exitMs; open.Reason = "session_end"; open.StopLast = activeStop;
                     if (fill != null)
                     {
                         // close baru; okno CFD podla poslednej minuty baru (33_A A10)
@@ -748,7 +763,8 @@ namespace TradeBot.Backtest
 
             if (open != null)   // koniec dat s otvorenou poziciou -> zavriet na poslednom close
             {
-                open.Exit = res.LastClose; open.CloseMs = chart[chart.Length - 1].Time; open.Reason = "force_exit";
+                // cas = posledna realna minuta posledneho spracovaneho baru, nie za koncom dat (A7)
+                open.Exit = res.LastClose; open.CloseMs = exitMs; open.Reason = "force_exit";
                 open.StopLast = activeStop;
                 if (fill != null)
                 {

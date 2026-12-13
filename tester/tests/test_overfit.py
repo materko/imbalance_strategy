@@ -456,3 +456,97 @@ def test_publikovana_8c_iny_typ_trhu_pred_zelenou():
     slaby = [{"related": False, "pf": 1.04, "market": "MGC"}]
     assert overfit.status(g, published=True, published_result=ok, vault="✅", signed=_PODPIS,
                           other_markets=slaby)[0] == "🟡"
+
+
+# BUG 02 (13. 12. 2026): haircut pri extrémnej t-štatistike — `1 − cdf(t)` = 0 a `inv_cdf(1)` padlo
+def test_log_norm_sf_a_inverzia_proti_scipy():
+    stats = pytest.importorskip("scipy.stats")
+    for t in (-3.0, 0.0, 0.5, 1.96, 5.0, 8.0, 8.3, 9.0, 15.0, 29.999, 30.0, 30.001, 37.0, 38.5, 50.0, 100.0, 1e3):
+        ref = float(stats.norm.logsf(t))
+        assert overfit.log_norm_sf(t) == pytest.approx(ref, rel=1e-12, abs=1e-14)
+        if t > 0:
+            assert overfit.norm_isf_log(ref) == pytest.approx(t, rel=1e-11)
+    for q in (0.4, 0.05, 1e-10, 1e-100, 1e-300):
+        assert overfit.norm_isf_log(math.log(q)) == pytest.approx(float(stats.norm.isf(q)), rel=1e-11)
+
+
+def test_haircut_pri_extremnej_t_nepadne_a_je_spojity_a_monotonny():
+    stats = pytest.importorskip("scipy.stats")
+    days, m = 2000, 200
+    years = days / 252
+    c = sum(1 / i for i in range(1, m + 1))
+    prev = None
+    for sr in [x / 100 for x in range(1, 4000)]:          # t od 0,03 po ~110
+        h = overfit.haircut_hl(sr, days, m)
+        t = sr * math.sqrt(years)
+        # referencia: rovnaký vzorec v log-priestore cez scipy
+        log_adj = min(0.0, math.log(2) + float(stats.norm.logsf(t)) + math.log(m * c))
+        t_ref = float(stats.norm.isf(math.exp(log_adj - math.log(2)))) if log_adj < 0 and log_adj > -700 else None
+        if t_ref is not None:
+            assert h["sr_haircut"] == pytest.approx(max(0.0, t_ref) / math.sqrt(years), rel=1e-9, abs=1e-12)
+        assert 0.0 <= h["ratio"] <= 1.0 and math.isfinite(h["sr_haircut"])
+        if prev is not None:
+            assert h["sr_haircut"] >= prev["sr_haircut"] - 1e-12           # monotónne v Sharpe
+            assert abs(h["sr_haircut"] - prev["sr_haircut"]) < 0.06        # spojité (krok SR 0,01; strmé pri p_BHY → 1)
+        prev = h
+    # hranica vetiev `log_norm_sf` (t = 30) bez skoku
+    a, b = overfit.log_norm_sf(30.0 - 1e-9), overfit.log_norm_sf(30.0)
+    assert abs(a - b) < 1e-7
+    # pri obrovskej t sa haircut blíži k 0 (Bonferroniho posun je zanedbateľný voči t)
+    assert overfit.haircut_hl(40.0, 2000, m)["ratio"] > 0.99
+
+
+def test_haircut_s_ostatnymi_p_v_log_priestore_sedi_s_bhy_adjust():
+    rng = random.Random(3)
+    for _ in range(50):
+        sr, days, m = rng.uniform(0.3, 3.0), rng.randint(300, 3000), rng.randint(2, 60)
+        others = [rng.random() ** 4 for _ in range(rng.randint(1, 80))]
+        h = overfit.haircut_hl(sr, days, m, others=others)
+        p = 2 * NormalDist().cdf(-sr * math.sqrt(days / 252))
+        ref = overfit.bhy_adjust([p] + overfit._others_for(others, m))[0]
+        assert h["p_bhy"] == pytest.approx(ref, rel=1e-9)
+    # extrémne p prvej skúšky: výsledok je konečný a ostatné skúšky ho nezhoršia oproti poradiu 1
+    hx = overfit.haircut_hl(25.0, 2500, 50, others=[1e-3] * 49)
+    h1 = overfit.haircut_hl(25.0, 2500, 50)
+    assert math.isfinite(hx["sr_haircut"]) and hx["sr_haircut"] >= h1["sr_haircut"] - 1e-12
+
+
+def _haircut_ratio_pred_bug02(sr, days, m):
+    """Vzorec `haircut_hl` pred BUG 02 (bez ostatných skúšok): presný len tam, kde `1 − cdf(t)` nestráca číslice."""
+    nd, years = NormalDist(), days / 252
+    p = 2 * (1 - nd.cdf(sr * math.sqrt(years)))
+    p_adj = min(1.0, p * m * sum(1.0 / i for i in range(1, m + 1)))
+    t_adj = nd.inv_cdf(1 - p_adj / 2) if p_adj < 1.0 else 0.0
+    return max(0.0, t_adj / math.sqrt(years)) / sr
+
+
+def test_haircut_zhoda_so_starym_vzorcom_len_kde_bol_presny():
+    """A1: so starým vzorcom sa zhoduje pri t ≤ 5 (tam bol presný); pri t > ~6 starý strácal číslice a rozdiel
+    je oprava presnosti — tam platí len zhoda so scipy (`test_haircut_pri_extremnej_t_…`)."""
+    days = 2520
+    for m in (1, 2, 10, 200, 5000):
+        for k in range(1, 51):
+            t = k / 10
+            sr = t / math.sqrt(days / 252)
+            assert overfit.haircut_hl(sr, days, m)["ratio"] == pytest.approx(
+                _haircut_ratio_pred_bug02(sr, days, m), rel=1e-9, abs=1e-12)
+
+
+def test_register_pvalues_stabilne_pri_extremnej_t():
+    """A2: p ostatných skúšok v log-priestore — pri |t| ~9 nie 0 (starý `1 − cdf`), pri podtečení 0.0 a haircut
+    s nulou v `others` funguje."""
+    stats = pytest.importorskip("scipy.stats")
+    months = [f"20{y:02d}-{m:02d}" for y in range(20, 25) for m in range(1, 13)]
+    def rows_for(scale):
+        return [{"source": "grid", "key": "x", "params": {"a": 0},
+                 "monthly": [{"month": mo, "pnl": 10.0 + scale * (-1) ** i} for i, mo in enumerate(months)]}]
+    for scale in (8.0, 1.0, 0.25):   # t = 10/s · √60 ≈ 9,7 / 77 / 310
+        (p,) = overfit.register_pvalues(rows_for(scale))
+        xs = [10.0 + scale * (-1) ** i for i in range(60)]
+        mean = sum(xs) / 60
+        sd = math.sqrt(sum((x - mean) ** 2 for x in xs) / 59)
+        ref = 2 * float(stats.norm.sf(mean / sd * math.sqrt(60)))
+        assert p == pytest.approx(ref, rel=1e-10, abs=0.0)
+    assert overfit.register_pvalues(rows_for(8.0))[0] > 0.0   # predtým presne 0
+    h = overfit.haircut_hl(3.0, 2500, 10, others=[0.0, 1e-19, 0.5])
+    assert math.isfinite(h["sr_haircut"]) and 0.0 < h["ratio"] <= 1.0

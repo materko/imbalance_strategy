@@ -586,3 +586,53 @@ def test_emulator_swap_cfd(monkeypatch):
     res, _ = emulate(_cfg(), INSTRUMENTS["nas100_dukascopy"], _frame(t0, rows), 3, fill=replace(NAS, swap=1.5), blocked=[])
     t = res.trades[0]
     assert t.extra_cost == pytest.approx(1.5 * 1.0 * 4)
+
+
+def test_emulator_session_end_ma_cas_poslednej_minuty_baru(monkeypatch):
+    """BUG 01: limitka vyplnená 1m detailom uprostred baru, koniec seansy na close toho istého baru — výstup
+    nesmie mať čas pred vstupom (predtým `bar.time` = otvorenie baru)."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    rows = _flat([0, 1, 2, 3], 101) + [(4, 101, 101, 99, 100)] + _flat([5, 6, 7, 8], 100)
+    _scripted(monkeypatch, {0: BarOutput(entries=[_live("L1", entry=100.0)]), 1: BarOutput(close_session=True)})
+    for fill in (None, model_for("mnq")):
+        res, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, fill=fill, blocked=[])
+        t = res.trades[0]
+        assert t.reason == "session_end" and t.open_ms == T0 + 4 * 60_000
+        assert t.close_ms == T0 + 5 * 60_000 >= t.open_ms
+        _scripted(monkeypatch, {0: BarOutput(entries=[_live("L1", entry=100.0)]), 1: BarOutput(close_session=True)})
+
+
+def test_emulator_vystup_na_close_baru_ma_cas_poslednej_realnej_minuty(monkeypatch):
+    """BUG 01 / A7: chýba posledná minúta baru (seansa ho uťala) — čas `session_end` je posledná reálna minúta,
+    nie `bar.time + step − 1 min` v prestávke; `force_exit` na konci dát nie je za koncom okna. Okno plnenia v2
+    (`fill.market`) ostáva na `bar.time + step − 1 min`, cena sa nemení."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import BarOutput
+    from tradebot.core.types import INSTRUMENTS
+
+    # bar 3–5 má len minúty 3 a 4 (5 chýba)
+    rows = _flat([0, 1, 2, 3], 101) + [(4, 101, 101, 99, 100)] + _flat([6, 7], 100)
+    for fill in (None, model_for("mnq")):
+        _scripted(monkeypatch, {0: BarOutput(entries=[_live("L1", entry=100.0)]), 1: BarOutput(close_session=True)})
+        res, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, fill=fill, blocked=[])
+        t = res.trades[0]
+        assert t.reason == "session_end" and t.open_ms == t.close_ms == T0 + 4 * 60_000
+    # force_exit: posledný bar 6–8 je neúplný (dáta končia minútou 7) — čas 7, nie 8
+    for fill in (None, model_for("mnq")):
+        _scripted(monkeypatch, {0: BarOutput(entries=[_live("L1", entry=100.0)])})
+        res, _ = emulate(_cfg(), INSTRUMENTS["mnq"], _frame(T0, rows), 3, fill=fill, blocked=[])
+        t = res.trades[-1]
+        assert t.reason == "force_exit" and t.close_ms == T0 + 7 * 60_000
+
+
+def test_exit_minute_bez_detailu_ohranicena_koncom_dat():
+    from tradebot.adapters.multicharts.emulator import Bar, _exit_minute
+
+    week = 7 * 1440 * 60_000
+    bar = Bar(time=T0, open=1.0, high=1.0, low=1.0, close=1.0, volume=1.0)
+    assert _exit_minute(bar, None, week, None) == T0 + week - 60_000
+    assert _exit_minute(bar, None, week, T0 + 3 * 1440 * 60_000) == T0 + 3 * 1440 * 60_000 - 60_000
+    assert _exit_minute(bar, [bar], week, None) == T0

@@ -120,3 +120,26 @@ def test_register_enginov_sa_po_nacitani_assembly_obnovi():
     System.Reflection.Assembly.Load("System.Data.OracleClient, Version=4.0.0.0, Culture=neutral, "
                                     "PublicKeyToken=b77a5c561934e089")     # nová assembly v AppDomain
     assert not System.Object.ReferenceEquals(EngineRegistry.Known(), known)
+
+
+#: BUG 01 (13. 12. 2026): výstup `session_end` mal čas otvorenia baru, takže pri vstupe z 1m detailu vnútri toho
+#: istého baru bol výstup pred vstupom (41 obchodov legacy NOA). Python aj C# musia mať close_ms ≥ open_ms a výstup
+#: na close baru čas poslednej reálnej minúty baru (`emulator._exit_minute` = `McEmulator.ExitMinute`), zhodne.
+BUG01_CASES = [("noanet", None), ("noaneteod", None), ("ibsentryneteod", "multicharts_mnq_3m"), ("orb15net", None)]
+
+
+@pytest.mark.parametrize("strategy,profile", BUG01_CASES, ids=[c[0] for c in BUG01_CASES])
+def test_ziadny_vystup_pred_vstupom(strategy, profile):
+    inst = INSTRUMENTS["mnq_databento"]
+    if not engines.one_minute_file(inst).exists():
+        pytest.skip(f"chýbajú 1m dáta {engines.one_minute_file(inst)}")
+    tf = timeframe_minutes(get_spec(strategy).default_timeframe)
+    args = (strategy, profile, inst, tf, _ms("2025-01-01"), _ms("2025-03-01"), 0.0005, {})
+    py, cs = run_python(*args), run_csharp(*args)["trades"]
+    for side, trades in (("python", py), ("csharp", cs)):
+        assert trades, f"{side}: okno bez obchodov"
+        bad = [t for t in trades if t["close_ms"] < t["open_ms"]]
+        assert not bad, f"{side}: {len(bad)} výstupov pred vstupom, prvý {bad[0]}"
+        assert any(t["reason"] in ("session_end", "force_exit") for t in trades), f"{side}: bez výstupu na close baru"
+    assert [(t["open_ms"], t["close_ms"], t["reason"]) for t in py] == \
+        [(t["open_ms"], t["close_ms"], t["reason"]) for t in cs]

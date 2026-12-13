@@ -173,6 +173,53 @@ def bhy_adjust(pvals: Sequence[float]) -> list[float]:
     return adj
 
 
+_LOG_SQRT_2PI = 0.5 * math.log(2 * math.pi)
+
+
+def log_norm_sf(t: float) -> float:
+    """log P(Z > t) pre štandardné normálne Z, presne aj tam, kde `1 − cdf(t)` dá 0 (t > ~8) alebo podtečie (t > ~37).
+
+    Do t = 30 cez `erfc` (relatívna chyba ~1e-16), ďalej asymptotický rad Mills ratio (chyba < 1e-14 pri t ≥ 30)."""
+    if t < 30.0:
+        return math.log(0.5 * math.erfc(t / math.sqrt(2.0)))
+    u = 1.0 / (t * t)
+    return -0.5 * t * t - math.log(t) - _LOG_SQRT_2PI + math.log1p(u * (-1 + u * (3 + u * (-15 + u * (105 - 945 * u)))))
+
+
+def norm_isf_log(log_q: float) -> float:
+    """t, pre ktoré log P(Z > t) = `log_q` (inverzia `log_norm_sf`); `log_q` < log 0,5, teda t > 0 nie je podmienka.
+
+    Štart z `NormalDist.inv_cdf` (Wichura AS241, presný aj pri q ~ 1e-300), potom Newton v log-priestore, takže
+    funguje aj pri q, ktoré sa do float nezmestí."""
+    if log_q > -700.0:
+        t = -NormalDist().inv_cdf(math.exp(log_q))
+    else:
+        t = math.sqrt(-2.0 * log_q)
+    for _ in range(50):
+        ls = log_norm_sf(t)
+        step = (ls - log_q) / math.exp(-0.5 * t * t - _LOG_SQRT_2PI - ls)   # d/dt log sf = −φ / sf
+        t += step
+        if abs(step) <= 1e-13 * max(1.0, abs(t)):
+            break
+    return t
+
+
+def _bhy_log_first(log_p: float, rest: Sequence[float]) -> float:
+    """log upravenej p-hodnoty BHY prvej skúšky (`log_p`) medzi `rest`; to isté ako `bhy_adjust([p] + rest)[0]`,
+    ale v log-priestore, aby extrémne malé p nepodtieklo na 0."""
+    logs = [log_p] + [math.log(x) if x > 0 else -math.inf for x in rest]
+    m = len(logs)
+    log_mc = math.log(m * sum(1.0 / i for i in range(1, m + 1)))
+    order = sorted(range(m), key=lambda i: logs[i])
+    best = 0.0
+    for rank in range(m, 0, -1):
+        i = order[rank - 1]
+        best = min(best, log_mc + logs[i] - math.log(rank))
+        if i == 0:
+            return best
+    return best
+
+
 def _others_for(others: Sequence[float] | None, m: int) -> list[float] | None:
     """p-hodnoty ostatných skúšok zhustené/doplnené na M − 1 (kvantily rozdelenia registra)."""
     if not others or m < 2:
@@ -192,28 +239,33 @@ def haircut_hl(sr_annual: float, n_days: int, tests: float, *, periods: int = 25
     Postup HL: p-hodnota stratégie sa zaradí medzi p-hodnoty **ostatných M − 1 skúšok** a upraví sa BHY podľa
     svojho poradia (`others` = p ostatných konfigurácií z registra, `register_pvalues`). Bez nich sa berie
     stratégia ako najvýznamnejšia (poradie 1: p · M · c(M)) — najprísnejší BHY krok, horná hranica haircutu;
-    výsledok to nesie v `method`."""
+    výsledok to nesie v `method`.
+
+    p a BHY sa počítajú v log-priestore (BUG 02, 13. 12. 2026). Pri t > ~6 sa hodnota mierne líši od behov pred
+    opravou (rádovo 1e-9 až 1e-3 v `ratio`): starý vzorec `1 − cdf(t)` tam strácal číslice, nový sedí so scipy.
+    Haircut je v smernici V2 len informácia, stav hypotézy sa tým nemení."""
     out: dict[str, Any] = {"sr": sr_annual, "n_days": int(n_days), "tests": float(tests)}
     if not (sr_annual > 0) or n_days < 2:
         out.update(sr_haircut=0.0 if sr_annual is not None and sr_annual <= 0 else None, ratio=0.0, haircut=1.0)
         return out
-    nd = NormalDist()
     years = n_days / periods
     t = sr_annual * math.sqrt(years)
-    p = 2 * (1 - nd.cdf(t))
+    # p a BHY v log-priestore (BUG 02, 13. 12. 2026): `1 − cdf(t)` je pri t > ~8,3 presne 0 a `inv_cdf(1)` padne
+    log_p = math.log(2.0) + log_norm_sf(t)
     mi = max(1, int(round(max(1.0, float(tests)))))
     rest = _others_for(others, mi)
     if rest is not None:
-        p_adj = bhy_adjust([p] + rest)[0]
+        log_adj = _bhy_log_first(log_p, rest)
         method = f"BHY s p-hodnotami {len(rest)} ostatných skúšok registra"
     else:
         c = sum(1.0 / i for i in range(1, mi + 1))
-        p_adj = min(1.0, p * mi * c)
+        log_adj = min(0.0, log_p + math.log(mi * c))
         method = "BHY poradie 1 (bez p ostatných skúšok: horná hranica)"
-    t_adj = nd.inv_cdf(1 - p_adj / 2) if p_adj < 1.0 else 0.0
+    t_adj = norm_isf_log(log_adj - math.log(2.0)) if log_adj < 0.0 else 0.0
     sr_h = max(0.0, t_adj / math.sqrt(years))
     ratio = sr_h / sr_annual
-    out.update(t=t, p=p, p_bhy=p_adj, sr_haircut=sr_h, ratio=ratio, haircut=1 - ratio, method=method)
+    out.update(t=t, p=math.exp(log_p), p_bhy=math.exp(log_adj), log10_p=log_p / math.log(10),
+               log10_p_bhy=log_adj / math.log(10), sr_haircut=sr_h, ratio=ratio, haircut=1 - ratio, method=method)
     return out
 
 
@@ -234,11 +286,12 @@ def register_pvalues(rows: Sequence[dict[str, Any]]) -> list[float]:
     per = [v for v in monthly_by_config(rows).values() if v]
     months = full_months(per)
     out = []
-    nd = NormalDist()
     for v in per:
         mean, sd, n = _series_stats(v, months)
         t = mean / sd * math.sqrt(n) if sd > 0 else 0.0
-        out.append(2 * (1 - nd.cdf(abs(t))))
+        # stabilne ako p kandidáta v `haircut_hl` (BUG 02, A2): `1 − cdf` je pri |t| ~6–8 nepresné a od ~8,3 presne 0;
+        # pod ~1e-308 (|t| > ~37,5) p podtečie na 0.0 a `_bhy_log_first` ho berie ako −inf (najvýznamnejšia skúška)
+        out.append(math.exp(math.log(2.0) + log_norm_sf(abs(t))))
     return out
 
 
