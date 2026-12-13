@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Šesť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Sedem úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -19,6 +19,8 @@
 | `rt-turn-of-month-idx` | `rs-tom-long` | rx-55551f75f76d | INSUFFICIENT_SAMPLE | ES 4 dni na prelome mesiaca o 0,33 ATR pod náhodným 4-dňovým držaním |
 | `rt-pre-fomc-idx` | `rs-prefomc-long` | rx-8e92110d951e | NO_EDGE_DETECTED | ES 24 h pred FOMC +0,39 ATR (p_adj 0,37), horná hranica CI 1,12 pod `min_effect` 2,0 |
 | `rt-pre-holiday-idx` | `rs-preholiday-long` | rx-696c78fbd203 | NO_EDGE_DETECTED | ES deň pred sviatkom do 13:00 +0,19 ATR (p_adj 0,51), horná hranica CI 0,62 pod `min_effect` 1,0 |
+| `rt-pre-ecb-6e` | `rs-preecb-long` | rx-563a7e34889d | NO_EDGE_DETECTED | 6E 24 h pred ECB +0,60 ATR (p 0,21), horná hranica CI 2,13 pod `min_effect` 3,0 |
+| | `rs-preecb-short` | rx-9b08eb2fa722 | NO_EDGE_DETECTED | zrkadlo longu, −1,04 ATR (p 0,92) |
 
 ## Závery
 
@@ -36,6 +38,10 @@
 6. Efekt dňa pred sviatkom (Ariel 1990) sa v L 2015 až 2025 nepotvrdil.
    - ES má 97 udalostí; CI vylučuje efekt 0,21 % a viac (1,0 ATR na 1h), efekt zdroja 0,36 % je ďaleko mimo.
    - Okno posunuté o 1 až 20 dní dá na ES +0,18 až +0,66 ATR a na MNQ +0,3 až +1,2 ATR; výsledok nie je viazaný na sviatok.
+7. Drift 6E pred rozhodnutím ECB sa v L 2016 až 2021 nepotvrdil v žiadnom smere, ako pri akciách Brusa, Savor, Wilson (2020).
+   - CI oboch smerov vylučuje drift 3,0 ATR (asi 0,17 %) a viac.
+   - 14 zo 46 udalostí je vylúčených, lebo okno 24 h prejde cez deň rolovania 6E. Sú to zasadnutia v marci, júni,
+     septembri a decembri (s projekciami ECB), takže výsledok platí hlavne pre ostatné zasadnutia.
 
 ## Chyby a poučenia
 
@@ -70,3 +76,4 @@
 | `rt-turn-of-month-idx` | 1/3 | 3/18 | 1/4 | beží |
 | `rt-pre-fomc-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-holiday-idx` | 1/3 | 3/12 | 1/4 | beží |
+| `rt-pre-ecb-6e` | 2/2 | 2/8 | 2/3 | hypotézy vyčerpané |
