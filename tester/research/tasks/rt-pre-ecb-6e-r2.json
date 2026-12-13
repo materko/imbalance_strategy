@@ -1,0 +1,52 @@
+{
+  "task_id": "rt-pre-ecb-6e-r2",
+  "goal": "Opakovanie úlohy rt-pre-ecb-6e s poľom hypotézy roll: adjust. Prvá úloha vylúčila 14 zo 46 rozhodnutí ECB na L 6E (2016 až 2021), lebo horizont 92 barov 15m prešiel dňom rolovania front-month (roll_h92); rozhodnutia ECB sú štvrťročne blízko rolovania 6E. Od 13. 12. 2026 má 6E_USD-1m.rolls.json skok jump pri každom rolle a engine vie cenu nového kontraktu v horizonte vydeliť skokom. Úloha opakuje obe strany (long a short 6E) ako dve hypotézy s príponou -r2, aby výber strany nezávisel od prvého výsledku (long +0,60 ATR, p 0,21; NO_EDGE obe). Rodina pre-ecb-6e ostáva tá istá, takže N_family zahrnie aj prvé dve hypotézy. Zvyšok zadania je ako v rt-pre-ecb-6e: udalosť je bar 15m, ktorý sa zatvorí 24 hodín pred rozhodnutím (13:45 Frankfurt), výstup na close 92. baru, min_effect 3,0 ATR, hour_matched vynechaná vopred. Očakávaný výsledok je NO_EDGE.",
+  "budget": {
+    "max_hypotheses": 2,
+    "max_variants": 8,
+    "max_iterations": 3
+  },
+  "data": {
+    "timerange": null
+  },
+  "markets": [
+    "6E"
+  ],
+  "timeframes": [
+    "15m"
+  ],
+  "features": [
+    "group:time",
+    "group:price",
+    "group:volatility",
+    "group:regime"
+  ],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "pre-ecb-6e",
+  "criteria": {
+    "test": "hac_t",
+    "min_effect": 3.0,
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  },
+  "stop": {
+    "on_candidate": true,
+    "max_without_progress": 3,
+    "until": "2027-03-31"
+  }
+}

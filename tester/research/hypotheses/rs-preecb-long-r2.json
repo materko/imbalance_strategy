@@ -1,0 +1,76 @@
+{
+  "hypothesis_id": "rs-preecb-long-r2",
+  "family_id": "pre-ecb-6e",
+  "direction": "long",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "ge",
+        "args": [
+          {
+            "f": "minutes_to_ecb"
+          },
+          1440
+        ]
+      },
+      {
+        "op": "lt",
+        "args": [
+          {
+            "f": "minutes_to_ecb"
+          },
+          1455
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "6E"
+  ],
+  "timeframes": [
+    "15m"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    92
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@92",
+  "explanation": "Long 6E (euro rastie) pred rozhodnutím ECB o sadzbách, analógia driftu pred FOMC (Lucca, Moench 2015); Brusa, Savor, Wilson (2020) drift pred ECB pri akciách nenašli a smer pre menu literatúra neurčuje, preto úloha skúša oba smery. Udalosť je bar 15m, ktorý sa zatvorí 24 hodín pred rozhodnutím (13:45 Frankfurt, 07:45 alebo 08:45 New York); vstup na open nasledujúceho baru, výstup na close 92. baru, teda tesne pred rozhodnutím (24 hodín bez hodinovej prestávky CME). Opakovanie s roll: adjust (úloha rt-pre-ecb-6e-r2): horizont cez rolovanie 6E sa prepočíta skokom jump a nevylúči sa.",
+  "task": "rt-pre-ecb-6e-r2",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 3.0,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  },
+  "roll": "adjust"
+}
