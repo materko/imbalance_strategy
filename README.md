@@ -164,7 +164,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 | | |
 |---|---|
 | [`tradebot/`](tradebot) | celý produkt — `core/` runtime (Python, prepis do C# v `ports/csharp/`), `strategies/<key>/` jeden sebestačný balík na stratégiu (Python kód, prepisy v `ports/<jazyk>/`, šablóny pre platformy v `platforms/`, profily, dokumenty), `adapters/` (Freqtrade, MultiCharts, most do C#, NinjaTrader, MT5), `live/` telemetria a nasadenie |
-| [`tester/`](tester) | Tester — webapp, hub a agenti, analytika, výskum udalostí (`research/`), importy dát; jeho dáta v gite: `runs/`, `profiles/`, `archive/`, `sweeps/`, `analytics/` |
+| [`tester/`](tester) | Tester — webapp, hub a agenti, analytika, výskum udalostí (`research/`), kalibrácia smernice (`calibration/`), importy dát; jeho dáta v gite: `runs/`, `profiles/`, `archive/`, `sweeps/`, `analytics/` |
 | [`deploy/`](deploy), [`docker/`](docker) | čo sa inštaluje do platforiem (Freqtrade, MultiCharts, NinjaTrader, MT5, agent) a kontajnery |
 | [`data/`](data) | všetky dáta — v gite `archive/` (sviečky po rokoch zo zdrojov) a `live/` (uzavreté mesiace z naživo), ostatné sa dopočíta lokálne |
 | [`docs/`](docs) | príručky naprieč stratégiami; datované v `merania/`, `audity/`, `prieskum/` |
@@ -174,6 +174,11 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ## Kde sme (2026-12-13)
 
+- **Kalibrácia smernice (13. 12. 2026, pilot):** `tester/calibration/` overuje na syntetických svetoch so známou výhodou
+  (3 rodiny generátorov, 7 druhov výhody, PF 1,00 – 2,00, 150 – 2 000 obchodov), či cesta smernice (ladenie, plató, WF,
+  odolnosť, trezor) odlíši výhodu od náhody. Volá produkčné funkcie a prahy cez syntetický runner, nič nezapisuje do
+  registra ani trezorov (`python -m tester.calibration plan|run|report`). Metodika a audit vykonania NOA:
+  [docs/audity/2026-12-13-kalibracia-smernice/](docs/audity/2026-12-13-kalibracia-smernice/).
 - **Výskum udalostí, Etapa 1 až 3 (13. 12. 2026):** `tester/research/` meria reakciu trhu po udalosti z konfigurácie
   JSON na L trhu (Data Guard), porovná ju s kontrolnými vzorkami a zapíše experiment do registra ako udalosť `research`
   ([docs/VYSKUM.md](docs/VYSKUM.md)). Etapa 2 pridala bariéry s 1m rozlíšením, režimy, stabilitu (roky, plató, náklad,

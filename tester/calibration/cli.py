@@ -1,0 +1,246 @@
+"""Kalibrácia smernice: plán, behy s checkpointom a report.
+
+    PY -m tester.calibration plan --stage pilot              # koľko behov a čoho
+    PY -m tester.calibration run --stage pilot --jobs 2      # pokračuje tam, kde skončil (runs.jsonl)
+    PY -m tester.calibration report --stage pilot            # report.md v adresári experimentu
+
+Seedy: kalibračné 0 … 999 999 (pilot a ladenie metodiky), potvrdzovacie od 1 000 000 (stage `confirm`, len na
+konečné čísla — výsledky z nich sa na ladenie metodiky nepoužívajú). Experiment beží v `CALIBRATION_WORK/<stage>/`;
+pred a po behu sa porovná hash produkčného registra (`tester/register/`) a pri zmene sa beh označí ako neplatný.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import platform
+import subprocess
+import sys
+import time
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from .world import Scenario
+
+CAL_SEED_BASE = 0
+CONFIRM_SEED_BASE = 1_000_000
+PF_LEVELS = (1.00, 1.10, 1.20, 1.25, 1.30, 1.50, 1.75, 2.00)
+TRADE_COUNTS = (150, 300, 600, 1000, 2000)
+FAMILIES = ("binary", "garch", "regime")
+OTHER_KINDS = ("plateau", "twopeak", "degrade", "regime")
+OTHER_PF = (1.25, 1.50, 2.00)
+BUDGETS = (17, 37, 75, 150, 300, 500, 1000)
+#: trh -> kúskov WF: MGC 2, BTC 3, MNQ 4, 6E 8, ES 17
+FOLD_MARKETS = ("MGC", "BTC", "MNQ", "6E", "ES")
+
+#: počty behov na bunku: plná dávka (presnosť z metodiky) a pilot (~6 % rozpočtu)
+SIZES = {
+    "full": {"null": 600, "power": 250, "search_world": 5, "search_opt": 20, "wf": 200, "stab": 200},
+    "confirm": {"null": 600, "power": 250, "search_world": 5, "search_opt": 20, "wf": 200, "stab": 200},
+    "pilot": {"null": 40, "power": 12, "search_world": 3, "search_opt": 6, "wf": 20, "stab": 20},
+}
+
+
+def _trades_per_year(market: str, per_year: float) -> int:
+    from ..register import MARKETS
+    from datetime import date
+
+    m = MARKETS[market]
+    years = (date.fromisoformat(m.L[1]) - date.fromisoformat(m.L[0])).days / 365.25
+    return int(round(per_year * years))
+
+
+def build_jobs(stage: str) -> list[dict[str, Any]]:
+    n = SIZES[stage]
+    base = CONFIRM_SEED_BASE if stage == "confirm" else CAL_SEED_BASE
+    jobs: list[dict[str, Any]] = []
+    for fam in FAMILIES:
+        for tr in TRADE_COUNTS:
+            s = Scenario("null", fam, None, tr)
+            jobs += [{"kind": "pipeline", "scn": asdict(s), "seed": base + i} for i in range(n["null"])]
+            for pf in PF_LEVELS:
+                s = Scenario("stable", fam, pf, tr)
+                jobs += [{"kind": "pipeline", "scn": asdict(s), "seed": base + i} for i in range(n["power"])]
+        for kind in OTHER_KINDS:
+            for pf in OTHER_PF:
+                s = Scenario(kind, fam, pf, 600)
+                jobs += [{"kind": "pipeline", "scn": asdict(s), "seed": base + i} for i in range(n["power"])]
+    # časť 1: optimalizátor (MNQ, binárny, PF 1,50, 600 obchodov)
+    for kind in ("stable", "plateau", "twopeak"):
+        s = Scenario(kind, "binary", 1.50, 600)
+        for ws in range(n["search_world"]):
+            for b in BUDGETS:
+                jobs += [{"kind": "search", "scn": asdict(s), "world_seed": base + ws, "budget": b,
+                          "opt_seed": base + 10_000 + o} for o in range(n["search_opt"])]
+    # časť 1: počet kúskov WF pri rovnakej výhode (175 obchodov za rok L), produkčný rozpočet vs. pevný 75 na kúsok
+    for mk in FOLD_MARKETS:
+        s = Scenario("stable", "binary", 1.50, _trades_per_year(mk, 175), mk)
+        for mode in ("prod", "fixed75"):
+            jobs += [{"kind": "wf", "scn": asdict(s), "seed": base + i, "epochs": None if mode == "prod" else 75,
+                      "mode": mode} for i in range(n["wf"])]
+    # časť 2: stabilita — stabilná výhoda vs. posun optima, so zopakovaním (iný seed, 1 000 epoch)
+    for kind in ("stable", "drift"):
+        s = Scenario(kind, "binary", 1.50, 600)
+        jobs += [{"kind": "wf", "scn": asdict(s), "seed": base + i, "epochs": None, "mode": "stab", "extras": True}
+                 for i in range(n["stab"])]
+    for j in jobs:
+        j["key"] = json.dumps({k: v for k, v in j.items() if k != "key"}, sort_keys=True)
+    return jobs
+
+
+def _calib_scn(d: dict[str, Any]) -> Scenario:
+    s = Scenario(**d)
+    if s.kind == "drift":          # posun optima: amplitúda ako pri stabilnej výhode s tým istým PF
+        return Scenario("stable", s.family, s.pf, s.trades_L, s.market, s.rr, s.cost_r, s.delay_keep)
+    return s
+
+
+def _calibrate_one(d: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+    from .world import calibrate
+
+    s = _calib_scn(d)
+    t = time.perf_counter()
+    c = calibrate(s)
+    c["seconds"] = time.perf_counter() - t
+    return s.id, c
+
+
+def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
+    from .optaudit import search_job, wf_job
+    from .pipeline import run_one
+
+    scn = Scenario(**job["scn"])
+    amp = amps[_calib_scn(job["scn"]).id]
+    t = time.perf_counter()
+    try:
+        if job["kind"] == "pipeline":
+            out = run_one(scn, job["seed"], amp, stop_early=False)
+        elif job["kind"] == "search":
+            out = search_job(scn, job["world_seed"], amp, job["budget"], job["opt_seed"])
+        else:
+            out = wf_job(scn, job["seed"], amp, epochs=job.get("epochs"), extras=bool(job.get("extras")))
+            out["mode"] = job.get("mode")
+    except Exception as e:  # noqa: BLE001 — chyba behu sa zapíše, dávka ide ďalej
+        out = {"error": f"{type(e).__name__}: {e}"}
+    out.update(key=job["key"], job_kind=job["kind"], scenario=scn.id, wall=time.perf_counter() - t)
+    return out
+
+
+def _worker(args: tuple[dict[str, Any], dict[str, float]]) -> dict[str, Any]:
+    return _run_job(*args)
+
+
+def _commit() -> str:
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    except Exception:  # noqa: BLE001
+        return "?"
+
+
+def _register_hash() -> str:
+    from ..synth_pipeline import _register_snapshot
+
+    return _register_snapshot()
+
+
+def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
+    import multiprocessing as mp
+
+    import numpy
+    import optuna
+
+    from tradebot.core.paths import CALIBRATION_WORK
+
+    out = Path(CALIBRATION_WORK) / stage
+    out.mkdir(parents=True, exist_ok=True)
+    runs = out / "runs.jsonl"
+    reg0 = _register_hash()
+    meta = {"stage": stage, "commit": _commit(), "python": sys.version.split()[0], "numpy": numpy.__version__,
+            "optuna": optuna.__version__, "machine": platform.node(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "register_hash_before": reg0, "sizes": SIZES[stage]}
+    (out / f"meta-{int(time.time())}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    jobs = build_jobs(stage)
+    done = set()
+    if runs.exists():
+        for line in runs.read_text(encoding="utf-8").splitlines():
+            try:
+                r = json.loads(line)
+            except ValueError:
+                continue
+            if "error" not in r:
+                done.add(r["key"])
+    todo = [j for j in jobs if j["key"] not in done]
+    if limit:
+        todo = todo[:limit]
+    print(f"{stage}: {len(jobs)} behov v pláne, hotových {len(done)}, teraz {len(todo)} (procesy {jobs_n})", flush=True)
+    # kalibrácia sily (raz na scenár, s cache)
+    cal_path = out / "calibration.json"
+    cal = json.loads(cal_path.read_text(encoding="utf-8")) if cal_path.exists() else {}
+    need = {}
+    for j in jobs:
+        sid = _calib_scn(j["scn"]).id
+        if sid not in cal:
+            need[sid] = j["scn"]
+    t0 = time.perf_counter()
+    if need:
+        print(f"kalibrácia sily: {len(need)} scenárov", flush=True)
+        with mp.get_context("spawn").Pool(jobs_n) as pool:
+            for sid, c in pool.imap_unordered(_calibrate_one, list(need.values())):
+                cal[sid] = c
+                cal_path.write_text(json.dumps(cal, indent=1, ensure_ascii=False), encoding="utf-8")
+    amps = {k: v["amp"] for k, v in cal.items()}
+    n_ok = n_err = 0
+    with mp.get_context("spawn").Pool(jobs_n) as pool, runs.open("a", encoding="utf-8") as f:
+        for i, r in enumerate(pool.imap_unordered(_worker, [(j, amps) for j in todo], chunksize=4), 1):
+            f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
+            f.flush()
+            n_err += "error" in r
+            n_ok += "error" not in r
+            if i % 100 == 0 or i == len(todo):
+                el = time.perf_counter() - t0
+                print(f"  {i}/{len(todo)} ({n_err} chýb), {el / 60:.1f} min, zostáva ~{el / i * (len(todo) - i) / 60:.0f} min",
+                      flush=True)
+    reg1 = _register_hash()
+    meta.update(finished=time.strftime("%Y-%m-%dT%H:%M:%S"), register_hash_after=reg1, ok=n_ok, errors=n_err,
+                isolation_ok=reg0 == reg1, seconds=time.perf_counter() - t0)
+    (out / f"meta-{int(time.time())}-end.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    if reg0 != reg1:
+        print("POZOR: produkčný register sa počas behu zmenil — beh je neplatný (izolácia porušená alebo commit "
+              "automatu z hubu; pozri git log tester/register)", flush=True)
+        return 2
+    print(f"hotovo: {n_ok} behov, {n_err} chýb, izolácia registra OK", flush=True)
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m tester.calibration", description=__doc__.split("\n\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("plan")
+    p.add_argument("--stage", choices=tuple(SIZES), default="pilot")
+    p = sub.add_parser("run")
+    p.add_argument("--stage", choices=tuple(SIZES), default="pilot")
+    p.add_argument("--jobs", type=int, default=2)
+    p.add_argument("--limit", type=int, help="najviac toľko behov (test integrácie)")
+    p = sub.add_parser("report")
+    p.add_argument("--stage", choices=tuple(SIZES), default="pilot")
+    a = ap.parse_args(argv)
+    if a.cmd == "plan":
+        import collections
+
+        jobs = build_jobs(a.stage)
+        c = collections.Counter(j["kind"] for j in jobs)
+        print(f"{a.stage}: {len(jobs)} behov — " + ", ".join(f"{k} {v}" for k, v in c.items()))
+        return 0
+    if a.cmd == "run":
+        os.environ.setdefault("OMP_NUM_THREADS", "1")
+        return cmd_run(a.stage, a.jobs, a.limit)
+    from .report import write_report
+
+    print(write_report(a.stage))
+    return 0
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

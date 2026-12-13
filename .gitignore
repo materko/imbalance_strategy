@@ -68,6 +68,7 @@ tester/hub_pull_conflicts/
 tester/hub_delivered/
 tester/hub_robust/
 tester/smernica_work/
+tester/calibration_work/
 .claude/*
 !.claude/settings.json
 

@@ -120,7 +120,7 @@ strategies only through `StrategySpec`, never by name. A new platform is one new
 
 Local only, ignored by git: `.venv/`, `data/tester/`, `data/quotemanager/`,
 `data/ninjatrader/`, `tradebot/core/ports/csharp/bin/`, `reports/`, `tester/hub_data/`, `tester/hub_robust/`,
-`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/research_runs/` (výstupy výskumu udalostí), `tester/agent.json`, `tester/runs/.index/`, `.claude/` (except `settings.json`), `.ibs-role`, `.tradebot-role`.
+`tester/live/`, `tester/smernica_work/` (príkazy automatu smernice, ktoré počíta agent), `tester/research_runs/` (výstupy výskumu udalostí), `tester/calibration_work/` (behy kalibrácie smernice), `tester/agent.json`, `tester/runs/.index/`, `.claude/` (except `settings.json`), `.ibs-role`, `.tradebot-role`.
 
 What a tester may change and what is the application: `tester/zones.json`, [ZONY.md](ZONY.md).
 
