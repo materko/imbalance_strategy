@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosnyrev", "lookahead": {"bars": 10992, "cuts": 10, "diffs": [], "error": null, "signal_bars": 53, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosnyrev/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-13T03:50:21+00:00", "window": "20220806-20221001"}
