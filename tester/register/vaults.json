@@ -2561,6 +2561,9 @@
     "btc-aosvwap-r2": {
       "date": "2026-12-12"
     },
+    "btc-aosvwap-r2-htf": {
+      "date": "2026-12-13"
+    },
     "btc-aosvwappull": {
       "date": "2026-12-12",
       "retry": "2026-12-12"
