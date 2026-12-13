@@ -1,0 +1,75 @@
+{
+  "hypothesis_id": "rs-monday-btc-r2",
+  "family_id": "monday-btc",
+  "direction": "long",
+  "event": {
+    "op": "and",
+    "args": [
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "dow"
+          },
+          6
+        ]
+      },
+      {
+        "op": "eq",
+        "args": [
+          {
+            "f": "hour"
+          },
+          17
+        ]
+      }
+    ]
+  },
+  "outcome": [
+    "directional_return",
+    "absolute_return"
+  ],
+  "markets": [
+    "BTC"
+  ],
+  "timeframes": [
+    "1h"
+  ],
+  "params": {},
+  "filters": [],
+  "horizons": [
+    24
+  ],
+  "repeat": {
+    "mode": "every"
+  },
+  "entry": {
+    "mode": "next_open"
+  },
+  "primary_metric": "net_atr@24",
+  "explanation": "Bitcoin má nadpriemerný výnos v pondelok (Caporale, Plastun 2019, Finance Research Letters), lebo po víkende s tenkou likviditou prichádzajú inštitucionálne peniaze. Udalosť je bar 1h, ktorý sa otvorí v nedeľu 17:00 New York (posledný bar nedeľného obchodného dňa CME); long od open 18:00, výstup na close 24. baru, teda v pondelok 18:00 New York. Opakovanie rs-monday-btc (rx-2f76f6376e27, INVALID_DATA) s tou istou udalosťou po oprave kontroly ticku (Binance tick 0,01 do 12. 5. 2022).",
+  "task": "rt-monday-btc",
+  "data": {
+    "timerange": null
+  },
+  "test": "hac_t",
+  "min_effect": 1.0,
+  "criteria": {
+    "alpha": 0.05,
+    "min_n_eff": 30,
+    "power": 0.8,
+    "bootstrap": 1000
+  },
+  "baseline": {
+    "methods": [
+      "random",
+      "vol_matched",
+      "regime_matched",
+      "unconditional",
+      "time_shift",
+      "circular_shift"
+    ],
+    "iterations": 1000,
+    "seed": 20261213
+  }
+}
