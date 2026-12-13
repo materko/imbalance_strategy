@@ -451,6 +451,15 @@ def test_trading_days_to_holiday_uses_nyse_calendar():
     assert out[date(2022, 1, 14)] == 0.0
 
 
+def test_minutes_to_ecb_uses_new_york_time_of_each_day():
+    # 13:45 Frankfurt = 12:45 UTC v oba dni; New York 07:45 (10. 3. 2016, zimný čas) a 08:45 (12. 3. 2020, USA už letný)
+    t = pd.DatetimeIndex(["2015-12-31 12:00", "2016-03-10 12:00", "2020-03-12 12:00", "2020-03-12 12:30"], tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    v = ft.Frame(df, tf_minutes=30).series("minutes_to_ecb").to_numpy()
+    assert np.isnan(v[0])
+    assert v[1] == 15.0 and v[2] == 15.0 and v[3] > 0
+
+
 def test_minutes_to_fomc_counts_to_next_scheduled_decision():
     times = ft.fomc_decisions()
     days = [t.tz_convert(ft.NY).date().isoformat() for t in times]

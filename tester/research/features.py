@@ -1081,6 +1081,28 @@ def _mtf(fr):
     return pd.Series(np.where(ok, (nxt - end) / 60e9, np.nan), index=fr.bars.index)
 
 
+@feature("minutes_to_ecb", group="time", unit="minutes")
+def _mte(fr):
+    """Minúty od zatvorenia baru do najbližšieho rozhodnutia ECB o sadzbách.
+
+    - Dátumy a čas New York pre každý deň sú v kalendári SPRÁV (`tradebot/strategies/spravy/calendar.json`, typ `ECB`).
+    - ECB dátumy zasadnutí zverejňuje vopred, takže premenná nehľadí do budúcnosti.
+    - Kalendár ECB začína celým rokom; bar pred 1. 1. roku prvého rozhodnutia a bar po poslednom rozhodnutí majú NaN.
+    """
+    from tradebot.strategies.spravy.calendar import events_utc
+
+    ms = [t for t, _ in events_utc({"ECB"})]
+    if not ms:
+        return pd.Series(np.nan, index=fr.bars.index)
+    arr = np.array(ms, dtype="int64") * 1_000_000
+    start = pd.Timestamp(f"{pd.Timestamp(ms[0], unit='ms').year}-01-01", tz="UTC").value
+    end = fr.close_time.dt.tz_convert("UTC").dt.as_unit("ns").astype("int64").to_numpy()
+    k = np.searchsorted(arr, end, "left")
+    ok = (k < len(arr)) & (end >= start)
+    nxt = arr[np.minimum(k, len(arr) - 1)]
+    return pd.Series(np.where(ok, (nxt - end) / 60e9, np.nan), index=fr.bars.index)
+
+
 # -- režimy (Regime Engine, kauzálne) ---------------------------------------- #
 
 def _tercile(pct: pd.Series) -> pd.Series:
