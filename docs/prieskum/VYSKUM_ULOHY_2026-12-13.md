@@ -78,7 +78,9 @@
 8. **Tick BTC (opravené, commit „Ber v kontrole kvality výskumu ceny na 10× jemnejšej mriežke…“):** Binance mal pri
    BTCUSDT tick 0,01 do 12. 5. 2022, nástroj má len dnešný tick 0,1. Kontrola kvality preto robila z celého L BTC
    INVALID_DATA. Ceny na 10× jemnejšej mriežke sú teraz upozornenie; `rs-monday-btc-r2` meranie opakuje.
-   Fill v2 počíta BTC stále s tickom 0,1; tick podľa dátumu v nástroji a v C# FillV2 je otvorená úloha.
+   Fill v2 počíta BTC stále s tickom 0,1 a tick podľa dátumu netreba: náklad a sklz BTC sú v % ceny, tick určuje len
+   prechod TP a limitky o 1 tick. Rozdiel 0,09 $ je pri cene 7 000 až 60 000 $ asi 0,0002 až 0,001 % ceny, viac ako
+   40× menej ako poplatok na stranu (0,05 %).
 
 ## Rozpočet
 
