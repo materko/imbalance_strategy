@@ -7,6 +7,12 @@ back-adjustovanom rade (U5.2), emulátor stratégii, ktorá číta predošlú se
 
 `rolls.json` vedľa archívu (`tester.bento_import`): `{"date", "contract", "from", "jump"}` — `jump` = close nového
 kontraktu / close starého v poslednej spoločnej minúte pred rolovaním.
+
+Primitív U5.2 (`roll_points`, `adjust_factors`, `back_adjust`; C# `TradeBot.Backtest.RollAdjust` dáva to isté na bit):
+- nový kontrakt platí od 00:00 UTC dňa `date` (importér priraďuje kontrakt celému UTC dňu);
+- faktor baru = súčin skokov všetkých rollov po ňom, bar po poslednom rolle má faktor presne 1,0;
+- upravený rad = OHLC × faktor, objem a čas sa nemenia, surový rad ostáva nedotknutý;
+- do behu sa primitív zatiaľ nezapája (návrh: `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`).
 """
 
 from __future__ import annotations
@@ -19,10 +25,12 @@ from zoneinfo import ZoneInfo
 
 from .atomic import read_json
 
-__all__ = ["rolls_path", "load_rolls", "blocked_ranges", "merge", "resolve", "in_blocked", "MODES"]
+__all__ = ["rolls_path", "load_rolls", "blocked_ranges", "merge", "resolve", "in_blocked", "MODES",
+           "roll_points", "adjust_factors", "back_adjust"]
 
 MODES = ("auto", "on", "off")
 _NY = ZoneInfo("America/New_York")
+_UTC = ZoneInfo("UTC")
 #: seansa CME Globex (ES, MNQ, MYM, MGC, 6E) v čase New York: obchodný deň D od 18:00 predošlého kalendárneho dňa
 #: do 17:00 dňa D (34_A A10 — okno v čase burzy, nie v UTC dňoch)
 _SESSION_OPEN_NY = 18
@@ -165,3 +173,53 @@ def resolve(mode: str | None, strategy: str, inst: Any, cfg: Any = None) -> list
         if not reads_prior_session(strategy, cfg):
             return []
     return blocked_ranges(load_rolls(inst))
+
+
+def roll_points(rolls: Sequence[dict[str, Any]]) -> list[tuple[int, float]]:
+    """Rolly `rolls.json` -> `(od_ms, skok)` vzostupne: `od_ms` = 00:00 UTC dňa `date` (prvá minúta nového kontraktu).
+
+    Prvý záznam (začiatok archívu) sa preskočí. Roll bez platného skoku (`jump` > 0) je chyba dát: upravený rad by
+    v ňom ostal so skokom, preto `ValueError`."""
+    out: list[tuple[int, float]] = []
+    for r in list(rolls)[1:]:
+        d = date.fromisoformat(str(r["date"]))
+        try:
+            j = float(r["jump"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError(f"roll {d} bez skoku (jump) — doplň ho `tester.bento_import --rolls-only`") from None
+        if not j > 0:
+            raise ValueError(f"roll {d}: skok {j!r} musí byť > 0")
+        out.append((int(datetime(d.year, d.month, d.day).replace(tzinfo=_UTC).timestamp() * 1000), j))
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def adjust_factors(times_ms: Sequence[int], points: Sequence[tuple[int, float]]):
+    """Faktor back-adjustu pomerom pre každý čas (ms): súčin skokov rollov s `od_ms` > čas.
+
+    Súčin sa skladá od posledného rollu dozadu (`f[i] = skok[i] × f[i + 1]`), C# `RollAdjust.Factors` rovnako.
+    Vracia `numpy.ndarray` float64."""
+    import numpy as np
+
+    starts = np.array([p[0] for p in points], dtype=np.int64)
+    suffix = [1.0] * (len(points) + 1)
+    for i in range(len(points) - 1, -1, -1):
+        suffix[i] = points[i][1] * suffix[i + 1]
+    idx = np.searchsorted(starts, np.asarray(times_ms, dtype=np.int64), side="right")
+    return np.asarray(suffix, dtype=np.float64)[idx]
+
+
+def back_adjust(df, rolls: Sequence[dict[str, Any]]):
+    """Kópia 1m (alebo ľubovoľného TF) radu `date, open, high, low, close, volume` s OHLC × faktor (`adjust_factors`).
+
+    Bar viažuci sa na roll musí celý patriť jednému kontraktu, preto sa upravuje 1m rad a vyšší TF sa skladá až
+    z neho (`tradebot.core.candles`). Surový `df` sa nemení; obchod a fill idú ďalej na ňom."""
+    out = df.copy()
+    points = roll_points(rolls)
+    if not points or out.empty:
+        return out
+    ms = out["date"].astype("datetime64[ns, UTC]").astype("int64").to_numpy() // 1_000_000
+    f = adjust_factors(ms, points)
+    for col in ("open", "high", "low", "close"):
+        out[col] = out[col].to_numpy(dtype="float64") * f
+    return out

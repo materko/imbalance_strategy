@@ -1,0 +1,142 @@
+# U5.2 — návrh zapojenia back-adjustu pomerom
+
+- Dátum: 13. 12. 2026.
+- Rola: developer.
+- Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
+- Stav: hotový je len spoločný primitív, do behu sa nezapája.
+- Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
+
+## Čo je hotové
+
+| čo | kde | test |
+|---|---|---|
+| `roll_points(rolls)` | `tradebot/core/rolls.py` | `tester/tests/test_rolls_adjust.py` |
+| `adjust_factors(times_ms, points)` | `tradebot/core/rolls.py` | ten istý |
+| `back_adjust(df, rolls)` | `tradebot/core/rolls.py` | ten istý |
+| `RollAdjust.Factors`, `RollAdjust.BackAdjust` | `tradebot/core/ports/csharp/TradeBot.Backtest/RollAdjust.cs` | `test_parita_csharp` (zhoda na bit) |
+
+Pravidlá primitívu:
+
+- Nový kontrakt platí od 00:00 UTC dňa `date` v `rolls.json`.
+- Toto pravidlo je to isté, aké používa `tester.bento_import.front_month`.
+- Faktor baru je súčin skokov všetkých rollov po bare.
+- Bar po poslednom rolle má faktor presne 1,0.
+- Upravuje sa 1m rad. Vyšší TF sa skladá až z upraveného 1m radu cez `tradebot/core/candles.py`.
+- Surový rad ostáva nedotknutý.
+- Roll bez skoku (`jump`) je chyba dát. Primitív vtedy hodí `ValueError`.
+- Všetkých päť `rolls.json` (ES, MNQ, MYM, MGC, 6E) má skok pri každom rolle. Test to kontroluje.
+
+## Prečo nie generická cesta v jadre
+
+Preverené možnosti:
+
+1. **Celý engine dostane upravený rad a emulátor prepočíta ceny orderov späť na surový rad.**
+   - Faktor začiatku archívu je ďaleko od 1,0 (súčin skokov: MNQ 1,21, MYM 1,11, MGC 1,48, 6E 1,23, ES 1,04).
+   - Body a ticky v configu (prah gapu, SL v bodoch, `*MaxBars` nie) by na starých rokoch znamenali inú vzdialenosť.
+   - Veľkosť pozície z `sl_distance` by sa posunula o ten istý faktor.
+   - Zaokrúhlenie na tick by v upravenom priestore dalo iné ceny ako na surovom rade.
+   - Tým by sa zmenil obchod. SMERNICA chce obchod a fill na surovom rade. Preto nie.
+2. **Jadro prepočíta stav enginu pri rolle.**
+   - Každý engine drží stav naprieč dňami vo vlastných poliach (`prev_close`, `deque` denných hodnôt, profil seansy).
+   - Jadro tieto polia nepozná a podľa pravidiel repozitára ich poznať nesmie.
+   - Preto to bez zmeny každej stratégie nejde.
+3. **Spoločný obal v jadre (`EntryFilterEngine`).**
+   - Filter špičky a filter trendu na dennom TF sú jediný stav naprieč dňami, ktorý patrí jadru.
+   - Ostatné stratégie s `prior_session` majú vlastný stav. Obal ich nerieši.
+
+Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
+
+## Navrhované zapojenie
+
+### Kontrakt (jadro, jedna zmena pre všetky stratégie)
+
+- `MarketContext` dostane pole `roll_jump: float = 1.0` (C# `MarketContext.RollJump = 1.0`).
+- Emulátor (Python `tradebot/adapters/multicharts/emulator.py`, C# `McEmulator.cs`) ho nastaví na prvom bare grafu,
+  ktorého čas je ≥ začiatok rollu.
+- Hodnota je skok toho rollu. Na všetkých ostatných baroch je 1,0.
+- Viac rollov medzi dvoma barmi (diera v dátach) dá súčin skokov.
+- Obaly vstupov (`entry_*.py`, `EntryLayers.cs`) pole posielajú do vnútorného enginu bez zmeny.
+- Stratégia na bare s `roll_jump != 1.0` vynásobí ním všetky uložené ceny a rozsahy naprieč dňami.
+- Výsledok: stav je vždy v mierke aktuálneho kontraktu. To je ten istý rad ako `back_adjust` / faktor teraz.
+- Ordery, SL, TP a fill ostávajú na surovom rade. Emulátor ich neprepočítava.
+- Prepínač behu: `--roll-adjust off|on`, predvolene `off`. Pri `off` je `roll_jump` vždy 1,0.
+- Pri `off` sú čísla bajtovo ako dnes. Golden testy a parity sa nemenia.
+
+### Predhistória (seed)
+
+- `seed_engine` dnes skladá HTF indikátorov z 1m pred `first_ms`.
+- Pri `--roll-adjust on` dostane `seed_engine` rad `back_adjust(1m) / faktor(first_ms)`.
+- Tu sa primitív použije priamo. C# strana použije `RollAdjust.BackAdjust` v `NativeBacktest` rovnako.
+- `NativeBacktest` dostane body rollov v JSON inštrumentu (kľúč `roll_points`), rovnako ako dnes `blocked`.
+
+### Živé obchodovanie
+
+- NinjaTrader a MT5 dostávajú dáta brokera. Emulátor tam nebeží.
+- Návrh: živé hostiteľské vrstvy posielajú `RollJump = 1.0`. Pri rolle naživo platí dnešný postup operátora.
+- Ak používateľ chce rolovanie naživo, je to samostatná úloha (NT `Rollover`, MT5 bez rollov na CFD).
+
+### Skip-roll
+
+- Pole `StrategySpec.roll_adjusted: bool = False` označí stratégiu, ktorá `roll_jump` spracúva a má test.
+- `rolls.resolve("auto", …)` pri `--roll-adjust on` a `roll_adjusted` vráti prázdne okná.
+- Predvolené `--skip-roll auto` sa nemení. Prepnutie robí používateľ.
+
+## Stratégie, ktorých sa to týka
+
+Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho treba overiť v kóde každej stratégie.
+
+| stratégia | C# port | čo sa násobí pri rolle | poznámka |
+|---|---|---|---|
+| `gap` | nie | `prev_close`, `prev_high`, `prev_low` | gap = open − `prev_close`, skok MNQ 0,9 % je celý „gap“ |
+| `noa` | `NoaEngine.cs` | `prev_close`, história `hist` (ak nesie ceny) | pomerné hodnoty sa nenásobia |
+| `nyva` | `NyVaEngine.cs` | `prev_close`, POC / VAH / VAL predošlej seansy | — |
+| `onbiasorb` | `OnBiasOrbEngine.cs` | overnight H/L, Ø denné ATR (`avgatr.py`) | overnight 18:00–9:30 NY obsahuje roll o 00:00 UTC |
+| `tks` | `TksEngine.cs` | overnight H/L (`day_on_hi/lo`) | Kompas je pomer v RTH, roll ho nezasiahne |
+| `voltbreak` | `VoltBreakEngine.cs`, `AvgAtr.cs` | Ø denné ATR | rozsah sa násobí tým istým skokom |
+| `vwapadx` | `VwapAdxEngine.cs` | ADX/DMI cez dni (ak z cien, nie z pomerov) | overiť, čo presne číta predošlú seansu |
+| `asiasweep` | nie | naked POC z predošlých dní | — |
+| `ivb` | nie | Ø rozsahov IB za N dní | rozsah, malý vplyv |
+| `mag7` | nie | seedované EMA, ak je na dennom TF | overiť |
+| `nocpon` | nie | `closes` (SMA denných zavretí) | — |
+| `orb15` | `Orb15Engine.cs` | `prev_hl`, `tday_hl` (deň CME), `prev_rth_close`, `widths` | `tday_hl` beží cez 00:00 UTC |
+| `sigma` | `SigmaEngine.cs` | `slots` (\|zavretie − open RTH\| za N dní) | rozsah v bodoch, malý vplyv |
+| `silverbullet` | nie | `struct_hi`, `struct_lo` (swingy) | swingy z predošlých dní |
+| `svp` | nie | POC / VAL / VAH predošlej seansy | — |
+| `tmr` | nie | `prev_close` | — |
+| `varev` | nie | `prev_levels` (VAH, VAL, POC) | — |
+| `mtkzone` | `MtkZoneEngine.cs` | HTF bary, ATR, zóny | výnimka z pravidla (meranie 30. 11.) |
+| `nakedpoc` | nie | zóny POC z HTF barov | — |
+| jadro `EntryFilterEngine` | `EntryLayers.cs` | `_ranges` (filter špičky), EMA filtra trendu pri `trendTF` ≥ 1440 | jeden zásah pre všetky stratégie s filtrom |
+
+- Kópie trhov a `…net`, `…eod` dedia zmenu od predlohy a jej C# portu.
+- Stratégie bez príznaku (`liquidity`, `sdzone`, `orb`, `ibs`) sa nemenia.
+
+## Čo sa mení v každej stratégii
+
+1. Python engine: na bare s `ctx.roll_jump != 1.0` vynásobiť stav zo stĺpca tabuľky.
+2. Bežiaci denný stav (deň CME od 18:00 NY) sa násobí tiež, lebo roll o 00:00 UTC leží vnútri dňa.
+3. C# port: tá istá zmena v `ports/csharp/`.
+4. `SPEC`: `roll_adjusted=True`.
+5. Test stratégie: syntetický rad so skokom. Stav po rolle = stav z `back_adjust` radu / faktor teraz.
+6. Parita bar po bare s `--roll-adjust on` na okne s rollom (`python -m tester.compare.csharp_parity`).
+7. Parita s `--roll-adjust off` sa nesmie zmeniť.
+
+## Riziká
+
+- Stratégia vynechá niektoré pole stavu. Test zo syntetického radu to odhalí len pre polia, ktoré test pozná.
+- Pomerné hodnoty (`close / open − 1`, Kompas) sa násobiť nesmú. Dvojité násobenie dá chybu opačného znamienka.
+- Zaokrúhlenie úrovne na tick po násobení musí byť v Pythone aj v C# to isté (`PyMath`).
+- Pozícia otvorená cez roll ostáva na surovom rade so skokom. Primitív to nerieši. Dnes to platí tiež.
+- Roll 1/2011 na MGC sa vracia ku kontraktu. MGC pred 2020 SMERNICA nepoužíva.
+- Výsledky sa po zapnutí zmenia. Hypotézy v registri treba posúdiť znova (rozhodnutie používateľa).
+
+## Poradie
+
+1. Kontrakt v jadre: `MarketContext.roll_jump`, emulátor Python a C#, prepínač `--roll-adjust`, seed.
+2. Jadro `EntryFilterEngine` a `EntryLayers.cs` (filter špičky, denný filter trendu).
+3. Stratégie s C# portom, ktoré idú naživo: `noa`, `tks`, `vwapadx`, `orb15`, `nyva`, `onbiasorb`, `voltbreak`,
+   `sigma`, `mtkzone`.
+4. Stratégie len v Pythone: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`, `mag7`,
+   `silverbullet`.
+5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`.
+6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll.
