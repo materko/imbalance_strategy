@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Osem úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Deväť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -22,6 +22,8 @@
 | `rt-pre-ecb-6e` | `rs-preecb-long` | rx-563a7e34889d | NO_EDGE_DETECTED | 6E 24 h pred ECB +0,60 ATR (p 0,21), horná hranica CI 2,13 pod `min_effect` 3,0 |
 | | `rs-preecb-short` | rx-9b08eb2fa722 | NO_EDGE_DETECTED | zrkadlo longu, −1,04 ATR (p 0,92) |
 | `rt-gap-fade-es` | `rs-gapfade-es` | rx-6fb2da841b4b | NO_EDGE_DETECTED | ES proti gapu nad 2 ATR do 16:00 pred nákladmi +0,01 ATR, po nákladoch −0,25 |
+| `rt-monday-btc` | `rs-monday-btc` | rx-2f76f6376e27 | INVALID_DATA | kontrola ticku 0,1 odmietla ceny BTC na mriežke 0,01 pred 12. 5. 2022, pozri nižšie |
+| | `rs-monday-btc-r2` | rx-0fd1691d710b | NO_EDGE_DETECTED | BTC pondelok +0,13 ATR (p 0,37), horná hranica CI 0,80 pod `min_effect` 1,0 |
 
 ## Závery
 
@@ -47,6 +49,9 @@
    - Do 16:00 je výsledok pred nákladmi nula (k = 2: +0,01 ATR, 1 402 udalostí; k = 3: −0,09 ATR, 928 udalostí).
    - Do 10:30 ide cena ďalej v smere gapu (k = 3: pred nákladmi −0,22 ATR pre návrat). To je pozorovanie po výsledku;
      hypotéza z neho by bola výber po výsledku a do tejto úlohy nejde.
+   - Pokračovanie v smere gapu do 10:30 by po nákladoch bolo záporné (k = 3: +0,22 − 0,25 ATR), preto sa nespustilo.
+9. Efekt pondelka pri BTC (Caporale, Plastun 2019) sa v L 2019 až 2022 nepotvrdil.
+   - 159 pondelkov; CI vylučuje efekt 1,0 ATR (asi 1 %) a viac. Okno posunuté na iné dni dá −0,26 až +0,36 ATR.
 
 ## Chyby a poučenia
 
@@ -70,6 +75,10 @@
    `tester/calendar_us.json` vtedy začínal rokom 2021. Používateľ potom schválil rozšírenie kalendára na 2010 (aj pre okno
    správ fill v2); od toho dňa premenná `minutes_to_fomc` číta len `calendar_us.json` a súbor výskumu je odstránený.
    Dátumy 2015 až 2020 sú v oboch zhodné, takže výsledok experimentu platí ďalej.
+8. **Tick BTC (opravené, commit „Ber v kontrole kvality výskumu ceny na 10× jemnejšej mriežke…“):** Binance mal pri
+   BTCUSDT tick 0,01 do 12. 5. 2022, nástroj má len dnešný tick 0,1. Kontrola kvality preto robila z celého L BTC
+   INVALID_DATA. Ceny na 10× jemnejšej mriežke sú teraz upozornenie; `rs-monday-btc-r2` meranie opakuje.
+   Fill v2 počíta BTC stále s tickom 0,1; tick podľa dátumu v nástroji a v C# FillV2 je otvorená úloha.
 
 ## Rozpočet
 
@@ -83,3 +92,4 @@
 | `rt-pre-holiday-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-ecb-6e` | 2/2 | 2/8 | 2/3 | hypotézy vyčerpané |
 | `rt-gap-fade-es` | 1/2 | 2/8 | 1/3 | beží |
+| `rt-monday-btc` | 2/2 | 2/4 | 2/3 | hypotézy vyčerpané |
