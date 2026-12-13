@@ -60,7 +60,8 @@ def _pipeline(rows: Iterable[dict[str, Any]], cal: dict[str, Any]) -> list[str]:
     for r in rows:
         by[r["scenario"]].append(r)
     out = ["## Cesta smernice (rýchly model T1)", "",
-           "Skutočný PF = čistý PF optima po nákladoch na nezávislej vzorke (60 svetov), 95 % CI. "
+           "Skutočný PF = čistý PF optima po nákladoch na nezávislej vzorke (pilot 1: 60 svetov, od pilotu 2: 100 svetov, "
+           "1 000 000 obchodov), 95 % CI. "
            "Bunky: P(prechod), 95 % Wilson, n.", ""]
     head = "| scenár | skutočný PF L / B | " + " | ".join(f"{NAMES[k]} kumul." for k in ORDER) + " | 🟡 (konečný) |"
     out += [head, "|" + "---|" * (len(ORDER) + 3)]
@@ -135,8 +136,8 @@ def _optimizer(rows: list[dict[str, Any]]) -> list[str]:
         d = [v for (sid, _w, bb), v in disp.items() if sid.startswith(shape + "-") and bb == b and v == v]
         out.append(f"| {shape} | {b} | {_f(sum(r['best_g'] >= 0.9 for r in rs), len(rs))} | "
                    f"{_f(sum(r['plateau_g'] >= 0.9 for r in rs), len(rs))} | "
-                   f"{statistics.median(r['best_g'] for r in rs):.3f} / {statistics.median(r['plateau_g'] for r in rs):.3f} | "
-                   f"{statistics.mean(d):.3f} | {statistics.median(r['seconds'] for r in rs):.1f} |")
+                   f"{_med([r['best_g'] for r in rs])} / {_med([r['plateau_g'] for r in rs])} | "
+                   f"{(statistics.mean(d) if d else float('nan')):.3f} | {_med([r['seconds'] for r in rs], '{:.1f}')} |")
     out += ["", "### Konvergencia: medián g priebežne najlepšej epochy (rozpočet 1 000)", "",
             "| tvar | " + " | ".join(str(c) for c in CHECKPOINTS) + " |", "|" + "---|" * (len(CHECKPOINTS) + 1)]
     for shape in sorted({k[0] for k in by}):
@@ -191,6 +192,186 @@ def _stability(rows: list[dict[str, Any]]) -> list[str]:
     return out
 
 
+#: experimentálne pravidlá stability (len na porovnanie, nie návrh prahov)
+ALT1 = (0.85, 0.70)      # výkonnostný pomer: medián ≥ 0,85 a minimum ≥ 0,70 (ako brána plató V2)
+ALT2 = 0.30              # medián Jaccardu robustných oblastí susedných kúskov
+
+
+def _alt1(r: dict[str, Any]) -> bool:
+    return r.get("perf_ratio_med") is not None and r["perf_ratio_med"] >= ALT1[0] and r["perf_ratio_min"] >= ALT1[1]
+
+
+def _alt2(r: dict[str, Any]) -> bool:
+    return r.get("region_jaccard_med") is not None and r["region_jaccard_med"] >= ALT2
+
+
+def _med(xs: Iterable[Any], fmt: str = "{:.3f}") -> str:
+    v = [x for x in xs if x is not None and x == x]
+    return fmt.format(statistics.median(v)) if v else "—"
+
+
+def _calibration_table(cal: dict[str, Any]) -> list[str]:
+    out = ["### Skutočná sila po scenároch (nezávislá vzorka, 95 % CI po svetoch)", "",
+           "| scenár | cieľ (čistý) | čistý PF L | hrubý PF L | čistý PF B | hrubý PF B | obchodov vzorky L |",
+           "|---|---|---|---|---|---|---|"]
+
+    def cell(v: dict[str, Any], key: str, ci: str) -> str:
+        if not v or key not in v:
+            return "—"
+        return f"{v[key]:.3f} ({v[ci][0]:.3f}–{v[ci][1]:.3f})"
+
+    for k in sorted(cal):
+        v = cal[k]
+        tl, tb = v.get("verify_L") or {}, v.get("verify_B") or {}
+        tgt = v["scenario"].get("pf")
+        out.append(f"| {k} | {'—' if tgt is None else f'{tgt:.2f}'} | {cell(tl, 'pf', 'ci95')} | "
+                   f"{cell(tl, 'pf_gross', 'ci95_gross')} | {cell(tb, 'pf', 'ci95')} | {cell(tb, 'pf_gross', 'ci95_gross')} | "
+                   f"{tl.get('trades', '—')} |")
+    return out
+
+
+def _failures(errs: list[dict[str, Any]]) -> list[str]:
+    out = ["## Technické zlyhania (evidované zvlášť, nie sú to zamietnutia)", ""]
+    if not errs:
+        return out + ["Žiadne.", ""]
+    by = collections.Counter((r.get("job_kind"), r["scenario"], r["error"].splitlines()[-1][:120]) for r in errs)
+    out += ["| úloha | scenár | chyba | počet |", "|---|---|---|---|"]
+    out += [f"| {k} | {sc} | {e} | {n} |" for (k, sc, e), n in by.most_common()]
+    return out + [""]
+
+
+def _null_summary(pipe: list[dict[str, Any]]) -> list[str]:
+    out = ["## Falošný prechod: nulová hrubá aj nulová čistá výhoda", "",
+           "| svet | definícia | 🟡 | krok 4 prešiel | krok 6 prešiel (marginálne) |", "|---|---|---|---|---|"]
+    for label, pred, desc in (
+            ("bez hrubej výhody", lambda sid: sid.startswith("null-"), "A = 0; čistý PF ≈ 0,85–0,93 (po nákladoch)"),
+            ("bez čistej výhody", lambda sid: sid.startswith("stable-") and "-pf1.00-" in sid,
+             "čistý PF optima 1,00 (hrubý ~1,08–1,2)")):
+        rs = [r for r in pipe if "steps" in r and pred(r["scenario"])]
+        k6 = [r for r in rs if "k6" in r["steps"]]
+        out.append(f"| {label} | {desc} | {_f(sum(bool(r.get('passed_all')) for r in rs), len(rs))} | "
+                   f"{_f(sum(_passed(r, 'k4') for r in rs), len(rs))} | {_f(sum(_passed(r, 'k6') for r in k6), len(k6))} |")
+    return out
+
+
+def _plateau_exp(rows: list[dict[str, Any]]) -> list[str]:
+    p = [r for r in rows if r.get("kind") == "plateau"]
+    if not p:
+        return []
+    out = ["## Bod 4: brána plató podľa tvaru výhody a prekryvu obchodov susedov (PF 1,50, 600 obchodov)", "",
+           "Brána V2 (medián susedov ≥ 0,85 × stred, minimum ≥ 0,70 × stred) na **skutočnom optime** a na **kandidátovi "
+           "kroku 4**. Správne správanie: široké plató a široký vrch prejsť, izolované maximá a svet bez výhody zastaviť.", "",
+           "| tvar | prekryv (cieľ) | Jaccard suseda (namerané) | plató na optime | plató na kandidátovi | kandidát v oblasti (g ≥ 0,9) | krok 4 prešiel | medián pomeru susedov (kandidát) |",
+           "|---|---|---|---|---|---|---|---|"]
+    by = collections.defaultdict(list)
+    for r in p:
+        sid = r["scenario"]
+        ov = sid.split("-j")[1] if "-j" in sid else "pôvodný"
+        by[(sid.split("-")[0], ov)].append(r)
+    for (kind, ov), rs in sorted(by.items(), key=lambda kv: (kv[0][0], kv[0][1] != "pôvodný", kv[0][1])):
+        c = [r for r in rs if "cand" in r]
+        out.append(f"| {kind} | {ov} | {_med([r['jaccard_1step'] for r in rs], '{:.2f}')} | "
+                   f"{_f(sum(bool(r['opt']['passed']) for r in rs), len(rs))} | "
+                   f"{_f(sum(bool(r['cand']['passed']) for r in c), len(c))} | "
+                   f"{_f(sum((r.get('cand_true_g') or 0) >= 0.9 for r in c), len(c)) if kind != 'null' else '—'} | "
+                   f"{_f(sum(bool(r.get('k4_passed')) for r in c), len(c))} | {_med([r['cand']['median_ratio'] for r in c])} |")
+    return out
+
+
+def _stab2(rows: list[dict[str, Any]]) -> list[str]:
+    st = [r for r in rows if r.get("kind") == "stab2" and r.get("mode") is None]
+    if not st:
+        return []
+    out = ["## Body 6 a 8: kritérium stability pri rovnakej šírke vrchu (MNQ, PF 1,50, 600 obchodov, 4 kúsky)", "",
+           f"Alternatívy (experimentálne): A1 výkonnostný pomer (medián ≥ {ALT1[0]}, minimum ≥ {ALT1[1]}); "
+           f"A2 prekryv robustných oblastí (medián Jaccardu horných 20 % ≥ {ALT2}). Každý svet dvomi seedmi optimalizátora.",
+           "", "| výhoda | šírka σ | WF prešiel | stabilita (pravidlo) | PF OOS | WFE | kladné kúsky | rovnaké rozhodnutie stability pri 2 seedoch | medián skokov | medián RMS posunu víťazov | priemer g víťazov | A1 | A2 | medián Jaccardu oblastí |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    by = collections.defaultdict(list)
+    for r in st:
+        sid = r["scenario"]
+        w = sid.split("-w")[1].split("-")[0] if "-w" in sid else "—"
+        by[(sid.split("-")[0], w)].append(r)
+    for (kind, w), rs in sorted(by.items()):
+        pairs = collections.defaultdict(list)
+        for r in rs:
+            pairs[r["seed"]].append(bool(r["stable_ok"]))
+        same = [len(set(v)) == 1 for v in pairs.values() if len(v) == 2]
+        gs = [g for r in rs for g in r["true_g"] if g is not None]
+        n = len(rs)
+        out.append(f"| {kind} | {w} | {_f(sum(bool(r['passed']) for r in rs), n)} | {_f(sum(bool(r['stable_ok']) for r in rs), n)} | "
+                   f"{_f(sum(bool(r['pf_ok']) for r in rs), n)} | {_f(sum(bool(r['wfe_ok']) for r in rs), n)} | "
+                   f"{_f(sum(bool(r['positive_ok']) for r in rs), n)} | {_f(sum(same), len(same))} | "
+                   f"{_med([r['jumps'] for r in rs], '{:.0f}')} | {_med([d for r in rs for d in r['dist']])} | "
+                   f"{(statistics.mean(gs) if gs else float('nan')):.3f} | {_f(sum(_alt1(r) for r in rs), n)} | "
+                   f"{_f(sum(_alt2(r) for r in rs), n)} | {_med([r['region_jaccard_med'] for r in rs], '{:.2f}')} |")
+    # ktoré parametre skáču
+    cnt = collections.Counter(p for r in st if r["scenario"].startswith("stable") for p in r.get("jump_params") or [])
+    if cnt:
+        out += ["", "Skoky pri stabilnej výhode podľa parametra (počet behov so skokom): "
+                + ", ".join(f"{k} {v}" for k, v in cnt.most_common())]
+    return out
+
+
+def _folds2(rows: list[dict[str, Any]]) -> list[str]:
+    st = [r for r in rows if r.get("kind") == "stab2" and r.get("mode") in ("prod", "fixed75")]
+    if not st:
+        return []
+    out = ["## Bod 7: počet kúskov WF na tých istých dátach (MNQ L, učenie 18 mesiacov, stabilná výhoda PF 1,50)", "",
+           "Rovnaké svety, rovnaký celkový OOS; mení sa len dĺžka kúsku (6 / 3 / 2 / 1 mesiac). Zamietnutia rozložené "
+           "podľa kritérií (každé kritérium samostatne, nie podmienene).", "",
+           "| šírka σ | obchodov L | kúsok (mes.) | kúskov | režim | epoch/kúsok | OOS obchodov/kúsok | WF prešiel | PF OOS ok | WFE ok | kladné kúsky ok | stabilita ok | priemer g víťazov | A1 | A2 |",
+           "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    by = collections.defaultdict(list)
+    for r in st:
+        sid = r["scenario"]
+        w = sid.split("-w")[1].split("-")[0]
+        n = sid.split("-n")[1].split("-")[0]
+        by[(w, int(n), -r["chunk"], r["mode"])].append(r)
+    for (w, n, ch, mode), rs in sorted(by.items()):
+        gs = [g for r in rs for g in r["true_g"] if g is not None]
+        k = len(rs)
+        out.append(f"| {w} | {n} | {-ch} | {rs[0]['folds']} | {mode} | {rs[0]['epochs_per_fold']} | "
+                   f"{_med([r['oos_trades_fold_median'] for r in rs], '{:.0f}')} | {_f(sum(bool(r['passed']) for r in rs), k)} | "
+                   f"{_f(sum(bool(r['pf_ok']) for r in rs), k)} | {_f(sum(bool(r['wfe_ok']) for r in rs), k)} | "
+                   f"{_f(sum(bool(r['positive_ok']) for r in rs), k)} | {_f(sum(bool(r['stable_ok']) for r in rs), k)} | "
+                   f"{(statistics.mean(gs) if gs else float('nan')):.3f} | {_f(sum(_alt1(r) for r in rs), k)} | "
+                   f"{_f(sum(_alt2(r) for r in rs), k)} |")
+    return out
+
+
+def _t2(rows: list[dict[str, Any]]) -> list[str]:
+    t = [r for r in rows if r.get("kind") == "t2"]
+    if not t:
+        return []
+    out = ["## Bod 9: T2 — rýchly model proti plnému emulátoru (MNQ, fill v2, rovnaké svety a seedy)", "",
+           "„rýchly“ = náklad 0,05 R ako v kalibrácii; „rýchly (náklad v2)“ = rovnaký svet a A, náklad zmeraný v emulátore. "
+           "Zhoda = rovnaké rozhodnutie kroku (prešiel / neprešiel), krok meraný na vlastnom kandidátovi.", "",
+           "| scenár | obchody optima emu / rýchly | PF optima emu / rýchly | náklad emu (R) | krok | zhoda rýchly–emu | zhoda rýchly (náklad v2)–emu | len rýchly prešiel | len emu prešiel |",
+           "|---|---|---|---|---|---|---|---|---|"]
+    by = collections.defaultdict(list)
+    for r in t:
+        by[r["scenario"]].append(r)
+    for sid, rs in sorted(by.items()):
+        o = [r["opt"] for r in rs]
+        head = (f"| {sid} | {_med([x['trades_emu'] for x in o], '{:.0f}')} / {_med([x['trades_fast'] for x in o], '{:.0f}')} | "
+                f"{_med([x['pf_emu'] for x in o])} / {_med([x['pf_fast'] for x in o])} | {_med([x['cost_r_emu'] for x in o])} |")
+        for i, k in enumerate(ORDER + ("all",)):
+            def dec(rec: dict[str, Any]) -> bool:
+                return bool(rec.get("passed_all")) if k == "all" else _passed(rec, k)
+
+            pr = [r for r in rs if (k == "all" or (k in r["fast"]["steps"] and k in r["emu"]["steps"]))]
+            agree = sum(dec(r["fast"]) == dec(r["emu"]) for r in pr)
+            pc = [r for r in pr if "fast_cost" in r]
+            agree_c = sum(dec(r["fast_cost"]) == dec(r["emu"]) for r in pc)
+            only_f = sum(dec(r["fast"]) and not dec(r["emu"]) for r in pr)
+            only_e = sum(dec(r["emu"]) and not dec(r["fast"]) for r in pr)
+            name = "🟡 (celá cesta)" if k == "all" else NAMES[k]
+            lead = head if i == 0 else "| | | | |"
+            out.append(f"{lead} {name} | {_f(agree, len(pr))} | {_f(agree_c, len(pc))} | {only_f} | {only_e} |")
+    return out
+
+
 def write_report(stage: str) -> str:
     from tradebot.core.paths import CALIBRATION_WORK
 
@@ -203,8 +384,7 @@ def write_report(stage: str) -> str:
     lines = [f"# Kalibrácia smernice — {stage}", "",
              f"Behov: {len(ok)} (chýb {len(errs)}), čas behu spolu {sum(walls) / 3600:.2f} h jadra, "
              f"medián {statistics.median(walls) if walls else 0:.1f} s.", ""]
-    if errs:
-        lines += ["Chyby (prvé 5):", ""] + [f"- {r['scenario']}: {r['error']}" for r in errs[:5]] + [""]
+    lines += _failures(errs)
     cal_bad = [(k, v) for k, v in cal.items() if v["scenario"].get("pf") and v.get("verify_L")
                and not (v["verify_L"]["ci95"][0] <= v["scenario"]["pf"] <= v["verify_L"]["ci95"][1])]
     lines += ["## Overenie sily zasadenej výhody", "",
@@ -212,9 +392,11 @@ def write_report(stage: str) -> str:
     for k, v in cal_bad[:15]:
         lines.append(f"- {k}: cieľ {v['scenario']['pf']:.2f}, overené {v['verify_L']['pf']:.3f} "
                      f"({v['verify_L']['ci95'][0]:.3f}–{v['verify_L']['ci95'][1]:.3f})")
+    lines += [""] + _calibration_table(cal)
     pipe = [r for r in ok if r.get("job_kind") == "pipeline"]
-    lines += [""] + _summary_rates(pipe) + [""] + _pipeline(pipe, cal) + [""] + _optimizer(ok) + [""] + _folds(ok) \
-        + [""] + _stability(ok)
+    lines += [""] + _null_summary(pipe) + [""] + _summary_rates(pipe) + [""] + _pipeline(pipe, cal) + [""] \
+        + _plateau_exp(ok) + [""] + _stab2(ok) + [""] + _folds2(ok) + [""] + _t2(ok) + [""] + _optimizer(ok) + [""] \
+        + _folds(ok) + [""] + _stability(ok)
     text = "\n".join(lines) + "\n"
     (d / "report.md").write_text(text, encoding="utf-8")
     return text

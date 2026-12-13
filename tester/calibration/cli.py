@@ -29,7 +29,13 @@ CONFIRM_SEED_BASE = 1_000_000
 PF_LEVELS = (1.00, 1.10, 1.20, 1.25, 1.30, 1.50, 1.75, 2.00)
 TRADE_COUNTS = (150, 300, 600, 1000, 2000)
 FAMILIES = ("binary", "garch", "regime")
-OTHER_KINDS = ("plateau", "twopeak", "degrade", "regime")
+OTHER_KINDS = ("plateau", "twopeak", "degrade", "regime", "narrow", "spike")
+#: pilot 2 (13. 12. 2026): experimenty k plató, stabilite, kúskom WF a T2
+PLATEAU_KINDS = ("null", "stable", "plateau", "narrow", "spike")
+OVERLAPS = (None, 0.7, 0.5, 0.3)
+WIDTHS = (0.10, 0.18, 0.30)
+CHUNKS = (6, 3, 2, 1)
+T2_SCN = (("stable", 1.50, 600), ("stable", 2.00, 600), ("stable", 1.25, 1000), ("null", None, 600))
 OTHER_PF = (1.25, 1.50, 2.00)
 BUDGETS = (17, 37, 75, 150, 300, 500, 1000)
 #: trh -> kúskov WF: MGC 2, BTC 3, MNQ 4, 6E 8, ES 17
@@ -40,6 +46,8 @@ SIZES = {
     "full": {"null": 600, "power": 250, "search_world": 5, "search_opt": 20, "wf": 200, "stab": 200},
     "confirm": {"null": 600, "power": 250, "search_world": 5, "search_opt": 20, "wf": 200, "stab": 200},
     "pilot": {"null": 40, "power": 12, "search_world": 3, "search_opt": 6, "wf": 20, "stab": 20},
+    "pilot2": {"null": 40, "power": 12, "search_world": 3, "search_opt": 6, "wf": 20, "stab": 20,
+               "plateau": 20, "stab2": 20, "folds": 20, "t2": 10},
 }
 
 
@@ -80,8 +88,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         for mode in ("prod", "fixed75"):
             jobs += [{"kind": "wf", "scn": asdict(s), "seed": base + i, "epochs": None if mode == "prod" else 75,
                       "mode": mode} for i in range(n["wf"])]
+    if stage == "pilot2":
+        jobs += _pilot2_jobs(n, base)
     # časť 2: stabilita — stabilná výhoda vs. posun optima, so zopakovaním (iný seed, 1 000 epoch)
-    for kind in ("stable", "drift"):
+    for kind in ("stable", "drift") if stage != "pilot2" else ():
         s = Scenario(kind, "binary", 1.50, 600)
         jobs += [{"kind": "wf", "scn": asdict(s), "seed": base + i, "epochs": None, "mode": "stab", "extras": True}
                  for i in range(n["stab"])]
@@ -90,11 +100,41 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
     return jobs
 
 
+def _pilot2_jobs(n: dict[str, int], base: int) -> list[dict[str, Any]]:
+    jobs: list[dict[str, Any]] = []
+    # bod 4: plató — tvary × prekryv obchodov susedov
+    for kind in PLATEAU_KINDS:
+        for ov in OVERLAPS:
+            s = Scenario(kind, "binary", None if kind == "null" else 1.50, 600, overlap=ov)
+            jobs += [{"kind": "plateau", "scn": asdict(s), "seed": base + i} for i in range(n["plateau"])]
+    # body 6 a 8: stabilita — stabilná výhoda vs. posun optima pri rovnakej šírke, vplyv seedu optimalizátora
+    for kind in ("stable", "drift", "null"):
+        for w in (WIDTHS if kind != "null" else (None,)):
+            s = Scenario(kind, "binary", None if kind == "null" else 1.50, 600, width=w)
+            jobs += [{"kind": "stab2", "scn": asdict(s), "seed": base + i, "chunk": 6, "opt_seed": base + 50_000 + o}
+                     for i in range(n["stab2"]) for o in range(2)]
+    # body 7 a 8: počet kúskov WF na tých istých dátach (učenie 18 mesiacov, iné delenie OOS)
+    for w in (0.18, 0.30):
+        for tr in (600, 2000):
+            s = Scenario("stable", "binary", 1.50, tr, width=w)
+            for ch in CHUNKS:
+                for mode in ("prod", "fixed75"):
+                    jobs += [{"kind": "stab2", "scn": asdict(s), "seed": base + i, "chunk": ch,
+                              "epochs": None if mode == "prod" else 75, "mode": mode} for i in range(n["folds"])]
+    # bod 9: T2 rýchly model vs. plný emulátor
+    for kind, pf, tr in T2_SCN:
+        s = Scenario(kind, "binary", pf, tr)
+        jobs += [{"kind": "t2", "scn": asdict(s), "seed": base + i} for i in range(n["t2"])]
+    return jobs
+
+
 def _calib_scn(d: dict[str, Any]) -> Scenario:
+    from dataclasses import replace
+
     s = Scenario(**d)
-    if s.kind == "drift":          # posun optima: amplitúda ako pri stabilnej výhode s tým istým PF
-        return Scenario("stable", s.family, s.pf, s.trades_L, s.market, s.rr, s.cost_r, s.delay_keep)
-    return s
+    if s.kind == "drift":          # posun optima: amplitúda ako pri stabilnej výhode s tým istým PF a šírkou
+        s = replace(s, kind="stable")
+    return replace(s, overlap=None) if s.overlap is not None else s
 
 
 def _calibrate_one(d: dict[str, Any]) -> tuple[str, dict[str, Any]]:
@@ -108,6 +148,7 @@ def _calibrate_one(d: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 
 def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
+    from .experiments import plateau_job, stab_job, t2_job
     from .optaudit import search_job, wf_job
     from .pipeline import run_one
 
@@ -117,13 +158,23 @@ def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
     try:
         if job["kind"] == "pipeline":
             out = run_one(scn, job["seed"], amp, stop_early=False)
+        elif job["kind"] == "plateau":
+            out = plateau_job(scn, job["seed"], amp)
+        elif job["kind"] == "stab2":
+            out = stab_job(scn, job["seed"], amp, chunk=job["chunk"], epochs=job.get("epochs"),
+                           opt_seed=job.get("opt_seed"))
+            out["mode"] = job.get("mode")
+        elif job["kind"] == "t2":
+            out = t2_job(scn, job["seed"], amp)
         elif job["kind"] == "search":
             out = search_job(scn, job["world_seed"], amp, job["budget"], job["opt_seed"])
         else:
             out = wf_job(scn, job["seed"], amp, epochs=job.get("epochs"), extras=bool(job.get("extras")))
             out["mode"] = job.get("mode")
-    except Exception as e:  # noqa: BLE001 — chyba behu sa zapíše, dávka ide ďalej
-        out = {"error": f"{type(e).__name__}: {e}"}
+    except Exception as e:  # noqa: BLE001 — technické zlyhanie sa zapíše zvlášť (nie je to štatistické zamietnutie)
+        import traceback
+
+        out = {"error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-3000:]}
     out.update(key=job["key"], job_kind=job["kind"], scenario=scn.id, wall=time.perf_counter() - t)
     return out
 

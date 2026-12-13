@@ -46,7 +46,9 @@ GRID: dict[str, tuple[float, float, float]] = {
 SPACE: dict[str, str] = {k: f"{lo:g}:{hi:g}:{st:g}" for k, (lo, hi, st) in GRID.items()}
 #: ZAKLAD = stred mriežky (zaokrúhlený na krok)
 CENTER: dict[str, float] = {k: lo + round((hi - lo) / 2 / st) * st for k, (lo, hi, st) in GRID.items()}
-KINDS = ("null", "stable", "plateau", "twopeak", "degrade", "regime", "drift")
+KINDS = ("null", "stable", "plateau", "narrow", "spike", "twopeak", "degrade", "regime", "drift")
+#: šírka σ tvaru g podľa druhu (RMS vzdialenosť v normovaných súradniciach; krok mriežky ≈ 0,1–0,125 na os)
+WIDTH = {"stable": 0.30, "degrade": 0.30, "regime": 0.30, "drift": 0.18, "narrow": 0.08, "spike": 0.03}
 FAMILIES = ("binary", "garch", "regime")
 SESSION_UTC = (14 * 60 + 30, 21 * 60)        # minúty dňa, keď vznikajú signály
 RISK = 1000.0                                # $ na 1 R
@@ -66,11 +68,15 @@ class Scenario:
     rr: float = 1.5
     cost_r: float = 0.05
     delay_keep: float = 0.85
+    width: float | None = None      # σ tvaru (None = `WIDTH` druhu)
+    overlap: float | None = None    # cieľový Jaccard obchodov suseda o 1 krok (None = pôvodné `ACCEPT_R`)
 
     @property
     def id(self) -> str:
         pf = "0" if self.pf is None else f"{self.pf:.2f}"
-        return f"{self.kind}-{self.family}-pf{pf}-n{self.trades_L}-{self.market}"
+        extra = (f"-w{self.width:g}" if self.width is not None else "") + \
+            (f"-j{self.overlap:g}" if self.overlap is not None else "")
+        return f"{self.kind}-{self.family}-pf{pf}-n{self.trades_L}-{self.market}{extra}"
 
     def to_dict(self) -> dict[str, Any]:
         return {**asdict(self), "id": self.id}
@@ -85,16 +91,64 @@ def _seed(*parts: Any) -> int:
     return int.from_bytes(hashlib.sha256(json.dumps(parts, sort_keys=True, default=str).encode()).digest()[:8], "big")
 
 
-def _shape(kind: str, x: np.ndarray, opt: np.ndarray, opt2: np.ndarray) -> float:
+def accept_for(overlap: float | None) -> tuple[float, float]:
+    """(podiel `keep`, podiel udalostí na konfiguráciu), pri ktorom má sused o 1 krok mriežky (jeden parameter) v
+    priemere Jaccard obchodov `overlap`. Guľa `ACCEPT_R` ostáva; konfigurácia si z nej nechá náhodný (deterministický
+    podľa bodu mriežky) podiel `keep` udalostí. Pri prekryve gule ρ = |A∩B| / |A| je Jaccard kρ / (2 − kρ).
+    ρ sa meria Monte Carlo s pevným seedom; `None` = pôvodný model (keep 1)."""
+    if overlap is None:
+        return 1.0, ACCEPT
+    if overlap not in _ACCEPT_CACHE:
+        rho = _ball_rho()
+        k = 2 * overlap / (rho * (1 + overlap))
+        if not 0 < k <= 1:
+            raise ValueError(f"prekryv {overlap} je mimo dosahu modelu (max {rho / (2 - rho):.3f})")
+        _ACCEPT_CACHE[overlap] = (k, ACCEPT * k)
+    return _ACCEPT_CACHE[overlap]
+
+
+def _ball_rho() -> float:
+    if "rho" not in _RHO:
+        rng = np.random.default_rng(12345)
+        v = rng.uniform(0, 1, (400_000, len(GRID)))
+        c0 = np.full(len(GRID), 0.5)
+
+        def inside(c: np.ndarray) -> np.ndarray:
+            d = np.abs(v - c)
+            d = np.minimum(d, 1.0 - d)
+            return np.sqrt((d * d).mean(axis=1)) < ACCEPT_R
+
+        a = inside(c0)
+        out = []
+        for k, (lo, hi, st) in enumerate(GRID.values()):
+            c1 = c0.copy()
+            c1[k] += 0.5 * st / (hi - lo)
+            out.append((a & inside(c1)).sum() / a.sum())
+        _RHO["rho"] = float(np.mean(out))
+    return _RHO["rho"]
+
+
+_RHO: dict[str, float] = {}
+_ACCEPT_CACHE: dict[float, tuple[float, float]] = {}
+
+
+def _shape(kind: str, x: np.ndarray, opt: np.ndarray, opt2: np.ndarray, width: float | None = None,
+           peaks: np.ndarray | None = None) -> float:
     d = math.sqrt(float(np.mean((x - opt) ** 2)))
     if kind == "null":
         return 0.0
+    w = width if width is not None else WIDTH.get(kind, 0.30)
+    if kind == "spike":           # izolované maximá: niekoľko bodov mriežky, mimo nich nič
+        ds = np.sqrt(((peaks - x[None, :]) ** 2).mean(axis=1))
+        return float(np.exp(-(ds * ds) / (2 * w ** 2)).max())
+    if kind == "narrow":
+        return math.exp(-d * d / (2 * w ** 2))
     if kind == "plateau":
         return 0.9 * math.exp(-d * d / (2 * 0.45 ** 2)) + 0.1 * math.exp(-d * d / (2 * 0.07 ** 2))
     if kind == "twopeak":
         d2 = math.sqrt(float(np.mean((x - opt2) ** 2)))
         return max(math.exp(-d * d / (2 * 0.18 ** 2)), 0.85 * math.exp(-d2 * d2 / (2 * 0.18 ** 2)))
-    return math.exp(-d * d / (2 * 0.30 ** 2))      # stable, degrade, regime: široký vrch
+    return math.exp(-d * d / (2 * w ** 2))      # stable, degrade, regime: široký vrch
 
 
 def _trading_days(d0: date, d1: date) -> list[date]:
@@ -121,14 +175,25 @@ class World:
         self.B = (date.fromisoformat(m.B[0]), date.fromisoformat(m.B[1]))
         lo, hi = (min(self.L[0], self.B[0]), max(self.L[1], self.B[1])) if self.span is None else \
             (date.fromisoformat(self.span[0]), date.fromisoformat(self.span[1]))
-        rng = np.random.default_rng(_seed("world", s.to_dict(), self.seed, self.span, self.scale))
-        geo = np.random.default_rng(_seed("optimum", s.to_dict(), self.seed))
+        # svet nezávisí od nákladu ani od `delay_keep` (rýchly model s iným nákladom = ten istý svet, T2)
+        ident = {k: v for k, v in s.to_dict().items() if k not in ("cost_r", "delay_keep", "id")}
+        rng = np.random.default_rng(_seed("world", ident, self.seed, self.span, self.scale))
+        geo = np.random.default_rng(_seed("optimum", ident, self.seed))
         self.opt = geo.uniform(0.2, 0.8, len(GRID))
         self.opt2 = np.clip(self.opt + geo.choice([-1, 1], len(GRID)) * geo.uniform(0.3, 0.45, len(GRID)), 0, 1)
+        # spike: optimum a ďalšie 2 izolované maximá presne na bodoch mriežky
+        snap = lambda xs: np.array([round(xv * (hi - lo) / st) * st / (hi - lo)  # noqa: E731
+                                    for xv, (lo, hi, st) in zip(xs, GRID.values())])
+        if s.kind == "spike":
+            self.opt = snap(self.opt)
+            self.peaks = np.array([self.opt] + [snap(geo.uniform(0.1, 0.9, len(GRID))) for _ in range(2)])
+        else:
+            self.peaks = None
+        self.keep, accept_share = accept_for(s.overlap)
         days = _trading_days(lo, hi)
         l_days = len(_trading_days(*self.L))
         # konfigurácia berie podiel ACCEPT udalostí -> hustota tak, aby na L mala `trades_L`
-        per_day = s.trades_L / l_days / ACCEPT * self.scale
+        per_day = s.trades_L / l_days / accept_share * self.scale
         counts = rng.poisson(per_day, len(days))
         n = int(counts.sum())
         day_idx = np.repeat(np.arange(len(days)), counts)
@@ -186,21 +251,39 @@ class World:
 
     def edge_of(self, params: dict[str, Any]) -> float:
         """Skutočný tvar g(x) konfigurácie (0 až 1) — pravda pre audit optimalizátora."""
-        return _shape(self.scenario.kind, grid_x(params), self.opt, self.opt2)
+        return _shape(self.scenario.kind, grid_x(params), self.opt, self.opt2, self.scenario.width, self.peaks)
 
     def r_gross(self, params: dict[str, Any], *, delay: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """(index udalostí konfigurácie, hrubé R)."""
         x = grid_x(params)
+        ikey = tuple(np.round(x, 9))
+        cached = self._cache.get(("idx", ikey))
+        if cached is not None:
+            idx = cached
+        else:
+            idx = self._accept(params, x)
+            self._cache[("idx", ikey)] = idx
+        return idx, self._outcome(idx, x, delay)
+
+    def _accept(self, params: dict[str, Any], x: np.ndarray) -> np.ndarray:
         d = np.abs(self.v - (0.25 + 0.5 * x))        # konfigurácie v strede torusu: krajné hodnoty nie sú susedia
         d = np.minimum(d, 1.0 - d)
         idx = np.nonzero(np.sqrt((d * d).mean(axis=1)) < ACCEPT_R)[0]
+        if self.keep < 1.0:      # vlastný podiel udalostí konfigurácie (deterministický podľa bodu mriežky)
+            key = tuple(round((float(params.get(k, CENTER[k])) - lo) / st) for k, (lo, hi, st) in GRID.items())
+            coin = np.random.default_rng(_seed("keep", self.seed, key)).uniform(0, 1, self.n)
+            idx = idx[coin[idx] < self.keep]
+        return idx
+
+    def _outcome(self, idx: np.ndarray, x: np.ndarray, delay: bool) -> np.ndarray:
         s = self.scenario
         if s.kind == "drift":          # optimum sa počas L ∪ B lineárne presúva z `opt` do `opt2`
             o = self.opt[None, :] + self.tpos[idx, None] * (self.opt2 - self.opt)[None, :]
             dd = np.sqrt(((x[None, :] - o) ** 2).mean(axis=1))
-            g = np.exp(-dd * dd / (2 * 0.18 ** 2))
+            w = s.width if s.width is not None else WIDTH["drift"]
+            g = np.exp(-dd * dd / (2 * w ** 2))
         else:
-            g = _shape(s.kind, x, self.opt, self.opt2)
+            g = _shape(s.kind, x, self.opt, self.opt2, s.width, self.peaks)
         mu = self.amp * g * self.modifier()[idx] * (s.delay_keep if delay else 1.0)
         if s.family == "garch":
             r = np.maximum(-1.0, mu + self.z[idx] - self.z_off)
@@ -209,7 +292,7 @@ class World:
             if s.family == "regime":
                 p = p + 0.06 * self.reg[idx]
             r = np.where(self.u[idx] < np.clip(p, 0.0, 1.0), s.rr, -1.0)
-        return idx, r
+        return r
 
     def rows(self, params: dict[str, Any], t_from: float, t_to: float, *, cost_mult: float = 1.0,
              delay: bool = False) -> list[dict[str, Any]]:
@@ -254,13 +337,13 @@ def _ts(d: date) -> float:
     return datetime(d.year, d.month, d.day, tzinfo=timezone.utc).timestamp()
 
 
-def _net_of(worlds: list[World], period: str) -> np.ndarray:
+def _net_of(worlds: list[World], period: str, *, gross: bool = False) -> np.ndarray:
     out = []
     for w in worlds:
         lo, hi = (w.L if period == "L" else w.B)
         idx, r = w.r_gross(w.opt_params())
         keep = (w.t_open[idx] >= _ts(lo)) & (w.t_open[idx] < _ts(hi) + 86400)
-        out.append(r[keep] - w.scenario.cost_r)
+        out.append(r[keep] - (0.0 if gross else w.scenario.cost_r))
     return np.concatenate(out) if out else np.zeros(0)
 
 
@@ -273,29 +356,39 @@ def _pf_of(worlds: list[World], period: str = "L", *, ci: bool = True) -> dict[s
     pf = gp / gl if gl > 0 else math.inf
     out = {"pf": pf, "trades": int(len(net)), "worlds": len(worlds), "mean_r_net": float(net.mean()) if len(net) else None,
            "ci95": [None, None]}
+    if ci:   # hrubý PF (pred nákladmi) a jeho CI rovnakým bootstrapom
+        gper = [_net_of([w], period, gross=True) for w in worlds]
+        gr = np.concatenate(gper) if gper else np.zeros(0)
+        ggp, ggl = float(gr[gr > 0].sum()), float(-gr[gr < 0].sum())
+        out["pf_gross"] = ggp / ggl if ggl > 0 else math.inf
+        out["mean_r_gross"] = float(gr.mean()) if len(gr) else None
     if ci and len(per) > 1:
         rng = np.random.default_rng(_seed("pfci", worlds[0].scenario.to_dict(), worlds[0].seed, period))
         g = np.array([x[x > 0].sum() for x in per])
         loss = np.array([-x[x < 0].sum() for x in per])
-        boot = []
+        gg = np.array([x[x > 0].sum() for x in gper])
+        gl2 = np.array([-x[x < 0].sum() for x in gper])
+        boot, bootg = [], []
         for _ in range(1000):
             k = rng.integers(0, len(per), len(per))
             boot.append(g[k].sum() / loss[k].sum() if loss[k].sum() > 0 else math.inf)
+            bootg.append(gg[k].sum() / gl2[k].sum() if gl2[k].sum() > 0 else math.inf)
         out["ci95"] = [float(np.quantile(boot, 0.025)), float(np.quantile(boot, 0.975))]
+        out["ci95_gross"] = [float(np.quantile(bootg, 0.025)), float(np.quantile(bootg, 0.975))]
     return out
 
 
 #: koľko nezávislých svetov má veľká vzorka (režim volatility sveta je jedna realizácia — treba ich veľa)
-SAMPLE_WORLDS = 60
+SAMPLE_WORLDS = 100
 
 
-def big_sample(scn: Scenario, seed: int, trades: int = 200_000) -> list[World]:
+def big_sample(scn: Scenario, seed: int, trades: int = 1_000_000) -> list[World]:
     """Nezávislá veľká vzorka: `SAMPLE_WORLDS` svetov so seedmi odvodenými od `seed`, spolu ~`trades` obchodov na L."""
     scale = max(1.0, trades / SAMPLE_WORLDS / max(1, scn.trades_L))
     return [World(scn, _seed("sample", seed, i) % 2**62, scale=scale) for i in range(SAMPLE_WORLDS)]
 
 
-def true_pf(scn: Scenario, amp: float, *, seed: int, period: str = "L", trades: int = 200_000) -> dict[str, Any]:
+def true_pf(scn: Scenario, amp: float, *, seed: int, period: str = "L", trades: int = 1_000_000) -> dict[str, Any]:
     """Čistý PF optima na **nezávislej** veľkej vzorke."""
     ws = big_sample(scn, seed, trades)
     for w in ws:
@@ -308,7 +401,7 @@ CALIBRATION_SAMPLE_SEED = 9_000_000_001
 VERIFY_SAMPLE_SEED = 9_000_000_002
 
 
-def calibrate(scn: Scenario, *, trades: int = 200_000) -> dict[str, Any]:
+def calibrate(scn: Scenario, *, trades: int = 1_000_000) -> dict[str, Any]:
     """A tak, aby čistý PF optima na L (nezávislá vzorka) bol `scn.pf`; pri `null` A = 0. Overenie na druhej
     nezávislej vzorke (`VERIFY_SAMPLE_SEED`) ide do výsledku ako skutočná sila zasadenej výhody v L aj B."""
     if scn.kind == "null" or scn.pf is None:
@@ -316,7 +409,7 @@ def calibrate(scn: Scenario, *, trades: int = 200_000) -> dict[str, Any]:
     else:
         ws = big_sample(scn, CALIBRATION_SAMPLE_SEED, trades)
         lo, hi = 0.0, 3.0
-        for _ in range(28):
+        for _ in range(22):
             mid = (lo + hi) / 2
             for w in ws:
                 w.amp = mid

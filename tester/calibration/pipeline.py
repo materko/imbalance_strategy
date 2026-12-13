@@ -78,9 +78,10 @@ def _terciles(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def run_one(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, wf_epochs: int | None = None,
-            stop_early: bool = True) -> dict[str, Any]:
+            stop_early: bool = True, runner_cls: type = SyntheticRunner) -> dict[str, Any]:
     """Celá cesta pre jeden svet. `stop_early` = ako automat (po neprejdenom kroku ďalej nejde); False = zmerá
-    všetky kroky aj po neprejdení (pre podmienené pravdepodobnosti a zhodu krokov)."""
+    všetky kroky aj po neprejdení (pre podmienené pravdepodobnosti a zhodu krokov). `runner_cls` = rýchly model
+    (`SyntheticRunner`) alebo plný emulátor (`emulated.EmulatedRunner`, T2) nad tým istým svetom."""
     from ..hyperopt import build_plan
     from ..native_hyperopt import overrides, run_search, walk_forward
     from ..overfit import candidate_ok
@@ -92,7 +93,7 @@ def run_one(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, wf_epoc
     mc = market_constants(scn.market)
     t0 = time.perf_counter()
     world = World(scn, seed, amp=amp)
-    runner = SyntheticRunner(world)
+    runner = runner_cls(world)
     quiet = lambda *a, **k: None  # noqa: E731
     rec: dict[str, Any] = {"scenario": scn.id, "seed": seed, "amp": amp, "steps": {}, "times": {}}
     st = rec["steps"]
@@ -169,8 +170,8 @@ def run_one(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, wf_epoc
 
     # krok 9
     t = time.perf_counter()
-    fee2 = SyntheticRunner(world, cost_mult=2.0)
-    dly = SyntheticRunner(world, delay=True)
+    fee2 = runner_cls(world, cost_mult=2.0)
+    dly = runner_cls(world, delay=True)
     base, wins, all_f2, all_d = [], [], [], []
     for w in mc["L"]:
         b, f2, d = runner.rows(cand, w), fee2.rows(cand, w), dly.rows(cand, w)
@@ -200,6 +201,7 @@ def run_one(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, wf_epoc
                 "t": ve["t"], "t_req": ve["t_req"], "pf": ve["pf"], "trades": ve["trades"],
                 "years_positive": ve["years_positive"], "reasons": ve["reasons"][:3]}
     rec["times"]["k8"] = time.perf_counter() - t
+    rec["trades_L_center"] = len(rows3)
     return _finish(rec, t0)
 
 
