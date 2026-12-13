@@ -76,3 +76,15 @@ Testy opráv sú v `tester/tests/test_research_audit.py` a v `tester/tests/test_
 | C.7 metrika bez nákladov | smerová hypotéza úlohy bez `primary_metric` v úlohe má metriku `net_*`, `cont_net_*` alebo `rev_net_*`. | `test_task_pins_decision_rules` |
 
 - Kontrola: `ruff check .` bez chýb; 285 testov (výskum, register, zóny, smernica) prešlo.
+
+## Uzavretie otvorených bodov (po zápise §19)
+
+| bod | oprava | test |
+|---|---|---|
+| A2.2 vzorky bez zhlukov | `random`, `hour_matched`, `vol_matched` a `regime_matched` losujú celé zhluky (odstup < horizont, najviac 20 horizontov); bunka podľa prvej udalosti zhluku. | `test_a2_2_clusters_…`, `test_a2_2_random_baseline_…` |
+| C.5 čas výpočtu | `bar_kernel_var` cez kumulatívne súčty (500 000 udalostí, horizont 1440: 4,2 s → 0,015 s); bunky režimov bez bootstrapu (100 000 udalostí: 9,3 s → 1,9 s). | `test_c5_…` |
+
+- Simulácia: 150 opakovaní, 40 zhlukov po 10 udalostiach, horizont 10, nulový efekt. Podiel p < 0,05 pri `random`
+  je 0,25 so starým losovaním a 0,04 s novým; `circular_shift` 0,04.
+- Text §19.7 smernice opisuje stav pred touto opravou. Zmena textu smernice čaká na súhlas používateľa.
+- Kontrola: `ruff check .` bez chýb; 288 testov (výskum, register, smernica, zóny) prešlo.

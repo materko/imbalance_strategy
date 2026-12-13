@@ -60,7 +60,8 @@ def hac(x: np.ndarray, lag: int) -> tuple[float, float]:
 def bar_kernel_var(x: np.ndarray, idx: np.ndarray, horizon: int) -> float:
     """Rozptyl priemeru zo súčtu krížových súčinov udalostí, ktorých signálne bary sú bližšie ako `horizon`.
 
-    Jadro je rovnomerné v čase barov, takže zachytí aj nepravidelné zhluky udalostí; `idx` je zoradené.
+    - Jadro je rovnomerné v čase barov, takže zachytí aj nepravidelné zhluky udalostí; `idx` je zoradené.
+    - Súčet ide cez kumulatívne súčty: O(n log n) pri každom horizonte (kontrola C.5).
     """
     x = np.asarray(x, dtype="float64")
     idx = np.asarray(idx)
@@ -68,19 +69,17 @@ def bar_kernel_var(x: np.ndarray, idx: np.ndarray, horizon: int) -> float:
     if n < 2:
         return float("nan")
     e = x - x.mean()
-    s = float(e @ e)
-    k_max = int(np.max(np.searchsorted(idx, idx + int(horizon), "left") - np.arange(n)))
-    for k in range(1, k_max):
-        d = idx[k:] - idx[:-k]
-        s += 2 * float(np.sum(e[k:] * e[:-k] * (d < horizon)))
-    return s / n ** 2
+    cs = np.concatenate([[0.0], np.cumsum(e)])
+    lo = np.searchsorted(idx, idx - int(horizon) + 1, "left")        # prvá udalosť bližšie ako horizont
+    cross = float(e @ (cs[np.arange(n)] - cs[lo]))
+    return (float(e @ e) + 2 * cross) / n ** 2
 
 
 def block_bootstrap(x: np.ndarray, block: int, b: int, seed: int) -> np.ndarray:
     """Priemery `b` vzoriek z kĺzavého blokového bootstrapu (bloky dĺžky `block` v poradí udalostí)."""
     x = np.asarray(x, dtype="float64")
     n = len(x)
-    if n == 0:
+    if n == 0 or int(b) <= 0:
         return np.array([])
     block = max(1, min(int(block), n))
     rng = np.random.default_rng(seed)

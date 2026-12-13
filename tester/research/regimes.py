@@ -76,9 +76,10 @@ def breakdown(lab: dict[str, np.ndarray], idx: np.ndarray, x: np.ndarray, horizo
         lv = lab[dim][idx]
         for val in sorted(set(lv), key=str):
             sel = lv == val
-            st = stt.describe(x[sel], idx[sel], horizon, seed=seed, bootstrap=200, alpha=alpha) if sel.sum() >= 3 \
+            # bunky berú len HAC (priemer, se, t); bootstrap by stál čas bez úžitku (kontrola C.5)
+            st = stt.describe(x[sel], idx[sel], horizon, seed=seed, bootstrap=0, alpha=alpha) if sel.sum() >= 3 \
                 else {"n": int(sel.sum())}
-            rest = stt.describe(x[~sel], idx[~sel], horizon, seed=seed, bootstrap=200, alpha=alpha) \
+            rest = stt.describe(x[~sel], idx[~sel], horizon, seed=seed, bootstrap=0, alpha=alpha) \
                 if (~sel).sum() >= 3 and sel.sum() >= 3 else {}
             diff = p_diff = None
             if rest and math.isfinite(st.get("se", float("nan"))) and math.isfinite(rest.get("se", float("nan"))):

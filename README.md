@@ -182,7 +182,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   výskumník (relácia Claude Code) navrhuje hypotézy, kód stráži rozpočet a prahy, spúšťa experimenty, píše report
   úlohy a návrhy hlavičiek; `task handoff` dá doplnenú hlavičku do registra bez commitu a bez zadania do automatu.
   Kontrola A → B → C ([docs/audity/2026-12-13-vyskum/](docs/audity/2026-12-13-vyskum/)) opravila 26 nálezov a 7 nálezov
-  kontroly; otvorené ostávajú p-hodnoty vzoriek bez zhlukov (bránu drží povinný `circular_shift`) a čas výpočtu.
+  kontroly; kontrolné vzorky losujú celé zhluky udalostí a smernica má §19 (prahy výskumu, AI výskumník, prechod).
 - **Katalóg AOS 001–006 (12. 12. 2026):** porty `nakedpoc` (v2.1, vek POC v hodinách), `aosrsi`, `aosema`, `aosvwap`,
   `aoscandle`, `aosmomentum` (Python, C# až po 🟡); sviečkový a RSI trailing cez časovú sériu stopu
   (`aoscandle/trailing.py`, výnimka z „bez trailingu“). Hypotézy `mnq-aos*` v automate. Webapp: karta **Nové**

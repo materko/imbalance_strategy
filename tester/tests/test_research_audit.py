@@ -202,3 +202,40 @@ def test_c4_event_columns_are_raw():
     ev = pd.DataFrame({"signal_index": [100, 200], "direction": [1, -1]})
     out = oc.event_outcomes(ev, {10: bo}, {"direction": "both"})
     assert (out["abs_atr_h10"] >= 0).all()
+
+
+def test_c5_kernel_matches_pairwise_sum_and_zero_bootstrap():
+    rng = np.random.default_rng(4)
+    idx = np.sort(rng.choice(np.arange(3000), 400, replace=False))
+    x = rng.normal(size=len(idx))
+    e = x - x.mean()
+    near = np.abs(idx[:, None] - idx[None, :]) < 10
+    assert stats.bar_kernel_var(x, idx, 10) == pytest.approx(float(e @ near @ e) / len(x) ** 2, rel=1e-9)
+    assert stats.block_bootstrap(x, 5, 0, 1).size == 0
+    assert stats.describe(x, idx, 10, bootstrap=0)["n"] == len(x)
+
+
+def test_a2_2_clusters_split_by_gap_and_span():
+    from tester.research import baseline
+    cid, off = baseline.clusters(np.array([0, 3, 9, 30, 31, 100]), 10, max_span=8)
+    assert cid.tolist() == [0, 0, 1, 2, 2, 3] and off.tolist() == [0, 3, 0, 0, 1, 0]
+
+
+def test_a2_2_random_baseline_keeps_size_on_clusters():
+    from tester.research import baseline
+    df = _walk("2016-01-04", "2016-03-01", seed=5)
+    fr = ft.Frame(df, tf_minutes=1)
+    n = len(df)
+    en = {"bar": np.arange(n) + 1, "price": df["open"].shift(-1).to_numpy(),
+          "time": df["date"].shift(-1).to_numpy(dtype="datetime64[ns]"), "theoretical": df["open"].shift(-1).to_numpy()}
+    en["bar"][-1] = -1
+    bo = oc.BarOutcomes(fr, 10, en, _inst())
+    rng = np.random.default_rng(3)
+    hits = 0
+    for r in range(60):
+        starts = np.sort(rng.choice(np.arange(100, n - 200, 30), 40, replace=False))
+        idx = np.unique((starts[:, None] + np.arange(10)[None, :]).ravel())
+        res = baseline.run(bo, "gross_atr", idx, np.ones(len(idx)), methods=["random"], iterations=200, seed=r)
+        hits += res["random"]["p_value"] < 0.05
+        assert res["clusters"] == 40
+    assert hits / 60 <= 0.12
