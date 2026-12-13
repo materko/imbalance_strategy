@@ -1,0 +1,16 @@
+{
+  "task_id": "rt-pre-holiday-idx",
+  "goal": "Zmerať efekt dňa pred sviatkom amerických indexových futures: výnos posledného obchodného dňa NYSE pred sviatkom je kladný a vyšší ako výnos bežného dňa. Zdroj: Ariel (1990), High stock returns before holidays: existence and evidence on possible causes, Journal of Finance 45(5), asi 0,36 % za deň v rokoch 1963 až 1982; Lakonishok, Smidt (1988), Review of Financial Studies 1(4). Neskoršie práce (Dzhabarov, Ziemba 2010) uvádzajú menší efekt, asi 0,1 až 0,15 %. Ekonomický dôvod: krátke pozície sa pred sviatkom zatvárajú a nálada investorov pred voľnom je lepšia. Sviatky sú pravidlá NYSE z tester.calendar.us_holidays, známe vopred. Výstup je o 13:00 New York, lebo deň pred sviatkom je často skrátená seansa. Na ES 1h je ATR 0,211 % ceny a rozptyl 20-barového výnosu zo všetkých barov 3,55 ATR (horná hranica; v čase udalostí býva menší). ES má na L 99 dní pred sviatkom; test má silu 0,8 pri efekte 1,0 ATR (asi 0,21 %), preto min_effect 1,0. MNQ (30) a MYM (29) slúžia len ako doplnok. Kontrolná vzorka hour_matched je vynechaná vopred, lebo pri udalosti v pevnom čase dňa losuje tie isté hodiny.",
+  "budget": {"max_hypotheses": 3, "max_variants": 12, "max_iterations": 4},
+  "data": {"timerange": null},
+  "markets": ["ES", "MNQ", "MYM"],
+  "timeframes": ["1h"],
+  "features": ["group:time", "group:price", "group:volatility", "group:regime"],
+  "allow_custom": false,
+  "allow_signal": false,
+  "family_id": "pre-holiday-idx",
+  "criteria": {"test": "hac_t", "min_effect": 1.0, "alpha": 0.05, "min_n_eff": 30, "power": 0.8, "bootstrap": 1000},
+  "baseline": {"methods": ["random", "vol_matched", "regime_matched", "unconditional", "time_shift", "circular_shift"],
+               "iterations": 1000, "seed": 20261213},
+  "stop": {"on_candidate": true, "max_without_progress": 3, "until": "2027-03-31"}
+}
