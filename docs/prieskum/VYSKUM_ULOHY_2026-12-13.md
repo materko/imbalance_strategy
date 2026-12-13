@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Sedem úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Osem úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -21,6 +21,7 @@
 | `rt-pre-holiday-idx` | `rs-preholiday-long` | rx-696c78fbd203 | NO_EDGE_DETECTED | ES deň pred sviatkom do 13:00 +0,19 ATR (p_adj 0,51), horná hranica CI 0,62 pod `min_effect` 1,0 |
 | `rt-pre-ecb-6e` | `rs-preecb-long` | rx-563a7e34889d | NO_EDGE_DETECTED | 6E 24 h pred ECB +0,60 ATR (p 0,21), horná hranica CI 2,13 pod `min_effect` 3,0 |
 | | `rs-preecb-short` | rx-9b08eb2fa722 | NO_EDGE_DETECTED | zrkadlo longu, −1,04 ATR (p 0,92) |
+| `rt-gap-fade-es` | `rs-gapfade-es` | rx-6fb2da841b4b | NO_EDGE_DETECTED | ES proti gapu nad 2 ATR do 16:00 pred nákladmi +0,01 ATR, po nákladoch −0,25 |
 
 ## Závery
 
@@ -42,6 +43,10 @@
    - CI oboch smerov vylučuje drift 3,0 ATR (asi 0,17 %) a viac.
    - 14 zo 46 udalostí je vylúčených, lebo okno 24 h prejde cez deň rolovania 6E. Sú to zasadnutia v marci, júni,
      septembri a decembri (s projekciami ECB), takže výsledok platí hlavne pre ostatné zasadnutia.
+8. Návrat ES po veľkom gape do 9:30 (pri akciách Branch, Ma 2012) sa v L 2015 až 2025 nepotvrdil.
+   - Do 16:00 je výsledok pred nákladmi nula (k = 2: +0,01 ATR, 1 402 udalostí; k = 3: −0,09 ATR, 928 udalostí).
+   - Do 10:30 ide cena ďalej v smere gapu (k = 3: pred nákladmi −0,22 ATR pre návrat). To je pozorovanie po výsledku;
+     hypotéza z neho by bola výber po výsledku a do tejto úlohy nejde.
 
 ## Chyby a poučenia
 
@@ -77,3 +82,4 @@
 | `rt-pre-fomc-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-holiday-idx` | 1/3 | 3/12 | 1/4 | beží |
 | `rt-pre-ecb-6e` | 2/2 | 2/8 | 2/3 | hypotézy vyčerpané |
+| `rt-gap-fade-es` | 1/2 | 2/8 | 1/3 | beží |
