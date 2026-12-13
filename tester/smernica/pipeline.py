@@ -525,6 +525,9 @@ class Pipeline:
         if epochs < 1 and len(runs) < len(tfs):
             return "stop", "krok 4: rozpočet hypotézy je vyčerpaný (nič neprejde, ⏳)"
         params = param_specs(s.grid, s.ties)
+        if not params:
+            # mriežka len s TF: hyperopt nemá čo hľadať a plató (krok 5) nemá susedov — opakovanie nič nezmení
+            return "stop", "krok 4: mriežka nemá voľné pole okrem TF — hľadanie ani plató sa nedajú zmerať (⏳)"
         for tf in tfs:
             if tf in runs:
                 continue

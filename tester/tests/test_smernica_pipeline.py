@@ -307,3 +307,15 @@ def test_prepocet_8c_necha_odchylky_okrem_cenovych():
     other = {"slPoints": 20, "riskDollar": 500}
     out = pp.scale_profile({"slPoints": 70, "riskDollar": 500}, home, other, keep=["riskDollar"])
     assert out == {"slPoints": 18, "riskDollar": 500}
+
+
+def test_mriezka_len_s_tf_je_stop_nie_chyba(reg: Path, tmp_path: Path, monkeypatch):
+    """Mriežka len s TF: hyperopt nemá parameter a plató nemá susedov — krok 4 skončí ⏳, neopakuje sa s chybou."""
+    import dataclasses
+
+    t = FakeTester(reg, FakeStore())
+    p = _pipeline(reg, tmp_path, t, monkeypatch)
+    p.spec = dataclasses.replace(p.spec, grid={"timeframe": p.spec.grid["timeframe"]}, ties=())
+    out = p.run()
+    assert out.status == "stop" and out.step == "krok4" and "okrem TF" in out.reason
+    assert "hyperopt" not in [c[1] for c in t.calls if c[0] == "tester.webapp.cli"]
