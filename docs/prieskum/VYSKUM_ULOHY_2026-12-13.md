@@ -1,6 +1,6 @@
 # Výskumné úlohy 13. 12. 2026 (výskum udalostí, §19 smernice)
 
-- Päť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
+- Šesť úloh schválil používateľ 13. 12. 2026. AI výskumník (relácia Claude Code) ich spustil cez `task run`.
 - Všetky čísla sú z obdobia L trhu. Trezor B, rok A ani C výskum nečítal.
 - Pravdou je udalosť `research` v `tester/register/rs-*.jsonl`. Reporty sú v `tester/research_runs/` (gitignored).
 - Výsledok v ATR je čistý výsledok po nákladoch `fill_v2.json`, ak riadok nehovorí inak; ATR(14) je ATR baru TF úlohy.
@@ -18,6 +18,7 @@
 | | `rs-intraday-long` | rx-84cb73886683 | NO_EDGE_DETECTED | hlavná seansa bez výhody; MYM pod nepodmieneným výnosom |
 | `rt-turn-of-month-idx` | `rs-tom-long` | rx-55551f75f76d | INSUFFICIENT_SAMPLE | ES 4 dni na prelome mesiaca o 0,33 ATR pod náhodným 4-dňovým držaním |
 | `rt-pre-fomc-idx` | `rs-prefomc-long` | rx-8e92110d951e | NO_EDGE_DETECTED | ES 24 h pred FOMC +0,39 ATR (p_adj 0,37), horná hranica CI 1,12 pod `min_effect` 2,0 |
+| `rt-pre-holiday-idx` | `rs-preholiday-long` | rx-696c78fbd203 | NO_EDGE_DETECTED | ES deň pred sviatkom do 13:00 +0,19 ATR (p_adj 0,51), horná hranica CI 0,62 pod `min_effect` 1,0 |
 
 ## Závery
 
@@ -32,6 +33,9 @@
 5. Drift pred FOMC (Lucca, Moench 2015) sa v L 2015 až 2025 nepotvrdil, ako predpovedali Kurov, Wolfe, Gilbert (2021).
    - ES má 84 plánovaných zasadnutí; CI vylučuje drift veľkosti zdroja (asi 3 ATR na 30m).
    - To isté okno posunuté o 5 alebo 20 barov skôr dá +0,86 a +0,81 ATR; výsledok teda nie je viazaný na FOMC.
+6. Efekt dňa pred sviatkom (Ariel 1990) sa v L 2015 až 2025 nepotvrdil.
+   - ES má 97 udalostí; CI vylučuje efekt 0,21 % a viac (1,0 ATR na 1h), efekt zdroja 0,36 % je ďaleko mimo.
+   - Okno posunuté o 1 až 20 dní dá na ES +0,18 až +0,66 ATR a na MNQ +0,3 až +1,2 ATR; výsledok nie je viazaný na sviatok.
 
 ## Chyby a poučenia
 
@@ -63,3 +67,4 @@
 | `rt-overnight-idx` | 2/4 | 6/24 | 2/6 | beží; nový filter by bol výber po výsledku |
 | `rt-turn-of-month-idx` | 1/3 | 3/18 | 1/4 | beží |
 | `rt-pre-fomc-idx` | 1/3 | 3/12 | 1/4 | beží |
+| `rt-pre-holiday-idx` | 1/3 | 3/12 | 1/4 | beží |
