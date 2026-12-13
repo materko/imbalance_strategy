@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosapt", "lookahead": {"bars": 248, "cuts": 10, "diffs": [], "error": null, "signal_bars": 12, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosapt/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-13T11:00:18+00:00", "window": "20220806-20221001"}
