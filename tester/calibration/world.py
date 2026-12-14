@@ -46,7 +46,17 @@ GRID: dict[str, tuple[float, float, float]] = {
 SPACE: dict[str, str] = {k: f"{lo:g}:{hi:g}:{st:g}" for k, (lo, hi, st) in GRID.items()}
 #: ZAKLAD = stred mriežky (zaokrúhlený na krok)
 CENTER: dict[str, float] = {k: lo + round((hi - lo) / 2 / st) * st for k, (lo, hi, st) in GRID.items()}
-KINDS = ("null", "stable", "plateau", "narrow", "spike", "twopeak", "degrade", "regime", "drift")
+KINDS = ("null", "stable", "plateau", "narrow", "spike", "twopeak", "degrade", "regime", "drift", "runi", "rtrue",
+         "rnull")
+#: R5 (14. 12. 2026): režimové scenáre s filtrom pozorovateľného režimu `regf` (0 vypnutý, 1 nízka, 2 stredná,
+#: 3 vysoká volatilita podľa **predošlého** dňa voči jeho 250 dňom pred ním — dostupné v čase rozhodnutia):
+#: `runi` = univerzálna výhoda (filter nepomáha), `rtrue` = výhoda len pri pozorovanej vysokej volatilite,
+#: `rnull` = bez výhody (filter vyberá len náhodne ziskové obdobia).
+REGIME_KINDS = ("runi", "rtrue", "rnull")
+#: kľúče parametrov konfigurácie: mriežka + filter režimu
+PKEYS = (*GRID, "regf")
+#: filter režimu nesie pole `kind` nosiča (`aosapt`); poradie = susedia pri plató
+REGF_CHOICES = ("SMA", "EMA", "WMA", "RMA")
 #: šírka σ tvaru g podľa druhu (RMS vzdialenosť v normovaných súradniciach; krok mriežky ≈ 0,1–0,125 na os)
 WIDTH = {"stable": 0.30, "degrade": 0.30, "regime": 0.30, "drift": 0.18, "narrow": 0.08, "spike": 0.03}
 FAMILIES = ("binary", "garch", "regime")
@@ -135,7 +145,7 @@ _ACCEPT_CACHE: dict[float, tuple[float, float]] = {}
 def _shape(kind: str, x: np.ndarray, opt: np.ndarray, opt2: np.ndarray, width: float | None = None,
            peaks: np.ndarray | None = None) -> float:
     d = math.sqrt(float(np.mean((x - opt) ** 2)))
-    if kind == "null":
+    if kind in ("null", "rnull"):
         return 0.0
     w = width if width is not None else WIDTH.get(kind, 0.30)
     if kind == "spike":           # izolované maximá: niekoľko bodov mriežky, mimo nich nič
@@ -149,6 +159,19 @@ def _shape(kind: str, x: np.ndarray, opt: np.ndarray, opt2: np.ndarray, width: f
         d2 = math.sqrt(float(np.mean((x - opt2) ** 2)))
         return max(math.exp(-d * d / (2 * 0.18 ** 2)), 0.85 * math.exp(-d2 * d2 / (2 * 0.18 ** 2)))
     return math.exp(-d * d / (2 * w ** 2))      # stable, degrade, regime: široký vrch
+
+
+def _observed_regime(daily_atr: np.ndarray, lookback: int = 250, warmup: int = 60) -> np.ndarray:
+    """Pozorovateľný režim dňa d: tercil ATR **dňa d − 1** medzi ATR dní d − 1 − lookback … d − 2 (1 nízka, 2 stredná,
+    3 vysoká); prvých `warmup` dní 2. Používa len minulosť — dá sa určiť pred prvým obchodom dňa."""
+    n = len(daily_atr)
+    out = np.full(n, 2, dtype=int)
+    for d in range(warmup + 1, n):
+        hist = daily_atr[max(0, d - 1 - lookback):d - 1]
+        y = daily_atr[d - 1]
+        lo, hi = np.quantile(hist, 1 / 3), np.quantile(hist, 2 / 3)
+        out[d] = 1 if y <= lo else (3 if y > hi else 2)
+    return out
 
 
 def _trading_days(d0: date, d1: date) -> list[date]:
@@ -194,6 +217,8 @@ class World:
         l_days = len(_trading_days(*self.L))
         # konfigurácia berie podiel ACCEPT udalostí -> hustota tak, aby na L mala `trades_L`
         per_day = s.trades_L / l_days / accept_share * self.scale
+        if s.kind == "rtrue":      # optimum obchoduje len v tretine dní (filter), na L má mať `trades_L`
+            per_day *= 3.0
         counts = rng.poisson(per_day, len(days))
         n = int(counts.sum())
         day_idx = np.repeat(np.arange(len(days)), counts)
@@ -210,6 +235,7 @@ class World:
             lv[i] = 0.985 * lv[i - 1] + eps[i]
         self.atr = np.exp(lv)[day_idx]
         self.hi_vol = self.atr > np.quantile(np.exp(lv), 2 / 3) if len(days) else np.zeros(0, bool)
+        self.obs = _observed_regime(np.exp(lv))[day_idx] if len(days) else np.zeros(0, int)
         # pozícia v čase 0..1 cez L ∪ B (degradácia)
         t0 = datetime(min(self.L[0], self.B[0]).year, min(self.L[0], self.B[0]).month, min(self.L[0], self.B[0]).day,
                       tzinfo=timezone.utc).timestamp()
@@ -247,6 +273,8 @@ class World:
             return 2.0 * (1.0 - self.tpos)         # priemer cez L ∪ B ≈ 1, na začiatku L 2×, na konci B 0
         if k == "regime":
             return np.where(self.hi_vol, 3.0, 0.0)   # výhoda len v hornej tretine volatility
+        if k == "rtrue":
+            return np.where(self.obs == 3, 3.0, 0.0)  # výhoda len pri pozorovanej vysokej volatilite
         return np.ones(self.n)
 
     def edge_of(self, params: dict[str, Any]) -> float:
@@ -256,12 +284,15 @@ class World:
     def r_gross(self, params: dict[str, Any], *, delay: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """(index udalostí konfigurácie, hrubé R)."""
         x = grid_x(params)
-        ikey = tuple(np.round(x, 9))
+        regf = int(params.get("regf", 0)) if self.scenario.kind in REGIME_KINDS else 0
+        ikey = (*np.round(x, 9), regf)
         cached = self._cache.get(("idx", ikey))
         if cached is not None:
             idx = cached
         else:
             idx = self._accept(params, x)
+            if regf:
+                idx = idx[self.obs[idx] == regf]
             self._cache[("idx", ikey)] = idx
         return idx, self._outcome(idx, x, delay)
 
@@ -294,13 +325,28 @@ class World:
             r = np.where(self.u[idx] < np.clip(p, 0.0, 1.0), s.rr, -1.0)
         return r
 
+    def _one_position(self, params: dict[str, Any], idx: np.ndarray) -> np.ndarray:
+        """Maska udalostí, ktoré by emulátor vyplnil pri jednej pozícii naraz (to isté pravidlo ako T2,
+        `emulated.one_position_mask`); udalosti `idx` sú zoradené podľa indexu, maska v ich poradí."""
+        key = ("onepos", tuple(sorted((k, float(v)) for k, v in params.items() if k in PKEYS)))
+        if key not in self._cache:
+            from .emulated import one_position_mask
+
+            self._cache[key] = one_position_mask(self.t_open[idx], self.t_close[idx])
+        return self._cache[key]
+
     def rows(self, params: dict[str, Any], t_from: float, t_to: float, *, cost_mult: float = 1.0,
-             delay: bool = False) -> list[dict[str, Any]]:
-        """Obchody konfigurácie otvorené v [t_from, t_to) ako riadky emulátora (long, 1 R = 1 000 $)."""
-        key = (tuple(sorted((k, float(v)) for k, v in params.items() if k in GRID)), t_from, t_to, cost_mult, delay)
+             delay: bool = False, one_position: bool = False) -> list[dict[str, Any]]:
+        """Obchody konfigurácie otvorené v [t_from, t_to) ako riadky emulátora (long, 1 R = 1 000 $).
+        `one_position` = len udalosti, ktoré by plný emulátor vyplnil pri jednej pozícii naraz (zjednotenie T2)."""
+        key = (tuple(sorted((k, float(v)) for k, v in params.items() if k in PKEYS)), t_from, t_to, cost_mult, delay,
+               one_position)
         if key in self._cache:
             return self._cache[key]
         idx, r = self.r_gross(params, delay=delay)
+        if one_position:
+            m = self._one_position(params, idx)
+            idx, r = idx[m], r[m]
         keep = (self.t_open[idx] >= t_from) & (self.t_open[idx] < t_to)
         idx, r = idx[keep], r[keep]
         fee = self.scenario.cost_r * RISK * cost_mult
@@ -330,7 +376,30 @@ class World:
         out = {}
         for (k, (lo, hi, st)), xv in zip(GRID.items(), self.opt):
             out[k] = lo + round(xv * (hi - lo) / st) * st
+        if self.scenario.kind == "rtrue":
+            out["regf"] = 3
         return out
+
+    def true_mean_r(self, params: dict[str, Any], period: str = "B", *, net: bool = True) -> float | None:
+        """Skutočná stredná hodnota obchodu konfigurácie v R (očakávanie modelu nad jej udalosťami v období, bez šumu
+        výsledku) — pravda pre „falošné schválenie“: schválená konfigurácia s čistou hodnotou ≤ 0 nemá výhodu.
+        Pri `garch` je to μ bez vplyvu orezania straty na −1 R (malý rozdiel, rovnaký pre všetky varianty)."""
+        s = self.scenario
+        lo, hi = self.L if period == "L" else self.B
+        idx, _ = self.r_gross(params)
+        idx = idx[(self.t_open[idx] >= _ts(lo)) & (self.t_open[idx] < _ts(hi) + 86400)]
+        if not len(idx):
+            return None
+        x = grid_x(params)
+        if s.kind == "drift":
+            o = self.opt[None, :] + self.tpos[idx, None] * (self.opt2 - self.opt)[None, :]
+            dd = np.sqrt(((x[None, :] - o) ** 2).mean(axis=1))
+            w = s.width if s.width is not None else WIDTH["drift"]
+            g = np.exp(-dd * dd / (2 * w ** 2))
+        else:
+            g = _shape(s.kind, x, self.opt, self.opt2, s.width, self.peaks)
+        mu = float(np.mean(self.amp * g * self.modifier()[idx]))
+        return mu - s.cost_r if net else mu
 
 
 def _ts(d: date) -> float:

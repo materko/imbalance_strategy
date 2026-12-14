@@ -48,7 +48,12 @@ SIZES = {
     "pilot": {"null": 40, "power": 12, "search_world": 3, "search_opt": 6, "wf": 20, "stab": 20},
     "pilot2": {"null": 40, "power": 12, "search_world": 3, "search_opt": 6, "wf": 20, "stab": 20,
                "plateau": 20, "stab2": 20, "folds": 20, "t2": 10},
+    #: alternatívy smernice (14. 12. 2026): obmedzený pilot, `alt` = celá cesta so všetkými variantmi na svete
+    "alt1": {"alt_null": 40, "alt_power": 20, "alt_t2": 8},
 }
+#: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
+EMU_COST_R = 0.0329
+ALT_PER_YEAR = 300
 
 
 def _trades_per_year(market: str, per_year: float) -> int:
@@ -64,6 +69,11 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
     n = SIZES[stage]
     base = CONFIRM_SEED_BASE if stage == "confirm" else CAL_SEED_BASE
     jobs: list[dict[str, Any]] = []
+    if stage.startswith("alt"):
+        jobs = _alt_jobs(n, base)
+        for j in jobs:
+            j["key"] = json.dumps({k: v for k, v in j.items() if k != "key"}, sort_keys=True)
+        return jobs
     for fam in FAMILIES:
         for tr in TRADE_COUNTS:
             s = Scenario("null", fam, None, tr)
@@ -128,12 +138,47 @@ def _pilot2_jobs(n: dict[str, int], base: int) -> list[dict[str, Any]]:
     return jobs
 
 
+def _alt_jobs(n: dict[str, int], base: int) -> list[dict[str, Any]]:
+    """Plán pilotu alternatív (metodika `docs/audity/2026-12-14-alternativy-smernice/00_METODIKA.md`)."""
+    from dataclasses import replace
+
+    jobs: list[dict[str, Any]] = []
+
+    def add(s: Scenario, count: int, **extra: Any) -> None:
+        jobs.extend({"kind": "alt", "scn": asdict(s), "seed": base + i, **extra} for i in range(count))
+
+    # falošné schválenie: bez hrubej výhody (dĺžka histórie, počet obchodov), bez čistej výhody, náhodné obdobia
+    for tr in (600, 1000, 2000):
+        add(Scenario("null", "binary", None, tr), n["alt_null"])
+    for mk in ("ES", "MGC"):
+        add(Scenario("null", "binary", None, _trades_per_year(mk, ALT_PER_YEAR), mk), n["alt_null"])
+    add(Scenario("stable", "binary", 1.00, 1000), n["alt_null"])
+    add(Scenario("rnull", "binary", None, 1000), n["alt_null"])
+    # sila: PF × počet obchodov, tvary, čas, rodina, dĺžka histórie (trhy), režimy
+    for pf in (1.25, 1.30, 1.50):
+        for tr in (600, 1000, 2000):
+            add(Scenario("stable", "binary", pf, tr), n["alt_power"])
+    for kind in ("plateau", "twopeak", "narrow", "spike", "degrade", "drift", "runi", "rtrue"):
+        add(Scenario(kind, "binary", 1.50, 1000), n["alt_power"])
+    add(Scenario("stable", "garch", 1.50, 1000), n["alt_power"])
+    for mk in ("MGC", "BTC", "6E", "ES"):
+        add(Scenario("stable", "binary", 1.50, _trades_per_year(mk, ALT_PER_YEAR), mk), n["alt_power"])
+    # T2: rýchly model (pôvodný), zjednotený rýchly model a plný emulátor na tých istých svetoch
+    for kind, pf, tr in (("null", None, 600), ("stable", 1.50, 600), ("stable", 1.30, 1000)):
+        s = Scenario(kind, "binary", pf, tr)
+        add(s, n["alt_t2"], t2="fast")
+        add(replace(s, cost_r=EMU_COST_R), n["alt_t2"], t2="unified")
+        add(s, n["alt_t2"], t2="emu")
+    return jobs
+
+
 def _calib_scn(d: dict[str, Any]) -> Scenario:
     from dataclasses import replace
 
     s = Scenario(**d)
     if s.kind == "drift":          # posun optima: amplitúda ako pri stabilnej výhode s tým istým PF a šírkou
         s = replace(s, kind="stable")
+    s = replace(s, cost_r=0.05) if s.cost_r != 0.05 else s     # T2 zjednotený: A z pôvodného nákladu (svet je ten istý)
     return replace(s, overlap=None) if s.overlap is not None else s
 
 
@@ -156,7 +201,15 @@ def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
     amp = amps[_calib_scn(job["scn"]).id]
     t = time.perf_counter()
     try:
-        if job["kind"] == "pipeline":
+        if job["kind"] == "alt":
+            from .alternatives import alt_job
+            from .emulated import EmulatedRunner
+
+            t2 = job.get("t2")
+            out = alt_job(scn, job["seed"], amp, unified=t2 == "unified",
+                          **({"runner_cls": EmulatedRunner} if t2 == "emu" else {}))
+            out["t2"] = t2
+        elif job["kind"] == "pipeline":
             out = run_one(scn, job["seed"], amp, stop_early=False)
         elif job["kind"] == "plateau":
             out = plateau_job(scn, job["seed"], amp)

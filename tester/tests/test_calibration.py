@@ -88,3 +88,76 @@ def test_kalibracia_hlasi_hruby_aj_cisty_pf():
     v = c["verify_L"]
     assert v["pf_gross"] == pytest.approx(1.0, abs=0.03) and v["pf"] < v["pf_gross"]
     assert v["ci95_gross"][0] <= v["pf_gross"] <= v["ci95_gross"][1]
+
+
+# -- alternatívy smernice (14. 12. 2026) ------------------------------------------------------------------------------
+
+def test_pozorovany_rezim_pouziva_len_minulost():
+    import numpy as np
+
+    from tester.calibration.world import _observed_regime
+
+    rng = np.random.default_rng(1)
+    atr = np.exp(np.cumsum(rng.normal(0, 0.05, 600)))
+    a = _observed_regime(atr)
+    b = atr.copy()
+    b[400:] *= 5.0                       # budúcnosť od dňa 400 sa zmení
+    assert (a[:401] == _observed_regime(b)[:401]).all()      # režim dňa d používa najviac deň d − 1
+    assert set(a[61:]) == {1, 2, 3}
+
+
+def test_rezimovy_svet_filter_a_optimum():
+    w = World(Scenario("rtrue", pf=1.5, trades_L=600), 2, amp=0.3)
+    opt = w.opt_params()
+    assert opt["regf"] == 3
+    allr = w.r_gross({k: v for k, v in opt.items() if k != "regf"})[0]
+    hi = w.r_gross(opt)[0]
+    assert set(hi) <= set(allr) and (w.obs[hi] == 3).all()
+    assert w.true_mean_r(opt, "L", net=False) > 2 * w.true_mean_r({**opt, "regf": 0}, "L", net=False) > 0
+    # mimo režimových scenárov filter nič nerobí
+    s = World(Scenario("stable", pf=1.5, trades_L=600), 2, amp=0.3)
+    assert list(s.r_gross({**s.opt_params(), "regf": 3})[0]) == list(s.r_gross(s.opt_params())[0])
+
+
+def test_schemy_wf_su_vopred_dane_a_bez_vykonnosti():
+    from tester.calibration.alternatives import scheme_tests
+    from tester.walkforward import train_count, wf_windows
+
+    assert scheme_tests("MNQ", "prod", 0, None)[0] == wf_windows("MNQ")[train_count("MNQ"):]
+    k8, why = scheme_tests("MNQ", "fixed", 8, None)
+    assert why is None and len(k8) == 8 and k8[0][:8] == "20201105" and k8[-1].endswith("20221001")
+    assert all(a.split("-")[1] == b.split("-")[0] for a, b in zip(k8, k8[1:]))
+    assert len(scheme_tests("MNQ", "trades", 50, 520.0)[0]) == 10
+    assert scheme_tests("MNQ", "trades", 100, 150.0)[1]            # K < 2 → WF sa nevykoná (neprejde)
+    assert len(scheme_tests("MNQ", "combo", 50, 5000.0)[0]) == 7   # ⌊23 mesiacov / 3⌋
+
+
+def test_wf_custom_pri_produkcnom_deleni_je_produkcny_walk_forward():
+    from tester.calibration.alternatives import scheme_tests, wf_custom
+    from tester.calibration.pipeline import market_constants
+    from tester.calibration.world import SPACE
+    from tester.hyperopt import build_plan
+    from tester.native_hyperopt import walk_forward
+
+    scn = Scenario("stable", pf=1.5, trades_L=300)
+    mc = market_constants("MNQ")
+    plan = build_plan(dict(SPACE), strategy="aosapt", goal="break_even")
+    wf = walk_forward(SyntheticRunner(World(scn, 4, amp=0.3)), plan, None, mc["wf"], epochs=20, seed=4,
+                      train_windows=mc["train"], keep_trades=True, log=lambda *a, **k: None)
+    my = wf_custom(SyntheticRunner(World(scn, 4, amp=0.3)), plan, scheme_tests("MNQ", "prod", 0, None)[0], 18, 20, 4)
+    assert [(f["params"], list(f["train"]), f["test"], [t["pnl"] for t in f["trades"]]) for f in wf.folds] == \
+        [(f["params"], f["train"], f["test"], [t["pnl"] for t in f["trades"]]) for f in my]
+
+
+def test_t2_zjednoteny_rychly_model_ma_obchody_emulatora():
+    from dataclasses import replace
+
+    from tester.calibration.emulated import EmulatedRunner
+
+    w = World(replace(Scenario("stable", pf=1.5, trades_L=150), cost_r=0.0329), 5, amp=0.3)
+    p = w.opt_params()
+    win = "20190505-20200505"
+    e, f = EmulatedRunner(w).rows(p, win), SyntheticRunner(w, one_position=True).rows(p, win)
+    assert len(e) == len(f) > 20
+    assert [x["profit_abs"] > 0 for x in e] == [x["profit_abs"] > 0 for x in f]
+    assert len(SyntheticRunner(w).rows(p, win)) >= len(f)

@@ -25,9 +25,9 @@ from typing import Any, Sequence
 import numpy as np
 
 from .runner import CARRIER, window_ts
-from .world import GRID, RISK, World
+from .world import PKEYS, RISK, World
 
-__all__ = ["EmulatedRunner", "SL_POINTS"]
+__all__ = ["EmulatedRunner", "SL_POINTS", "one_position_mask"]
 
 #: vzdialenosť SL v bodoch MNQ; pri 2 $/bod a 10 kontraktoch je 1 R = 1 000 $ (rovnako ako `world.RISK`)
 SL_POINTS = 50.0
@@ -66,6 +66,24 @@ def _live(order_id: str, entry: float, rr: float):
     return LiveOrder(order_id=order_id, source_id=1, direction=Direction.LONG, plan=p, market=True, stop=False)
 
 
+def one_position_mask(t_open: np.ndarray, t_close: np.ndarray) -> np.ndarray:
+    """Ktoré udalosti emulátor vyplní pri **jednej pozícii naraz** (poradie vstupu podľa času): signál na bare
+    `TF` minút, vstup na open ďalšieho baru, výstup v minúte zatvorenia; udalosť, ktorej vstup padne pred koniec
+    otvorenej pozície (+1 min), sa nevyplní. Jediná definícia pre emulátor (T2) aj rýchly model `one_position`."""
+    step = TF * MS
+    order = np.argsort(t_open, kind="stable")
+    keep = np.zeros(len(t_open), dtype=bool)
+    busy_until = -1
+    for e in order:
+        sig_bar = int(t_open[e] * 1000) // step * step
+        entry_bar = sig_bar + step
+        if entry_bar <= busy_until:
+            continue
+        keep[e] = True
+        busy_until = max(entry_bar + MS, int(t_close[e] * 1000) // MS * MS) + MS
+    return keep
+
+
 class EmulatedRunner:
     """Rozhranie ako `SyntheticRunner`; obchody konfigurácie sa raz za konfiguráciu spočítajú emulátorom na celom
     L ∪ B a okná sa z nich vyberú podľa času vstupu (to isté, čo robí produkcia pri behu po oknách)."""
@@ -74,7 +92,8 @@ class EmulatedRunner:
     fee = 0.0
     inst = None
 
-    def __init__(self, world: World, *, workers: int = 8, cost_mult: float = 1.0, delay: bool = False) -> None:
+    def __init__(self, world: World, *, workers: int = 8, cost_mult: float = 1.0, delay: bool = False,
+                 one_position: bool = True) -> None:
         from tradebot.strategies import get_spec
 
         if world.scenario.family != "binary":
@@ -89,11 +108,12 @@ class EmulatedRunner:
         self.stats = {"events": 0, "filled": 0}
 
     def params_of(self, config: str) -> dict[str, float]:
-        c = json.loads(config)
-        return {k: float(c[k]) for k in GRID if k in c}
+        from .runner import params_of_config
+
+        return params_of_config(json.loads(config))
 
     def _emulate(self, params: dict[str, Any]) -> list[dict[str, Any]]:
-        key = tuple(sorted((k, float(v)) for k, v in params.items() if k in GRID))
+        key = tuple(sorted((k, float(v)) for k, v in params.items() if k in PKEYS))
         if key in self._by_cfg:
             return self._by_cfg[key]
         import pandas as pd
@@ -105,7 +125,9 @@ class EmulatedRunner:
         from tradebot.strategies import get_spec
 
         w, s = self.world, self.world.scenario
-        idx, r = w.r_gross(params)
+        # výsledok udalosti zo sveta; pri „vstupe o sviečku neskôr“ s tou istou stratou výhody (`delay_keep`) ako
+        # rýchly model (zjednotenie T2, 14. 12. 2026); cena v medzere stojí, emulátor vstúpi o bar neskôr
+        idx, r = w.r_gross(params, delay=self.delay)
         order = np.argsort(w.t_open[idx], kind="stable")
         idx, r = idx[order], r[order]
         step = TF * MS
@@ -117,12 +139,14 @@ class EmulatedRunner:
             e = int(e)
             sig_bar = int(w.t_open[e] * 1000) // step * step          # bar signálu; vstup na open ďalšieho baru
             entry_bar = sig_bar + step
-            if entry_bar <= busy_until:                              # pozícia ešte otvorená: emulátor ju nevyplní
+            if entry_bar <= busy_until:                              # pozícia ešte otvorená (`one_position_mask`)
                 continue
             exit_ms = max(entry_bar + MS, int(w.t_close[e] * 1000) // MS * MS)
             p = PRICE0
             for m in range(sig_bar, entry_bar + 2 * MS, MS):          # bar signálu a začiatok baru vstupu
-                minutes[m] = (p, p, p, p)
+                # neprepísať sviečku výstupu predošlého obchodu, ktorá padne do baru signálu (inak by obchod
+                # nevystúpil a ďalšie udalosti by vypadli — chyba nosiča T2, nie emulátora; oprava 14. 12. 2026)
+                minutes.setdefault(m, (p, p, p, p))
             if r[j] > 0:
                 hi = p + float(s.rr) * SL_POINTS + 5.0
                 minutes[exit_ms] = (p, hi, p, hi)
