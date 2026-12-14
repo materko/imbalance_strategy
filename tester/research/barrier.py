@@ -46,6 +46,8 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
     entry = ev["entry_price"].to_numpy(dtype="float64")[keep]
     etime = pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]")[keep]
     atr = ev["atr"].to_numpy(dtype="float64")[keep]
+    fill_hi = ev["fill_hi"].to_numpy(dtype="float64")[keep] if "fill_hi" in ev.columns else None
+    fill_lo = ev["fill_lo"].to_numpy(dtype="float64")[keep] if "fill_lo" in ev.columns else None
     d = d_all[keep]
     g_last = np.asarray(gross_atr, dtype="float64")[keep]
     c = np.asarray(cost_atr, dtype="float64")[keep]
@@ -82,8 +84,10 @@ def analyze(fr: ft.Frame, ev: pd.DataFrame, *, horizon: int, valid: np.ndarray, 
                 if hi_i <= lo_i:
                     cache[key] = None
                 else:
-                    h1 = m1["high"].to_numpy()[lo_i:hi_i]
-                    l1 = m1["low"].to_numpy()[lo_i:hi_i]
+                    h1 = m1["high"].to_numpy()[lo_i:hi_i].astype("float64")
+                    l1 = m1["low"].to_numpy()[lo_i:hi_i].astype("float64")
+                    if fill_hi is not None and not np.isnan(fill_hi[e]) and m1d[lo_i] == etime[e]:
+                        h1[0], l1[0] = fill_hi[e], fill_lo[e]      # minúta plnenia príkazu `order`
                     if sw:
                         dv = _divisor(adjust.stamp[idx[e]], m1d[lo_i:hi_i], sw, strict=False)
                         h1, l1 = h1 / dv, l1 / dv

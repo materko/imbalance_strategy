@@ -43,6 +43,8 @@ class Instrument:
     #: náklad na stranu v percentách ceny (krypto); 0 pri futures
     cost_side_pct: float
     series: str
+    #: o koľko musí cena prejsť cez limit, aby sa naplnil (fill v2 `pass_ticks` × tick), v cene
+    pass_pts: float = 0.0
 
 
 def _market(market: str) -> str:
@@ -111,7 +113,8 @@ def instrument(market: str) -> Instrument:
         side = 0.0
         pct = (float(fv.get("cost_pct_taker") or 0) + float(fv.get("slip_pct") or 0)) * 100
     series = "front_month_unadjusted" if spec.source == "databento" else spec.source or "spot"
-    return Instrument(m, key, float(spec.tick_size), float(spec.point_value), side, pct, series)
+    pass_pts = float(fv.get("pass_ticks") or 0) * float(fv.get("tick") or spec.tick_size)
+    return Instrument(m, key, float(spec.tick_size), float(spec.point_value), side, pct, series, pass_pts)
 
 
 def archive_files(market: str, timerange: str) -> list[Path]:

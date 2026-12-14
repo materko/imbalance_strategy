@@ -257,6 +257,8 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
     - Open baru vstupu je pri latencii cena vstupu (audit A1.9).
     - `adjust` (`roll: adjust`) delí ceny nového kontraktu skokom `jump`; high a low podľa close baru, open podľa open.
     - Bar cez prepnutie (TF nezarovnaný na 00:00 UTC) berie high a low z 1m sviečok, každú so svojím delitelom.
+    - Vstup `order` (stĺpce `fill_hi`, `fill_lo`): bar vstupu berie konzervatívne extrémy minúty plnenia a 1m sviečky
+      po nej; open baru vstupu je cena plnenia.
     """
     b = fr.bars
     n = len(b)
@@ -276,6 +278,25 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
         late = (jb < n) & (et > bar_d[jj])
         col = jb - idx - 1
         late &= (col >= 0) & (col < len(k))
+        if "fill_hi" in ev.columns:
+            # vstup `order`: minúta plnenia má konzervatívne extrémy `fill_hi`/`fill_lo`, potom 1m do konca baru
+            fh, fl = ev["fill_hi"].to_numpy(dtype="float64"), ev["fill_lo"].to_numpy(dtype="float64")
+            order = (jb < n) & (col >= 0) & (col < len(k)) & ~np.isnan(fh)
+            late &= ~order
+            if order.any():
+                entry_o = ev["entry_price"].to_numpy(dtype="float64")
+                m1o = fr.m1 if fr.m1 is not None else b
+                m1do = m1o["date"].to_numpy(dtype="datetime64[ns]")
+                h1o, l1o = m1o["high"].to_numpy(dtype="float64"), m1o["low"].to_numpy(dtype="float64")
+                tfdo = np.timedelta64(int(fr.tf_minutes), "m")
+                b0 = np.searchsorted(m1do, et, "left") + 1
+                b1 = np.searchsorted(m1do, bar_d[jj] + tfdo, "left")
+                for e in np.flatnonzero(order):
+                    c = col[e]
+                    hh, ll = fh[e], fl[e]
+                    if b1[e] > b0[e]:
+                        hh, ll = max(hh, h1o[b0[e]:b1[e]].max()), min(ll, l1o[b0[e]:b1[e]].min())
+                    hi[e, c], lo[e, c], op[e, c] = hh, ll, entry_o[e]
         if late.any():
             entry = ev["entry_price"].to_numpy(dtype="float64")
             m1 = fr.m1 if fr.m1 is not None else b

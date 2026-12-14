@@ -328,6 +328,49 @@ def test_order_entry_limit_and_stop_fill_on_1m():
         scanner.entries(ft.Frame(df, tf_minutes=1), lim, "both")
 
 
+def test_order_entry_pass_ticks_roll_and_short_stop():
+    """§8.2 po kontrole C: limit chce prechod o `pass_pts`, úroveň po rolovaní × jump, short stop s medzerou."""
+    i = 40
+    lim = {"mode": "order", "type": "limit", "offset_atr": 1.0, "valid_minutes": 5}
+    df = _flat_1m()
+    df.loc[i + 2, "low"] = 99.4                             # dotyk pod úroveň 99,5, ale nie o 0,25
+    fr = ft.Frame(df, tf_minutes=1)
+    assert scanner.entries(fr, lim, "long")["price"][i] == pytest.approx(99.5)
+    assert np.isnan(scanner.entries(fr, lim, "long", pass_pts=0.25)["price"][i])
+    df.loc[i + 3, "low"] = 99.2
+    assert scanner.entries(ft.Frame(df, tf_minutes=1), lim, "long", pass_pts=0.25)["bar"][i] == i + 3
+    # prepnutie kontraktu v okne: nový kontrakt o 1 % vyššie, úroveň 99,5 × 1,01 = 100,495; low 100,3 ju dosiahne
+    df = _flat_1m()
+    t_sw = df["date"].iloc[i + 2].tz_localize(None).to_datetime64()
+    df.loc[i + 2:, ["open", "high", "low", "close"]] = df.loc[i + 2:, ["open", "high", "low", "close"]] * 1.01
+    df.loc[i + 3, "low"] = 100.3
+    en = scanner.entries(ft.Frame(df, tf_minutes=1), lim, "long", switches=[(t_sw, 1.01)])
+    assert en["price"][i] == pytest.approx(99.5 * 1.01) and en["bar"][i] == i + 3
+    assert np.isnan(scanner.entries(ft.Frame(df, tf_minutes=1), lim, "long")["price"][i])
+    stop = {"mode": "order", "type": "stop", "offset_atr": 1.0, "valid_minutes": 5}
+    df = _flat_1m()
+    df.loc[i + 2, ["open", "low"]] = [99.0, 98.9]           # short stop 99,5: medzera dole, horší open 99,0
+    assert scanner.entries(ft.Frame(df, tf_minutes=1), stop, "short")["price"][i] == pytest.approx(99.0)
+
+
+def test_order_entry_path_ignores_extreme_before_fill_and_tf5():
+    """Kontrola C: MFE v minúte plnenia limitu nevidí high pred plnením; pri TF 5m je bar vstupu bar plnenia."""
+    df = _flat_1m(120)
+    df.loc[84, ["high", "low", "close"]] = [101.0, 99.0, 99.4]   # minúta 84: najprv hore 101, potom limit 99,5
+    fr5 = ft.Frame(ft.resample_ohlcv(df, 5), tf_minutes=5, m1=df)
+    i = 15                                                         # bar 15 = minúty 75 až 79, zatvorenie 80
+    lim = {"mode": "order", "type": "limit", "offset_atr": 1.0, "valid_minutes": 10}
+    en = scanner.entries(fr5, lim, "long")
+    atr = fr5.series("atr", length=14).to_numpy()[i]
+    assert en["bar"][i] == 16 and en["price"][i] == pytest.approx(100.0 - atr)
+    ev = pd.DataFrame({"signal_index": [i], "entry_index": [en["bar"][i]], "entry_price": [en["price"][i]],
+                       "entry_time": [en["time"][i]], "atr": [atr], "direction": [1],
+                       "fill_hi": [en["fill_hi"][i]], "fill_lo": [en["fill_lo"][i]]})
+    ex, _ = oc.excursions(fr5, ev, [1])
+    assert ex["mfe_atr_h1"].iloc[0] < (101.0 - en["price"][i]) / atr      # high 101 bol pred plnením
+    assert ex["mae_atr_h1"].iloc[0] == pytest.approx((en["price"][i] - 99.0) / atr)
+
+
 def test_order_entry_validation_and_engine_run(tmp_path):
     ok = {"mode": "order", "type": "limit", "offset_atr": 0.5, "valid_minutes": 30}
     assert hy.validate(_cfg(entry=ok)) == []

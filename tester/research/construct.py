@@ -24,12 +24,14 @@ class ConstructError(ValueError):
     pass
 
 
-def _entry_text(en: dict[str, Any]) -> str:
-    """Vstup pre hlavičku; príkaz `order` aj s typom, odstupom a platnosťou (stratégia ho musí zadať rovnako)."""
+def _entry_text(en: dict[str, Any], direction: str | None = None) -> str:
+    """Vstup pre hlavičku; príkaz `order` aj s úrovňou, platnosťou a predpokladom plnenia (stratégia ho zadá rovnako)."""
     if en.get("mode") != "order":
         return str(en.get("mode") or "next_open")
-    return (f"order {en.get('type')} close ∓ {en.get('offset_atr', 0)} × ATR(14), platnosť "
-            f"{en.get('valid_minutes')} min, nenaplnený príkaz bez vstupu")
+    below = (en.get("type") == "limit") == (direction == "long")
+    pass_txt = ", plnenie po prechode o pass_ticks z fill v2" if en.get("type") == "limit" else ", plnenie pri dotyku"
+    return (f"order {en.get('type')} na close {'−' if below else '+'} {en.get('offset_atr', 0)} × ATR(14) signálneho "
+            f"baru, platnosť {en.get('valid_minutes')} min{pass_txt}, nenaplnený príkaz bez vstupu")
 
 
 def _h(d: dict[Any, Any] | None, h: int) -> Any:
@@ -165,7 +167,7 @@ def draft(summary: dict[str, Any], cfg: dict[str, Any], *, force: bool = False,
         f"{summary.get('variants_done', '—')} variantov a {summary.get('n_tests', '—')} testov.",
         "",
         "## Vstup (z definície udalosti)",
-        f"Smer `{cfg['direction']}`, vstup `{_entry_text(en)}`, trh {row['market']}, TF {row['timeframe']}, "
+        f"Smer `{cfg['direction']}`, vstup `{_entry_text(en, cfg['direction'])}`, trh {row['market']}, TF {row['timeframe']}, "
         f"parametre `{json.dumps(row['params'], sort_keys=True)}`.",
         "```json",
         json.dumps({k: cfg[k] for k in ("event", "event_short", "filters", "repeat") if k in cfg}, ensure_ascii=False,

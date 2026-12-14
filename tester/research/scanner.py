@@ -102,10 +102,12 @@ def apply_repeat(dirs: np.ndarray, fr: ft.Frame, cfg: dict[str, Any], params: di
     raise hy.HypothesisError(f"neznáme pravidlo opakovania {mode!r}")
 
 
-def entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None = None) -> dict[str, np.ndarray]:
+def entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None = None, *, pass_pts: float = 0.0,
+            switches: Any = None) -> dict[str, np.ndarray]:
     """Vstup pre každý bar ako signálny: cena, čas, bar vstupu, príznak teoretického predpokladu.
 
     - `order` potrebuje smer hypotézy (`direction` long alebo short); ostatné vstupy smer nečítajú.
+    - `pass_pts` (fill v2) a `switches` (`roll: adjust`) číta len `order`.
     """
     b = fr.bars
     n = len(b)
@@ -142,19 +144,22 @@ def entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None = None) -
         return {"price": np.where(ok, price, np.nan), "time": t, "bar": np.where(ok, j, -1),
                 "theoretical": np.zeros(n, dtype=bool)}
     if mode == "order":
-        return _order_entries(fr, entry, direction)
+        return _order_entries(fr, entry, direction, pass_pts=pass_pts, switches=switches)
     raise hy.HypothesisError(f"neznámy vstup {mode!r}")
 
 
-def _order_entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None) -> dict[str, np.ndarray]:
+def _order_entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None, *, pass_pts: float = 0.0,
+                   switches: Any = None) -> dict[str, np.ndarray]:
     """Limitný alebo stop príkaz po zatvorení signálneho baru, plnený na 1m sviečkach (§8.2).
 
     - Úroveň príkazu je close signálneho baru ∓ `offset_atr` × ATR(14) toho baru; obe hodnoty sú známe pri zatvorení.
     - Long limit je pod close, long stop nad close; short naopak.
-    - Príkaz platí `valid_minutes` minút od zatvorenia baru; nenaplnený príkaz vstup nemá.
-    - Plnenie je v prvej 1m sviečke, ktorá úroveň dosiahne: limit za úroveň alebo lepší open, stop za úroveň alebo
-      horší open (medzera cez úroveň).
-    - Čas vstupu je začiatok tej 1m sviečky; cesta (MAE, MFE, bariéry) berie celú sviečku plnenia.
+    - Príkaz platí `valid_minutes` minút kalendárneho času od zatvorenia baru; nenaplnený príkaz vstup nemá.
+    - Limit sa naplní, keď cena prejde cez úroveň o `pass_pts` (fill v2 `pass_ticks`), za úroveň alebo lepší open.
+    - Stop sa naplní pri dotyku úrovne, za úroveň alebo horší open (medzera cez úroveň).
+    - Pri `roll: adjust` sa úroveň po prepnutí kontraktu v okne platnosti násobí skokom `jump`.
+    - `fill_hi` a `fill_lo` sú konzervatívne extrémy minúty plnenia pre cestu: nepriaznivý celý,
+      priaznivý len close minúty alebo cena plnenia.
     """
     if direction not in ("long", "short"):
         raise hy.HypothesisError("vstup `order` potrebuje smer long alebo short")
@@ -163,21 +168,24 @@ def _order_entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None) -
     m1 = fr.m1 if fr.m1 is not None else (b if fr.tf_minutes == 1 else None)
     if m1 is None:
         raise hy.HypothesisError("vstup `order` potrebuje 1m sviečky")
-    side = 1.0 if direction == "long" else -1.0
-    sign = -side if entry.get("type") == "limit" else side
+    long = direction == "long"
+    limit = entry.get("type") == "limit"
+    sign = (-1.0 if long else 1.0) if limit else (1.0 if long else -1.0)
     atr = fr.series("atr", length=14).to_numpy()
     level = b["close"].to_numpy(dtype="float64") + sign * float(entry.get("offset_atr", 0)) * atr
     ct = fr.close_time.to_numpy(dtype="datetime64[ns]")
     end = ct + np.timedelta64(int(entry["valid_minutes"]), "m")
     m1d = m1["date"].to_numpy(dtype="datetime64[ns]")
-    mo, mh, ml = (m1[c].to_numpy(dtype="float64") for c in ("open", "high", "low"))
+    mo, mh, ml, mc = (m1[c].to_numpy(dtype="float64") for c in ("open", "high", "low", "close"))
     k0 = np.searchsorted(m1d, ct, side="left")
     k1 = np.searchsorted(m1d, end, side="left")
     price = np.full(n, np.nan)
     kfill = np.full(n, -1)
     todo = np.flatnonzero((k0 < k1) & ~np.isnan(level))
-    # long limit a short stop sa plnia pri low ≤ úroveň, long stop a short limit pri high ≥ úroveň
-    below = (entry.get("type") == "limit") == (direction == "long")
+    # long limit a short stop sa plnia smerom dole (low), long stop a short limit smerom hore (high)
+    below = limit == long
+    need = float(pass_pts) if limit else 0.0
+    sw = [(np.datetime64(t, "ns"), float(j)) for t, j in (switches or ()) if j is not None]
     off = 0
     while len(todo):
         k = k0[todo] + off
@@ -186,18 +194,27 @@ def _order_entries(fr: ft.Frame, entry: dict[str, Any], direction: str | None) -
         if not len(todo):
             break
         lv = level[todo]
-        hit = ml[k] <= lv if below else mh[k] >= lv
+        for tsw, j in sw:                         # úroveň starého kontraktu v cenách nového kontraktu
+            lv = np.where((ct[todo] < tsw) & (m1d[k] >= tsw), lv * j, lv)
+        hit = ml[k] <= lv - need if below else mh[k] >= lv + need
         fill = np.minimum(mo[k], lv) if below else np.maximum(mo[k], lv)
         price[todo[hit]] = fill[hit]
         kfill[todo[hit]] = k[hit]
         todo = todo[~hit]
         off += 1
     ok = kfill >= 0
-    t = np.where(ok, m1d[np.maximum(kfill, 0)], np.datetime64("NaT", "ns"))
+    kk = np.maximum(kfill, 0)
+    t = np.where(ok, m1d[kk], np.datetime64("NaT", "ns"))
     j = np.searchsorted(b["date"].to_numpy(dtype="datetime64[ns]"), t, side="right") - 1
     ok &= (j > np.arange(n)) & (j < n)
+    if long:
+        f_hi, f_lo = np.maximum(mc[kk], price), ml[kk]
+    else:
+        f_hi, f_lo = mh[kk], np.minimum(mc[kk], price)
+    nan = np.full(n, np.nan)
     return {"price": np.where(ok, price, np.nan), "time": np.where(ok, t, np.datetime64("NaT", "ns")),
-            "bar": np.where(ok, j, -1), "theoretical": np.zeros(n, dtype=bool)}
+            "bar": np.where(ok, j, -1), "theoretical": np.zeros(n, dtype=bool),
+            "fill_hi": np.where(ok, f_hi, nan), "fill_lo": np.where(ok, f_lo, nan)}
 
 
 def _regime(fr: ft.Frame) -> tuple[np.ndarray, np.ndarray]:
@@ -234,6 +251,8 @@ def scan(fr: ft.Frame, cfg: dict[str, Any], params: dict[str, Any], *, market: s
         "session": np.where(fr.rth.to_numpy()[idx], "rth", "eth"),
         "trading_day": fr.trading_day.to_numpy()[idx].astype(str), "regime_vol": vol[idx], "regime_trend": trend[idx],
     }
+    if "fill_hi" in en:                                     # vstup `order`: extrémy minúty plnenia pre cestu
+        rows["fill_hi"], rows["fill_lo"] = en["fill_hi"][idx], en["fill_lo"][idx]
     ev = pd.DataFrame(rows)
     seen: set[str] = set()
     nodes = hy.leaves(cfg["event"], params) + [x for f in cfg.get("filters") or [] for x in hy.leaves(f["expr"], params)]

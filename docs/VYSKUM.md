@@ -236,11 +236,17 @@ Výrazy:
 - Vstup `order` je limitný alebo stop príkaz zadaný po zatvorení signálneho baru.
 - Úroveň príkazu je close signálneho baru ∓ `offset_atr` × ATR(14) toho baru. Obe hodnoty sú známe pri zatvorení.
 - Long limit je pod close, long stop nad close. Short má úrovne naopak.
-- Príkaz platí `valid_minutes` minút (1 až 1440). Nenaplnený príkaz vstup nemá a udalosť sa nezaráta.
+- Príkaz platí `valid_minutes` minút kalendárneho času (1 až 1440). Nenaplnený príkaz vstup nemá a udalosť sa nezaráta.
+  - Víkend a sviatok sa do platnosti rátajú: piatkový signál D1 sa ani pri 1440 minútach nenaplní.
+  - Plnenie neskôr ako bar `i + h` vylúči udalosť len pri horizonte `h`; množina udalostí sa preto môže líšiť podľa horizontu.
 - Engine plní príkaz v prvej 1m sviečke, ktorá úroveň dosiahne.
-  - Limit sa plní za úroveň, alebo za lepší open pri medzere.
-  - Stop sa plní za úroveň, alebo za horší open pri medzere.
-- Čas vstupu je začiatok sviečky plnenia. Cesta (MAE, MFE, bariéry) berie celú túto sviečku.
+  - Limit sa plní, až keď cena prejde cez úroveň o `pass_ticks` × tick z `fill_v2.json`, za úroveň alebo lepší open.
+  - Stop sa plní pri dotyku úrovne, za úroveň alebo za horší open pri medzere.
+  - Náklad a sklz sú rovnaké ako pri ostatných vstupoch (aj pri limite).
+- Pri `roll: adjust` sa úroveň po prepnutí kontraktu v okne platnosti násobí skokom `jump`.
+- Čas vstupu je začiatok sviečky plnenia. Open baru vstupu v ceste je cena plnenia.
+- Cesta (MAE, MFE, bariéry) berie v minúte plnenia celý nepriaznivý extrém a priaznivý len close minúty alebo cenu plnenia, potom 1m sviečky po nej.
+- Pole `entry` nie je pripnuté (`registry.pinned`): zmena `type`, `offset_atr` alebo `valid_minutes` je nová konfigurácia a ide do rodiny cez `config_sha`, nie do variantov.
 - Vstup `order` potrebuje jeden smer (`long` alebo `short`, bez `event_short`).
 - Kontrolné vzorky berú len bary, pri ktorých by sa príkaz naplnil, teda ten istý mechanizmus ako udalosti.
 - Vlastný kód vstupu (plugin) výskum nemá, lebo plugin by videl budúce sviečky (kontrola A 14. 12. 2026).
