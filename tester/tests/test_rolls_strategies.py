@@ -398,3 +398,76 @@ def test_onbiasorb_emulator_s_filtrom_adx(_clr, _m1, monkeypatch):
     """`adxMin` > 0: ADX filtruje vstup, takže chybný roll DMI v C# zmení obchody."""
     _check_emulator(_m1, monkeypatch, "onbiasorb", "onbiasorbnet", "ZAKLAD_MNQ", 15, {**OB_SETS, "adxMin": 20.0},
                     min_trades=2)
+
+
+# --------------------------------------------------------------------------- #
+# Sigma, ORB 15 a NOA (stav seansy a predošlého dňa)
+# --------------------------------------------------------------------------- #
+
+SIGMA_SETS = {"nSigmaDays": 4, "useVwap": True, "bandMult": 0.5}
+SIGMA_PRICES = {"atr": lambda e: e.history.atr, "day_open": lambda e: e.day_open, "pv": lambda e: e.pv,
+                "vwap_prev": lambda e: e.vwap_prev,
+                "slots": lambda e: [x for k in sorted(e.slots) for x in e.slots[k]]}
+ORB15_SETS = {"useDailyBias": True, "maxOrWidthMult": 3.0, "gapFilter": 0}
+ORB15_PRICES = {"atr": lambda e: e.history.atr, "or_high": lambda e: e.or_high if e.or_high != float("-inf") else None,
+                "or_low": lambda e: e.or_low if e.or_low != float("inf") else None,
+                "rth_close": lambda e: e.rth_close, "prev_rth_close": lambda e: e.prev_rth_close,
+                "tday_hl": lambda e: list(e.tday_hl or []), "prev_hl": lambda e: list(e.prev_hl or []),
+                "widths": lambda e: list(e.widths)}
+NOA_SETS = {"lookbackDays": 5, "checkEvery": 15, "maxTradesPerDay": 10, "gapAdjust": True}
+NOA_PRICES = {"atr": lambda e: e.history.atr, "open": lambda e: e.open, "prev_close": lambda e: e.prev_close,
+              "last_close": lambda e: e.last_close, "vwap_pv": lambda e: e.vwap.pv}
+
+
+@pytest.mark.parametrize("strategy,sets,prices", [("sigma", SIGMA_SETS, SIGMA_PRICES),
+                                                  ("orb15", ORB15_SETS, ORB15_PRICES),
+                                                  ("noa", NOA_SETS, NOA_PRICES)], ids=["sigma", "orb15", "noa"])
+def test_seansove_strategie_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices):
+    _values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices)
+    assert po_rolle >= 2
+
+
+@pytest.mark.parametrize("strategy,net,sets", [("sigma", "sigmanet", SIGMA_SETS), ("orb15", "orb15net", ORB15_SETS),
+                                               ("noa", "noanet", NOA_SETS)], ids=["sigma", "orb15", "noa"])
+def test_seansove_strategie_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, sets):
+    _check_emulator(_m1, monkeypatch, strategy, net, "ZAKLAD_MNQ", 5, {**sets, "fixedQty": True, "qty": 1.0},
+                    min_trades=2)
+
+
+def _sigma_py(e) -> list:
+    return _hist_py(e.history) + [[x for k in sorted(e.slots) for x in e.slots[k]], e.day_open, e.pv, e.vwap_prev]
+
+
+def _sigma_cs(e) -> list:
+    s = _cs(e, "_slots")
+    return _hist_cs(e) + [[x for k in sorted(s.Keys) for x in s[k]], _cs(e, "_dayOpen"), _cs(e, "_pv"),
+                          _cs(e, "_vwapPrev")]
+
+
+def _orb15_py(e) -> list:
+    return _hist_py(e.history) + [e.or_high, e.or_low, e.rth_close, e.prev_rth_close, list(e.tday_hl or []),
+                                  list(e.prev_hl or []), list(e.widths)]
+
+
+def _orb15_cs(e) -> list:
+    tday = [_cs(e, "_tdayH"), _cs(e, "_tdayL")] if _cs(e, "_hasTdayHl") else []
+    prev = [_cs(e, "_prevH"), _cs(e, "_prevL")] if _cs(e, "_hasPrevHl") else []
+    return _hist_cs(e) + [_cs(e, "_orHigh"), _cs(e, "_orLow"), _cs(e, "_rthClose"), _cs(e, "_prevRthClose"), tday,
+                          prev, list(_cs(e, "_widths"))]
+
+
+def _noa_py(e) -> list:
+    return _hist_py(e.history) + [e.open, e.prev_close, e.last_close, e.vwap.pv,
+                                  e._vwap_pt[1] if e._vwap_pt else None]
+
+
+def _noa_cs(e) -> list:
+    return _hist_cs(e) + [_cs(e, "_open"), _cs(e, "_prevClose"), _cs(e, "_lastClose"), _cs(e, "_pv"),
+                          _cs(e, "_vwapPtValue") if _cs(e, "_hasVwapPt") else None]
+
+
+@pytest.mark.parametrize("strategy,net,sets,py_state,cs_state", [
+    ("sigma", "sigmanet", SIGMA_SETS, _sigma_py, _sigma_cs), ("orb15", "orb15net", ORB15_SETS, _orb15_py, _orb15_cs),
+    ("noa", "noanet", NOA_SETS, _noa_py, _noa_cs)], ids=["sigma", "orb15", "noa"])
+def test_seansove_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, sets, py_state, cs_state):
+    assert _check_parity(_m1, strategy, net, "ZAKLAD_MNQ", 5, sets, py_state, cs_state) == 3

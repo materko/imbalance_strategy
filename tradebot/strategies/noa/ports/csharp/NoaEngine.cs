@@ -192,6 +192,18 @@ namespace TradeBot.Strategies.NoaNet
 
         // ------------------------------------------------------------------ //
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, otvorenie dna, zavretie
+        /// predoslej a poslednej seansy a VWAP krat skok. Pohyby |close / open - 1| su pomery. Python `NoaEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            if (_open.HasValue) _open = _open.Value * jump;
+            if (_prevClose.HasValue) _prevClose = _prevClose.Value * jump;
+            if (_lastClose.HasValue) _lastClose = _lastClose.Value * jump;
+            _pv *= jump;
+            if (_hasVwapPt) _vwapPtValue *= jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -201,6 +213,7 @@ namespace TradeBot.Strategies.NoaNet
             }
             NoaConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             Track(o, bar, ctx);

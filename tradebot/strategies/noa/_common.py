@@ -98,6 +98,10 @@ class SessionVwapLite:
         self.pv = 0.0
         self.v = 0.0
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): súčet cena × objem × skok."""
+        self.pv *= jump
+
     def push(self, day, bar: Bar) -> float | None:
         if day != self.day:
             self.day, self.pv, self.v = day, 0.0, 0.0

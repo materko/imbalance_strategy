@@ -145,6 +145,18 @@ namespace TradeBot.Strategies.SigmaNet
 
         // ------------------------------------------------------------------ //
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, pohyby minut
+        /// |close - open| v bodoch, otvorenie dna a VWAP krat skok. Python `SigmaEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            foreach (List<double> v in _slots.Values)
+                for (int i = 0; i < v.Count; i++) v[i] *= jump;
+            if (_dayOpen.HasValue) _dayOpen = _dayOpen.Value * jump;
+            _pv *= jump;
+            if (_vwapPrev.HasValue) _vwapPrev = _vwapPrev.Value * jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -154,6 +166,7 @@ namespace TradeBot.Strategies.SigmaNet
             }
             SigmaConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             double pos = ctx.PositionSize;

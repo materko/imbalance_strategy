@@ -204,6 +204,8 @@ Test: `tester/tests/test_rolls_strategies.py`.
   a ten istý počet orderov. Stav sa kontroluje na každom bare 300 barov po rolle, inak na každom 25. bare.
   Tento test zachytí chýbajúci `Roll` v C#, ktorý obchody v teste emulátora nezmení (kontrola A dávky 1).
 - Pri `off` ide každá cesta cez `adjust_active`, `roll_jump` je 1,0 a golden testy aj parity sa nemenia.
+- Otvorené (kontrola C dávky 1): rozpracovanú periódu v C# `SessionVwap.Roll` netestuje nič. VWAP s periódou má len
+  `vwaporb`, ktorá príznak nemá. Stratégia, ktorá ho dostane, potrebuje unit test C# `SessionVwap` s periódou.
 - `roll_adjusted=True` má predloha a jej `…net` spec. Kópie trhov a `…eod` ho dedia cez `replace`.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
@@ -211,6 +213,9 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `tks` | história barov, swingy, otvorenie dňa, nočný range, súčet cena × objem VWAP Kompasu | Kompas, pomery `today` a `hist`, tlak |
 | `voltbreak` | história barov, priemer ATR (seansy aj denné sviečky), VWAP, Noise Up | `sess_open` (nikto ho nečíta) |
 | `onbiasorb` | história barov, priemer ATR, DMI, nočný range, opening range | ±DI, ADX, bias |
+| `sigma` | história barov, pohyby \|zavretie − open\| za N dní, otvorenie dňa, VWAP | — |
+| `orb15` | história barov, opening range, high / low dňa CME, zavretie seansy, šírky OR | — |
+| `noa` | história barov, otvorenie dňa, zavretie predošlej a poslednej seansy, VWAP | pohyby \|close / open − 1\| (pomery) |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.

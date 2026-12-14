@@ -127,10 +127,29 @@ class Orb15Engine:
 
     # ------------------------------------------------------------------ #
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, opening range, high / low
+        obchodného dňa CME (bežiaci aj predošlý), zavretie seansy a šírky OR × skok, stav ako na rade `back_adjust`.
+        Roll o 00:00 UTC leží vnútri obchodného dňa CME."""
+        self.history.roll(jump)
+        self.or_high *= jump
+        self.or_low *= jump
+        for name in ("or_open", "rth_close", "prev_rth_close"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+        if self.tday_hl is not None:
+            self.tday_hl = (self.tday_hl[0] * jump, self.tday_hl[1] * jump)
+        if self.prev_hl is not None:
+            self.prev_hl = (self.prev_hl[0] * jump, self.prev_hl[1] * jump)
+        self.widths = deque((x * jump for x in self.widths), maxlen=self.widths.maxlen)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         pos = ctx.position_size

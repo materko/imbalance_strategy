@@ -19,6 +19,7 @@ SPEC = StrategySpec(
     web_market="NASDAQ",
     style="TRENDOVÉ",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
+    roll_adjusted=True,   # stav naprieč dňami prenásobí pri rolle (U5.2, test_rolls_strategies)
     title="ORB 15/5 1.0",
     config_cls=Orb15Config,
     profile_dir=CONFIG_DIR,

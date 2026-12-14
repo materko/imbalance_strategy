@@ -100,9 +100,24 @@ class NoaEngine:
 
     # ------------------------------------------------------------------ #
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, otvorenie dňa, zavretie
+        predošlej a poslednej seansy a VWAP × skok, stav ako na rade `back_adjust`. Pohyby |close / open − 1|
+        (`hist`, `today`) sú pomery, nenásobia sa."""
+        self.history.roll(jump)
+        for name in ("open", "prev_close", "last_close"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+        self.vwap.roll(jump)
+        if self._vwap_pt is not None:
+            self._vwap_pt = (self._vwap_pt[0], self._vwap_pt[1] * jump)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg, out = self.cfg, EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         self.helper.track(out, bar, ctx)

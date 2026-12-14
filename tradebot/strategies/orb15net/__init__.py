@@ -25,6 +25,7 @@ SPEC = replace(
     web_market="NASDAQ",
     style="TRENDOVÉ",
     base_key="orb15",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="ORB 15/5 1.0 (C# jadro)",
     config_cls=Orb15NetConfig,
     profile_dir=CONFIG_DIR,

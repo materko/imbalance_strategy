@@ -68,10 +68,23 @@ class SigmaEngine:
             self.draw.start(out, bar, "sigma", plan.entry, plan.stop_loss, plan.take_profit, SIGMA_ENTRY,
                             "Sigma long" if long else "Sigma short", long, show_tp=False)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, pohyby minút |close − open|
+        v bodoch, otvorenie dňa a VWAP × skok, stav ako na rade `back_adjust`."""
+        self.history.roll(jump)
+        self.slots = {k: deque((x * jump for x in v), maxlen=v.maxlen) for k, v in self.slots.items()}
+        if self.day_open is not None:
+            self.day_open *= jump
+        self.pv *= jump
+        if self.vwap_prev is not None:
+            self.vwap_prev *= jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         pos = ctx.position_size

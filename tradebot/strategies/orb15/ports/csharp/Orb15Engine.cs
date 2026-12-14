@@ -182,6 +182,20 @@ namespace TradeBot.Strategies.Orb15Net
 
         // ------------------------------------------------------------------ //
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, opening range, high / low
+        /// obchodneho dna CME, zavretie seansy a sirky OR krat skok. Python `Orb15Engine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            _orHigh *= jump;
+            _orLow *= jump;
+            if (_rthClose.HasValue) _rthClose = _rthClose.Value * jump;
+            if (_prevRthClose.HasValue) _prevRthClose = _prevRthClose.Value * jump;
+            if (_hasTdayHl) { _tdayH *= jump; _tdayL *= jump; }
+            if (_hasPrevHl) { _prevH *= jump; _prevL *= jump; }
+            for (int i = 0; i < _widths.Count; i++) _widths[i] *= jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -191,6 +205,7 @@ namespace TradeBot.Strategies.Orb15Net
             }
             Orb15Config cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             double pos = ctx.PositionSize;

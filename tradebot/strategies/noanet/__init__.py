@@ -26,6 +26,7 @@ CSHARP_KEY = "noanet"
 SPEC = StrategySpec(
     key="noanet",
     base_key="noa",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="NOA 1.0 (C# jadro)",
     config_cls=NoaNetConfig,
     profile_dir=CONFIG_DIR,
