@@ -125,7 +125,7 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 | `filters` | zoznam `{"name", "expr"}`, spája sa s udalosťou cez AND |
 | `horizons`, `horizons_minutes`, `horizons_sessions` | horizonty v baroch, v minútach (minúty, ktoré TF nedelí, sa vynechajú) a v obchodných seansách: k × medián barov na obchodný deň CME v dátach trhu a TF (`features.session_length`, v `summary.json` ako `rows[].scan.session_bars`), aspoň 1 bar; najdlhší horizont určuje aj odstup pri `repeat: non_overlapping` a predvolený horizont bariér; dlhý horizont pri 1m TF zaberie veľa pamäte (matice udalosti × horizont) |
 | `repeat` | `every`, `first`, `cooldown` (`bars`), `session_once`, `non_overlapping`, `reset` (`reset`) |
-| `entry` | `next_open` (predvolené), `signal_close` (teoretické), `latency` (`latency_minutes`) |
+| `entry` | `next_open` (predvolené), `signal_close` (teoretické), `latency` (`latency_minutes`), `order` (`type` limit alebo stop, `offset_atr`, `valid_minutes`) |
 | `baseline` | `methods`, `iterations` (≥ 100, predvolene 1000), `seed` |
 | `primary_metric` | `<metrika>@<horizont>`, napríklad `net_atr@10` |
 | `test` | `hac_t` alebo `block_bootstrap` |
@@ -230,6 +230,20 @@ Výrazy:
   - Commit, ktorý počas `task run` zmení `CODE_PATHS`, dá ďalším hypotézam `+dirty`; nový kód platí až v novom procese.
   - Chyba gitu pri čítaní HEAD alebo stavu dá `unknown`; chyba pri porovnaní commitov dá `+dirty`.
 - RESEARCH_CANDIDATE stratégiu neschvaľuje. Je to podklad pre hlavičku hypotézy a automat smernice.
+
+## Príkaz vstupu `order` (§8.2)
+
+- Vstup `order` je limitný alebo stop príkaz zadaný po zatvorení signálneho baru.
+- Úroveň príkazu je close signálneho baru ∓ `offset_atr` × ATR(14) toho baru. Obe hodnoty sú známe pri zatvorení.
+- Long limit je pod close, long stop nad close. Short má úrovne naopak.
+- Príkaz platí `valid_minutes` minút (1 až 1440). Nenaplnený príkaz vstup nemá a udalosť sa nezaráta.
+- Engine plní príkaz v prvej 1m sviečke, ktorá úroveň dosiahne.
+  - Limit sa plní za úroveň, alebo za lepší open pri medzere.
+  - Stop sa plní za úroveň, alebo za horší open pri medzere.
+- Čas vstupu je začiatok sviečky plnenia. Cesta (MAE, MFE, bariéry) berie celú túto sviečku.
+- Vstup `order` potrebuje jeden smer (`long` alebo `short`, bez `event_short`).
+- Kontrolné vzorky berú len bary, pri ktorých by sa príkaz naplnil, teda ten istý mechanizmus ako udalosti.
+- Vlastný kód vstupu (plugin) výskum nemá, lebo plugin by videl budúce sviečky (kontrola A 14. 12. 2026).
 
 ## Výstupy
 

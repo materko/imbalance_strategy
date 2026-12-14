@@ -222,7 +222,7 @@ def check_hypothesis(task: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
         e.append(f"smerová hypotéza úlohy má primárnu metriku po nákladoch (`net_*`), nie {pm!r}; "
                  "kontrola nákladov by vždy prešla (audit C.7)")
     if (cfg.get("entry") or {}).get("mode") == "signal_close":
-        e.append("vstup `signal_close` je teoretický; úloha berie `next_open` alebo `latency`")
+        e.append("vstup `signal_close` je teoretický; úloha berie `next_open`, `latency` alebo `order`")
     return e
 
 

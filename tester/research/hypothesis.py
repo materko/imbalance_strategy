@@ -35,7 +35,7 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of", "session_bars", "valid_id", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
+           "horizons_of", "session_bars", "valid_id", "ORDER_TYPES", "order_errors", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
            "REQUIRED_BASELINES", "required_baselines"]
 
 
@@ -52,7 +52,10 @@ OUTCOMES_LATER: tuple[str, ...] = ()
 BASELINES = ("random", "hour_matched", "vol_matched", "regime_matched", "unconditional", "time_shift",
              "circular_shift")
 REPEAT_MODES = ("every", "first", "cooldown", "session_once", "non_overlapping", "reset")
-ENTRY_MODES = ("next_open", "signal_close", "latency")
+ENTRY_MODES = ("next_open", "signal_close", "latency", "order")
+#: typy príkazu vstupu `order` (§8.2) a najdlhšia platnosť príkazu v minútach
+ORDER_TYPES = ("limit", "stop")
+ORDER_MAX_MINUTES = 1440
 TESTS = ("hac_t", "block_bootstrap")
 #: horizont cez rolovanie futures (pole `roll`): `exclude` ho vylúči, `adjust` prepočíta ceny pomerom `jump`
 ROLL_MODES = ("exclude", "adjust")
@@ -467,6 +470,22 @@ def horizons_of(cfg: dict[str, Any], tf_minutes: int, session_len: int | None = 
     return sorted(h for h in hs if h >= 1)
 
 
+def order_errors(en: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
+    """Chyby vstupu `order` (§8.2): limitný alebo stop príkaz s odstupom v ATR a platnosťou v minútach."""
+    e: list[str] = []
+    if en.get("type") not in ORDER_TYPES:
+        e.append(f"`entry.type` je jedno z {ORDER_TYPES}")
+    off = en.get("offset_atr", 0)
+    if isinstance(off, bool) or not isinstance(off, (int, float)) or not math.isfinite(off) or off < 0:
+        e.append("`entry.offset_atr` je konečné číslo ≥ 0")
+    vm = en.get("valid_minutes")
+    if isinstance(vm, bool) or not isinstance(vm, int) or not 1 <= vm <= ORDER_MAX_MINUTES:
+        e.append(f"`entry.valid_minutes` je celé číslo 1 až {ORDER_MAX_MINUTES}")
+    if cfg.get("direction") not in ("long", "short") or "event_short" in cfg:
+        e.append("vstup `order` potrebuje jeden smer (`direction: long` alebo `short`, bez `event_short`)")
+    return e
+
+
 def validate(cfg: dict[str, Any]) -> list[str]:
     """Zoznam chýb konfigurácie (prázdny = platná)."""
     load_plugins()
@@ -556,6 +575,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     en = cfg.get("entry") or {"mode": "next_open"}
     if en.get("mode") not in ENTRY_MODES:
         e.append(f"`entry.mode` je jedno z {ENTRY_MODES}")
+    if en.get("mode") == "order":
+        e += order_errors(en, cfg)
     bl = cfg.get("baseline") or {}
     for b in bl.get("methods") or []:
         if b not in BASELINES:

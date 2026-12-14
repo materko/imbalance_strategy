@@ -296,6 +296,53 @@ def test_entry_timing_next_open_and_signal_close():
     assert t >= pd.to_datetime(fr.close_time.iloc[100]).tz_localize(None) + pd.Timedelta(minutes=2)
 
 
+def _flat_1m(n=80):
+    t = pd.date_range("2016-01-05 15:00", periods=n, freq="1min", tz="UTC")
+    c = np.full(n, 100.0)
+    return pd.DataFrame({"date": t, "open": c, "high": c + 0.25, "low": c - 0.25, "close": c, "volume": 1.0})
+
+
+def test_order_entry_limit_and_stop_fill_on_1m():
+    """§8.2: limitný a stop príkaz z close ∓ k × ATR signálneho baru, plnený v prvej 1m sviečke, ktorá úroveň dosiahne."""
+    i = 40                                                  # signálny bar; ATR(14) rovnej rady je 0,5
+    lim = {"mode": "order", "type": "limit", "offset_atr": 1.0, "valid_minutes": 5}
+    df = _flat_1m()
+    df.loc[i + 3, "low"] = 99.0                             # long limit 99,5 sa naplní v 3. minúte za úroveň
+    en = scanner.entries(ft.Frame(df, tf_minutes=1), lim, "long")
+    assert en["price"][i] == pytest.approx(99.5) and en["bar"][i] == i + 3
+    assert pd.Timestamp(en["time"][i]) == df["date"].iloc[i + 3].tz_localize(None)
+    assert np.isnan(scanner.entries(ft.Frame(df, tf_minutes=1), {**lim, "valid_minutes": 2}, "long")["price"][i])
+    df.loc[i + 2, ["open", "low"]] = [99.0, 98.9]           # medzera pod úroveň: limit dostane lepší open
+    assert scanner.entries(ft.Frame(df, tf_minutes=1), lim, "long")["price"][i] == pytest.approx(99.0)
+    stop = {"mode": "order", "type": "stop", "offset_atr": 1.0, "valid_minutes": 5}
+    df = _flat_1m()
+    df.loc[i + 2, "high"] = 101.0                           # long stop 100,5
+    assert scanner.entries(ft.Frame(df, tf_minutes=1), stop, "long")["price"][i] == pytest.approx(100.5)
+    df.loc[i + 2, "open"] = 101.0                           # medzera cez stop: horší open
+    assert scanner.entries(ft.Frame(df, tf_minutes=1), stop, "long")["price"][i] == pytest.approx(101.0)
+    df = _flat_1m()
+    df.loc[i + 4, "high"] = 100.6                           # short limit 100,5 nad close
+    en = scanner.entries(ft.Frame(df, tf_minutes=1), lim, "short")
+    assert en["price"][i] == pytest.approx(100.5) and en["bar"][i] == i + 4
+    with pytest.raises(hy.HypothesisError, match="smer"):
+        scanner.entries(ft.Frame(df, tf_minutes=1), lim, "both")
+
+
+def test_order_entry_validation_and_engine_run(tmp_path):
+    ok = {"mode": "order", "type": "limit", "offset_atr": 0.5, "valid_minutes": 30}
+    assert hy.validate(_cfg(entry=ok)) == []
+    for bad, msg in (({**ok, "type": "market"}, "entry.type"), ({**ok, "offset_atr": -1}, "offset_atr"),
+                     ({**ok, "offset_atr": float("nan")}, "offset_atr"), ({**ok, "valid_minutes": 0}, "valid_minutes"),
+                     ({**ok, "valid_minutes": 1.5}, "valid_minutes")):
+        assert any(msg in x for x in hy.validate(_cfg(entry=bad))), bad
+    assert any("jeden smer" in x for x in hy.validate(_cfg(entry=ok, direction="nondirectional",
+                                                            primary_metric="abs_atr@10")))
+    res = _run(_cfg(timeframes=["5m"], entry=ok), _walk(), tmp_path)
+    ev = pd.read_csv(res["files"]["events_csv"])
+    assert len(ev) and not ev["theoretical_entry"].any()
+    assert res["result"]["rows"][0]["events"] == len(ev)
+
+
 def test_repeat_rules():
     fr = _frame(tf=5)
     dirs = np.full(len(fr), np.nan)

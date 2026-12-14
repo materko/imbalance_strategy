@@ -240,7 +240,7 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                     fr.others[r] = _ref_frame(ref_cache, frames, r, tfm)
             sl = ft.session_length(fr) if cfg.get("horizons_sessions") else None
             hs = hy.horizons_of(cfg, tfm, sl)
-            en = sc.entries(fr, entry_cfg)
+            en = sc.entries(fr, entry_cfg, cfg.get("direction"))
             rel = fr.series_other(rel_to, "close").to_numpy() if rel_to and rel_to != m else None
             by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars, relative=rel, switches=sw)
                     for h in hs}
