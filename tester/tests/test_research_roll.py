@@ -180,3 +180,132 @@ def test_existing_hypotheses_keep_config_sha(path):
     if reg.exists():
         shas = {json.loads(line).get("config_sha") for line in reg.read_text(encoding="utf-8").splitlines() if line.strip()}
         assert before in shas
+
+
+# -- audit A7 (po C): vyšší TF, bar cez prepnutie, dve rolovania, bariéry pri latencii ---------------------- #
+
+T2 = pd.Timestamp("2016-01-08", tz="UTC")
+JUMP2 = 1.2
+
+
+def _pair(start="2016-01-06 12:00", n=1440, switches=((T, JUMP),), seed=4):
+    """(rad s rolovaniami, ten istý rad bez rolovaní) 1m; náhodná prechádzka, aby bariéry padli aj v jednom bare."""
+    rng = np.random.default_rng(seed)
+    t = pd.date_range(start, periods=n, freq="1min", tz="UTC")
+    true = 100 + np.cumsum(rng.normal(0, 0.05, n))
+    prev = np.concatenate([[true[0]], true[:-1]])
+    hi = np.maximum(true, prev) + np.abs(rng.normal(0, 0.03, n))
+    lo = np.minimum(true, prev) - np.abs(rng.normal(0, 0.03, n))
+    f = np.ones(n)
+    for ts, j in switches:
+        f = np.where(t >= ts, f * j, f)
+    plain = pd.DataFrame({"date": t, "open": prev, "high": hi, "low": lo, "close": true, "volume": 1.0})
+    jumped = plain.copy()
+    for c in ("open", "high", "low", "close"):
+        jumped[c] = plain[c] * f
+    return jumped, plain
+
+
+def _frames(jumped, plain, tf):
+    fj = ft.Frame(ft.resample_ohlcv(jumped, tf) if tf > 1 else jumped, tf_minutes=tf, m1=jumped)
+    fp = ft.Frame(ft.resample_ohlcv(plain, tf) if tf > 1 else plain, tf_minutes=tf, m1=plain)
+    return fj, fp
+
+
+def _roll_list(switches):
+    return [{"date": ts.date().isoformat(), "contract": f"ESH{k}", "jump": j} for k, (ts, j) in enumerate(switches)]
+
+
+def _cross(fr, en, h, switches):
+    """Signálne bary so vstupom pred prvým prepnutím a výstupom po poslednom."""
+    ct = fr.close_time.to_numpy(dtype="datetime64[ns]")
+    n = len(ct)
+    out = []
+    for i in range(n - h):
+        if en["bar"][i] >= 0 and en["time"][i] < switches[0][0].to_datetime64() and ct[i + h] > switches[-1][0].to_datetime64():
+            out.append(i)
+    return np.array(out, dtype=int)
+
+
+def _ev(en, idx, atr):
+    return pd.DataFrame({"signal_index": idx, "entry_index": en["bar"][idx], "entry_price": en["price"][idx],
+                         "entry_time": en["time"][idx], "atr": atr[idx], "direction": np.ones(len(idx))})
+
+
+@pytest.mark.parametrize("tf", [30, 13])
+def test_adjust_on_higher_tf_equals_series_without_roll(tf):
+    """30m je zarovnaný na 00:00 UTC; 13m má bar cez prepnutie (open starý, close nový kontrakt)."""
+    jumped, plain = _pair()
+    fj, fp = _frames(jumped, plain, tf)
+    d = fj.bars["date"]
+    mixed = (d < T) & (fj.close_time > T)
+    assert mixed.any() == (tf == 13)
+    rolls = _roll_list([(T, JUMP)])
+    h = 12
+    en = scanner.entries(fj, {"mode": "next_open"})
+    bo = oc.BarOutcomes(fj, h, en, _inst(), oc.roll_windows(rolls), switches=oc.roll_switches(rolls))
+    ref = oc.BarOutcomes(fp, h, scanner.entries(fp, {"mode": "next_open"}), _inst())
+    idx = _cross(fj, en, h, [(T, JUMP)])
+    idx = idx[ref.complete[idx]]
+    assert len(idx) >= 3 and bo.eligible[idx].all()
+    np.testing.assert_allclose(bo.gross_pts[idx], ref.gross_pts[idx])
+    np.testing.assert_allclose(bo.fvol[idx], ref.fvol[idx])
+    ev = _ev(en, idx, ref.atr)
+    hi, lo, op, inside = oc.path_prices(fj, ev, h, adjust=bo.adjust)
+    hp, lp, opp, _ = oc.path_prices(fp, ev, h)
+    np.testing.assert_allclose(hi[inside], hp[inside])
+    np.testing.assert_allclose(lo[inside], lp[inside])
+    np.testing.assert_allclose(op[inside], opp[inside])
+
+
+def test_two_rolls_in_horizon_multiply_jumps():
+    switches = [(T, JUMP), (T2, JUMP2)]
+    jumped, plain = _pair(n=2640, switches=switches)
+    fj, fp = _frames(jumped, plain, 30)
+    rolls = _roll_list(switches)
+    h = 60                                             # 30 hodín: vstup pred 7. 1. 00:00, výstup po 8. 1. 00:00
+    en = scanner.entries(fj, {"mode": "next_open"})
+    bo = oc.BarOutcomes(fj, h, en, _inst(), oc.roll_windows(rolls), switches=oc.roll_switches(rolls))
+    ref = oc.BarOutcomes(fp, h, scanner.entries(fp, {"mode": "next_open"}), _inst())
+    idx = _cross(fj, en, h, switches)
+    idx = idx[ref.complete[idx]]
+    assert len(idx) >= 1 and bo.eligible[idx].all()
+    np.testing.assert_allclose(bo.roll_divisor[idx], JUMP * JUMP2)
+    np.testing.assert_allclose(bo.gross_pts[idx], ref.gross_pts[idx])
+    ev = _ev(en, idx, ref.atr)
+    hi, lo, _, inside = oc.path_prices(fj, ev, h, adjust=bo.adjust)
+    hp, lp, _, _ = oc.path_prices(fp, ev, h)
+    np.testing.assert_allclose(hi[inside], hp[inside])
+    np.testing.assert_allclose(lo[inside], lp[inside])
+    # bez `jump` druhého rolovania je horizont vylúčený
+    rolls_nj = [rolls[0], {k: v for k, v in rolls[1].items() if k != "jump"}]
+    bo_nj = oc.BarOutcomes(fj, h, en, _inst(), oc.roll_windows(rolls_nj), switches=oc.roll_switches(rolls_nj))
+    assert bo_nj.roll[idx].all() and not bo_nj.eligible[idx].any()
+
+
+@pytest.mark.parametrize("tf", [30, 13])
+def test_barriers_with_latency_use_adjusted_1m(tf):
+    """Vstup s latenciou uprostred baru: high a low baru vstupu a poradie bariér z 1m upravených skokom."""
+    from tester.research import barrier as br
+
+    jumped, plain = _pair(seed=11)
+    fj, fp = _frames(jumped, plain, tf)
+    rolls = _roll_list([(T, JUMP)])
+    h = 12
+    ecfg = {"mode": "latency", "latency_minutes": 5}
+    en = scanner.entries(fj, ecfg)
+    enp = scanner.entries(fp, ecfg)
+    bo = oc.BarOutcomes(fj, h, en, _inst(), oc.roll_windows(rolls), switches=oc.roll_switches(rolls))
+    ref = oc.BarOutcomes(fp, h, enp, _inst())
+    idx = _cross(fj, en, h, [(T, JUMP)])
+    idx = idx[ref.complete[idx]]
+    assert len(idx) >= 3
+    np.testing.assert_allclose(en["price"][idx], enp["price"][idx])
+    ev = _ev(en, idx, ref.atr)
+    kw = dict(horizon=h, valid=np.ones(len(idx), dtype=bool), gross_atr=ref.gross_pts[idx] / ref.atr[idx],
+              cost_atr=np.zeros(len(idx)))
+    got = br.analyze(fj, ev, adjust=bo.adjust, **kw)
+    want = br.analyze(fp, ev, **kw)
+    for a, b in zip(got["rows"], want["rows"]):
+        for k in ("p_fav_first", "p_adv_first", "p_none", "p_ambiguous", "exp_conservative"):
+            assert a[k] == pytest.approx(b[k]), (a["fav"], a["adv"], k)

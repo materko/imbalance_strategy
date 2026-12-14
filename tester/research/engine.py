@@ -261,13 +261,14 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                     done += 1
                     progress["done"] = done
                     continue
-                warm = max([hy.history(cfg["event"], fr, params, tfm)]
-                           + [hy.history(f["expr"], fr, params, tfm) for f in cfg.get("filters") or []]
-                           + ([hy.history(cfg["event_short"], fr, params, tfm)] if "event_short" in cfg else [])
-                           + [3 * 14]) + 1
+                warm, rwarm = (max([hy.history(cfg["event"], fr, params, tfm, roll=r)]
+                                   + [hy.history(f["expr"], fr, params, tfm, roll=r) for f in cfg.get("filters") or []]
+                                   + ([hy.history(cfg["event_short"], fr, params, tfm, roll=r)]
+                                      if "event_short" in cfg else [])
+                                   + [3 * 14]) + 1 for r in (False, True))
                 ev, info = sc.scan(fr, cfg, params, market=m, tf=tf, experiment=exp, variant_id=vid, warmup=warm,
                                    max_horizon=max(hs), entry=en)
-                rwx = oc.roll_in_warmup(fr, ev["signal_index"].to_numpy(dtype=int), warm, rw)
+                rwx = oc.roll_in_warmup(fr, ev["signal_index"].to_numpy(dtype=int), rwarm, rw)
                 if rwx.any():
                     ev = ev.loc[~rwx].reset_index(drop=True)
                 info["roll_warmup_excluded"] = int(rwx.sum())

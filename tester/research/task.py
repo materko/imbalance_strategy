@@ -101,8 +101,8 @@ def validate(task: dict[str, Any]) -> list[str]:
     e += hy.threshold_errors(task["criteria"], task.get("stability"), task["criteria"].get("min_effect"))
     if not (task["baseline"] or {}).get("methods"):
         e.append("`baseline.methods` je prázdne")
-    elif "circular_shift" not in task["baseline"]["methods"]:
-        e.append("`baseline.methods` musí obsahovať `circular_shift`")
+    else:
+        e += hy.required_baselines(task["baseline"]["methods"])
     if "primary_metric" in task:
         try:
             if hy.parse_metric(str(task["primary_metric"]))[0] not in hy.METRICS:

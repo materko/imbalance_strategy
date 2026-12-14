@@ -35,7 +35,8 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors"]
+           "horizons_of", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
+           "REQUIRED_BASELINES", "required_baselines"]
 
 
 class HypothesisError(ValueError):
@@ -74,16 +75,22 @@ def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] 
 
     - Chýbajúca hodnota berie predvolenú hodnotu kódu, ktorá sa rovná tabuľke.
     - `min_effect` nesmie byť záporný, inak stav NO_EDGE (horná hranica CI pod `min_effect`) nemá zmysel.
+    - NaN a nekonečno sú porušenie: `json.loads` ich prijme a porovnanie s NaN je vždy nepravda (audit A3).
     """
     src = {"criteria": criteria or {}, "stability": stability or {}}
     e: list[str] = []
+    for part, block in src.items():
+        for name, v in block.items():
+            if isinstance(v, float) and not math.isfinite(v):
+                e.append(f"`{part}.{name}` {v!r} nie je konečné číslo")
     for key, op, limit in THRESHOLDS:
         part, name = key.split(".")
         if name not in src[part]:
             continue
         v = src[part][name]
         try:
-            bad = (v is not limit) if op == "is" else (float(v) > limit if op == "le" else float(v) < limit)
+            bad = (v is not limit) if op == "is" else (not math.isfinite(float(v)) or
+                                                       (float(v) > limit if op == "le" else float(v) < limit))
         except (TypeError, ValueError):
             bad = True
         if bad:
@@ -92,11 +99,23 @@ def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] 
                      else f"`{key}` {v!r} porušuje prah §19.4 (= {limit})")
     if min_effect is not None:
         try:
-            if not float(min_effect) >= 0:
+            if not math.isfinite(float(min_effect)):
+                e.append(f"`min_effect` {min_effect!r} nie je konečné číslo")
+            elif not float(min_effect) >= 0:
                 e.append(f"`min_effect` {min_effect!r} nesmie byť záporný")
         except (TypeError, ValueError):
             pass
     return e
+
+
+#: povinné kontrolné vzorky: `circular_shift` drží zhluky udalostí, `unconditional` meria prah §19.4
+#: „nepodmienené správanie excess > 0“ (audit A3)
+REQUIRED_BASELINES = ("circular_shift", "unconditional")
+
+
+def required_baselines(methods: Any) -> list[str]:
+    """Porušenia povinných kontrolných vzoriek v zozname `baseline.methods`."""
+    return [f"`baseline.methods` musí obsahovať `{b}`" for b in REQUIRED_BASELINES if b not in (methods or ())]
 
 
 #: metriky na výber primárnej metriky `<metrika>@<horizont>`
@@ -319,25 +338,28 @@ def leaves(node: Any, params: dict[str, Any] | None = None) -> list[dict[str, An
     return out
 
 
-def history(node: Any, fr: ft.Frame | None, params: dict[str, Any], tf_minutes: int) -> int:
-    """Potrebná história výrazu v baroch TF experimentu (najdlhšia premenná + okná operátorov)."""
+def history(node: Any, fr: ft.Frame | None, params: dict[str, Any], tf_minutes: int, *, roll: bool = False) -> int:
+    """Potrebná história výrazu v baroch TF experimentu (najdlhšia premenná + okná operátorov).
+
+    - `roll` berie `roll_history` premennej (okno pre vylúčenie udalosti s rolovaním v zahriatí, audit A4).
+    """
     node = _resolve(node, params)
     if isinstance(node, str):
-        return ft.get(node).bars_of_history({}, tf_minutes) if node in ft.REGISTRY else 0
+        return ft.get(node).bars_of_history({}, tf_minutes, roll=roll) if node in ft.REGISTRY else 0
     if not isinstance(node, dict):
         return 0
     if "f" in node:
         f = ft.get(node["f"]) if node["f"] in ft.REGISTRY else None
         p = {k: _resolve(v, params) for k, v in node.items() if k not in _FEATURE_KEYS}
         tf = _resolve(node.get("tf"), params)
-        h = f.bars_of_history(p, timeframe_minutes(tf) if tf else tf_minutes) if f else 0
+        h = f.bars_of_history(p, timeframe_minutes(tf) if tf else tf_minutes, roll=roll) if f else 0
         if tf:
             h = int(np.ceil(h * timeframe_minutes(tf) / tf_minutes)) + int(np.ceil(timeframe_minutes(tf) / tf_minutes))
         return h + int(_resolve(node.get("shift", 0), params) or 0)
     extra = int(_resolve(node.get("n", 0), params) or 0) + 1 if node.get("op") in _N_OPS + ("cross_above", "cross_below") else 0
     if node.get("op") == "custom":
         extra = int((node.get("params") or {}).get("history", 0))
-    return extra + max([history(a, fr, params, tf_minutes) for a in node.get("args") or []] or [0])
+    return extra + max([history(a, fr, params, tf_minutes, roll=roll) for a in node.get("args") or []] or [0])
 
 
 def _check_node(node: Any, path: str, errors: list[str], params: set[str]) -> None:
@@ -520,8 +542,8 @@ def validate(cfg: dict[str, Any]) -> list[str]:
             e.append(f"neznáma kontrolná vzorka {b!r} (povolené: {', '.join(BASELINES)})")
     if not bl.get("methods"):
         e.append("`baseline.methods` je prázdne")
-    elif "circular_shift" not in bl["methods"]:
-        e.append("`baseline.methods` musí obsahovať `circular_shift` (jediná vzorka, ktorá drží zhluky udalostí)")
+    else:
+        e += required_baselines(bl["methods"])
     if int(bl.get("iterations") or 0) < 100:
         e.append("`baseline.iterations` ≥ 100 (predvolene 1000)")
     try:

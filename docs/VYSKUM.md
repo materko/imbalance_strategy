@@ -74,6 +74,11 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - Stĺpec `roll_adj_h<h>` udalosti je delitel ceny výstupu. Hodnota 1 znamená horizont bez úpravy.
 - Premenné pri signáli sa neupravia. Rolovanie v okne zahriatia vylúči udalosť aj pri `adjust`.
 - Udalosť, ktorej okno zahriatia obsahuje deň rolovania, sa vylúči (`scan.roll_warmup_excluded`).
+- Premenné predošlého dňa a týždňa (`prev_day_*`, `prev_week_*`, `day_gap`) majú pre toto vylúčenie dlhšie okno (`roll_history`).
+- Okno siaha po začiatok predošlého obdobia: 2 900 minút pre deň a 14 000 minút pre týždeň.
+- Zahriatie skenera a kontrolných vzoriek ostáva podľa `history`.
+- Kontrola ticku berie starší jemnejší tick burzy len v jeho období (`quality.OLD_TICKS`, BTCUSDT 0,01 do 12. 5. 2022).
+- Cena mimo mriežky ticku mimo tohto obdobia je chyba kvality.
 - Futures dlhšie ako 100 dní bez rolovania v `rolls.json` sú chyba kvality. Kontroly seansy CME platia len pre CME.
 - Verzia dát obsahuje aj `fill_v2.json` a `rolls.json` trhu. Chyba načítania dát sa zapíše ako `rejected`.
 - Druhý trh (uzol s `market`, premenná `xm_*` s `other`, `outcome_params.relative_to`) prejde Data Guard so svojím L.
@@ -137,6 +142,12 @@ Výrazy:
 - Vlastný operátor: `{"op": "custom", "name": "<meno>", "params": {}}` z pluginu.
 - Premenná iného trhu: `{"f": "close", "market": "MNQ"}`; medzitrhová premenná: `{"f": "xm_corr", "other": "MNQ"}`.
 - Signál AOS: `{"op": "signal", "run": "<beh>", "side": "long"}`. Beh musí byť na trhu experimentu.
+- Kalendárne premenné berú len kalendár známy vopred.
+- `trading_day_of_month`, `trading_days_to_month_end` a `trading_days_to_holiday` počítajú sviatky NYSE z pravidiel.
+- Mimoriadne zatvorenia NYSE (5. 12. 2018, 9. 1. 2025) sa ako sviatky nerátajú, lebo neboli známe vopred.
+- `minutes_to_fomc` berie plán FOMC: `dates` a zrušené plánované zasadnutie `cancelled` (18. 3. 2020).
+- Mimoriadne vyhlásenia FOMC (`unscheduled`, 3. 3. a 15. 3. 2020) premenná neberie.
+- Okno správ fill v2 a spread berú len `dates`, teda vyhlásenia, ktoré sa konali.
 - Signál berie len vstupy market príkazom (`include_non_market: true` vezme aj ostatné). Signálny bar je bar pred vstupom.
 - Beh bez `order_type` v obchodoch potrebuje `include_non_market: true`. Obdobie behu musí byť celé v L trhu.
 
@@ -194,6 +205,8 @@ Výrazy:
 - `hypothesis.validate` a `task.validate` odmietnu prah slabší ako §19.4 (`hypothesis.THRESHOLDS`).
 - Odmietnu `alpha` > 0,05, `min_n_eff` < 30, `years_min` < 2, kladných rokov < 2/3, `cost_check` < 1,5 a `delay_check` < 1.
 - Odmietnu aj pomer plató < 0,5, vypnutých kladných susedov a záporný `min_effect`. Prísnejší prah prejde.
+- Odmietnu prah NaN alebo nekonečno. Kontrolné vzorky musia obsahovať `circular_shift` aj `unconditional`.
+- Hypotéza s jedným variantom nemá susedov, preto sa plató nehodnotí a stav RESEARCH_CANDIDATE ho nepotrebuje.
 
 | stav | podmienka |
 |---|---|

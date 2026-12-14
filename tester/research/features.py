@@ -42,10 +42,13 @@ class Feature:
     available: str = "close"
     #: `minutes` = história je v 1m baroch a na TF experimentu sa delí (premenné dňa a týždňa)
     history_unit: str = "bars"
+    #: dlhšia história len pre vylúčenie udalosti s rolovaním v zahriatí (premenné predošlého dňa a týždňa, audit A4)
+    roll_history: Callable[[dict[str, Any]], int] | None = None
 
-    def bars_of_history(self, params: dict[str, Any], tf_minutes: int) -> int:
-        """Potrebná história v baroch TF `tf_minutes`."""
-        h = int(self.history({**self.params, **params}))
+    def bars_of_history(self, params: dict[str, Any], tf_minutes: int, *, roll: bool = False) -> int:
+        """Potrebná história v baroch TF `tf_minutes`; `roll` berie `roll_history`, keď ju premenná má."""
+        fn = self.roll_history if roll and self.roll_history is not None else self.history
+        h = int(fn({**self.params, **params}))
         return int(np.ceil(h / max(int(tf_minutes), 1))) if self.history_unit == "minutes" else h
 
     def describe(self) -> dict[str, Any]:
@@ -59,14 +62,14 @@ REGISTRY: dict[str, Feature] = {}
 
 def feature(name: str, *, group: str, unit: str, params: dict[str, Any] | None = None,
             history: Callable[[dict[str, Any]], int] | None = None, version: int = 1, description: str = "",
-            history_unit: str = "bars"):
+            history_unit: str = "bars", roll_history: Callable[[dict[str, Any]], int] | None = None):
     """Zaregistruje premennú. Funkcia dostane `Frame` a parametre a vráti `Series` s indexom barov."""
     def wrap(fn: Callable[..., pd.Series]) -> Callable[..., pd.Series]:
         if name in REGISTRY and REGISTRY[name].func is not fn:
             raise ValueError(f"premenná {name!r} už existuje")
         REGISTRY[name] = Feature(name, fn, group, unit, dict(params or {}), history or (lambda p: 0), version,
                                  description or (fn.__doc__ or "").strip().splitlines()[0] if (description or fn.__doc__) else "",
-                                 history_unit=history_unit)
+                                 history_unit=history_unit, roll_history=roll_history)
         return fn
     return wrap
 
@@ -318,7 +321,8 @@ def _gap(fr):
     return fr.bars["open"] - fr.bars["close"].shift(1)
 
 
-@feature("day_gap", group="price", unit="points", history=lambda p: 2000, history_unit="minutes")
+@feature("day_gap", group="price", unit="points", history=lambda p: 2000, history_unit="minutes",
+         roll_history=lambda p: _PREV_DAY_SPAN)
 def _day_gap(fr):
     """Gap prvého baru obchodného dňa voči close predošlého obchodného dňa; platí celý deň."""
     td = fr.trading_day
@@ -926,25 +930,35 @@ def _or_low(fr, minutes):
     return _or(fr, minutes, "low", "min")
 
 
+#: minúty od začiatku predošlého obdobia po koniec bežného (2 dni CME po 23 h, 10 dní týždňov) pre `roll_history`
+#: - `history` ostáva kratšia, aby sa zahriatie skenera a kontrolných vzoriek nezmenilo (audit A4).
+#: - Rolovanie (00:00 UTC) vnútri predošlého dňa alebo týždňa vylúči udalosť cez `outcome.roll_in_warmup`.
+_PREV_DAY_SPAN = 2900
+_PREV_WEEK_SPAN = 14000
+
+
 def _prev_period(fr: Frame, key: pd.Series, col: str, how: str) -> pd.Series:
     agg = fr.bars[col].groupby(key).agg(how)
     prev = agg.shift(1)
     return pd.Series(key.map(prev), index=fr.bars.index).astype(float)
 
 
-@feature("prev_day_high", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
+@feature("prev_day_high", group="time", unit="price", history=lambda p: 2000, history_unit="minutes",
+         roll_history=lambda p: _PREV_DAY_SPAN)
 def _pdh(fr):
     """Maximum predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "high", "max")
 
 
-@feature("prev_day_low", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
+@feature("prev_day_low", group="time", unit="price", history=lambda p: 2000, history_unit="minutes",
+         roll_history=lambda p: _PREV_DAY_SPAN)
 def _pdl(fr):
     """Minimum predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "low", "min")
 
 
-@feature("prev_day_close", group="time", unit="price", history=lambda p: 2000, history_unit="minutes")
+@feature("prev_day_close", group="time", unit="price", history=lambda p: 2000, history_unit="minutes",
+         roll_history=lambda p: _PREV_DAY_SPAN)
 def _pdc(fr):
     """Close predošlého obchodného dňa CME."""
     return _prev_period(fr, fr.trading_day, "close", "last")
@@ -955,13 +969,15 @@ def _week(fr: Frame) -> pd.Series:
     return (td - pd.to_timedelta(td.dt.day_of_week, unit="D")).dt.date
 
 
-@feature("prev_week_high", group="time", unit="price", history=lambda p: 10000, history_unit="minutes")
+@feature("prev_week_high", group="time", unit="price", history=lambda p: 10000, history_unit="minutes",
+         roll_history=lambda p: _PREV_WEEK_SPAN)
 def _pwh(fr):
     """Maximum predošlého obchodného týždňa."""
     return _prev_period(fr, _week(fr), "high", "max")
 
 
-@feature("prev_week_low", group="time", unit="price", history=lambda p: 10000, history_unit="minutes")
+@feature("prev_week_low", group="time", unit="price", history=lambda p: 10000, history_unit="minutes",
+         roll_history=lambda p: _PREV_WEEK_SPAN)
 def _pwl(fr):
     """Minimum predošlého obchodného týždňa."""
     return _prev_period(fr, _week(fr), "low", "min")
@@ -971,6 +987,7 @@ def _month_position(fr: Frame) -> tuple[pd.Series, pd.Series]:
     """(poradie obchodného dňa v mesiaci od 1, počet obchodných dní mesiaca po ňom) podľa kalendára NYSE.
 
     - Kalendár sú pravidlá sviatkov `tester.calendar.us_holidays`, teda známy vopred; dáta ho neurčujú.
+    - Mimoriadne zatvorenia NYSE (5. 12. 2018, 9. 1. 2025) sa ako sviatky nerátajú, lebo neboli známe vopred.
     - Deň bez obchodovania NYSE (sviatok, víkendová seansa CME) dostane hodnoty nasledujúceho obchodného dňa.
     """
     from datetime import date, timedelta
@@ -1002,13 +1019,19 @@ def _month_position(fr: Frame) -> tuple[pd.Series, pd.Series]:
 
 @feature("trading_day_of_month", group="time", unit="days")
 def _tdom(fr):
-    """Poradie obchodného dňa NYSE v mesiaci (1 = prvý); obchodný deň CME od 18:00 New York."""
+    """Poradie obchodného dňa NYSE v mesiaci (1 = prvý); obchodný deň CME od 18:00 New York.
+
+    - Mimoriadne zatvorenia NYSE (5. 12. 2018, 9. 1. 2025) sa ako sviatky nerátajú, lebo neboli známe vopred.
+    """
     return _month_position(fr)[0]
 
 
 @feature("trading_days_to_month_end", group="time", unit="days")
 def _tdte(fr):
-    """Počet obchodných dní NYSE do konca mesiaca po tomto dni (0 = posledný obchodný deň mesiaca)."""
+    """Počet obchodných dní NYSE do konca mesiaca po tomto dni (0 = posledný obchodný deň mesiaca).
+
+    - Mimoriadne zatvorenia NYSE (5. 12. 2018, 9. 1. 2025) sa ako sviatky nerátajú, lebo neboli známe vopred.
+    """
     return _month_position(fr)[1]
 
 
@@ -1017,6 +1040,7 @@ def _tdth(fr):
     """Počet obchodných dní NYSE do sviatku po tomto dni (0 = posledný obchodný deň pred sviatkom NYSE).
 
     - Sviatky sú pravidlá `tester.calendar.us_holidays`, teda známe vopred; víkend sviatok nie je.
+    - Mimoriadne zatvorenia NYSE (5. 12. 2018, 9. 1. 2025) sa ako sviatky nerátajú, lebo neboli známe vopred.
     - Deň bez obchodovania NYSE (sviatok, víkendová seansa CME) dostane hodnotu nasledujúceho obchodného dňa.
     """
     from datetime import date, timedelta
@@ -1052,14 +1076,16 @@ def fomc_decisions() -> list[pd.Timestamp]:
     """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne, z bloku `FOMC` v `tester/calendar_us.json`.
 
     - Čas dňa je `times` daného dňa, inak `time_et` bloku (FOMC 2010 až 2013 vyhlasoval o 14:15 alebo 12:30).
-    - Zoznam má len plánované zasadnutia; ich dátumy Fed zverejňuje vopred, takže premenná nehľadí do budúcnosti.
+    - Zoznam je plán známy vopred: `dates` a zrušené plánované zasadnutia `cancelled` (18. 3. 2020, audit A2).
+    - Mimoriadne vyhlásenia `unscheduled` (3. 3. a 15. 3. 2020) zoznam nemá, lebo neboli známe vopred.
+    - Okno správ fill v2 číta len `dates`, teda skutočné plánované vyhlásenia.
     """
     from tester import calendar
 
     blok = (calendar._raw().get("events") or {}).get("FOMC") or {}
-    times = blok.get("times") or {}
+    times = {**(blok.get("times") or {}), **(blok.get("cancelled") or {})}
     return sorted(pd.Timestamp(f"{d} {times.get(d) or blok['time_et']}", tz=NY).tz_convert("UTC")
-                  for d in blok.get("dates") or ())
+                  for d in [*(blok.get("dates") or ()), *(blok.get("cancelled") or {})])
 
 
 @feature("minutes_to_fomc", group="time", unit="minutes")

@@ -464,8 +464,10 @@ def test_minutes_to_fomc_counts_to_next_scheduled_decision():
     times = ft.fomc_decisions()
     days = [t.tz_convert(ft.NY).date().isoformat() for t in times]
     assert "2020-03-03" not in days and "2020-03-15" not in days    # mimoriadne zasadnutia nie sú vopred známe
+    assert "2020-03-18" in days                                     # plánované, zrušené 15. 3. 2020 (audit A2)
     assert "2020-12-16" in days and "2021-01-27" in days
-    assert len([d for d in days if "2015" <= d < "2021"]) == 47
+    assert len([d for d in days if "2015" <= d < "2021"]) == 48
+    assert all(len([d for d in days if d.startswith(str(y))]) == 8 for y in range(2010, 2027))
     assert times[0] == pd.Timestamp("2010-01-27 14:15", tz=ft.NY)       # čas zo zápisnice, pole `times`
     # 2020-12-16 14:00 New York = 19:00 UTC; bar 30m otvorený 18:00 UTC sa zatvorí 18:30 UTC, teda 30 minút pred
     t = pd.DatetimeIndex(["2009-12-31 12:00", "2020-12-16 18:00", "2020-12-16 18:30", "2020-12-16 19:00"], tz="UTC")

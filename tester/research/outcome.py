@@ -255,6 +255,7 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
     - Pri vstupe uprostred baru (latencia) sa high a low baru vstupu berú z 1m sviečok od času vstupu.
     - Open baru vstupu je pri latencii cena vstupu (audit A1.9).
     - `adjust` (`roll: adjust`) delí ceny nového kontraktu skokom `jump`; high a low podľa close baru, open podľa open.
+    - Bar cez prepnutie (TF nezarovnaný na 00:00 UTC) berie high a low z 1m sviečok, každú so svojím delitelom.
     """
     b = fr.bars
     n = len(b)
@@ -294,7 +295,22 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
         ct = fr.close_time.to_numpy(dtype="datetime64[ns]")[pp]
         dv = _divisor(st, ct, adjust.switches, strict=True)
         hi, lo = hi / dv, lo / dv
-        op = op / _divisor(st, b["date"].to_numpy(dtype="datetime64[ns]")[pp], adjust.switches, strict=False)
+        bd = b["date"].to_numpy(dtype="datetime64[ns]")[pp]
+        op = op / _divisor(st, bd, adjust.switches, strict=False)
+        # bar cez prepnutie (TF nezarovnaný na 00:00 UTC) má high a low z oboch kontraktov: prepočet z 1m (audit A7)
+        sw = np.array([t for t, _ in adjust.switches], dtype="datetime64[ns]")
+        mixed = inside & ((bd[..., None] < sw) & (sw < ct[..., None])).any(axis=-1)
+        if mixed.any() and fr.m1 is not None and fr.tf_minutes > 1:
+            m1d = fr.m1["date"].to_numpy(dtype="datetime64[ns]")
+            h1, l1 = fr.m1["high"].to_numpy(dtype="float64"), fr.m1["low"].to_numpy(dtype="float64")
+            et = (pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]") if "entry_time" in ev.columns
+                  else np.full(len(idx), np.datetime64("NaT", "ns")))
+            for e, c in zip(*np.nonzero(mixed)):
+                a0 = bd[e, c] if np.isnat(et[e]) else max(bd[e, c], et[e])
+                i0, i1 = np.searchsorted(m1d, a0, "left"), np.searchsorted(m1d, ct[e, c], "left")
+                if i1 > i0:
+                    d1 = _divisor(adjust.stamp[idx[e]], m1d[i0:i1], adjust.switches, strict=False)
+                    hi[e, c], lo[e, c] = (h1[i0:i1] / d1).max(), (l1[i0:i1] / d1).min()
     return hi, lo, op, inside
 
 

@@ -24,6 +24,14 @@ NY = "America/New_York"
 ERROR_SHARE = 1e-4
 #: podiel chýbajúcich minút hlavnej seansy 9:30 až 16:00 New York, nad ktorým je `warning`
 RTH_MISSING_WARN = 0.02
+#: starší jemnejší tick burzy: kľúč nástroja → [(posledný deň UTC vrátane, tick)] (audit A1 po C)
+#: - `btcusdt_binance` je Binance USDⓈ-M BTCUSDT perpetual: tick 0,01, od 13. 5. 2022 tick 0,1.
+#: - Zdroj je oznámenie Binance Futures o zmene ticku BTCUSDT (máj 2022).
+#: - Archív `BTC_USDT_USDT-1m-futures.2022.feather` má poslednú cenu mimo mriežky 0,1 12. 5. 2022 04:36 UTC.
+#: - Mimo okna je cena mimo mriežky ticku chyba dát.
+OLD_TICKS: dict[str, tuple[tuple[str, float], ...]] = {
+    "btcusdt_binance": (("2022-05-12", 0.01),),
+}
 
 
 def _row(name: str, status: str, value: Any = None, detail: str = "") -> dict[str, Any]:
@@ -140,15 +148,21 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
     if tick > 0:
         px = pd.concat([o, h, lo, c])
         frac = (px / tick - (px / tick).round()).abs()
-        off = frac > 1e-4
+        off = (frac > 1e-4).to_numpy()
         bad_t = int(off.sum())
-        # burza mohla tick neskôr zväčšiť (Binance BTCUSDT 0,01 → 0,1 12. 5. 2022): ceny na 10× jemnejšej mriežke sú
-        # starý tick, nie chyba dát
-        fine = px[off] / (tick / 10)
-        on_fine = bool(bad_t) and bool(((fine - fine.round()).abs() <= 1e-4).all())
-        status = "ok" if bad_t == 0 else ("warning" if bad_t / len(px) < 0.01 or on_fine else "error")
-        out.append(_row("tick", status, {"tick_size": tick, "off_tick": bad_t, "on_finer_tick": on_fine},
-                        "ceny mimo mriežky ticku (na 10× jemnejšej mriežke = starší tick burzy, len upozornenie)"))
+        # starší tick burzy (OLD_TICKS) platí len v jeho období; cena na jeho mriežke je upozornenie, nie chyba dát
+        when = np.tile(d.dt.tz_convert("UTC").dt.tz_localize(None).to_numpy(dtype="datetime64[ns]"), 4)   # poradie px
+        explained = np.zeros(len(px), dtype=bool)
+        windows = OLD_TICKS.get(str(getattr(inst, "key", "")), ())
+        for until, old_tick in windows:
+            inside = off & (when < np.datetime64(until, "ns") + np.timedelta64(1, "D"))
+            q = px.to_numpy()[inside] / old_tick
+            explained[np.flatnonzero(inside)[np.abs(q - np.round(q)) <= 1e-4]] = True
+        rest = bad_t - int(explained.sum())
+        status = "ok" if bad_t == 0 else ("warning" if rest / len(px) < 0.01 else "error")
+        out.append(_row("tick", status, {"tick_size": tick, "off_tick": bad_t, "on_finer_tick": int(explained.sum()),
+                                         "finer_tick_until": [w[0] for w in windows]},
+                        "ceny mimo mriežky ticku (na mriežke staršieho ticku burzy v jeho období = len upozornenie)"))
     out.append(_row("point_value", "ok" if inst.point_value > 0 else "error", inst.point_value, "USD za 1,0 ceny"))
     out.append(_row("costs", "ok" if (inst.cost_side > 0 or inst.cost_side_pct > 0) else "error",
                     {"cost_side": inst.cost_side, "cost_side_pct": inst.cost_side_pct},
@@ -168,7 +182,9 @@ def check(df, *, market: str, inst: Any, rolls: Sequence[dict[str, Any]] = (), t
                                 "series": inst.series}
     roll_text = "rolovanie front-month; výsledok cez deň rolovania sa vylúči (outcome `roll_cross`)"
     if roll_mode == "adjust":
-        roll_val["without_jump"] = sum(1 for r in rr if not r.get("jump"))
+        from .outcome import roll_switches         # to isté pravidlo platného `jump` ako engine (audit A5)
+
+        roll_val["without_jump"] = sum(1 for _, j in roll_switches(rr) if j is None)
         roll_text = ("rolovanie front-month; cena nového kontraktu v horizonte sa vydelí skokom `jump` (`roll: adjust`); "
                      "rolovanie bez `jump` sa vylúči (outcome `roll_cross`)")
     out.append(_row("rolls", "error" if futures and long_span and not rr else "ok", roll_val, roll_text))

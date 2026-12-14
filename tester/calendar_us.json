@@ -8,7 +8,11 @@
     "'ziadna udalost', ale nic - inak by sa mlcanie kalendara citalo ako pokojny den.",
     "Dalsi rok sa doplni z rovnakych stranok; sviatky burz sa nedopisuju, tie pocita",
     "calendar.py z pravidiel.",
-    "`times` pri udalosti = cas v New Yorku pre dni, ked sa vyhlasenie lisi od `time_et` (FOMC 2010 az 2013: 14:15, v dni tlacovej konferencie 2011 a 2012 12:30)."
+    "`times` pri udalosti = cas v New Yorku pre dni, ked sa vyhlasenie lisi od `time_et` (FOMC 2010 az 2013: 14:15, v dni tlacovej konferencie 2011 a 2012 12:30).",
+    "FOMC `dates` = vyhlasenia planovanych zasadnuti, ktore sa konali; z nich cita okno sprav fill v2, spread a anotacia obchodov.",
+    "FOMC `cancelled` = planovane zasadnutie, ktore Fed zrusil (17. a 18. 3. 2020 zrusene 15. 3. 2020), s casom v New Yorku; cita ho len vyskum (plan zname vopred).",
+    "FOMC `unscheduled` = mimoriadne vyhlasenie mimo planu, s casom v New Yorku; vyskum ho necita (nebolo zname vopred) a okno sprav fill v2 ho zatial necita, aby sa vysledky behov nezmenili.",
+    "Zasadnutia bez vyhlasenia o sadzbach (konferencne hovory 2010 az 2019, notacne hlasovania 2020) zoznam nema."
   ],
   "coverage": {
     "from": "2010-01-01",
@@ -182,6 +186,13 @@
         "2012-10-24": "14:15",
         "2012-12-12": "12:30",
         "2013-01-30": "14:15"
+      },
+      "cancelled": {
+        "2020-03-18": "14:00"
+      },
+      "unscheduled": {
+        "2020-03-03": "10:00",
+        "2020-03-15": "17:00"
       }
     },
     "CPI": {

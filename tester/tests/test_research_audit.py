@@ -194,7 +194,8 @@ def test_btc_old_finer_tick_is_warning_and_off_grid_is_error():
     assert rows["tick"]["status"] == "warning" and rows["tick"]["value"]["on_finer_tick"]
     df[["open", "close"]] = df[["open", "close"]] + 0.003            # mimo aj jemnejšej mriežky
     rows = {r["check"]: r for r in quality.check(df, market="BTC", inst=guard.instrument("BTC"), rolls=[])}
-    assert rows["tick"]["status"] == "error" and not rows["tick"]["value"]["on_finer_tick"]
+    v = rows["tick"]["value"]
+    assert rows["tick"]["status"] == "error" and v["on_finer_tick"] < v["off_tick"]   # open a close mimo oboch mriežok
 
 
 def test_c_a2_5_cost_sensitive_needs_circular_shift():
@@ -259,3 +260,122 @@ def test_day_feature_history_is_in_minutes():
     assert hy.history(node, None, {}, 1) == 2000
     assert hy.history(node, None, {}, 30) == 67
     assert hy.history({"f": "sma", "length": 50}, None, {}, 30) == hy.history({"f": "sma", "length": 50}, None, {}, 1)
+
+
+# -- námietky A po kontrole C (06_A_po_C.md) ------------------------------------------------------------- #
+
+def test_a1_tick_relief_only_for_btc_before_change():
+    from tester.research import guard
+    es = _walk("2016-01-04", "2016-01-12")
+    for c in ("open", "high", "low", "close"):
+        es[c] = es[c] + 0.125                                          # pol ticku ES mimo mriežky 0,25
+    rows = {r["check"]: r for r in quality.check(es, market="ES", inst=_inst(), rolls=[])}
+    assert rows["tick"]["status"] == "error" and rows["tick"]["value"]["on_finer_tick"] == 0
+
+    def btc(start):
+        t = pd.date_range(start, periods=3 * 1440, freq="1min", tz="UTC")
+        c = 30000.0 + (np.arange(len(t)) % 7) * 0.01                   # mriežka 0,01
+        return pd.DataFrame({"date": t, "open": c, "high": c + 1, "low": c - 1, "close": c, "volume": 1.0})
+
+    inst = guard.instrument("BTC")
+    before = {r["check"]: r for r in quality.check(btc("2022-05-10"), market="BTC", inst=inst, rolls=[])}
+    assert before["tick"]["status"] == "warning"                       # 10. až 12. 5. 2022 vrátane
+    after = {r["check"]: r for r in quality.check(btc("2022-05-13"), market="BTC", inst=inst, rolls=[])}
+    assert after["tick"]["status"] == "error" and after["tick"]["value"]["on_finer_tick"] == 0
+    cross = {r["check"]: r for r in quality.check(btc("2022-05-11"), market="BTC", inst=inst, rolls=[])}
+    assert cross["tick"]["status"] == "error"                          # 13. 5. a ďalej mimo mriežky 0,1
+
+
+def test_a2_fomc_plan_for_research_and_actual_for_fill_v2():
+    from tradebot.core import fill
+    from tester import calendar, spread
+
+    blok = calendar._raw()["events"]["FOMC"]
+    assert "2020-03-18" not in blok["dates"] and "2020-03-18" in blok["cancelled"]
+    ny = "America/New_York"
+    actual = sorted(pd.Timestamp(f"{d} {(blok.get('times') or {}).get(d) or blok['time_et']}", tz=ny).value // 10**6
+                    for d in blok["dates"])
+    assert spread.news_events()["FOMC"] == actual                      # spread berie len `dates`
+    ms = set(fill.news_events_ms())
+    assert set(actual) <= ms
+    for ts in ("2020-03-18 14:00", "2020-03-03 10:00", "2020-03-15 17:00"):
+        assert pd.Timestamp(ts, tz=ny).value // 10**6 not in ms        # fill v2 bez zmeny (audit A2)
+    days = {t.tz_convert(ny).strftime("%Y-%m-%d %H:%M") for t in ft.fomc_decisions()}
+    assert "2020-03-18 14:00" in days
+    assert not {"2020-03-03 10:00", "2020-03-15 17:00"} & days
+
+
+def test_a3_thresholds_reject_nan_inf_and_need_unconditional():
+    from tester.research import task as tk
+    from tester.tests.test_research_task import _task
+
+    nan = json.loads('{"a": NaN, "b": Infinity}')
+    assert any("alpha" in e for e in hy.validate(_cfg(criteria={"alpha": nan["a"], "min_n_eff": 30})))
+    assert any("min_n_eff" in e for e in hy.validate(_cfg(criteria={"alpha": 0.05, "min_n_eff": nan["b"]})))
+    assert any("cost_check" in e for e in hy.validate(_cfg(stability={"cost_check": nan["a"]})))
+    assert any("min_effect" in e for e in hy.validate(_cfg(min_effect=nan["b"])))
+    assert any("power" in e for e in hy.validate(_cfg(criteria={"alpha": 0.05, "power": nan["a"]})))
+    no_unc = {"methods": ["random", "circular_shift"], "iterations": 200, "seed": 1}
+    assert any("unconditional" in e for e in hy.validate(_cfg(baseline=no_unc)))
+    assert any("unconditional" in e for e in tk.validate(_task(baseline=no_unc)))
+    assert any("min_n_eff" in e for e in tk.validate(_task(criteria={**_task()["criteria"], "min_n_eff": nan["a"]})))
+
+
+def test_a3_committed_hypotheses_pass_validate():
+    from tradebot.core.paths import RESEARCH_HYPOTHESES
+
+    files = sorted(RESEARCH_HYPOTHESES.glob("rs-*.json"))
+    assert files
+    for p in files:
+        assert hy.validate(hy.load(p)) == [], p.name
+
+
+def test_a4_prev_day_roll_window_reaches_previous_day_start():
+    node = {"op": "gt", "args": ["close", {"f": "prev_day_close"}]}
+    assert hy.history(node, None, {}, 30) == 67                        # zahriatie skenera bez zmeny
+    assert hy.history(node, None, {}, 30, roll=True) == 97              # 2 900 minút
+    assert hy.history({"f": "prev_week_high"}, None, {}, 30, roll=True) == 467
+    assert hy.history({"f": "sma", "length": 50}, None, {}, 30, roll=True) == 50
+    df = _walk("2016-01-04", "2016-01-14")
+    fr = ft.Frame(ft.resample_ohlcv(df, 30), tf_minutes=30, m1=df)
+    rw = oc.roll_windows([{"date": "2016-01-07"}])          # prepnutie 7. 1. 00:00 UTC v obchodnom dni 7. 1.
+    d = fr.bars["date"]
+    i = int(d.searchsorted(pd.Timestamp("2016-01-08 20:30", tz="UTC")))   # 15:30 New York 8. 1.
+    assert fr.trading_day[i] == pd.Timestamp("2016-01-08").date()
+    assert not oc.roll_in_warmup(fr, np.array([i]), 67 + 1, rw)[0]      # krátke okno skok nevidí
+    assert oc.roll_in_warmup(fr, np.array([i]), 97 + 1, rw)[0]
+
+
+def test_a5_without_jump_uses_engine_rule():
+    df = _walk("2016-01-04", "2016-05-01")
+    rolls = [{"date": "2016-03-10", "contract": "ESM6", "jump": "x"}, {"date": "2016-04-01", "contract": "ESM6",
+                                                                       "jump": -1.0}]
+    q = {r["check"]: r for r in quality.check(df, market="ES", inst=_inst(), rolls=rolls, roll_mode="adjust")}
+    assert q["rolls"]["value"]["without_jump"] == 2
+
+
+@pytest.mark.parametrize("method", ["hour_matched", "vol_matched", "regime_matched"])
+def test_a7_matched_baselines_keep_size_on_clusters(method):
+    from tester.research import baseline
+    from tester.research import scanner as sc
+
+    df = _walk("2016-01-04", "2016-03-01", seed=5)
+    fr = ft.Frame(df, tf_minutes=1)
+    n = len(df)
+    en = {"bar": np.arange(n) + 1, "price": df["open"].shift(-1).to_numpy(),
+          "time": df["date"].shift(-1).to_numpy(dtype="datetime64[ns]"), "theoretical": df["open"].shift(-1).to_numpy()}
+    en["bar"][-1] = -1
+    bo = oc.BarOutcomes(fr, 10, en, _inst())
+    vb = np.floor(fr.series("atr_percentile", **sc.REGIME_ATR).to_numpy() / 10)
+    rb = regimes.regime_bucket(fr)
+    rng = np.random.default_rng(3)
+    hits = 0
+    reps = 120
+    for r in range(reps):
+        starts = np.sort(rng.choice(np.arange(3000, n - 200, 30), 40, replace=False))
+        idx = np.unique((starts[:, None] + np.arange(10)[None, :]).ravel())
+        res = baseline.run(bo, "gross_atr", idx, np.ones(len(idx)), methods=[method], iterations=200, seed=r,
+                           vol_bucket=vb, regime_bucket=rb)
+        assert res[method]["iterations"] == 200 and res["clusters"] == 40
+        hits += res[method]["p_value"] < 0.05
+    assert hits / reps <= 0.12                     # 300 opakovaní: 0,07 pri všetkých troch (random 0,073)
