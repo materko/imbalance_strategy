@@ -161,7 +161,8 @@ class EntryConfirmEngine:
 
     def roll(self, jump: float) -> None:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, SMERNICA V2 U5.2): posledné sviečky, ATR a true range
-        × skok — stav ako na rade `back_adjust`. Čakajúci vstup (order) ostáva na surovom rade."""
+        × skok — stav ako na rade `back_adjust`. Čakajúci signál má ceny starého kontraktu: `on_bar` ho na tomto bare
+        zahodí (C3), stratégia sa to dozvie na ďalšom bare."""
         self._bars = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
                             for b in self._bars), maxlen=self._bars.maxlen)
         self._atr *= jump
@@ -169,14 +170,15 @@ class EntryConfirmEngine:
 
     def on_bar(self, bar: Bar, htf: Any = None, ctx: MarketContext | None = None) -> EngineOutput:
         self._idx += 1
-        if ctx is not None and ctx.roll_jump != 1.0:
+        rolled = ctx is not None and ctx.roll_jump != 1.0
+        if rolled:
             self.roll(ctx.roll_jump)
         self._push(bar)
         pend = {self._wait[0].order_id} if self._wait is not None else set()
         out = self.engine.on_bar(bar, htf, with_ids(ctx, pend, self._dropped))
         self._dropped = set()
         pos = ctx.position_size if ctx is not None else 0.0
-        if pos != 0.0 and self._wait is not None:
+        if (pos != 0.0 or rolled) and self._wait is not None:
             self._drop(out)
         orders: list[OrderIntent] = []
         fresh = False

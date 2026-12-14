@@ -420,3 +420,36 @@ def test_seed_zo_scale_to_ako_back_adjust(_m1):
     assert a.ema is not None and a.ema * k == pytest.approx(b.ema, rel=1e-12)
     assert a.atr * k == pytest.approx(b.atr, rel=1e-12) and a._dh * k == pytest.approx(b._dh, rel=1e-12)
     assert list(a._ranges) == pytest.approx(list(b._ranges), rel=1e-12) and len(a._ranges) >= 8
+
+
+def test_potvrdenie_zahodi_cakajuci_signal_pri_rolle():
+    """C3 kontroly C: signál čakajúci na potvrdenie má ceny starého kontraktu; prvý bar nového ho zahodí."""
+    from tradebot.core import OrderAction
+    from tradebot.core.orders import OrderIntent
+    from tradebot.core.risk import TradePlan
+    from tradebot.core.types import INSTRUMENTS, Direction, OrderType
+
+    class _Eng:
+        inst = INSTRUMENTS["mnq_databento"]
+
+        def on_bar(self, bar, htf=None, ctx=None):
+            out = EngineOutput()
+            if bar.time == 0:
+                plan = TradePlan(direction=Direction.LONG, entry=110.0, stop_loss=100.0, take_profit=130.0, qty=1.0,
+                                 sl_distance=10.0)
+                out.orders.append(OrderIntent(OrderAction.ENTRY, "e0", 0, direction=Direction.LONG, plan=plan,
+                                              order_type=OrderType.MARKET))
+            return out
+
+    @dataclass
+    class _C(EntryConfirmFields):
+        pass
+
+    plain = (108, 111, 107, 110)    # plné telo: nie je pin bar ani imbalance, signál čaká
+    for jump, waits in ((1.0, True), (1.01, False)):
+        e = EntryConfirmEngine(_Eng(), _C(entryConfirm=EntryConfirm.PINBAR, confirmBars=5))
+        e.on_bar(Bar(0, *plain, 1), None, MarketContext(in_trade_window=True))
+        assert e._wait is not None
+        e.on_bar(Bar(60_000, *plain, 1), None, MarketContext(in_trade_window=True, roll_jump=jump))
+        assert (e._wait is not None) is waits
+        assert ("e0" in e._dropped) is (not waits)

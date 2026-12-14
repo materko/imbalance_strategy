@@ -878,3 +878,12 @@ def test_legacy_all_write_odmietne_prazdny_stav(tmp_path, monkeypatch):
     assert not rg.attempts("legacy-orb", reg_dir)
     assert rg.legacy_all(st, keys=["orb"])[0]["n"] >= 1          # suchý beh prejde
     assert rg.family_root("ibretmgcnet") == "ibret" and rg.family_root("nyvashape") == "nyva"
+
+
+def test_rok_a_s_roll_adjust_on_sa_odmietne(tmp_path):
+    """C1 kontroly C (U5.2): rok A ide zatiaľ bez back-adjustu, ako trezor a publikovaný test."""
+    from tester import register as rg
+
+    rec = {"id": "r1", "settings": {"timerange": rg.year_a_timerange(), "roll_adjust": "on"}}
+    with pytest.raises(rg.RegisterError, match="roll-adjust"):
+        rg.record_year_a("hyp-x", rec, [], root=tmp_path)

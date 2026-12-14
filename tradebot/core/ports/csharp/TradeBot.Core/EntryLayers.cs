@@ -548,7 +548,7 @@ namespace TradeBot.Core
         }
 
         /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): posledne sviecky, ATR a true range krat skok.
-        /// Cakajuci vstup ostava na surovom rade. Python `EntryConfirmEngine.roll`.</summary>
+        /// Cakajuci signal ma ceny stareho kontraktu: OnBar ho na tomto bare zahodi (C3). Python `EntryConfirmEngine.roll`.</summary>
         public void Roll(double jump)
         {
             for (int i = 0; i < _bars.Count; i++)
@@ -563,14 +563,15 @@ namespace TradeBot.Core
         public override EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             _idx += 1;
-            if (ctx != null && ctx.RollJump != 1.0) Roll(ctx.RollJump);
+            bool rolled = ctx != null && ctx.RollJump != 1.0;
+            if (rolled) Roll(ctx.RollJump);
             Push(bar);
             List<string> pend = new List<string>();
             if (_waitIntent != null) pend.Add(_waitIntent.OrderId);
             EngineOutput o = Inner.OnBar(bar, htf, EntryDraw.WithIds(ctx, pend, _dropped));
             _dropped = new HashSet<string>();
             double pos = ctx != null ? ctx.PositionSize : 0.0;
-            if (pos != 0.0 && _waitIntent != null) Drop(o);
+            if ((pos != 0.0 || rolled) && _waitIntent != null) Drop(o);
             List<OrderIntent> orders = new List<OrderIntent>();
             bool fresh = false;
             foreach (OrderIntent i in o.Orders)

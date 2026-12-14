@@ -64,6 +64,12 @@ def build(ctx: AppContext) -> APIRouter:
 
         if (problem := ho.search_problem(req.timerange, req.windows, req.pair)):
             raise HTTPException(422, problem)
+        from tradebot.core.rolls import require_off
+
+        try:   # back-adjust (U5.2) hyperopt ešte nemá; odmietni pri zadaní, nie až pri štarte úlohy (C2)
+            require_off(getattr(req, "roll_adjust", None), "hyperopt")
+        except ValueError as exc:
+            raise HTTPException(422, str(exc))
         base = run_settings(req)
         zadanie = hyperopt_settings(req, base)
         # Dvesto epoch s peňaženkou, do ktorej sa nezmestí ani jeden kontrakt, je dvesto

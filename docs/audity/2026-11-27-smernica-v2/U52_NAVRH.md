@@ -158,7 +158,7 @@ Zvyšok (nie je hotový):
 
 - Formulár webapp prepínač nemá. API `/api/runs` pole `roll_adjust` prijme (CLI cez bežiacu webapp).
 - Hyperopt, odolnosť na hube a `/api/native/backtests` `on` odmietnu. Walk-forward a `tester.robust` prepínač nemajú.
-- Čakajúci vstup potvrdenia sviečkou ostáva na surovom rade. Jeho ceny sa pri rolle nenásobia.
+- Čakajúci signál potvrdenia sviečkou má ceny starého kontraktu. Prvý bar nového kontraktu ho zahodí (C3).
 - Stratégia len s filtrom a bez vlastného stavu naprieč dňami (`ibs` so špičkou) potrebuje príznak v bode 3 alebo 4.
 
 ### Opravy po kontrole A
@@ -181,6 +181,15 @@ Dátum: 14. 12. 2026.
 - A6: Nové testy pokrývajú cestu `emulate` → `resolve`, `NativeRunner(roll_adjust="on")` a predhistóriu proti `back_adjust`.
 - A7: README a `docs/DATA.md` opisujú prepínač `--roll-adjust`.
 - A8: Vetva je rebasovaná na `main`.
+
+### Opravy po kontrole C
+
+Dátum: 14. 12. 2026.
+
+- C1: Zápis roka A v registri (`record_year_a`) beh s `roll_adjust: on` odmietne, ako trezor a publikovaný test.
+- C2: `POST /api/hyperopts` odmietne `roll_adjust: on` hneď pri zadaní (422).
+- C3: Signál, ktorý čaká na potvrdenie sviečkou, sa na prvom bare nového kontraktu zahodí. Python aj C#.
+- C3: Stratégia sa to dozvie na ďalšom bare, ako pri zahodení po prechode stopom. Čakajúca limitka `EntryOrderEngine` ostáva na surovom rade.
 
 ## Poradie
 

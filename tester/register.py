@@ -2354,6 +2354,8 @@ def record_year_a(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[st
     s = rec.get("settings") or {}
     if s.get("timerange") != year_a_timerange():
         raise RegisterError(f"beh {rec.get('id')} nie je na roku A {year_a_timerange()} ({s.get('timerange')})")
+    if s.get("roll_adjust") == "on":
+        raise RegisterError(f"beh {rec.get('id')} má --roll-adjust on — rok A ide zatiaľ bez neho (U5.2)")
     # len beh, ktorý prijatie zapísalo ako `year_a_run` (token otvorenia roka A, 41_C3 C3-19)
     cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
     if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "year_a_run", root)):
