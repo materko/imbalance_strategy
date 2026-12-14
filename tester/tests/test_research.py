@@ -491,3 +491,22 @@ def test_advice_warns_on_clock_event_with_hour_matched_and_on_small_min_effect()
     cfg["event"] = {"op": "gt", "args": [{"f": "atr"}, 1]}
     cfg["baseline"] = {"methods": ["hour_matched"]}
     assert hy.advice(cfg) == []                                     # udalosť bez času dňa
+
+
+def test_session_horizons_convert_to_bars_by_market():
+    """§8.1: horizont v seansách je k × dĺžka seansy trhu v baroch TF (CME 1380 minút, BTC 1440 minút)."""
+    assert hy.session_bars(1, 30, "MNQ") == 46
+    assert hy.session_bars(2, 60, "ES") == 46
+    assert hy.session_bars(1, 60, "BTC") == 24
+    assert hy.session_bars(1, 1440, "ES") == 1                     # D1: jedna seansa je jeden bar
+    assert hy.session_bars(1, 240, "6E") == 6                      # 5,75 baru sa zaokrúhli
+    cfg = _cfg(horizons=[1, 5], horizons_minutes=[60], horizons_sessions=[1], primary_metric="net_atr@5")
+    assert hy.horizons_of(cfg, 30, "MNQ") == [1, 2, 5, 46]
+    assert hy.horizons_of(cfg, 60, "BTC") == [1, 5, 24]
+    assert hy.validate(cfg) == []
+
+
+@pytest.mark.parametrize("bad", [[0], [1.5], "1", [True]])
+def test_session_and_minute_horizons_reject_bad_values(bad):
+    for key in ("horizons_sessions", "horizons_minutes"):
+        assert any(key in x for x in hy.validate(_cfg(**{key: bad})))

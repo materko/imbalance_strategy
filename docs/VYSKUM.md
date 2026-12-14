@@ -120,7 +120,7 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 | `markets`, `timeframes` | trhy §1; TF od 1m (D1 je deň v UTC podľa `tradebot.core.candles`) |
 | `params` | mriežka variantov `meno -> [hodnoty]`; vo výraze `"$meno"` |
 | `filters` | zoznam `{"name", "expr"}`, spája sa s udalosťou cez AND |
-| `horizons`, `horizons_minutes` | horizonty v baroch a v minútach |
+| `horizons`, `horizons_minutes`, `horizons_sessions` | horizonty v baroch, v minútach (TF ich musí deliť) a v obchodných seansách (k × 1380 minút, BTC k × 1440 minút, zaokrúhlené na bary TF) |
 | `repeat` | `every`, `first`, `cooldown` (`bars`), `session_once`, `non_overlapping`, `reset` (`reset`) |
 | `entry` | `next_open` (predvolené), `signal_close` (teoretické), `latency` (`latency_minutes`) |
 | `baseline` | `methods`, `iterations` (≥ 100, predvolene 1000), `seed` |

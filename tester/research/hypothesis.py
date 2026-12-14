@@ -35,7 +35,7 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
+           "horizons_of", "session_bars", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
            "REQUIRED_BASELINES", "required_baselines"]
 
 
@@ -443,12 +443,30 @@ def parse_metric(s: str) -> tuple[str, int]:
     return m.group(1), int(m.group(2))
 
 
-def horizons_of(cfg: dict[str, Any], tf_minutes: int) -> list[int]:
-    """Horizonty v baroch TF: `horizons` (bary) a `horizons_minutes` (prepočet, musí deliť TF)."""
+#: dĺžka jednej obchodnej seansy v minútach (§8.1); CME Globex 18:00 až 17:00 New York, BTC 24 hodín
+SESSION_MINUTES: dict[str, int] = {"BTC": 1440}
+SESSION_MINUTES_DEFAULT = 1380
+
+
+def session_bars(sessions: int, tf_minutes: int, market: str | None = None) -> int:
+    """Počet barov TF pre `sessions` seáns trhu: k × dĺžka seansy / TF, zaokrúhlené, aspoň 1 bar."""
+    mins = SESSION_MINUTES.get(str(market or "").upper(), SESSION_MINUTES_DEFAULT)
+    return max(1, int(round(int(sessions) * mins / int(tf_minutes))))
+
+
+def horizons_of(cfg: dict[str, Any], tf_minutes: int, market: str | None = None) -> list[int]:
+    """Horizonty v baroch TF.
+
+    - `horizons` sú bary.
+    - `horizons_minutes` sa prepočítajú na bary; minúty, ktoré TF nedelí, sa vynechajú.
+    - `horizons_sessions` sa prepočítajú cez `session_bars` (dĺžka seansy podľa trhu).
+    """
     hs = {int(h) for h in cfg.get("horizons") or []}
     for mins in cfg.get("horizons_minutes") or []:
         if int(mins) % tf_minutes == 0:
             hs.add(int(mins) // tf_minutes)
+    for k in cfg.get("horizons_sessions") or []:
+        hs.add(session_bars(k, tf_minutes, market))
     return sorted(h for h in hs if h >= 1)
 
 
@@ -523,6 +541,11 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     hs = cfg.get("horizons") or []
     if not hs or any(not isinstance(h, int) or h < 1 for h in hs):
         e.append("`horizons` je zoznam celých čísel ≥ 1 (bary)")
+    for k in ("horizons_minutes", "horizons_sessions"):
+        v = cfg.get(k)
+        if v is not None and (not isinstance(v, list) or any(isinstance(x, bool) or not isinstance(x, int) or x < 1
+                                                             for x in v)):
+            e.append(f"`{k}` je zoznam celých čísel ≥ 1")
     rp = cfg.get("repeat") or {"mode": "every"}
     if rp.get("mode") not in REPEAT_MODES:
         e.append(f"`repeat.mode` je jedno z {REPEAT_MODES}")
