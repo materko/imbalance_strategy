@@ -53,3 +53,14 @@ PARAMS: dict[str, dict[str, Any]] = {
     "pocFromTicks": dict(group=_F, title="POC z tickov (footprint)",
                          tooltip="POC z tickových obchodov NQ v archíve (len obdobie, kde sú); vypnuté = z barov grafu."),
 }
+
+# ---- spoločné polia vstupu (typ príkazu, potvrdenie sviečkou, filter trendu a volatility; docs/STRATEGIE.md) ---- #
+from tradebot.core.entry_confirm import entry_confirm_params  # noqa: E402
+from tradebot.core.entry_filter import entry_filter_params  # noqa: E402
+from tradebot.core.entry_order import entry_order_params  # noqa: E402
+
+_GE = "🧾 Typ vstupu (market / limit)"
+GROUPS = GROUPS + (_GE,)
+PARAMS.update(entry_order_params(_GE))
+PARAMS.update(entry_confirm_params(_GE))
+PARAMS.update(entry_filter_params(_GE))

@@ -225,6 +225,10 @@ def test_single_market_strategies_have_only_own_zaklad():
     from tradebot.strategies import STRATEGIES
     markets = {"MNQ", "ES", "MYM", "MGC", "6E", "BTC"}
     for key, spec in STRATEGIES.items():
+        if key.startswith("aos"):
+            # AOS (12. 12. 2026): `market="MNQ"`, ale ZAKLAD pre všetky trhy a hypotézy na nich; oprava `market` by
+            # zmenila pokusy v registri, preto výnimka (rozhodnutie používateľa 14. 12. 2026)
+            continue
         zaklad = {p.stem[len("ZAKLAD_"):] for p in spec.profile_dir.glob("ZAKLAD_*.json")}
         if spec.market:
             assert spec.market in markets, key

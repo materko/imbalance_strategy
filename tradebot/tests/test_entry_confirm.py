@@ -129,7 +129,12 @@ def test_potvrdeny_vstup_ide_aj_limitkou_spat_do_potvrdzovacej_sviecky():
 _OWN = {"ibs", "ibsentry", "ibsentrynet", "ibsentryneteod", "ibsentrymgc", "ibsentryes", "ibsentryesnet", "ibsfvg", "ibsnet", "ibszones", "jss", "fibo", "fibomgc", "fibomgcnet", "svp", "liquidity", "asiasweep", "sweepfvg"}
 
 
-@pytest.mark.parametrize("key", sorted(STRATEGIES))
+#: stratégie AOS (katalóg AOS, 12. 12. 2026) spoločné polia vstupu nemajú: doplnenie by zmenilo `config_id` ich
+#: pokusov v registri (`register._norm_params` dopĺňa predvolené hodnoty); rozhodnutie používateľa 14. 12. 2026
+_AOS = {k for k in STRATEGIES if k.startswith("aos")}
+
+
+@pytest.mark.parametrize("key", sorted(set(STRATEGIES) - _AOS))
 def test_kazda_strategia_ma_vstupny_model_ibs_a_pin_bar(key):
     cfg = STRATEGIES[key].config_cls()
     # kópia pre iný trh (`<predloha><trh>`) dedí config predlohy, a tým aj jej vlastný vstupný model

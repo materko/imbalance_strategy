@@ -101,7 +101,12 @@ def test_predhistoria_ide_seedom_do_warmupu_enginu():
 _OWN = {"ibs", "ibsentry", "ibsentrynet", "ibsentryneteod", "ibsentrymgc", "ibsentryes", "ibsfvg", "ibsnet", "ibszones", "liquidity"}
 
 
-@pytest.mark.parametrize("key", sorted(set(STRATEGIES) - _OWN))
+#: stratégie AOS (katalóg AOS, 12. 12. 2026) spoločné polia vstupu nemajú: doplnenie by zmenilo `config_id` ich
+#: pokusov v registri (`register._norm_params` dopĺňa predvolené hodnoty); rozhodnutie používateľa 14. 12. 2026
+_AOS = {k for k in STRATEGIES if k.startswith("aos")}
+
+
+@pytest.mark.parametrize("key", sorted(set(STRATEGIES) - _OWN - _AOS))
 def test_kazda_strategia_ma_filter_trendu(key):
     cfg = STRATEGIES[key].config_cls()
     assert TrendFilter(cfg.trendFilter) is TrendFilter.OFF, "default nemení správanie stratégie"
