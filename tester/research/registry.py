@@ -22,20 +22,30 @@ from tradebot.core.paths import REPO
 
 from .. import register as rg
 
-__all__ = ["code_version", "config_hash", "new_experiment_id", "start", "finish", "reject", "experiments",
+__all__ = ["CODE_PATHS", "code_version", "config_hash", "new_experiment_id", "start", "finish", "reject", "experiments",
            "family_pvalues", "pinned", "pinned_change"]
 
 KIND = "research"
 STATUSES = ("started", "done", "failed", "aborted", "rejected")
 
 
+#: kód, z ktorého výskum počíta výsledok a rozhodnutie (§17.1); hypotézy a úlohy sú vstup, nie kód
+CODE_PATHS = ("tester/research", ":(exclude)tester/research/hypotheses", ":(exclude)tester/research/tasks",
+              "tradebot/core", "tester/register.py", "tester/overfit.py", "tester/engines.py", "tester/calendar.py",
+              "tester/calendar_us.json", "tradebot/strategies/spravy/calendar.py")
+
+
 def code_version() -> str:
-    """Git hash HEAD; prípona `+dirty`, keď má výskum, jadro alebo register necommitnuté zmeny (audit A1.15)."""
+    """Git hash HEAD; prípona `+dirty`, keď má kód výskumu necommitnuté zmeny (audit A1.15, §17.1).
+
+    - Kód sú cesty `CODE_PATHS`: výskum bez hypotéz a úloh, jadro, register, BHY, motory a kalendár.
+    - Necommitnutá hypotéza alebo úloha `+dirty` nedá; engine ju sám odmietne (`committed`).
+    - Untracked súbor v kóde (napríklad nový plugin) `+dirty` dá.
+    """
     try:
         head = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=REPO, capture_output=True,
                               text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", "tester/research", "tradebot/core",
-                                "tester/register.py"], cwd=REPO,
+        dirty = subprocess.run(["git", "status", "--porcelain", "--", *CODE_PATHS], cwd=REPO,
                                capture_output=True, text=True).stdout.strip()
     except OSError:
         return "unknown"

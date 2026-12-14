@@ -219,7 +219,11 @@ Výrazy:
 | RESEARCH_CANDIDATE | štatistika, kontrolné vzorky a stabilita prešli; plató bez mriežky sa nehodnotí; verzia kódu je čistý commit |
 
 - Roky prejdú pri ≥ 2 rokoch a podiele kladných rokov ≥ 2/3.
-- Verzia kódu `+dirty` (necommitnutý výskum, jadro alebo register) alebo `unknown` zníži kandidáta na INCONCLUSIVE (§17.1, reprodukovateľnosť).
+- Verzia kódu `+dirty` alebo `unknown` zníži kandidáta na INCONCLUSIVE (§17.1, reprodukovateľnosť).
+  - `+dirty` znamená necommitnutú zmenu alebo untracked súbor v `registry.CODE_PATHS`: výskum bez hypotéz a úloh, `tradebot/core`, `tester/register.py`, `tester/overfit.py`, `tester/engines.py` a kalendár.
+  - Necommitnutá hypotéza alebo úloha `+dirty` nedá.
+  - Znížený variant má príznak `not_reproducible` a pri výbere experimentu ostane nad UNSTABLE_EDGE aj nad INCONCLUSIVE s čakajúcou stabilitou.
+  - Verzia sa zisťuje na začiatku každého experimentu; commit alebo úprava kódu počas `task run` platí až pre ďalšiu hypotézu.
 - RESEARCH_CANDIDATE stratégiu neschvaľuje. Je to podklad pre hlavičku hypotézy a automat smernice.
 
 ## Výstupy

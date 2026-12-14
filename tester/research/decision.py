@@ -23,6 +23,8 @@ STATES = ("INVALID_DATA", "INSUFFICIENT_SAMPLE", "NO_EDGE_DETECTED", "UNSTABLE_E
 #: poradie pri výbere stavu experimentu z variantov (vyššie = bližšie ku kandidátovi)
 _RANK = {"INVALID_DATA": 0, "INSUFFICIENT_SAMPLE": 1, "NO_EDGE_DETECTED": 2, "INCONCLUSIVE": 3, "COST_SENSITIVE": 4,
          "UNSTABLE_EDGE": 5, "INCONCLUSIVE_PENDING": 6, "RESEARCH_CANDIDATE": 7}
+#: kandidát znížený pre nereprodukovateľný kód ostane nad ostatnými stavmi (audit A k §17.1)
+_RANK_NOT_REPRODUCIBLE = 6.5
 _DIST = ("random", "hour_matched", "vol_matched", "regime_matched", "circular_shift")
 
 
@@ -92,13 +94,16 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
 
 
 def reproducible(code: str | None) -> bool:
-    """Verzia kódu je commit bez necommitnutých zmien výskumu, jadra a registra (`registry.code_version`)."""
+    """Verzia kódu je commit bez necommitnutých zmien v `registry.CODE_PATHS` (`registry.code_version`)."""
     c = str(code or "")
     return bool(c) and c != "unknown" and not c.endswith("+dirty")
 
 
 def require_reproducible(rows: list[dict[str, Any]], code: str | None) -> int:
-    """Kandidát z nereprodukovateľného kódu klesne na INCONCLUSIVE (§17.1); vráti počet zmenených variantov."""
+    """Kandidát z nereprodukovateľného kódu klesne na INCONCLUSIVE (§17.1); vráti počet zmenených variantov.
+
+    - Variant dostane `not_reproducible`; `best` ho radí nad UNSTABLE_EDGE aj INCONCLUSIVE so `pending_stability`.
+    """
     if reproducible(code):
         return 0
     n = 0
@@ -106,6 +111,7 @@ def require_reproducible(rows: list[dict[str, Any]], code: str | None) -> int:
         d = r.get("decision") or {}
         if d.get("state") == "RESEARCH_CANDIDATE":
             d["state"] = "INCONCLUSIVE"
+            d["not_reproducible"] = True
             d["reasons"] = list(d.get("reasons") or []) + [f"verzia kódu {code or 'neznáma'} nie je reprodukovateľná "
                                                             "(necommitnuté zmeny); kandidát potrebuje čistý commit"]
             n += 1
@@ -118,8 +124,10 @@ def best(rows: list[dict[str, Any]]) -> dict[str, Any]:
         return {"state": "INSUFFICIENT_SAMPLE", "reasons": ["žiadny variant"]}
 
     def rank(r):
-        s = r["decision"]["state"]
-        return _RANK["INCONCLUSIVE_PENDING"] if s == "INCONCLUSIVE" and r["decision"].get("pending_stability") else _RANK[s]
+        d = r["decision"]
+        if d["state"] == "INCONCLUSIVE" and d.get("not_reproducible"):
+            return _RANK_NOT_REPRODUCIBLE
+        return _RANK["INCONCLUSIVE_PENDING"] if d["state"] == "INCONCLUSIVE" and d.get("pending_stability") else _RANK[d["state"]]
     def key(r):
         p = r["decision"].get("p_decision")
         mean = r["decision"].get("mean_primary")

@@ -287,3 +287,42 @@ def test_candidate_from_dirty_code_drops_to_inconclusive(tmp_path):
     assert d["state"] == "INCONCLUSIVE" and "reprodukovateľná" in d["reasons"][-1]
     done = [e for e in registry.experiments(cfg["hypothesis_id"], tmp_path / "reg") if e["status"] == "done"]
     assert done[-1]["decision"] == "INCONCLUSIVE"
+
+
+def test_code_version_ignores_uncommitted_hypotheses_but_not_code(tmp_path, monkeypatch):
+    """Audit A k §17.1: necommitnutá hypotéza alebo úloha nedá `+dirty`, zmena kódu alebo nový plugin áno."""
+    import subprocess
+
+    def git(*a):
+        subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
+    for f in ("tester/research/engine.py", "tester/overfit.py", "tester/research/hypotheses/rs-a.json"):
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("x\n", encoding="utf-8")
+    git("init", "-q")
+    git("add", ".")
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+    monkeypatch.setattr(registry, "REPO", tmp_path)
+    assert not registry.code_version().endswith("+dirty")
+    (tmp_path / "tester/research/hypotheses/rs-b.json").write_text("{}\n", encoding="utf-8")
+    (tmp_path / "tester/research/tasks").mkdir()
+    (tmp_path / "tester/research/tasks/rt-x.json").write_text("{}\n", encoding="utf-8")
+    assert not registry.code_version().endswith("+dirty")
+    (tmp_path / "tester/overfit.py").write_text("y\n", encoding="utf-8")
+    assert registry.code_version().endswith("+dirty")
+    git("checkout", "-q", "--", "tester/overfit.py")
+    (tmp_path / "tester/research/plugins").mkdir()
+    (tmp_path / "tester/research/plugins/p.py").write_text("z\n", encoding="utf-8")
+    assert registry.code_version().endswith("+dirty")
+
+
+def test_not_reproducible_candidate_ranks_above_unstable_and_cost_sensitive():
+    """Audit A k §17.1: znížený kandidát ostane stavom experimentu aj pri iných variantoch, s dôvodom."""
+    rows = [{"variant_key": "A", "decision": {"state": "RESEARCH_CANDIDATE", "reasons": ["ok"], "p_decision": 0.01}},
+            {"variant_key": "B", "decision": {"state": "UNSTABLE_EDGE", "reasons": ["roky"], "p_decision": 0.001}},
+            {"variant_key": "C", "decision": {"state": "COST_SENSITIVE", "reasons": ["náklad"], "p_decision": 0.001}},
+            {"variant_key": "D", "decision": {"state": "INCONCLUSIVE", "pending_stability": True, "reasons": ["?"],
+                                              "p_decision": 0.001}}]
+    assert dc.require_reproducible(rows, "abc+dirty") == 1
+    top = dc.best(rows)
+    assert top["variant"] == "A" and top["state"] == "INCONCLUSIVE" and top["not_reproducible"]
+    assert "reprodukovateľná" in top["reasons"][-1]
