@@ -379,3 +379,15 @@ def test_a7_matched_baselines_keep_size_on_clusters(method):
         assert res[method]["iterations"] == 200 and res["clusters"] == 40
         hits += res[method]["p_value"] < 0.05
     assert hits / reps <= 0.12                     # 300 opakovaní: 0,07 pri všetkých troch (random 0,073)
+
+
+def test_c1_cancelled_fomc_counts_only_before_cancellation_known():
+    """C1: zrušené FOMC 18. 3. 2020 platí len pre bar zatvorený pred oznámením zrušenia (15. 3. 2020 17:00 New York)."""
+    t = pd.DatetimeIndex(["2020-03-13 18:00", "2020-03-16 12:00", "2020-03-17 17:00"], tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    v = ft.Frame(df, tf_minutes=30).series("minutes_to_fomc").to_numpy()
+    to = lambda a, b: (pd.Timestamp(b, tz="UTC") - pd.Timestamp(a, tz="UTC")) / pd.Timedelta(minutes=1)  # noqa: E731
+    assert v[0] == to("2020-03-13 18:30", "2020-03-18 18:00")       # plán 18. 3. ešte platí
+    assert v[1] == to("2020-03-16 12:30", "2020-04-29 18:00")       # po zrušení najbližšie riadne 29. 4.
+    assert v[2] == to("2020-03-17 17:30", "2020-04-29 18:00")       # signál rs-prefomc-long 17. 3. už 18. 3. nevidí
+    assert dict(ft.fomc_plan())[pd.Timestamp("2020-03-18 14:00", tz=ft.NY)] == pd.Timestamp("2020-03-15 17:00", tz=ft.NY)

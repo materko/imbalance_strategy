@@ -1072,38 +1072,69 @@ def _tdth(fr):
     return td.map(dict(zip(uniq, left[k]))).astype(float)
 
 
-def fomc_decisions() -> list[pd.Timestamp]:
-    """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne, z bloku `FOMC` v `tester/calendar_us.json`.
+def _fomc_cancelled(blok: dict) -> dict[str, tuple[str, str | None]]:
+    """Zrušené plánované zasadnutia: deň → (čas New York, okamih oznámenia zrušenia New York alebo None)."""
+    out: dict[str, tuple[str, str | None]] = {}
+    for d, v in (blok.get("cancelled") or {}).items():
+        if isinstance(v, dict):
+            out[d] = (str(v.get("time") or blok["time_et"]), v.get("known"))
+        else:
+            out[d] = (str(v or blok["time_et"]), None)
+    return out
 
-    - Čas dňa je `times` daného dňa, inak `time_et` bloku (FOMC 2010 až 2013 vyhlasoval o 14:15 alebo 12:30).
-    - Zoznam je plán známy vopred: `dates` a zrušené plánované zasadnutia `cancelled` (18. 3. 2020, audit A2).
-    - Mimoriadne vyhlásenia `unscheduled` (3. 3. a 15. 3. 2020) zoznam nemá, lebo neboli známe vopred.
-    - Okno správ fill v2 číta len `dates`, teda skutočné plánované vyhlásenia.
+
+def fomc_plan() -> list[tuple[pd.Timestamp, pd.Timestamp | None]]:
+    """Plán rozhodnutí FOMC v UTC, vzostupne: (čas rozhodnutia, platí len pre bar zatvorený pred týmto okamihom).
+
+    - Riadne zasadnutie z `dates` platí vždy (druhá položka None).
+    - Zrušené plánované zasadnutie `cancelled` platí len do oznámenia zrušenia `known` (18. 3. 2020: do 15. 3. 2020
+      17:00 New York, audit C1). Po oznámení trh vedel, že vyhlásenie nebude.
     """
     from tester import calendar
 
     blok = (calendar._raw().get("events") or {}).get("FOMC") or {}
-    times = {**(blok.get("times") or {}), **(blok.get("cancelled") or {})}
-    return sorted(pd.Timestamp(f"{d} {times.get(d) or blok['time_et']}", tz=NY).tz_convert("UTC")
-                  for d in [*(blok.get("dates") or ()), *(blok.get("cancelled") or {})])
+    times = blok.get("times") or {}
+    out = [(pd.Timestamp(f"{d} {times.get(d) or blok['time_et']}", tz=NY).tz_convert("UTC"), None)
+           for d in blok.get("dates") or ()]
+    for d, (t, known) in _fomc_cancelled(blok).items():
+        out.append((pd.Timestamp(f"{d} {t}", tz=NY).tz_convert("UTC"),
+                    None if not known else pd.Timestamp(known, tz=NY).tz_convert("UTC")))
+    return sorted(out, key=lambda x: x[0])
+
+
+def fomc_decisions() -> list[pd.Timestamp]:
+    """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne, z bloku `FOMC` v `tester/calendar_us.json`.
+
+    - Čas dňa je `times` daného dňa, inak `time_et` bloku (FOMC 2010 až 2013 vyhlasoval o 14:15 alebo 12:30).
+    - Zoznam je plán: `dates` a zrušené plánované zasadnutia `cancelled` (18. 3. 2020, audit A2).
+    - Zrušené zasadnutie platí pre bar len do oznámenia zrušenia (`fomc_plan`, audit C1).
+    - Mimoriadne vyhlásenia `unscheduled` (3. 3. a 15. 3. 2020) zoznam nemá, lebo neboli známe vopred.
+    - Okno správ fill v2 číta len `dates`, teda skutočné plánované vyhlásenia.
+    """
+    return [t for t, _ in fomc_plan()]
 
 
 @feature("minutes_to_fomc", group="time", unit="minutes")
 def _mtf(fr):
     """Minúty od zatvorenia baru do najbližšieho plánovaného rozhodnutia FOMC.
 
+    - Zrušené plánované zasadnutie sa ráta len pre bar zatvorený pred oznámením zrušenia (`fomc_plan`).
     - Bar po poslednom známom rozhodnutí a bar pred začiatkom pokrytia kalendára (`coverage`) majú NaN.
     """
     from tester import calendar
 
-    times, cov = fomc_decisions(), calendar.coverage()
-    if not times or cov is None:
+    plan, cov = fomc_plan(), calendar.coverage()
+    if not plan or cov is None:
         return pd.Series(np.nan, index=fr.bars.index)
-    arr = np.array([t.value for t in times], dtype="int64")
     end = fr.close_time.dt.tz_convert("UTC").dt.as_unit("ns").astype("int64").to_numpy()
+    arr = np.array([t.value for t, k in plan if k is None], dtype="int64")
     k = np.searchsorted(arr, end, "left")
-    ok = (k < len(arr)) & (end >= pd.Timestamp(cov[0].isoformat(), tz=NY).value)
-    nxt = arr[np.minimum(k, len(arr) - 1)]
+    nxt = np.where(k < len(arr), arr[np.minimum(k, max(len(arr) - 1, 0))], np.iinfo("int64").max)
+    for t, known in plan:
+        if known is not None:
+            c = (end <= t.value) & (end < known.value) & (t.value < nxt)
+            nxt = np.where(c, t.value, nxt)
+    ok = (nxt != np.iinfo("int64").max) & (end >= pd.Timestamp(cov[0].isoformat(), tz=NY).value)
     return pd.Series(np.where(ok, (nxt - end) / 60e9, np.nan), index=fr.bars.index)
 
 
