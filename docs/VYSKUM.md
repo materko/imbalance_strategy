@@ -225,7 +225,7 @@ Výrazy:
   - Znížený variant má príznak `not_reproducible` a pri výbere experimentu ostane nad UNSTABLE_EDGE aj nad INCONCLUSIVE s čakajúcou stabilitou.
   - Proces počíta s kódom, ktorý načítal na začiatku. Verzia, ktorá bola v procese raz `+dirty`, ostane `+dirty` do konca procesu.
   - Commit, ktorý počas `task run` zmení `CODE_PATHS`, dá ďalším hypotézam `+dirty`; nový kód platí až v novom procese.
-  - Chyba gitu dá verziu `unknown`.
+  - Chyba gitu pri čítaní HEAD alebo stavu dá `unknown`; chyba pri porovnaní commitov dá `+dirty`.
 - RESEARCH_CANDIDATE stratégiu neschvaľuje. Je to podklad pre hlavičku hypotézy a automat smernice.
 
 ## Výstupy

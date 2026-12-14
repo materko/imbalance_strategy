@@ -52,7 +52,7 @@ def code_version() -> str:
     - Untracked súbor v kóde (napríklad nový plugin) `+dirty` dá.
     - Proces si pamätá prvú verziu: keď bola `+dirty`, ostane `+dirty` do konca procesu.
     - Keď sa HEAD počas procesu zmení a commity menia `CODE_PATHS`, verzia je `+dirty` (moduly sa znova nenačítajú).
-    - Chyba gitu dá `unknown`.
+    - Chyba gitu pri čítaní HEAD alebo stavu dá `unknown`; chyba pri porovnaní commitov dá `+dirty`.
     """
     try:
         head = _git("rev-parse", "--short=12", "HEAD")
