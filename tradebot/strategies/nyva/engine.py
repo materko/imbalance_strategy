@@ -213,14 +213,14 @@ class NyVaEngine:
 
     def roll(self, jump: float) -> None:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, bary rangu (high, low), POC,
-        VAH, VAL, predošlé zavretie a VWAP obchodného dňa × skok, stav ako na rade `back_adjust`.
+        VAH, VAL bežiaceho dňa a VWAP obchodného dňa × skok, stav ako na rade `back_adjust`.
 
-        - Tvar profilu (`shape`) je pomer, nenásobí sa.
+        - Tvar profilu (`shape`) a objem sa nenásobia. `prev_close` nikto nečíta.
         - Čakajúca limitka retestu (`pending`) ostáva na surovom rade ako order u brokera.
         """
         self.history.roll(jump)
         self.bars = [(h * jump, lo * jump, v) for h, lo, v in self.bars]
-        for name in ("poc", "vah", "val", "prev_close"):
+        for name in ("poc", "vah", "val"):
             v = getattr(self, name)
             if v is not None:
                 setattr(self, name, v * jump)

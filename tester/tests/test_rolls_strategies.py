@@ -133,8 +133,12 @@ def _plans(out) -> list[tuple]:
              o.plan.stop_loss if o.plan else None) for o in out.orders]
 
 
-def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: dict, ratios: dict = None) -> tuple:
+def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: dict, ratios: dict = None,
+                 roll_bar=None) -> tuple:
     """Surový rad so `roll_jump` proti radu `back_adjust`; `prices` sú ceny v stave (× faktor), `ratios` pomery.
+
+    Po poslednom rolle (faktor 1) sú ordery rovnaké. Na bare posledného rollu ich namiesto toho overí `roll_bar(raw, adj,
+    o_raw)`, ak ho stratégia dá (engine, ktorý na bare rollu precení čakajúcu limitku).
 
     Vráti (počet barov s pomerom, počet vstupov po poslednom rolle)."""
     bars, f, j = _bars(m1, tf)
@@ -155,7 +159,9 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
             if a is not None:
                 values += 1
                 assert a == pytest.approx(c, abs=1e-7), (name, b.time)
-        if k == 1.0 and jump == 1.0:   # na bare rollu smie surový engine preceniť čakajúcu limitku
+        if k == 1.0 and jump != 1.0 and roll_bar is not None:
+            roll_bar(raw, adj, o_raw)
+        elif k == 1.0:
             p_raw, p_adj = _plans(o_raw), _plans(o_adj)
             assert [x[:2] for x in p_raw] == [x[:2] for x in p_adj], b.time
             for x, y in zip(p_raw, p_adj):
@@ -485,8 +491,12 @@ def test_seansove_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy
 # --------------------------------------------------------------------------- #
 
 NYVA_SETS = {"maxTradesPerDay": 5, "confirmCloses": 1, "useVwap": True, "fixedQty": True, "qty": 1.0}
+#: range 19:30–20:30 NY obsahuje roll (00:00 UTC v lete), vstupy do 23:00 NY: bary rangu zo starého aj nového kontraktu
+NYVA_LATE = {**NYVA_SETS, "rangeStartH": 19, "rangeStartM": 30, "rangeEndH": 20, "rangeEndM": 30, "entryEndH": 23}
 NYVA_PRICES = {"atr": lambda e: e.history.atr, "bars": lambda e: [x for h, lo, _v in e.bars for x in (h, lo)],
-               "poc": lambda e: e.poc, "vah": lambda e: e.vah, "val": lambda e: e.val, "pv": lambda e: e.pv}
+               "poc": lambda e: e.poc, "vah": lambda e: e.vah, "val": lambda e: e.val, "pv": lambda e: e.pv,
+               "vwap": lambda e: e.pv / e.vv if e.vv else None}
+NYVA_RATIOS = {"vv": lambda e: e.vv, "bars_v": lambda e: [v for _h, _lo, v in e.bars]}
 # veľkosť z rizika potrebuje účet v kontexte; test parity bar po bare ho nemá, preto pevná veľkosť
 VWAPADX_SETS = {"adxMin": 5.0, "maxTrades": 5, "legacyPineSizing": True}
 VWAPADX_PRICES = {"atr": lambda e: e.history.atr, "vwap": lambda e: e.vwap.value, "vwap_pv": lambda e: e.vwap._pv,
@@ -495,9 +505,10 @@ VWAPADX_PRICES = {"atr": lambda e: e.history.atr, "vwap": lambda e: e.vwap.value
 VWAPADX_RATIOS = {"adx": lambda e: e.dmi.adx}
 
 
-def test_nyva_stav_po_rolle_ako_back_adjust(_m1):
-    _values, po_rolle = _check_state(_m1, "nyvaes", "ZAKLAD_ES", 3, NYVA_SETS, NYVA_PRICES)
-    assert po_rolle >= 1
+@pytest.mark.parametrize("sets", [NYVA_SETS, NYVA_LATE], ids=["rano", "range_cez_roll"])
+def test_nyva_stav_po_rolle_ako_back_adjust(_m1, sets):
+    values, po_rolle = _check_state(_m1, "nyvaes", "ZAKLAD_ES", 3, sets, NYVA_PRICES, NYVA_RATIOS)
+    assert values > 100 and po_rolle >= 1
 
 
 def test_vwapadx_stav_po_rolle_ako_back_adjust(_m1):
@@ -507,23 +518,24 @@ def test_vwapadx_stav_po_rolle_ako_back_adjust(_m1):
     assert values > 0 and po_rolle >= 1
 
 
-@pytest.mark.parametrize("strategy,net,profile,tf,sets", [
-    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_SETS),
-    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS)], ids=["nyva", "vwapadx"])
-def test_va_vwap_strategie_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, profile, tf, sets):
-    """Profil rangu sa skladá každý deň a VWAP a DMI sa skoku prispôsobia za pár barov: v okne emulátora dá `on`
-    tie isté obchody ako `off`. Roll stavu overí test bar po bare."""
-    _check_emulator(_m1, monkeypatch, strategy, net, profile, tf, sets, min_trades=2, differs=False)
+@pytest.mark.parametrize("strategy,net,profile,tf,sets,differs", [
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_SETS, False),
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_LATE, True),
+    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS, False)], ids=["nyva", "nyva_range_cez_roll", "vwapadx"])
+def test_va_vwap_strategie_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, profile, tf, sets, differs):
+    """`differs=False`: v okne testu dá `on` tie isté obchody ako `off` (nyva: range 9:30–10:30 NY sa postaví celý
+    v novom kontrakte; vwapadx: VWAP RTH a DMI). Roll stavu overí test bar po bare."""
+    _check_emulator(_m1, monkeypatch, strategy, net, profile, tf, sets, min_trades=2, differs=differs)
 
 
 def _nyva_py(e) -> list:
     area = [e.poc, e.vah, e.val] if e.built else []
-    return _hist_py(e.history) + [[x for h, lo, _v in e.bars for x in (h, lo)], area, e.pv]
+    return _hist_py(e.history) + [[x for h, lo, v in e.bars for x in (h, lo, v)], area, e.pv, e.vv]
 
 
 def _nyva_cs(e) -> list:
     area = [_cs(e, "_poc"), _cs(e, "_vah"), _cs(e, "_val")] if _cs(e, "_built") else []
-    return _hist_cs(e) + [[x for b in _cs(e, "_bars") for x in (b[0], b[1])], area, _cs(e, "_pv")]
+    return _hist_cs(e) + [[x for b in _cs(e, "_bars") for x in (b[0], b[1], b[2])], area, _cs(e, "_pv"), _cs(e, "_vv")]
 
 
 def _vwapadx_py(e) -> list:
@@ -545,7 +557,9 @@ def _vwapadx_cs(e) -> list:
 
 @pytest.mark.parametrize("strategy,net,profile,tf,sets,py_state,cs_state", [
     ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_SETS, _nyva_py, _nyva_cs),
-    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS, _vwapadx_py, _vwapadx_cs)], ids=["nyva", "vwapadx"])
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_LATE, _nyva_py, _nyva_cs),
+    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS, _vwapadx_py, _vwapadx_cs)],
+    ids=["nyva", "nyva_range_cez_roll", "vwapadx"])
 def test_va_vwap_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, profile, tf, sets, py_state,
                                                             cs_state):
     assert _check_parity(_m1, strategy, net, profile, tf, sets, py_state, cs_state) == 3
@@ -560,7 +574,7 @@ MTK_SETS = {"minConf": 1, "minScore": 0.0, "volSpike": 1.3, "impMult": 0.8, "max
             "vwapMode": "with", "fixedQty": True, "qty": 1.0,
             # prahy v bodoch a tickoch sa s faktorom nenásobia (zámer U5.2); test ich vypne alebo dá do ATR
             "minImbSize": SizeSpec(0.3, "atr"), "pbMinRange": SizeSpec(0.3, "atr"), "imbMaxDistTicks": 2000,
-            "st2ConfTicks": 0}
+            "st2ConfTicks": 0, "minEntryScore": 40.0}
 
 
 def _mtk_slots(e) -> list[float]:
@@ -577,12 +591,23 @@ def _mtk_slots(e) -> list[float]:
 MTK_PRICES = {"atr": lambda e: e.history.atr, "vwap": lambda e: e.vwap.value, "vwap_pv": lambda e: e.vwap.pv,
               "slots": _mtk_slots,
               "zones": lambda e: [x for z in e.zones for x in (z.top, z.bot, z.imb_open, z.imb_bt, z.imb_bb)]}
-MTK_RATIOS = {"score": lambda e: sum(z.score for z in e.zones) if e.zones else None,
+MTK_RATIOS = {"zones": lambda e: [x for z in e.zones for x in (z.score, z.pk, z.rv)] or None,
               "vsma": lambda e: [v for s in e.slots for v in s.vsma if v is not None] or None}
 
 
+def _mtk_roll_bar(raw, adj, o_raw) -> None:
+    """Bar posledného rollu: surový engine zruší limitky a vloží nové; ich ceny sú tie, ktoré drží engine na rade
+    `back_adjust`."""
+    want = {kind: (v[1], v[2]) for kind, v in adj.pending.items()}
+    got = {kind: (v[1], v[2]) for kind, v in raw.pending.items()}
+    assert sorted(got) == sorted(want) and all(got[x] == pytest.approx(want[x], abs=1e-6) for x in want)
+    entries = {o.plan.entry for o in o_raw.orders if o.plan is not None}
+    assert {v[0] for v in got.values()} <= entries or not got
+
+
 def test_mtkzone_stav_po_rolle_ako_back_adjust(_m1):
-    values, po_rolle = _check_state(_m1, "mtkzone", "ZAKLAD_MNQ", 3, MTK_SETS, MTK_PRICES, MTK_RATIOS)
+    values, po_rolle = _check_state(_m1, "mtkzone", "ZAKLAD_MNQ", 3, MTK_SETS, MTK_PRICES, MTK_RATIOS,
+                                    roll_bar=_mtk_roll_bar)
     assert values > 100 and po_rolle >= 2
 
 
@@ -593,7 +618,8 @@ def test_mtkzone_emulator_python_a_csharp(_clr, _m1, monkeypatch):
 def _mtk_py(e) -> list:
     v = e.vwap
     return _hist_py(e.history) + [_mtk_slots(e), v.value, v.pv,
-                                  [x for z in e.zones for x in (z.top, z.bot, z.imb_open, z.imb_bt, z.imb_bb)]]
+                                  [x for z in e.zones for x in (z.top, z.bot, z.imb_open, z.imb_bt, z.imb_bb, z.score,
+                                                                z.pk, z.rv)]]
 
 
 def _mtk_cs(e) -> list:
@@ -607,8 +633,44 @@ def _mtk_cs(e) -> list:
         slots += list(_cs(s, "_trs")) if cur is None else []
     v = _cs(e, "_vwap")
     return _hist_cs(e) + [slots, _cs(v, "Value"), _cs(v, "_pv"),
-                          [_cs(z, n) for z in _cs(e, "_zones") for n in ("Top", "Bot", "ImbOpen", "ImbBt", "ImbBb")]]
+                          [_cs(z, n) for z in _cs(e, "_zones")
+                           for n in ("Top", "Bot", "ImbOpen", "ImbBt", "ImbBb", "Score", "Pk", "Rv")]]
 
 
 def test_mtkzone_stav_python_a_csharp_bar_po_bare(_clr, _m1):
     assert _check_parity(_m1, "mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_SETS, _mtk_py, _mtk_cs) == 3
+
+
+def test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust(_m1):
+    """Roll počas rozbehu ATR TF zón (`_trs`): sviečky a ATR na surovom rade × faktor = rad `back_adjust`."""
+    from tradebot.strategies.mtkzone.engine import _HtfSeries
+
+    bars, f, j = _bars(_m1, 3)
+    first = next(i for i, x in enumerate(j) if x != 1.0)
+    for start in (first - 30, first - 3):            # roll po 2 a po 9 sviečkach TF 15m z 20 (rozbeh)
+        raw, adj = _HtfSeries(15, 20, 5, 10), _HtfSeries(15, 20, 5, 10)
+        rolled = False
+        for b, k, jump in zip(bars[start:start + 600], f[start:start + 600], j[start:start + 600]):
+            if jump != 1.0:
+                rolled = rolled or raw._atr is None
+                raw.roll(jump)
+            raw.push(b)
+            adj.push(_scaled(b, k))
+            assert [x * k for x in raw._trs] == pytest.approx(adj._trs, rel=1e-9)
+            assert _close(raw._atr, adj._atr, k)
+        assert rolled and raw._atr is not None
+
+
+def test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha():
+    """`roll_adjusted` sa číta priamo zo specu; `…net` spec ho nededí cez `base_key`, musí ho mať sám."""
+    from tradebot.strategies import STRATEGIES
+
+    def root(s):
+        while s.base_key and s.base_key in STRATEGIES:
+            s = STRATEGIES[s.base_key]
+        return s
+
+    diff = {k: (s.roll_adjusted, root(s).key) for k, s in STRATEGIES.items() if s.roll_adjusted != root(s).roll_adjusted}
+    assert not diff
+    assert {"tksnet", "voltbreaknet", "onbiasorbnet", "sigmanet", "orb15net", "noanet", "nyvaesnet", "vwapadxnet",
+            "mtkzonenet"} <= {k for k, s in STRATEGIES.items() if s.roll_adjusted}

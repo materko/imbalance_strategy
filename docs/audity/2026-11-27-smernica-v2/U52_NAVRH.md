@@ -3,7 +3,7 @@
 - Dátum: 13. 12. 2026.
 - Rola: developer.
 - Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
-- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“ s opravami po kontrole A. Bod 3 ide po dávkach (sekcia „Bod 3“).
+- Stav: hotový je primitív, body 1 a 2 sekcie „Poradie“ a bod 3 (stratégie s C# portom, sekcia „Bod 3“), všetko s kontrolou A a C.
 - Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
 
 ## Čo je hotové
@@ -89,7 +89,7 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 |---|---|---|---|
 | `gap` | nie | `prev_close`, `prev_high`, `prev_low` | gap = open − `prev_close`, skok MNQ 0,9 % je celý „gap“ |
 | `noa` | `NoaEngine.cs` | `prev_close`, história `hist` (ak nesie ceny) | pomerné hodnoty sa nenásobia |
-| `nyva` | `NyVaEngine.cs` | `prev_close`, POC / VAH / VAL predošlej seansy | — |
+| `nyva` | `NyVaEngine.cs` | POC / VAH / VAL bežiaceho dňa, bary rangu, VWAP obchodného dňa | — |
 | `onbiasorb` | `OnBiasOrbEngine.cs` | overnight H/L, Ø denné ATR (`avgatr.py`) | roll leží v nočnom range len pri `onStartHHMM` pred 18:00 CT (predvolene 00:00 CT) |
 | `tks` | `TksEngine.cs` | overnight H/L (`day_on_hi/lo`) | Kompas je pomer v RTH, roll ho nezasiahne |
 | `voltbreak` | `VoltBreakEngine.cs`, `AvgAtr.cs` | Ø denné ATR | rozsah sa násobí tým istým skokom |
@@ -199,16 +199,25 @@ Test: `tester/tests/test_rolls_strategies.py`.
 - `DMI.roll` (`ibs/ta/trend.py`, C# `Ta/Trend.cs`) násobí predošlý bar a RMA true range a DM. ±DI a ADX sú pomery.
 - Každá stratégia má `roll(jump)` v Python engine aj v C# porte. `on_bar` ho volá pred spracovaním baru.
 - Test pre každú stratégiu: stav na surovom rade × faktor = stav na rade `back_adjust`. Po poslednom rolle sú ordery rovnaké.
-- Test pre každú stratégiu: emulátor Python a C# s `on` dá tie isté obchody, `on` sa líši od `off`.
+- Test pre každú stratégiu: emulátor Python a C# s `on` dá tie isté obchody, `on` sa líši od `off`. Výnimky sú
+  zapísané nižšie (`nyva` s rangeom ráno, `vwapadx`).
 - Test pre každú stratégiu: Python engine a C# engine (`EngineHost`) bar po bare so skokom majú ten istý stav
   a ten istý počet orderov. Stav sa kontroluje na každom bare 300 barov po rolle, inak na každom 25. bare.
   Tento test zachytí chýbajúci `Roll` v C#, ktorý obchody v teste emulátora nezmení (kontrola A dávky 1).
 - Pri `off` ide každá cesta cez `adjust_active`, `roll_jump` je 1,0 a golden testy aj parity sa nemenia.
-- `nyva` a `vwapadx`: profil rangu sa skladá každý deň, VWAP a DMI sa skoku prispôsobia za pár barov. V okne testu
-  emulátora dá `on` tie isté obchody ako `off`. Roll stavu overí test bar po bare.
-- `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Test stavu preto
-  porovnáva ordery až po bare rollu. Prahy v tickoch a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR.
-  Rozbeh ATR TF zón (`_trs`) sa násobí, ale v okne testu prídu rolly až po rozbehu, takže ho test nevidí.
+- `nyva` s rangeom 9:30–10:30 NY: range sa postaví celý v novom kontrakte. VWAP obchodného dňa (od 18:00 NY) nesie
+  2 h starého kontraktu, ale v okne testu emulátora dá `on` tie isté obchody ako `off`. Je to pozorovanie z okna testu.
+  Variant s rangeom 19:30–20:30 NY (roll vnútri rangu, vstupy do 23:00 NY) dá `on ≠ off` a test ho vyžaduje.
+- `vwapadx`: VWAP RTH sa nuluje o 8:30 CT, vstupy sú len medzi koncom OR a časovým exitom. `on` dá tie isté obchody
+  ako `off`. `_prev_adx` sa prepíše na konci každého baru, roll ho preto nenásobí; vplýva len na bar rollu mimo okna vstupu.
+- Známe obmedzenie `nyva`: čakajúca limitka retestu ostane na úrovni starého kontraktu. Pri predvolenom `entryEnd`
+  16:00 NY a `retestBars` 10 neprejde cez roll o 19:00 alebo 20:00 NY.
+- Test bar po bare roll v emulátore pre `…net` kľúč nevidí (body rollov idú do C# priamo). Príznak `…net` specu preto
+  kontroluje `test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha`.
+- `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Test stavu
+  na bare rollu overí, že čakajúce limitky majú ceny enginu na rade `back_adjust` (`_mtk_roll_bar`). Prahy v tickoch
+  a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR. Rozbeh ATR TF zón (`_trs`) overí unit test
+  `test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust`. `_AnchoredVwap.value` sa prepočíta na každom bare s objemom.
 - Známe obmedzenie `orb15` (kontrola A dávky 2): pri `entryAtLevel` a `lastEntry` po 19:00 NY môže čakajúci stop order
   prejsť cez roll. Order ostane na úrovni starého kontraktu a prieraz druhej strany sa porovná s prenásobeným OR.
   Pri predvolenom `lastEntry` 16:00 to nenastane. Platí pravidlo pre čakajúce ordery (ostávajú na surovom rade).

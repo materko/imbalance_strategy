@@ -596,7 +596,8 @@ class MtkZoneEngine:
         hrany zón a úrovne imbalance sviečky modelu IBS × skok, stav ako na rade `back_adjust`.
 
         - Kvalita, vrchol profilu a pomer objemu zóny sú pomery, nenásobia sa.
-        - Čakajúce limitky (`pending`) ostávajú na surovom rade ako ordery u brokera.
+        - Čakajúce limitky (`pending`) ostávajú na surovom rade ako ordery u brokera. Limitka sa každý bar odvodí od hrany
+          zóny, preto engine na tom istom bare vydá CANCEL a nový ENTRY v mierke nového kontraktu.
         """
         self.history.roll(jump)
         for s in self.slots:
