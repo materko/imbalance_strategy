@@ -324,6 +324,8 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     - Pri nesmerovej udalosti merá pohyb hore (`up`) a dole (`down`) namiesto MFE a MAE.
     - `valid` (horizont -> maska) vylúči zo súhrnu neúplné pozorovania a rolovanie.
     - `adjust` (`roll: adjust`) upraví cestu cez rolovanie (`path_prices`).
+    - Súhrn `path` má kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`) po každom bare do najdlhšieho
+      horizontu: priemer a medián cez udalosti, ktoré sú úplné a bez rolovania pri najdlhšom horizonte.
     """
     b = fr.bars
     n = len(b)
@@ -405,6 +407,14 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
         if ok.any():
             give = f_last[ok] - gross_last[ok]
             summary["giveback_atr"] = {"mean": float(np.mean(give)), "median": float(np.median(give))}
+    # kumulatívne MFE a MAE po baroch 1 až najdlhší horizont, udalosti úplné pri najdlhšom horizonte (§9)
+    pok = vmax & ~np.isnan(cfav[:, -1]) & (nondir if sf == "up" else ~nondir)
+    if pok.any():
+        summary["path"] = {"bars": int(hmax), "n": int(pok.sum()), "labels": [sf, sa],
+                           "fav_mean": np.mean(cfav[pok], axis=0).round(6).tolist(),
+                           "adv_mean": np.mean(cadv[pok], axis=0).round(6).tolist(),
+                           "fav_median": np.median(cfav[pok], axis=0).round(6).tolist(),
+                           "adv_median": np.median(cadv[pok], axis=0).round(6).tolist()}
     tm = np.where(vmax, out[f"t_{lab_f}_h{hmax}"].to_numpy(), np.nan)
     if np.any(~np.isnan(tm)):
         summary["time_to_mfe_median"] = float(np.nanmedian(tm))

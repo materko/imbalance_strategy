@@ -601,6 +601,8 @@ def load(path: Path | str) -> dict[str, Any]:
         cfg = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as x:
         raise HypothesisError(f"{p}: {x}") from None
+    if not isinstance(cfg, dict):
+        raise HypothesisError(f"{p.name}: hypotéza je objekt JSON")
     if p.stem != cfg.get("hypothesis_id"):
         raise HypothesisError(f"{p.name}: meno súboru musí byť `hypothesis_id`.json")
     return cfg

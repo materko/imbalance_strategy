@@ -117,6 +117,20 @@ def test_rejected_experiments_are_registered(tmp_path):
     assert all(e["reason"] for e in ev)
 
 
+@pytest.mark.parametrize("body", ["{zlý json", "[1, 2]", '{"hypothesis_id": "rs-ine-meno"}'])
+def test_unloadable_config_is_rejected_under_file_name(tmp_path, body):
+    """§3.2: zlý JSON, iný typ alebo iné meno súboru ide do registra ako zamietnutie (audit zadania, nález 10)."""
+    p = tmp_path / "rs-zly.json"
+    p.write_text(body, encoding="utf-8")
+    with pytest.raises(engine.ResearchError):
+        engine.run(p, root=tmp_path / "reg", out_dir=tmp_path / "out", code="test")
+    ev = registry.experiments("rs-zly", tmp_path / "reg")
+    assert [e["status"] for e in ev] == ["rejected"] and ev[0]["load_error"] and ev[0]["reason"]
+    with pytest.raises(engine.ResearchError):                          # chýbajúci súbor sa nezapíše
+        engine.run(tmp_path / "rs-nie-je.json", root=tmp_path / "reg", out_dir=tmp_path / "out", code="test")
+    assert registry.experiments("rs-nie-je", tmp_path / "reg") == []
+
+
 def test_uncommitted_config_is_rejected(tmp_path):
     p = tmp_path / "rs-test-hour-open.json"
     import json
@@ -318,6 +332,26 @@ def test_mae_mfe_handcrafted():
     ev["direction"] = [-1]
     ex, _ = oc.excursions(fr, ev, [5])
     assert ex["mfe_atr_h5"].iloc[0] == pytest.approx(2.0) and ex["mae_atr_h5"].iloc[0] == pytest.approx(3.0)
+
+
+def test_cumulative_mae_mfe_per_bar_in_summary():
+    """§9: súhrn má kumulatívne MFE a MAE po každom bare do najdlhšieho horizontu (audit zadania, nález 9)."""
+    t = pd.date_range("2016-01-05 15:00", periods=60, freq="1min", tz="UTC")
+    c = np.full(60, 100.0)
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 0.25, "low": c - 0.25, "close": c, "volume": 1.0})
+    df.loc[51, ["high"]] = 103.0
+    df.loc[53, ["low"]] = 98.0
+    fr = ft.Frame(df, tf_minutes=1)
+    ev = pd.DataFrame({"signal_index": [49], "entry_index": [50], "entry_price": [100.0], "atr": [1.0], "direction": [1]})
+    _, summ = oc.excursions(fr, ev, [1, 2, 5])
+    path = summ["path"]
+    assert path["bars"] == 5 and path["n"] == 1 and path["labels"] == ["mfe", "mae"]
+    assert path["fav_mean"] == pytest.approx([0.25, 3.0, 3.0, 3.0, 3.0])
+    assert path["adv_mean"] == pytest.approx([0.25, 0.25, 0.25, 2.0, 2.0])
+    assert path["fav_median"] == path["fav_mean"]
+    # udalosť neúplná pri najdlhšom horizonte do krivky nejde
+    _, summ = oc.excursions(fr, ev, [5], valid={5: np.array([False])})
+    assert "path" not in summ
 
 
 # -- štatistika ------------------------------------------------------------------- #

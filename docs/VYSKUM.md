@@ -90,6 +90,7 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 
 - Experiment je udalosť `research` v `tester/register/<id>.jsonl`. Paralelný register nie je.
 - Stavy: `started`, `done`, `failed`, `aborted`, `rejected`. Register je len na pridávanie.
+- Hypotéza, ktorá sa nedá načítať (zlý JSON, iný typ ako objekt, meno súboru iné ako `hypothesis_id`), sa zapíše ako `rejected` s `load_error` pod menom súboru. Chýbajúci súbor a meno súboru, ktoré nie je platné ID, sa nezapíšu.
 - `started` nesie obdobie, verziu dát (SHA-1 súborov), verziu kódu, parametre, počet variantov a seed.
 - Koniec nesie počet vykonaných variantov, rozhodnutie, dôvod a primárne p-hodnoty.
 - Varianty výskumu idú do N rodiny (`register.research_variants`, `register.family_n`).
@@ -233,6 +234,7 @@ Výrazy:
 - Adresár `tester/research_runs/<experiment>/` je gitignored. Pravdou je udalosť v registri.
 - Súbory: `summary.json`, `config.json`, `quality.json`, `events.csv`, `events.parquet`, `variants.csv`, `report.html`.
 - HTML report má 23 sekcií §16 vrátane bariér, mapy parametrov a režimov, rokov, trhov, nákladov a oneskorenia.
+- `summary.json` má pri každom variante `excursion.path`: kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`) po každom bare do najdlhšieho horizontu, priemer a medián cez udalosti úplné pri najdlhšom horizonte (§9).
 
 ## Šablóny (P12)
 

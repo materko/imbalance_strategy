@@ -83,6 +83,9 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         try:
             cfg = hy.load(path)
         except hy.HypothesisError as e:
+            if path.is_file():          # zlý JSON alebo meno súboru: zamietnutie pod menom súboru (audit zadania, nález 10)
+                registry.reject({"hypothesis_id": path.stem}, experiment=exp, reason=str(e), root=root,
+                                extra={"load_error": True})
             raise ResearchError(str(e)) from None
     problems = hy.validate(cfg)
     if problems:
