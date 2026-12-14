@@ -152,6 +152,7 @@ Výrazy:
 - `minutes_to_fomc` berie plán FOMC: `dates` a zrušené plánované zasadnutie `cancelled` (18. 3. 2020).
 - Mimoriadne vyhlásenia FOMC (`unscheduled`, 3. 3. a 15. 3. 2020) premenná neberie.
 - Okno správ fill v2 a spread berú len `dates`, teda vyhlásenia, ktoré sa konali.
+  - `unscheduled` do okna správ nepatrí, aby sa výsledky behov nezmenili (rozhodnutie používateľa 14. 12. 2026).
 - Signál berie len vstupy market príkazom (`include_non_market: true` vezme aj ostatné). Signálny bar je bar pred vstupom.
 - Beh bez `order_type` v obchodoch potrebuje `include_non_market: true`. Obdobie behu musí byť celé v L trhu.
 

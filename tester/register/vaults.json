@@ -626,7 +626,23 @@
             "KLZAKY-STUDIA"
           ]
         }
-      }
+      },
+      "peeks": [
+        {
+          "date": "2026-12-14",
+          "id": "8806b1f7c93a",
+          "keys": [
+            "research-audit"
+          ],
+          "note": "kontrola B auditu vyskumu (13.-14. 12. 2026): rucne overenie mriezky ticku, bez vynosov a metriky; docs/audity/2026-12-13-vyskum/08_C",
+          "pair": "BTC/USDT:USDT",
+          "timerange": "20221001-20230101",
+          "used": "2026-12-14T20:13:42+00:00 (bez behu)",
+          "zones": [
+            "B"
+          ]
+        }
+      ]
     },
     "ES": {
       "A": [

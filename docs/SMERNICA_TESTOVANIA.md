@@ -918,19 +918,22 @@ Podklady: `docs/VYSKUM.md` a kontrola A → B → C v `docs/audity/2026-12-13-vy
 | najmenší efektívny počet udalostí | `n_eff` ≥ 30 | `criteria.min_n_eff` |
 | korekcia | BHY v experimente aj v rodine (`family_id`); rozhoduje väčšia p-hodnota | `engine`, `decision` |
 | rozptyl | väčší z HAC v poradí udalostí a jadra v čase barov | `stats.describe` |
-| kontrolné vzorky | `circular_shift` povinný; každá zmeraná vzorka s p < alpha | `hypothesis.validate`, `decision` |
+| kontrolné vzorky | `circular_shift` a `unconditional` povinné; každá zmeraná vzorka s p < alpha | `hypothesis.validate`, `decision` |
 | nepodmienené správanie | excess > 0 | `baseline.unconditional` |
 | bez 1 % najlepších udalostí | priemer > 0 | `decision` |
 | roky | najmenej 2 roky; kladných ≥ 2/3 | `stability.years_*` |
 | náklad | výhoda prežije 1,5× náklad `fill_v2.json` | `stability.cost_check` |
 | oneskorenie | výhoda prežije vstup o 1 bar neskôr | `stability.delay_check` |
-| plató | medián susedov ≥ 0,5 × priemer variantu a všetci susedia kladní | `stability.plateau_*` |
+| plató | medián susedov ≥ 0,5 × priemer variantu a všetci susedia kladní; hypotéza s jedným variantom plató nemá | `stability.plateau_*` |
 | koncentrácia | bez 5 % najlepších udalostí priemer > 0 | `stability` |
 
 1. Hodnoty tabuľky platia bez zmeny.
 2. Prvý experiment hypotézy pripne rodinu, test, `min_effect`, kritériá, stabilitu, metriku a kontrolné vzorky.
    Zmena po prvom experimente je nová hypotéza s novým ID.
 3. Zmena tabuľky je nový dodatok. Experimenty pred zmenou sa neprepočítajú a ich stav sa nezmení.
+4. Dodatok 14. 12. 2026 (rozhodnutie používateľa): riadok „kontrolné vzorky“ žiada aj `unconditional` a riadok „plató“
+   opisuje hypotézu s jedným variantom. Oba riadky opisujú kód od opravy A3 auditu výskumu
+   (`docs/audity/2026-12-13-vyskum/08_C_kontrola_a_oprava_C1.md`); hodnoty prahov sa nemenia.
 
 ### 19.5 AI výskumník
 
