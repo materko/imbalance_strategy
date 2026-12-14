@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosnvdalead", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 19, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosnvdalead/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-14T01:56:06+00:00", "window": "20220806-20221001"}
