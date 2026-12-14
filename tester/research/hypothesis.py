@@ -72,6 +72,15 @@ THRESHOLDS = (
 )
 
 
+def _delay_ok(x: Any) -> bool:
+    """Oneskorenie vstupu v baroch: celé číslo 0 až 10 000 (bool nie)."""
+    return isinstance(x, int) and not isinstance(x, bool) and 0 <= x <= 10_000
+
+
+def _int_ok(x: Any, lo: int, hi: int | None = None) -> bool:
+    return isinstance(x, int) and not isinstance(x, bool) and x >= lo and (hi is None or x <= hi)
+
+
 def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] | None,
                      min_effect: Any = None) -> list[str]:
     """Porušenia prahov §19.4 (prázdny zoznam = prahy sú také alebo prísnejšie ako tabuľka).
@@ -79,19 +88,29 @@ def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] 
     - Chýbajúca hodnota berie predvolenú hodnotu kódu, ktorá sa rovná tabuľke.
     - `min_effect` nesmie byť záporný, inak stav NO_EDGE (horná hranica CI pod `min_effect`) nemá zmysel.
     - NaN a nekonečno sú porušenie: `json.loads` ich prijme a porovnanie s NaN je vždy nepravda (audit A3).
+    - Zoznam stability je zoznam konečných čísel; oneskorenia (`entry_delays`, `delay_check`) sú celé 0 až 10 000 barov.
     """
-    src = {"criteria": criteria or {}, "stability": stability or {}}
+    from .stability import DEFAULTS as STAB
+
     e: list[str] = []
+    for part, block in (("criteria", criteria), ("stability", stability)):
+        if block is not None and not isinstance(block, dict):
+            e.append(f"`{part}` je slovník")
+    src = {"criteria": criteria if isinstance(criteria, dict) else {},
+           "stability": stability if isinstance(stability, dict) else {}}
     for part, block in src.items():
         for name, v in block.items():
             if isinstance(v, float) and not math.isfinite(v):
                 e.append(f"`{part}.{name}` {v!r} nie je konečné číslo")
-            elif isinstance(v, list):
-                bad = [x for x in v if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
-                       or name == "entry_delays" and (x < 0 or not float(x).is_integer())]
+            elif part == "stability" and isinstance(STAB.get(name), list):
+                bad = [v] if not isinstance(v, list) else [
+                    x for x in v if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
+                    or name == "entry_delays" and not _delay_ok(x)]
                 if bad:
-                    e.append(f"`{part}.{name}` má prvok {bad[0]!r}; zoznam chce konečné čísla"
-                             + (" (celé, ≥ 0)" if name == "entry_delays" else ""))
+                    e.append(f"`{part}.{name}` má prvok {bad[0]!r}; je to zoznam konečných čísel"
+                             + (" (celé 0 až 10 000)" if name == "entry_delays" else ""))
+            elif part == "stability" and name == "delay_check" and not _delay_ok(v):
+                e.append(f"`stability.delay_check` {v!r} je celé číslo 1 až 10 000")
     for key, op, limit in THRESHOLDS:
         part, name = key.split(".")
         if name not in src[part]:
@@ -569,21 +588,36 @@ def validate(cfg: dict[str, Any]) -> list[str]:
                                                              for x in v)):
             e.append(f"`{k}` je zoznam celých čísel ≥ 1")
     rp = cfg.get("repeat") or {"mode": "every"}
+    if not isinstance(rp, dict):
+        e.append("`repeat` je slovník")
+        rp = {"mode": "every"}
     if rp.get("mode") not in REPEAT_MODES:
         e.append(f"`repeat.mode` je jedno z {REPEAT_MODES}")
-    if rp.get("mode") == "cooldown" and int(rp.get("bars") or 0) < 1:
-        e.append("`repeat.mode: cooldown` potrebuje `bars` ≥ 1")
+    if rp.get("mode") == "cooldown" and not _int_ok(rp.get("bars"), 1):
+        e.append("`repeat.mode: cooldown` potrebuje `bars`, celé číslo ≥ 1")
     if rp.get("mode") == "reset":
         if "reset" not in rp:
             e.append("`repeat.mode: reset` potrebuje `reset` (výraz)")
         else:
             _check_node(rp["reset"], "repeat.reset", e, names)
     en = cfg.get("entry") or {"mode": "next_open"}
+    if not isinstance(en, dict):
+        e.append("`entry` je slovník")
+        en = {"mode": "next_open"}
     if en.get("mode") not in ENTRY_MODES:
         e.append(f"`entry.mode` je jedno z {ENTRY_MODES}")
     if en.get("mode") == "order":
         e += order_errors(en, cfg)
+    lat = en.get("latency_minutes", 1)
+    if en.get("mode") == "latency" and (isinstance(lat, bool) or not isinstance(lat, (int, float))
+                                        or not math.isfinite(lat) or not 0 < lat <= ORDER_MAX_MINUTES):
+        e.append(f"`entry.latency_minutes` je číslo v (0; {ORDER_MAX_MINUTES}]")
     bl = cfg.get("baseline") or {}
+    if not isinstance(bl, dict):
+        e.append("`baseline` je slovník")
+        bl = {}
+    if "seed" in bl and not _int_ok(bl["seed"], 0):
+        e.append(f"`baseline.seed` {bl['seed']!r} je celé číslo ≥ 0")
     for b in bl.get("methods") or []:
         if b not in BASELINES:
             e.append(f"neznáma kontrolná vzorka {b!r} (povolené: {', '.join(BASELINES)})")
@@ -613,8 +647,12 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     except (TypeError, ValueError):
         e.append("`min_effect` je číslo v jednotke primárnej metriky")
     cr = cfg.get("criteria") or {}
-    if not 0 < float(cr.get("alpha", 0.05)) < 0.5:
+    al = cr.get("alpha", 0.05) if isinstance(cr, dict) else 0.05
+    if isinstance(al, bool) or not isinstance(al, (int, float)) or not 0 < al < 0.5:
         e.append("`criteria.alpha` je v (0; 0,5)")
+    bs = cr.get("bootstrap", 1000) if isinstance(cr, dict) else 1000
+    if not _int_ok(bs, 100):
+        e.append(f"`criteria.bootstrap` {bs!r} je celé číslo ≥ 100")
     e += threshold_errors(cr, cfg.get("stability"), cfg.get("min_effect"))
     if not isinstance(cfg.get("data"), dict):
         e.append("`data` je slovník (`timerange` alebo null = celé L)")

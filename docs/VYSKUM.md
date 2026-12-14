@@ -103,9 +103,13 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - `<meno>` má 2 až 61 znakov `a-z`, `0-9`, `_` a `-`; začína a končí písmenom alebo číslicou.
 - Prvý experiment pripne `family_id`, `test`, `min_effect`, `criteria`, `stability`, `primary_metric`, `task`,
   `entry` a kontrolné vzorky. Experiment so zmeneným pripnutým poľom sa odmietne; zmena = nová hypotéza.
-  - `entry` je pripnutý od 14. 12. 2026. Hypotéza s prvým experimentom pred týmto dátumom vstup neporovná.
-- `stability.entry_delays` chce celé čísla ≥ 0 a ostatné zoznamy stability konečné čísla.
-- `baseline.iterations` chce celé číslo ≥ 100.
+  - `entry` je pripnutý od 14. 12. 2026. Prvý experiment pred týmto dátumom sa porovná s `next_open`, ktorý mali
+    všetky skoršie hypotézy.
+  - Vstup sa porovná s predvolenými hodnotami (`offset_atr` 0, `latency_minutes` 1); ten istý vstup zapísaný inak nie je zmena.
+- Zoznamy stability sú zoznamy konečných čísel. `entry_delays` a `delay_check` sú celé čísla do 10 000 barov.
+- `baseline.iterations` a `criteria.bootstrap` sú celé čísla ≥ 100, `baseline.seed` je celé číslo ≥ 0.
+- `entry.latency_minutes` je číslo v (0; 1440]. Bloky `entry`, `repeat`, `baseline`, `criteria` a `stability` sú slovníky.
+- `research run` a `task run` zachytia verziu kódu hneď pri štarte, pred načítaním pluginov.
 - Hypotéza s poľom `task` ide len cez `task run`.
 
 ## Konfigurácia hypotézy (P3)

@@ -84,15 +84,26 @@ def _base(cfg: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-#: polia pridané do `pinned` neskôr; zápis bez nich sa v nich neporovná
-_PINNED_LATER = frozenset({"entry"})
+#: hodnota poľa pridaného do `pinned` neskôr pre zápis bez neho (`entry` od 14. 12. 2026; všetky skoršie
+#: commitnuté hypotézy mali `next_open`)
+_PINNED_DEFAULTS: dict[str, Any] = {"entry": {"mode": "next_open"}}
+#: predvolené hodnoty vstupu podľa režimu (ten istý vstup zapísaný inak nie je zmena)
+_ENTRY_DEFAULTS: dict[str, dict[str, Any]] = {"order": {"offset_atr": 0}, "latency": {"latency_minutes": 1}}
+
+
+def _entry(en: Any) -> Any:
+    en = en or {"mode": "next_open"}
+    if not isinstance(en, dict):
+        return en
+    mode = en.get("mode", "next_open")
+    return {**_ENTRY_DEFAULTS.get(mode, {}), **en, "mode": mode}
 
 
 def pinned(cfg: dict[str, Any]) -> dict[str, Any]:
     """Polia, ktoré po prvom experimente hypotézy nesmú zmeniť: rodina, test, prahy, stabilita, metrika, vzorky, vstup."""
     bl = cfg.get("baseline") or {}
     return {"family_id": cfg.get("family_id"), "test": cfg.get("test"), "min_effect": cfg.get("min_effect"),
-            "entry": cfg.get("entry") or {"mode": "next_open"},
+            "entry": _entry(cfg.get("entry")),
             "criteria": cfg.get("criteria") or {}, "stability": cfg.get("stability") or {},
             "primary_metric": cfg.get("primary_metric"), "task": cfg.get("task"),
             "baseline": {"methods": sorted(bl.get("methods") or []), "iterations": bl.get("iterations"),
@@ -112,8 +123,9 @@ def pinned_change(cfg: dict[str, Any], root: Path | None = None) -> list[str]:
     if old is None:                         # skorší zápis bez `pinned`: aspoň rodina
         return ["family_id"] if first.get("family") != cfg.get("family_id") else []
     new = json.loads(json.dumps(pinned(cfg), default=str))
-    # `entry` je v `pinned` od 14. 12. 2026; hypotéza s prvým experimentom pred týmto dátumom vstup neporovná
-    return [k for k in new if (k in old or k not in _PINNED_LATER) and old.get(k) != new[k]]
+    old = {**_PINNED_DEFAULTS, **old}
+    old["entry"] = _entry(old["entry"])
+    return [k for k in new if old.get(k) != new[k]]
 
 
 def start(cfg: dict[str, Any], *, experiment: str, data: dict[str, Any], variants_planned: int, seed: int,

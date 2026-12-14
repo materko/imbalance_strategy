@@ -405,7 +405,7 @@ def test_c1_plan_with_only_cancelled_fomc_does_not_crash(monkeypatch):
 
 
 def test_entry_is_pinned_after_first_experiment(tmp_path):
-    """Zmena vstupu po prvom experimente je nová hypotéza; skorší zápis bez `entry` vstup neporovná."""
+    """Zmena vstupu po prvom experimente je nová hypotéza; skorší zápis bez `entry` znamená `next_open`."""
     cfg = {"hypothesis_id": "rs-pin-entry", "family_id": "fam", "entry": {"mode": "next_open"}}
     registry.start(cfg, experiment="rx-1", data={}, variants_planned=1, seed=1, root=tmp_path, code="abc")
     assert registry.pinned_change(cfg, tmp_path) == []
@@ -416,7 +416,17 @@ def test_entry_is_pinned_after_first_experiment(tmp_path):
     from tester import register as rg
     rg.append_event("rs-pin-old", registry.KIND, {"hypothesis": "rs-pin-old", "status": "started",
                     "pinned": {k: v for k, v in registry.pinned(old).items() if k != "entry"}}, tmp_path)
-    assert registry.pinned_change({**old, "entry": order}, tmp_path) == []
+    assert registry.pinned_change(old, tmp_path) == []
+    assert registry.pinned_change({**old, "entry": order}, tmp_path) == ["entry"]
+    # ten istý vstup zapísaný inak (predvolené hodnoty, int a float) nie je zmena
+    lat = {**cfg, "hypothesis_id": "rs-pin-lat", "entry": {"mode": "latency"}}
+    registry.start(lat, experiment="rx-2", data={}, variants_planned=1, seed=1, root=tmp_path, code="abc")
+    assert registry.pinned_change({**lat, "entry": {"mode": "latency", "latency_minutes": 1.0}}, tmp_path) == []
+    assert registry.pinned_change({**lat, "entry": {"mode": "latency", "latency_minutes": 2}}, tmp_path) == ["entry"]
+    no_off = {k: v for k, v in order.items() if k != "offset_atr"}
+    od = {**cfg, "hypothesis_id": "rs-pin-ord", "entry": no_off}
+    registry.start(od, experiment="rx-3", data={}, variants_planned=1, seed=1, root=tmp_path, code="abc")
+    assert registry.pinned_change({**od, "entry": {**no_off, "offset_atr": 0.0}}, tmp_path) == []
 
 
 def test_nan_in_lists_and_iterations_is_rejected():
@@ -424,10 +434,42 @@ def test_nan_in_lists_and_iterations_is_rejected():
     from tester.tests.test_research_task import _task
 
     nan = json.loads('{"a": NaN}')["a"]
-    for bad in ([0, nan], [0, -1], [0, 1.5], [0, True], [0, "1"]):
+    for bad in ([0, nan], [0, -1], [0, 1.5], [0, True], [0, "1"], [0, 10**30], 5, "0123"):
         assert any("entry_delays" in e for e in hy.validate(_cfg(stability={"entry_delays": bad}))), bad
     assert any("cost_multipliers" in e for e in hy.validate(_cfg(stability={"cost_multipliers": [1.0, nan]})))
+    assert any("cost_multipliers" in e for e in hy.validate(_cfg(stability={"cost_multipliers": "15"})))
+    for dlc in (2.5, True, 10**20, 0):
+        assert any("delay_check" in e for e in hy.validate(_cfg(stability={"delay_check": dlc}))), dlc
     assert hy.validate(_cfg(stability={"entry_delays": [0, 1, 2]})) == []
+    assert any("`stability` je" in e for e in hy.validate(_cfg(stability=[1])))
+    for k, v, word in (("entry", "next_open", "`entry` je"), ("criteria", {"alpha": "x"}, "alpha"),
+                       ("criteria", {"alpha": None}, "alpha"), ("criteria", {"bootstrap": 0}, "bootstrap"),
+                       ("criteria", {"bootstrap": 1.5}, "bootstrap"), ("repeat", {"mode": "cooldown", "bars": "x"}, "bars"),
+                       ("repeat", {"mode": "cooldown", "bars": nan}, "bars"),
+                       ("baseline", {**_cfg()["baseline"], "seed": "x"}, "seed"),
+                       ("baseline", {**_cfg()["baseline"], "seed": nan}, "seed")):
+        assert any(word in e for e in hy.validate(_cfg(**{k: v}))), (k, v)
+    for lat in ("abc", -30, nan, 1e12, 0):
+        assert any("latency_minutes" in e for e in hy.validate(_cfg(entry={"mode": "latency", "latency_minutes": lat})))
+    assert hy.validate(_cfg(entry={"mode": "latency", "latency_minutes": 5})) == []
     for it in (nan, 1000.0, True, None, 50):
         assert any("baseline.iterations" in e for e in hy.validate(_cfg(baseline={**_cfg()["baseline"], "iterations": it})))
         assert any("baseline.iterations" in e for e in tk.validate(_task(baseline={**_task()["baseline"], "iterations": it})))
+
+
+def test_cli_run_takes_code_version_before_plugins(monkeypatch):
+    """`research run` a `task run` zachytia verziu kódu pred načítaním pluginov (§17.1)."""
+    from tester.research import __main__ as cli
+
+    seen = []
+
+    def stop():
+        seen.append(dict(registry._FIRST))
+        raise SystemExit(0)
+
+    for argv in (["run", "x.json"], ["task", "run", "rt-x"], ["features"]):
+        monkeypatch.setattr(registry, "_FIRST", {})
+        monkeypatch.setattr(hy, "load_plugins", stop)
+        with pytest.raises(SystemExit):
+            cli.main(argv)
+    assert [bool(s) for s in seen] == [True, True, False]
