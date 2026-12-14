@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aoseuronight", "lookahead": {"bars": 3670, "cuts": 10, "diffs": [], "error": null, "signal_bars": 40, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aoseuronight/configs/ZAKLAD_MGC.json", "smernica": "V2-16", "time": "2026-12-14T06:08:54+00:00", "window": "20250710-20250904"}
