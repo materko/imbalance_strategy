@@ -327,10 +327,19 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
             h1, l1 = fr.m1["high"].to_numpy(dtype="float64"), fr.m1["low"].to_numpy(dtype="float64")
             et = (pd.to_datetime(ev["entry_time"]).to_numpy(dtype="datetime64[ns]") if "entry_time" in ev.columns
                   else np.full(len(idx), np.datetime64("NaT", "ns")))
+            fh = ev["fill_hi"].to_numpy(dtype="float64") if "fill_hi" in ev.columns else np.full(len(idx), np.nan)
+            fl = ev["fill_lo"].to_numpy(dtype="float64") if "fill_lo" in ev.columns else np.full(len(idx), np.nan)
             for e, c in zip(*np.nonzero(mixed)):
                 a0 = bd[e, c] if np.isnat(et[e]) else max(bd[e, c], et[e])
-                i0, i1 = np.searchsorted(m1d, a0, "left"), np.searchsorted(m1d, ct[e, c], "left")
-                if i1 > i0:
+                fill_bar = not np.isnan(fh[e]) and c == jb[e] - idx[e] - 1
+                i0, i1 = np.searchsorted(m1d, a0, "left") + int(fill_bar), np.searchsorted(m1d, ct[e, c], "left")
+                if fill_bar:                          # vstup `order`: minúta plnenia v cenách svojho kontraktu (delitel 1)
+                    hh, ll = fh[e], fl[e]
+                    if i1 > i0:
+                        d1 = _divisor(adjust.stamp[idx[e]], m1d[i0:i1], adjust.switches, strict=False)
+                        hh, ll = max(hh, (h1[i0:i1] / d1).max()), min(ll, (l1[i0:i1] / d1).min())
+                    hi[e, c], lo[e, c] = hh, ll
+                elif i1 > i0:
                     d1 = _divisor(adjust.stamp[idx[e]], m1d[i0:i1], adjust.switches, strict=False)
                     hi[e, c], lo[e, c] = (h1[i0:i1] / d1).max(), (l1[i0:i1] / d1).min()
     return hi, lo, op, inside

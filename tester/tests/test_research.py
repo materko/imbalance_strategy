@@ -371,6 +371,26 @@ def test_order_entry_path_ignores_extreme_before_fill_and_tf5():
     assert ex["mae_atr_h1"].iloc[0] == pytest.approx((en["price"][i] - 99.0) / atr)
 
 
+def test_order_entry_fill_extremes_survive_roll_bar_recompute():
+    """Kontrola C, kolo 2: bar TF cez prepnutie kontraktu (7m) pri `roll: adjust` zachová extrémy minúty plnenia."""
+    t = pd.date_range("2016-01-05 22:00", periods=240, freq="1min", tz="UTC")
+    c = np.full(240, 100.0)
+    df = pd.DataFrame({"date": t, "open": c, "high": c + 0.25, "low": c - 0.25, "close": c, "volume": 1.0})
+    df.loc[119, ["high", "low", "close"]] = [101.0, 99.0, 99.4]       # 23:59: najprv 101, potom limit 99,5
+    fr = ft.Frame(ft.resample_ohlcv(df, 7), tf_minutes=7, m1=df)
+    i = 16                                                            # 23:51 až 23:58; bar 17 obsahuje 00:00
+    sw = ((pd.Timestamp("2016-01-06 00:00").to_datetime64(), 1.0),)
+    lim = {"mode": "order", "type": "limit", "offset_atr": 1.0, "valid_minutes": 10}
+    en = scanner.entries(fr, lim, "long", switches=sw)
+    atr = fr.series("atr", length=14).to_numpy()[i]
+    assert en["bar"][i] == 17
+    ev = pd.DataFrame({"signal_index": [i], "entry_index": [17], "entry_price": [en["price"][i]],
+                       "entry_time": [en["time"][i]], "atr": [atr], "direction": [1],
+                       "fill_hi": [en["fill_hi"][i]], "fill_lo": [en["fill_lo"][i]]})
+    ex, _ = oc.excursions(fr, ev, [1], adjust=oc.RollAdjust(en["time"], sw))
+    assert ex["mfe_atr_h1"].iloc[0] == pytest.approx((100.25 - en["price"][i]) / atr)   # high 101 bol pred plnením
+
+
 def test_order_entry_validation_and_engine_run(tmp_path):
     ok = {"mode": "order", "type": "limit", "offset_atr": 0.5, "valid_minutes": 30}
     assert hy.validate(_cfg(entry=ok)) == []

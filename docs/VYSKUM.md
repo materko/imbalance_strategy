@@ -246,6 +246,7 @@ Výrazy:
 - Pri `roll: adjust` sa úroveň po prepnutí kontraktu v okne platnosti násobí skokom `jump`.
 - Čas vstupu je začiatok sviečky plnenia. Open baru vstupu v ceste je cena plnenia.
 - Cesta (MAE, MFE, bariéry) berie v minúte plnenia celý nepriaznivý extrém a priaznivý len close minúty alebo cenu plnenia, potom 1m sviečky po nej.
+  - Pri stope je tak v MAE aj extrém pred spustením. Pri 1m TF je MAE prvého baru asi o 1 ATR vyššie a návrh stopu z MAE p75 a p90 je širší.
 - Pole `entry` nie je pripnuté (`registry.pinned`): zmena `type`, `offset_atr` alebo `valid_minutes` je nová konfigurácia a ide do rodiny cez `config_sha`, nie do variantov.
 - Vstup `order` potrebuje jeden smer (`long` alebo `short`, bez `event_short`).
 - Kontrolné vzorky berú len bary, pri ktorých by sa príkaz naplnil, teda ten istý mechanizmus ako udalosti.
