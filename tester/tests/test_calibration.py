@@ -272,3 +272,51 @@ def test_skory_koniec_nemeni_rozhodnutie(kind, pf, amp, seed):
         assert full["steps"]["k4"]["passed"] and fast["steps"] == full["steps"]
     for v in ("prod|K8|diag", "none|K8|hard"):
         assert approved(fast, v) == approved(full, v)
+
+
+def test_e0_prepocet_trezoru_sedi_s_alt_job():
+    """E0: zložky trezoru pre toho istého kandidáta dávajú rovnaký stav a t ako krok 8 v `alt_job`."""
+    from tester.calibration.alternatives import alt_job
+    from tester.calibration.e0 import vault_parts
+    from tester.calibration.runner import SyntheticRunner
+
+    scn = Scenario("stable", "binary", 1.50, 1000, cost_r=0.0329)
+    rec = alt_job(scn, 3, 0.286, unified=True, epochs4=40, schemes=("K8",))
+    world = World(scn, 3, amp=0.286)
+    v = vault_parts(world, SyntheticRunner(world, one_position=True), rec["steps"]["k4"]["params"], "MNQ")
+    assert v["status"] == rec["steps"]["k8"]["status"] and abs(v["t"] - rec["steps"]["k8"]["t"]) < 1e-9
+    assert v["t"] == min(v["t_trades"], v["t_monthly"]) if v["t_monthly"] is not None else v["t"] == v["t_hac"]
+    assert set(v["trunc"]) <= {"150", "300", "500"} and v["trunc"] == vault_parts(
+        world, SyntheticRunner(world, one_position=True), rec["steps"]["k4"]["params"], "MNQ")["trunc"]
+    assert v["trunc"]["150"]["months"] < v["months"]
+    # populačný čistý PF binárnej rodiny (+1,5 / −1 R, náklad z každého obchodu) z hrubej strednej hodnoty
+    g, c = v["truth_B_gross"], 0.0329
+    p = (1 + g) / 2.5
+    assert abs(v["pf_true_B"] - p * (1.5 - c) / ((1 - p) * (1 + c))) < 1e-12 and v["pf_true_B"] > 1
+
+
+def test_e0_plan_seedy_a_vstup(tmp_path):
+    from tester.calibration.e0 import NEW_N, SEED_BASE, plan
+
+    rows = [{"group": "r150", "seed": 2_000_000 + i, "steps": {"k4": {"passed": True, "params": {"len": 10.0}},
+             "k8": {"status": "🟡", "t": 4.0}}} for i in range(3)]
+    rows.append({"group": "r150", "seed": 2_000_099, "steps": {"k4": {"passed": False}}})
+    p = tmp_path / "runs.jsonl"
+    p.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+    jobs = plan(p)
+    assert sum(j["kind"] == "vault_re" for j in jobs) == 3
+    new = [j["seed"] for j in jobs if j["kind"] == "e0new"]
+    assert len(new) == NEW_N == len(set(new)) and min(new) == SEED_BASE and max(new) < SEED_BASE + 200_000
+    assert plan(p) == jobs
+
+
+def test_e0_novy_svet_bez_skoreho_konca_pocita_vsetko():
+    """Svet, ktorý neprejde krokom 4: kroky 5–8 a zložky trezoru sa aj tak spočítajú na tom istom kandidátovi."""
+    from dataclasses import asdict
+
+    from tester.calibration.e0 import run_job
+
+    scn = Scenario("null", "binary", None, 300, cost_r=0.0329)
+    out = run_job({"kind": "e0new", "scn": asdict(scn), "seed": 7, "schemes": ["K8"], "epochs4": 40}, 0.0)
+    assert out["steps"]["k4"]["passed"] is False and not out.get("early_exit")
+    assert {"k5", "k6", "k9", "k8"} <= set(out["steps"]) and out["vault"]["status"] == out["steps"]["k8"]["status"]
