@@ -129,6 +129,17 @@ namespace TradeBot.Strategies.VwapAdxNet
             return ids;
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, DMI, VWAP a opening range
+        /// krat skok. ADX je pomer. Python `VwapAdxEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            Dmi.Roll(jump);
+            Vwap.Roll(jump);
+            if (_orH.HasValue) { _orH = _orH.Value * jump; _orL = _orL.Value * jump; }
+            if (_hasLastVwap) _lastVwapValue *= jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -137,6 +148,7 @@ namespace TradeBot.Strategies.VwapAdxNet
                 ctx.InTradeWindow = true;
             }
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
 
             History.Append(bar);
             int idx = History.BarIndex;

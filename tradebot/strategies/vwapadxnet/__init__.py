@@ -27,6 +27,7 @@ CSHARP_KEY = "vwapadxnet"
 SPEC = StrategySpec(
     key="vwapadxnet",
     base_key="vwapadx",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="VWAP ADX Pullback (C# jadro)",
     config_cls=VwapAdxNetConfig,
     profile_dir=CONFIG_DIR,

@@ -164,12 +164,13 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
     return values, po_rolle
 
 
-def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: int, sets: dict, min_trades: int = 3):
-    """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off`."""
+def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: int, sets: dict, min_trades: int = 3,
+                    differs: bool = True):
+    """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off` (pri `differs`)."""
     on, cfg, inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off, _c, _i, _l = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
-    assert len(on.trades) >= min_trades and _trades_py(on) != _trades_py(off)
+    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off) or not differs)
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)) == _trades_py(on)
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, None, tf)) == _trades_py(off)
 
@@ -471,3 +472,74 @@ def _noa_cs(e) -> list:
     ("noa", "noanet", NOA_SETS, _noa_py, _noa_cs)], ids=["sigma", "orb15", "noa"])
 def test_seansove_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, sets, py_state, cs_state):
     assert _check_parity(_m1, strategy, net, "ZAKLAD_MNQ", 5, sets, py_state, cs_state) == 3
+
+
+# --------------------------------------------------------------------------- #
+# NY Value Area a VWAP ADX (profil rangu, DMI, VWAP, opening range)
+# --------------------------------------------------------------------------- #
+
+NYVA_SETS = {"maxTradesPerDay": 5, "confirmCloses": 1, "useVwap": True, "fixedQty": True, "qty": 1.0}
+NYVA_PRICES = {"atr": lambda e: e.history.atr, "bars": lambda e: [x for h, lo, _v in e.bars for x in (h, lo)],
+               "poc": lambda e: e.poc, "vah": lambda e: e.vah, "val": lambda e: e.val, "pv": lambda e: e.pv}
+# veľkosť z rizika potrebuje účet v kontexte; test parity bar po bare ho nemá, preto pevná veľkosť
+VWAPADX_SETS = {"adxMin": 5.0, "maxTrades": 5, "legacyPineSizing": True}
+VWAPADX_PRICES = {"atr": lambda e: e.history.atr, "vwap": lambda e: e.vwap.value, "vwap_pv": lambda e: e.vwap._pv,
+                  "or_h": lambda e: e.or_h, "or_l": lambda e: e.or_l, "dmi_prev": lambda e: [] if e.dmi._prev is None else [e.dmi._prev.high, e.dmi._prev.low, e.dmi._prev.close],
+                  "dmi_tr": lambda e: e.dmi._tr.value}
+VWAPADX_RATIOS = {"adx": lambda e: e.dmi.adx}
+
+
+def test_nyva_stav_po_rolle_ako_back_adjust(_m1):
+    _values, po_rolle = _check_state(_m1, "nyvaes", "ZAKLAD_ES", 3, NYVA_SETS, NYVA_PRICES)
+    assert po_rolle >= 1
+
+
+def test_vwapadx_stav_po_rolle_ako_back_adjust(_m1):
+    # 15m: na 1m až 5m má náhodná prechádzka bary s `up == down` presne; × faktor ich rozdelí o ulp a ±DM sa rozíde
+    # už pred prvým rollom (artefakt porovnania s radom × faktor, nie rollu)
+    values, po_rolle = _check_state(_m1, "vwapadx", "ZAKLAD_MNQ", 15, VWAPADX_SETS, VWAPADX_PRICES, VWAPADX_RATIOS)
+    assert values > 0 and po_rolle >= 1
+
+
+@pytest.mark.parametrize("strategy,net,profile,tf,sets", [
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_SETS),
+    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS)], ids=["nyva", "vwapadx"])
+def test_va_vwap_strategie_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, profile, tf, sets):
+    """Profil rangu sa skladá každý deň a VWAP a DMI sa skoku prispôsobia za pár barov: v okne emulátora dá `on`
+    tie isté obchody ako `off`. Roll stavu overí test bar po bare."""
+    _check_emulator(_m1, monkeypatch, strategy, net, profile, tf, sets, min_trades=2, differs=False)
+
+
+def _nyva_py(e) -> list:
+    area = [e.poc, e.vah, e.val] if e.built else []
+    return _hist_py(e.history) + [[x for h, lo, _v in e.bars for x in (h, lo)], area, e.pv]
+
+
+def _nyva_cs(e) -> list:
+    area = [_cs(e, "_poc"), _cs(e, "_vah"), _cs(e, "_val")] if _cs(e, "_built") else []
+    return _hist_cs(e) + [[x for b in _cs(e, "_bars") for x in (b[0], b[1])], area, _cs(e, "_pv")]
+
+
+def _vwapadx_py(e) -> list:
+    d, p, v = e.dmi, e.dmi._prev, e.vwap
+    return _hist_py(e.history) + [v.value, list(v.history), v._pv, e.or_h, e.or_l,
+                                  e._last_vwap[1] if e._last_vwap else None,
+                                  [p.open, p.high, p.low, p.close] if p else None, d._tr.value, d._plus_dm.value,
+                                  d._minus_dm.value, d.adx]
+
+
+def _vwapadx_cs(e) -> list:
+    d, v = _cs(e, "Dmi"), _cs(e, "Vwap")
+    p = _cs(d, "_prev")
+    return _hist_cs(e) + [_cs(v, "Value"), list(_cs(v, "History")), _cs(v, "_pv"), _cs(e, "_orH"), _cs(e, "_orL"),
+                          _cs(e, "_lastVwapValue") if _cs(e, "_hasLastVwap") else None,
+                          [p.Open, p.High, p.Low, p.Close] if p else None, _cs(d, "_tr", "Value"),
+                          _cs(d, "_plusDm", "Value"), _cs(d, "_minusDm", "Value"), _cs(d, "Adx")]
+
+
+@pytest.mark.parametrize("strategy,net,profile,tf,sets,py_state,cs_state", [
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_SETS, _nyva_py, _nyva_cs),
+    ("vwapadx", "vwapadxnet", "ZAKLAD_MNQ", 1, VWAPADX_SETS, _vwapadx_py, _vwapadx_cs)], ids=["nyva", "vwapadx"])
+def test_va_vwap_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, profile, tf, sets, py_state,
+                                                            cs_state):
+    assert _check_parity(_m1, strategy, net, profile, tf, sets, py_state, cs_state) == 3

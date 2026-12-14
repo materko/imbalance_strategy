@@ -267,6 +267,19 @@ namespace TradeBot.Strategies.NyVaNet
 
         // ------------------------------------------------------------------ //
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, bary rangu (high, low),
+        /// POC, VAH, VAL a VWAP obchodneho dna krat skok. Tvar profilu je pomer. Cakajuca limitka retestu ostava
+        /// na surovom rade. Python `NyVaEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            foreach (double[] b in _bars) { b[0] *= jump; b[1] *= jump; }
+            _poc *= jump;
+            _vah *= jump;
+            _val *= jump;
+            _pv *= jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -276,6 +289,7 @@ namespace TradeBot.Strategies.NyVaNet
             }
             NyVaConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             Track(o, bar, ctx);

@@ -204,6 +204,9 @@ Test: `tester/tests/test_rolls_strategies.py`.
   a ten istý počet orderov. Stav sa kontroluje na každom bare 300 barov po rolle, inak na každom 25. bare.
   Tento test zachytí chýbajúci `Roll` v C#, ktorý obchody v teste emulátora nezmení (kontrola A dávky 1).
 - Pri `off` ide každá cesta cez `adjust_active`, `roll_jump` je 1,0 a golden testy aj parity sa nemenia.
+- `nyva` a `vwapadx`: profil rangu sa skladá každý deň, VWAP a DMI sa skoku prispôsobia za pár barov. V okne testu
+  emulátora dá `on` tie isté obchody ako `off`. Roll stavu overí test bar po bare.
+- Test bar po bare beží s pevnou veľkosťou pozície. Veľkosť z rizika potrebuje účet v kontexte, ktorý test nemá.
 - Otvorené (kontrola C dávky 1): rozpracovanú periódu v C# `SessionVwap.Roll` netestuje nič. VWAP s periódou má len
   `vwaporb`, ktorá príznak nemá. Stratégia, ktorá ho dostane, potrebuje unit test C# `SessionVwap` s periódou.
 - `roll_adjusted=True` má predloha a jej `…net` spec. Kópie trhov a `…eod` ho dedia cez `replace`.
@@ -216,6 +219,8 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `sigma` | história barov, pohyby \|zavretie − open\| za N dní, otvorenie dňa, VWAP | — |
 | `orb15` | história barov, opening range, high / low dňa CME, zavretie seansy, šírky OR | — |
 | `noa` | história barov, otvorenie dňa, zavretie predošlej a poslednej seansy, VWAP | pohyby \|close / open − 1\| (pomery) |
+| `nyva` | história barov, high a low barov rangu, POC, VAH, VAL, VWAP obchodného dňa | tvar profilu (pomer), čakajúca limitka retestu |
+| `vwapadx` | história barov, DMI, VWAP, opening range | ±DI, ADX |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.

@@ -341,7 +341,8 @@ Import (`tester.bento_import`) robí:
    rollu a 1 seansu po ňom (`--skip-roll auto`, `tradebot.core.rolls`). Kontrola prepínania: `python -m tester.rolls_check`.
    Prepínač `cli run --roll-adjust off|on` (predvolene `off`) zapína back-adjust pomerom (U5.2): stratégia s príznakom
    `roll_adjusted` dostane skok `jump` na bare s rollom a ordery ostávajú na surovom rade. Príznak majú `tks`,
-   `voltbreak`, `onbiasorb`, `sigma`, `orb15` a `noa` s kópiami; zoznam a postup: `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`.
+   `voltbreak`, `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`
+   a `vwapadx` s kópiami; zoznam a postup: `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`.
 4. Čas baru ostáva časom otvorenia (UTC); objem je **burzový**, inštrument má
    `has_real_volume=True` a objemový filter má na ňom zmysel (na Dukascopy nie).
 
