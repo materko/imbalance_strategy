@@ -289,30 +289,61 @@ def test_candidate_from_dirty_code_drops_to_inconclusive(tmp_path):
     assert done[-1]["decision"] == "INCONCLUSIVE"
 
 
-def test_code_version_ignores_uncommitted_hypotheses_but_not_code(tmp_path, monkeypatch):
-    """Audit A k §17.1: necommitnutá hypotéza alebo úloha nedá `+dirty`, zmena kódu alebo nový plugin áno."""
+def _git_repo(tmp_path, monkeypatch):
     import subprocess
 
     def git(*a):
-        subprocess.run(["git", *a], cwd=tmp_path, check=True, capture_output=True)
-    for f in ("tester/research/engine.py", "tester/overfit.py", "tester/research/hypotheses/rs-a.json"):
+        subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", *a],
+                       cwd=tmp_path, check=True, capture_output=True)
+    for f in ("tester/research/engine.py", "tester/overfit.py", "tester/research/hypotheses/rs-a.json",
+              "tradebot/strategies/spravy/calendar.json"):
         (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / f).write_text("x\n", encoding="utf-8")
     git("init", "-q")
     git("add", ".")
-    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "init")
+    git("commit", "-q", "-m", "init")
     monkeypatch.setattr(registry, "REPO", tmp_path)
+    monkeypatch.setattr(registry, "_FIRST", {})
+    return git
+
+
+def test_code_version_ignores_uncommitted_hypotheses_but_not_code(tmp_path, monkeypatch):
+    """Audit A k §17.1: necommitnutá hypotéza alebo úloha nedá `+dirty`, zmena kódu alebo nový plugin áno."""
+    _git_repo(tmp_path, monkeypatch)
     assert not registry.code_version().endswith("+dirty")
+    (tmp_path / "tester/research/hypotheses/rs-a.json").write_text("{}\n", encoding="utf-8")
     (tmp_path / "tester/research/hypotheses/rs-b.json").write_text("{}\n", encoding="utf-8")
     (tmp_path / "tester/research/tasks").mkdir()
     (tmp_path / "tester/research/tasks/rt-x.json").write_text("{}\n", encoding="utf-8")
     assert not registry.code_version().endswith("+dirty")
+    for f in ("tester/overfit.py", "tradebot/strategies/spravy/calendar.json", "tester/research/plugins/p.py"):
+        monkeypatch.setattr(registry, "_FIRST", {})
+        (tmp_path / f).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / f).write_text("y\n", encoding="utf-8")
+        assert registry.code_version().endswith("+dirty"), f
+        (tmp_path / f).unlink()
+
+
+def test_code_version_stays_dirty_in_process_and_sees_code_commits(tmp_path, monkeypatch):
+    """Kontrola C k §17.1: proces počíta s kódom zo začiatku; vrátená zmena ani commit kódu ho nevyčistí."""
+    git = _git_repo(tmp_path, monkeypatch)
     (tmp_path / "tester/overfit.py").write_text("y\n", encoding="utf-8")
     assert registry.code_version().endswith("+dirty")
     git("checkout", "-q", "--", "tester/overfit.py")
-    (tmp_path / "tester/research/plugins").mkdir()
-    (tmp_path / "tester/research/plugins/p.py").write_text("z\n", encoding="utf-8")
-    assert registry.code_version().endswith("+dirty")
+    assert registry.code_version().endswith("+dirty")              # moduly v procese sú stále upravené
+    monkeypatch.setattr(registry, "_FIRST", {})
+    assert not registry.code_version().endswith("+dirty")
+    (tmp_path / "tester/research/hypotheses/rs-c.json").write_text("{}\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "hypoteza")
+    assert not registry.code_version().endswith("+dirty")          # commit hypotézy kód nemení
+    (tmp_path / "tester/research/engine.py").write_text("z\n", encoding="utf-8")
+    git("add", ".")
+    git("commit", "-q", "-m", "kod")
+    assert registry.code_version().endswith("+dirty")              # nový kód platí až v novom procese
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "nie-je-repo"))          # git skončí s chybou
+    monkeypatch.setattr(registry, "_FIRST", {})
+    assert registry.code_version() == "unknown"
 
 
 def test_not_reproducible_candidate_ranks_above_unstable_and_cost_sensitive():

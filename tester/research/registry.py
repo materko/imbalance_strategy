@@ -32,24 +32,41 @@ STATUSES = ("started", "done", "failed", "aborted", "rejected")
 #: kód, z ktorého výskum počíta výsledok a rozhodnutie (§17.1); hypotézy a úlohy sú vstup, nie kód
 CODE_PATHS = ("tester/research", ":(exclude)tester/research/hypotheses", ":(exclude)tester/research/tasks",
               "tradebot/core", "tester/register.py", "tester/overfit.py", "tester/engines.py", "tester/calendar.py",
-              "tester/calendar_us.json", "tradebot/strategies/spravy/calendar.py")
+              "tester/calendar_us.json", "tradebot/strategies/spravy/calendar.py",
+              "tradebot/strategies/spravy/calendar.json")
+
+#: prvá verzia kódu v tomto procese podľa repozitára: (HEAD, dirty); proces počíta s kódom, ktorý načítal na začiatku
+_FIRST: dict[str, tuple[str, bool]] = {}
+
+
+def _git(*args: str) -> str | None:
+    p = subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True)
+    return p.stdout.strip() if p.returncode == 0 else None
 
 
 def code_version() -> str:
-    """Git hash HEAD; prípona `+dirty`, keď má kód výskumu necommitnuté zmeny (audit A1.15, §17.1).
+    """Git hash HEAD; prípona `+dirty`, keď kód výskumu nemusí byť ten commit (audit A1.15, §17.1).
 
-    - Kód sú cesty `CODE_PATHS`: výskum bez hypotéz a úloh, jadro, register, BHY, motory a kalendár.
+    - Kód sú cesty `CODE_PATHS`: výskum bez hypotéz a úloh, jadro, register, BHY, motory a kalendáre FOMC a ECB.
     - Necommitnutá hypotéza alebo úloha `+dirty` nedá; engine ju sám odmietne (`committed`).
     - Untracked súbor v kóde (napríklad nový plugin) `+dirty` dá.
+    - Proces si pamätá prvú verziu: keď bola `+dirty`, ostane `+dirty` do konca procesu.
+    - Keď sa HEAD počas procesu zmení a commity menia `CODE_PATHS`, verzia je `+dirty` (moduly sa znova nenačítajú).
+    - Chyba gitu dá `unknown`.
     """
     try:
-        head = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=REPO, capture_output=True,
-                              text=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain", "--", *CODE_PATHS], cwd=REPO,
-                               capture_output=True, text=True).stdout.strip()
+        head = _git("rev-parse", "--short=12", "HEAD")
+        status = _git("status", "--porcelain", "--", *CODE_PATHS)
+        if not head or status is None:
+            return "unknown"
+        key = str(REPO)
+        first = _FIRST.setdefault(key, (head, bool(status)))
+        dirty = bool(status) or first[1]
+        if head != first[0] and not dirty:
+            dirty = _git("diff", "--quiet", first[0], head, "--", *CODE_PATHS) is None
     except OSError:
         return "unknown"
-    return (head or "unknown") + ("+dirty" if dirty else "")
+    return head + ("+dirty" if dirty else "")
 
 
 def config_hash(cfg: dict[str, Any]) -> str:
