@@ -647,18 +647,48 @@ def test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust(_m1):
 
     bars, f, j = _bars(_m1, 3)
     first = next(i for i, x in enumerate(j) if x != 1.0)
-    for start in (first - 30, first - 3):            # roll po 2 a po 9 sviečkach TF 15m z 20 (rozbeh)
+    for start in (first - 45, first - 90):           # 3m bary: pri rolle má rozbeh 8 až 9 a 17 až 18 sviečok 15m z 20
         raw, adj = _HtfSeries(15, 20, 5, 10), _HtfSeries(15, 20, 5, 10)
-        rolled = False
+        at_roll = None
         for b, k, jump in zip(bars[start:start + 600], f[start:start + 600], j[start:start + 600]):
             if jump != 1.0:
-                rolled = rolled or raw._atr is None
+                at_roll = len(raw._trs) if at_roll is None and raw._atr is None else at_roll
                 raw.roll(jump)
             raw.push(b)
             adj.push(_scaled(b, k))
             assert [x * k for x in raw._trs] == pytest.approx(adj._trs, rel=1e-9)
             assert _close(raw._atr, adj._atr, k)
-        assert rolled and raw._atr is not None
+        assert at_roll is not None and 5 <= at_roll < 20 and raw._atr is not None
+
+
+def test_mtkzone_htf_roll_pocas_rozbehu_atr_python_a_csharp(_clr, _m1):
+    """C# `HtfSeries.Roll` počas rozbehu ATR (`_trs`): ten istý stav ako Python `_HtfSeries` bar po bare.
+    Trieda je `internal`, preto ide cez reflexiu."""
+    import clr
+    from System import Activator, Array, Double, Int32, Int64, Object
+    from TradeBot.Core import Bar as CsBar
+    from TradeBot.Strategies.MtkZoneNet import MtkZoneEngine
+
+    from tradebot.strategies.mtkzone.engine import _HtfSeries
+
+    t = clr.GetClrType(MtkZoneEngine).Assembly.GetType("TradeBot.Strategies.MtkZoneNet.HtfSeries")
+    bars, _f, j = _bars(_m1, 3)
+    first = next(i for i, x in enumerate(j) if x != 1.0)
+    py = _HtfSeries(15, 20, 5, 10)
+    cs = Activator.CreateInstance(t, Array[Object]([Int32(15), Int32(20), Int32(5), Int32(10)]))
+    push, roll = t.GetMethod("Push"), t.GetMethod("Roll")
+    at_roll = None
+    for b, jump in zip(bars[first - 45:first + 600], j[first - 45:first + 600]):
+        if jump != 1.0:
+            at_roll = len(py._trs) if at_roll is None else at_roll
+            py.roll(jump)
+            roll.Invoke(cs, Array[Object]([Double(jump)]))
+        py.push(b)
+        push.Invoke(cs, Array[Object]([CsBar(Int64(b.time), b.open, b.high, b.low, b.close, b.volume)]))
+        assert list(_cs(cs, "_trs")) == pytest.approx(py._trs, rel=1e-12)
+        a = _cs(cs, "_atr")
+        assert (a is None) == (py._atr is None) and (a is None or a == pytest.approx(py._atr, rel=1e-12))
+    assert at_roll is not None and at_roll > 0
 
 
 def test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha():

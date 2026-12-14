@@ -212,12 +212,12 @@ Test: `tester/tests/test_rolls_strategies.py`.
   ako `off`. `_prev_adx` sa prepíše na konci každého baru, roll ho preto nenásobí; vplýva len na bar rollu mimo okna vstupu.
 - Známe obmedzenie `nyva`: čakajúca limitka retestu ostane na úrovni starého kontraktu. Pri predvolenom `entryEnd`
   16:00 NY a `retestBars` 10 neprejde cez roll o 19:00 alebo 20:00 NY.
-- Test bar po bare roll v emulátore pre `…net` kľúč nevidí (body rollov idú do C# priamo). Príznak `…net` specu preto
-  kontroluje `test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha`.
+- Test emulátora dáva body rollov do C# priamo, príznak `…net` specu preto nevidí. Príznak kontroluje
+  `test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha`.
 - `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Test stavu
   na bare rollu overí, že čakajúce limitky majú ceny enginu na rade `back_adjust` (`_mtk_roll_bar`). Prahy v tickoch
-  a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR. Rozbeh ATR TF zón (`_trs`) overí unit test
-  `test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust`. `_AnchoredVwap.value` sa prepočíta na každom bare s objemom.
+  a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR. Rozbeh ATR TF zón (`_trs`) overia unit testy
+  `test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust` (Python) a `…_python_a_csharp` (C# `HtfSeries`). `_AnchoredVwap.value` sa prepočíta na každom bare s objemom.
 - Známe obmedzenie `orb15` (kontrola A dávky 2): pri `entryAtLevel` a `lastEntry` po 19:00 NY môže čakajúci stop order
   prejsť cez roll. Order ostane na úrovni starého kontraktu a prieraz druhej strany sa porovná s prenásobeným OR.
   Pri predvolenom `lastEntry` 16:00 to nenastane. Platí pravidlo pre čakajúce ordery (ostávajú na surovom rade).
