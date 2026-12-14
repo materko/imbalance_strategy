@@ -467,9 +467,22 @@ def test_cli_run_takes_code_version_before_plugins(monkeypatch):
         seen.append(dict(registry._FIRST))
         raise SystemExit(0)
 
+    monkeypatch.setattr(registry, "_git", lambda *a: "" if a[0] == "status" else "abc123")    # bez gitu v klone
     for argv in (["run", "x.json"], ["task", "run", "rt-x"], ["features"]):
         monkeypatch.setattr(registry, "_FIRST", {})
         monkeypatch.setattr(hy, "load_plugins", stop)
         with pytest.raises(SystemExit):
             cli.main(argv)
     assert [bool(s) for s in seen] == [True, True, False]
+
+
+def test_task_validate_checks_bootstrap_seed_and_blocks():
+    from tester.research import task as tk
+    from tester.tests.test_research_task import _task
+
+    assert tk.validate(_task()) == []
+    for crit in ({**_task()["criteria"], "bootstrap": 0}, {**_task()["criteria"], "bootstrap": 1.5}):
+        assert any("bootstrap" in e for e in tk.validate(_task(criteria=crit)))
+    assert any("seed" in e for e in tk.validate(_task(baseline={**_task()["baseline"], "seed": "x"})))
+    for k in ("criteria", "baseline", "stability"):
+        assert any(f"`{k}` je slovník" in e for e in tk.validate(_task(**{k: [1]})))

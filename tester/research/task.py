@@ -73,6 +73,15 @@ def validate(task: dict[str, Any]) -> list[str]:
     e = [f"chýba `{k}`" for k in REQUIRED if k not in task]
     if e:
         return e
+    e = [f"`{k}` je slovník" for k in ("budget", "criteria", "baseline", "stability", "data")
+         if (task.get(k) is not None or k in ("criteria", "baseline")) and not isinstance(task.get(k), dict)]
+    if e:
+        return e
+    bs = task["criteria"].get("bootstrap", 1000)
+    if not hy._int_ok(bs, 100):
+        e.append(f"`criteria.bootstrap` {bs!r} je celé číslo ≥ 100")
+    if "seed" in (task["baseline"] or {}) and not hy._int_ok(task["baseline"]["seed"], 0):
+        e.append(f"`baseline.seed` {task['baseline']['seed']!r} je celé číslo ≥ 0")
     if not _ID.match(str(task["task_id"])):
         e.append("`task_id` má tvar rt-<meno>")
     b = task["budget"] or {}
