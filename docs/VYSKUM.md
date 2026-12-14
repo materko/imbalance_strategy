@@ -334,3 +334,15 @@ AI výskumník nesmie:
 - meniť prahy úlohy alebo hypotézy po výsledku;
 - spúšťať experimenty mimo úlohy bez evidencie;
 - schváliť stratégiu, zadať hypotézu do automatu bez používateľa alebo nasadiť stratégiu naživo.
+
+Zábrany v kóde a v klone (audit zadania, nález 4):
+
+- `research run` odmietne hypotézu bez úlohy a zapíše zamietnutie. Voľný beh mimo rozpočtu ide len s `--free`.
+  - AI spustí `--free` len na pokyn používateľa. Register zapíše pri `started` pole `free`.
+- Hook Claude Code `PreToolUse` (`tester/datahook.py`, `.claude/settings.json`) platí pre každú rolu klonu.
+  - Zastaví nástroje Read, Grep a Glob s cestou v `data/archive/` alebo `data/live/`.
+  - Zastaví príkaz Bash, ktorý tieto adresáre spomenie. Prejdú len `git` príkazy, ktoré nevypíšu obsah súboru.
+  - Zastaví aj príkaz, ktorý cestu má len v texte (napríklad úpravu dokumentu cez Python); vtedy treba nástroj Edit.
+  - Dáta číta kód (`python -m tester.…`), ktorý ich oreže na L trhu.
+  - Hook je pohodlie: interpret s cestou poskladanou za behu ho obíde. Tú medzeru zákaz drží len ako pravidlo.
+  - Každé volanie nástroja trvá s hookom asi o 0,3 s dlhšie.

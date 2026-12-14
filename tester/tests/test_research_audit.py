@@ -70,7 +70,7 @@ def test_a1_3_a1_5_a1_6_engine_gates(tmp_path):
     def bad(m, tr):
         raise OSError("chýba súbor")
     with pytest.raises(engine.ResearchError, match="dáta"):
-        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out", loader=bad,
+        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out", loader=bad, free=True,
                    instrument=lambda m: _inst(), code="test")
     st = [e["status"] for e in registry.experiments("rs-test-hour-open", tmp_path / "reg")]
     assert st == ["rejected", "started", "done", "rejected", "rejected"]

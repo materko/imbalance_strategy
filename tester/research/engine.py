@@ -73,8 +73,12 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         committed: Callable[[Path], bool] | None = None,
         loader: Callable[[str, str], tuple[Any, dict[str, Any], list[dict[str, Any]]]] | None = None,
         instrument: Callable[[str], Any] | None = None, code: str | None = None,
-        experiment: str | None = None, register_extra: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Spustí experiment a vráti súhrn (to isté ide do registra a do reportu)."""
+        experiment: str | None = None, register_extra: dict[str, Any] | None = None,
+        free: bool = False) -> dict[str, Any]:
+    """Spustí experiment a vráti súhrn (to isté ide do registra a do reportu).
+
+    - Hypotéza bez poľa `task` ide len s `free=True` (CLI `research run --free`); register to zapíše ako `free` (§19).
+    """
     exp = experiment or registry.new_experiment_id()
     if isinstance(config, dict):
         cfg, path = config, None
@@ -96,6 +100,12 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
         reason = f"{path.name} nie je commitnutý (commit pred prvým experimentom)"
         registry.reject(cfg, experiment=exp, reason=reason, root=root)
         raise ResearchError(reason)
+    if not cfg.get("task") and not free:
+        reason = "hypotéza bez úlohy ide len cez `research run --free` (voľný beh mimo rozpočtu, §19) alebo v úlohe"
+        registry.reject(cfg, experiment=exp, reason=reason, root=root)
+        raise ResearchError(reason)
+    if free and not cfg.get("task"):
+        register_extra = {**(register_extra or {}), "free": True}
     if cfg.get("task") and (register_extra or {}).get("task") != cfg["task"]:
         reason = f"hypotéza úlohy {cfg['task']} ide len cez `task run` (rozpočet a prahy úlohy, audit A1.3)"
         registry.reject(cfg, experiment=exp, reason=reason, root=root)

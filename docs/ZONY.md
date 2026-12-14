@@ -37,6 +37,7 @@ Testy vlastnej stratégie patria do `tradebot/strategies/<key>/tests/` (s `__ini
 | pravidlo pre `main` na GitHube | do `main` pushuje len developer, deploy kľúč hubu a deploy kľúč Action | nie |
 | git hook `pre-push` (`tester/githooks/`) | odmietne push zmeny mimo zón skôr, než ju odmietne GitHub | áno — je to pohodlie |
 | hook Claude Code `PreToolUse` (`.claude/settings.json`) | v klone s rolou `tester` nedovolí nástrojom Edit/Write zapísať súbor aplikácie | áno — je to pohodlie |
+| hook Claude Code `PreToolUse` `tester/datahook.py` (`.claude/settings.json`) | v každej role zastaví Read, Grep, Glob a Bash nad surovými dátami trhov `data/archive/` a `data/live/` (§19, [VYSKUM.md](VYSKUM.md)) | áno — je to pohodlie |
 
 Lokálne hooky sa riadia rolou klonu (`.ibs-role` alebo `.tradebot-role`), ktorú si tester vie prepísať.
 Strážcom je preto GitHub, nie klon.

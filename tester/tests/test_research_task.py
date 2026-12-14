@@ -234,7 +234,7 @@ def test_handoff_rules(tmp_path, edge_df):
         tk.handoff("rx-fake", "es-test-edge3", out_dir=env.out, root=reg, check_spec=False)
     # kandidát bez úlohy sa neprenáša (audit C.3)
     free = _cfg(hypothesis_id="rs-free", data={"timerange": TR})
-    res = engine.run(free, root=reg, out_dir=env.out, loader=lambda m, tr: (edge_df, {}, list(ES_ROLLS_2016)),
+    res = engine.run(free, root=reg, out_dir=env.out, free=True, loader=lambda m, tr: (edge_df, {}, list(ES_ROLLS_2016)),
                      instrument=lambda m: _inst(0.01), code="test")
     assert res["decision"] == "RESEARCH_CANDIDATE"
     (env.out / res["experiment"] / "header_draft.md").write_text(filled, encoding="utf-8")

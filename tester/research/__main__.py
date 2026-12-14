@@ -39,6 +39,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="experiment so zápisom do registra")
     r.add_argument("config")
     r.add_argument("--out", help="adresár výstupov (predvolene tester/research_runs)")
+    r.add_argument("--free", action="store_true",
+                   help="hypotéza bez úlohy (mimo rozpočtu); len na pokyn používateľa, register zapíše `free`")
     q = sub.add_parser("quality", help="kontrola kvality dát trhu v L")
     q.add_argument("market")
     q.add_argument("--timerange")
@@ -196,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     from . import engine
     try:
-        res = engine.run(a.config, out_dir=Path(a.out) if a.out else None)
+        res = engine.run(a.config, out_dir=Path(a.out) if a.out else None, free=a.free)
     except (engine.ResearchError, guard.GuardError) as x:
         print(f"ODMIETNUTÉ: {x}")
         return 1

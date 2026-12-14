@@ -81,7 +81,7 @@ def _run(cfg, df, tmp_path, rolls=(), cost=0.01, loader_map=None, **kw):
     return engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
                       loader=lambda m, tr: ((loader_map or {}).get(m, df), {"data_version": "synthetic", "files": []},
                                             list(rolls)),
-                      instrument=lambda m: _inst(cost), code="test", **kw)
+                      instrument=lambda m: _inst(cost), code="test", **{"free": True, **kw})
 
 
 # -- Data Guard a register ---------------------------------------------------- #
@@ -138,6 +138,18 @@ def test_unloadable_config_is_rejected_under_file_name(tmp_path, body):
         assert registry.experiments(name, tmp_path / "reg") == []
 
 
+def test_hypothesis_without_task_needs_free(tmp_path):
+    """§19 (audit zadania, nález 4): hypotéza bez úlohy ide len s `free`; register zapíše voľný beh."""
+    df = _walk()
+    with pytest.raises(engine.ResearchError, match="--free"):
+        _run(_cfg(), df, tmp_path, free=False)
+    ev = registry.experiments("rs-test-hour-open", tmp_path / "reg")
+    assert [e["status"] for e in ev] == ["rejected"]
+    _run(_cfg(), df, tmp_path)
+    started = [e for e in registry.experiments("rs-test-hour-open", tmp_path / "reg") if e["status"] == "started"]
+    assert started and started[-1]["free"] is True
+
+
 def test_uncommitted_config_is_rejected(tmp_path):
     p = tmp_path / "rs-test-hour-open.json"
     import json
@@ -165,7 +177,7 @@ def test_failed_experiment_registered(tmp_path):
     def boom(m):
         raise RuntimeError("bez nástroja")
     with pytest.raises(RuntimeError):
-        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out",
+        engine.run(_cfg(), root=tmp_path / "reg", out_dir=tmp_path / "out", free=True,
                    loader=lambda m, tr: (_walk(), {}, []), instrument=boom, code="test")
     ev = registry.experiments("rs-test-hour-open", tmp_path / "reg")
     assert [e["status"] for e in ev] == ["started", "failed"] and "bez nástroja" in ev[1]["reason"]

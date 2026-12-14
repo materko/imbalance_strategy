@@ -279,7 +279,7 @@ def test_candidate_from_dirty_code_drops_to_inconclusive(tmp_path):
     """§17.1: kandidát potrebuje reprodukovateľný kód; verzia `+dirty` dá INCONCLUSIVE s dôvodom."""
     cfg = _cfg(data={"timerange": "20161101-20170220"}, outcome=["directional_return", "barrier_outcome"])
     df = _walk("2016-11-01", "2017-02-20", drift=_drift)
-    res = engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
+    res = engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out", free=True,
                      loader=lambda m, tr: (df, {"data_version": "synthetic", "files": []}, list(ES_ROLLS_2016)),
                      instrument=lambda m: _inst(0.01), code="abc123+dirty")
     assert res["decision"] == "INCONCLUSIVE"
