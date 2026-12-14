@@ -378,6 +378,12 @@ def write_report(stage: str) -> str:
     d = Path(CALIBRATION_WORK) / stage
     rows = _load(d / "runs.jsonl")
     cal = json.loads((d / "calibration.json").read_text(encoding="utf-8")) if (d / "calibration.json").exists() else {}
+    if stage == "confirm_alt":
+        from .report_confirm import confirm_report
+
+        text = confirm_report(stage, rows, d)
+        (d / "report.md").write_text(text, encoding="utf-8")
+        return text
     if stage.startswith("alt"):
         from .report_alt import alt_report
         from .report_alt2 import alt2_report

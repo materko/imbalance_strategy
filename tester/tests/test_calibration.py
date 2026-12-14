@@ -186,3 +186,89 @@ def test_plato_kategoricky_filter_nie_je_sused():
     ns = v2_neighbours(dict(sp), center)
     assert any("kind" in n["params"] for n in ns)
     assert any("kind" not in n["params"] for n in ns)
+
+
+def test_n_eff_klesa_pri_autokorelacii():
+    import random
+
+    from tester.calibration.alternatives import n_eff
+
+    rnd = random.Random(1)
+    iid = [rnd.gauss(0, 1) for _ in range(2000)]
+    ar, x = [], 0.0
+    for e in iid:
+        x = 0.6 * x + e
+        ar.append(x)
+    a, b = n_eff(iid), n_eff(ar)
+    assert a["n_eff"] > 0.8 * 2000 and a["n_eff"] <= 2000
+    assert b["n_eff"] < 0.4 * 2000 and abs(b["rho1"] - 0.6) < 0.1
+
+
+def test_potvrdenie_plan_je_funkcia_kroku_4_a_poradia_seedu():
+    from tester.calibration.confirm_alt import BY_NAME, TARGET, group_seeds, plan, sample, seed_of
+
+    jobs = plan([])
+    assert len({j["seed"] for j in jobs}) == len(jobs) and min(j["seed"] for j in jobs) >= 2_000_000
+    g = BY_NAME["h_garch"]
+    base = seed_of(g, 0)
+
+    def row(i: int, k4: bool, **kw) -> dict:
+        return {"group": g.name, "seed": base + i, "steps": {"k4": {"passed": k4}}, **kw}
+
+    # neúplná predpona -> bez predĺženia; úplná s málo prechodmi -> ďalšia dávka; dosť prechodov -> stop
+    part = [row(i, i % 50 == 0) for i in range(g.fixed - 1)]
+    assert len(group_seeds(g, part)) == g.fixed
+    full = [row(i, i % 50 == 0) for i in range(g.fixed)]
+    assert len(group_seeds(g, full)) == g.fixed + g.batch
+    many = [row(i, i % 10 == 0) for i in range(g.fixed)]
+    assert len(group_seeds(g, many)) == g.fixed
+    # strop
+    none = [row(i, False) for i in range(g.cap)]
+    assert len(group_seeds(g, none)) == g.cap
+    # podmienená vzorka = prvých TARGET prechodov v poradí seedu (nie poradí dokončenia)
+    s = sample(list(reversed(many)), g)
+    assert [r["seed"] for r in s["cond"]] == sorted(r["seed"] for r in many if r["steps"]["k4"]["passed"])[:TARGET]
+    assert len(s["fixed"]) == g.fixed
+    # trvalá chyba v skupine s pevným n -> doplní sa ďalším seedom, z predpony sa vyradí
+    r = BY_NAME["r150"]
+    rows = [{"group": "r150", "seed": seed_of(r, i), "steps": {"k4": {"passed": True}}} for i in range(r.fixed)]
+    rows[3] = {"group": "r150", "seed": seed_of(r, 3), "error": "x"}
+    assert len(group_seeds(r, rows)) == r.fixed + 1
+    # deterministická chyba: doplňovanie má strop (1 % pevnej vzorky), potom skupina technicky neplatná
+    from tester.calibration.confirm_alt import max_errors
+
+    bad = [{"group": "r150", "seed": seed_of(r, i), "error": "x"} for i in range(r.fixed + 50)]
+    assert len(group_seeds(r, bad)) == r.fixed
+    few = [{"group": "r150", "seed": seed_of(r, i), **({"error": "x"} if i < max_errors(r) else {})}
+           for i in range(r.fixed + 50)]
+    assert len(group_seeds(r, few)) == r.fixed + max_errors(r)
+
+
+def test_clopper_pearson_a_mcnemar():
+    from tester.calibration.report_confirm import clopper_pearson, mcnemar_p, state
+
+    assert clopper_pearson(0, 368)[1] < 0.01 < clopper_pearson(0, 367)[1]
+    assert clopper_pearson(0, 72)[1] < 0.05 < clopper_pearson(0, 71)[1]
+    lo, hi = clopper_pearson(57, 100)
+    assert abs(lo - 0.4671) < 1e-3 and abs(hi - 0.6686) < 1e-3
+    assert abs(mcnemar_p(8, 11) - 0.6476) < 1e-3
+    assert state(0, 80, 0.05) == "splnené" and state(1, 80, 0.05) == "nepreukázané"
+    assert state(20, 80, 0.05) == "preukázane prekročené"
+
+
+@pytest.mark.parametrize("kind,pf,amp,seed", [("null", None, 0.0, 7), ("stable", 1.50, 0.286, 3)])
+def test_skory_koniec_nemeni_rozhodnutie(kind, pf, amp, seed):
+    """Neúspešný krok 4 (null) aj úspešný (stable): rovnaké rozhodnutia; dva behy za sebou v jednom procese
+    (bez stavu medzi úlohami)."""
+    from tester.calibration.alternatives import alt_job
+    from tester.calibration.report_alt import approved
+
+    scn = Scenario(kind, "binary", pf, 1000 if pf else 300, cost_r=0.0329)
+    full = alt_job(scn, seed, amp, unified=True, epochs4=40, schemes=("K8",))
+    fast = alt_job(scn, seed, amp, unified=True, epochs4=40, schemes=("K8",), early_exit=True)
+    assert fast["steps"]["k4"] == full["steps"]["k4"]
+    assert bool(fast.get("early_exit")) == (not full["steps"]["k4"]["passed"])
+    if pf:
+        assert full["steps"]["k4"]["passed"] and fast["steps"] == full["steps"]
+    for v in ("prod|K8|diag", "none|K8|hard"):
+        assert approved(fast, v) == approved(full, v)

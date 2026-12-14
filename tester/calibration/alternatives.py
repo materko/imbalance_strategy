@@ -41,7 +41,7 @@ from typing import Any
 from .runner import SyntheticRunner, params_of_config
 from .world import REGF_CHOICES, REGIME_KINDS, SPACE, Scenario, World
 
-__all__ = ["alt_job", "wf_custom", "scheme_tests", "WF_SCHEMES", "space_of"]
+__all__ = ["alt_job", "wf_custom", "scheme_tests", "WF_SCHEMES", "space_of", "n_eff"]
 
 #: (meno, druh, hodnota, epoch na okno; None = produkčné 300 / K)
 WF_SCHEMES: tuple[tuple[str, str, int, int | None], ...] = (
@@ -197,10 +197,32 @@ def _as_knobs(params: dict[str, float]) -> dict[str, Any]:
     return out
 
 
+def n_eff(xs: list[float], max_lag: int = 20) -> dict[str, Any]:
+    """Efektívny počet nezávislých pozorovaní radu výsledkov obchodov (v poradí uzavretia):
+    n_eff = n / (1 + 2 Σ ρ_k), k = 1 … K, kde K je posledné oneskorenie pred prvým ρ_k ≤ 0 (najviac `max_lag`);
+    záporná autokorelácia sa nezapočíta (n_eff ≤ n, konzervatívne). Vráti aj ρ₁."""
+    n = len(xs)
+    if n < 3:
+        return {"n": n, "n_eff": float(n), "rho1": None}
+    m = sum(xs) / n
+    d = [x - m for x in xs]
+    v = sum(x * x for x in d)
+    if v <= 0:
+        return {"n": n, "n_eff": float(n), "rho1": None}
+    rho = [sum(d[i] * d[i + k] for i in range(n - k)) / v for k in range(1, min(max_lag, n - 1) + 1)]
+    acc = 0.0
+    for r in rho:
+        if r <= 0:
+            break
+        acc += r
+    return {"n": n, "n_eff": n / (1 + 2 * acc), "rho1": rho[0] if rho else None}
+
+
 def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_cls: type = SyntheticRunner,
-            unified: bool = False, schemes: tuple[str, ...] | None = None) -> dict[str, Any]:
+            unified: bool = False, schemes: tuple[str, ...] | None = None, early_exit: bool = False) -> dict[str, Any]:
     """Všetky komponenty alternatív na jednom svete. `unified` = rýchly model zjednotený s emulátorom (jedna pozícia
-    naraz; náklad nesie scenár) — pre porovnanie s `runner_cls=EmulatedRunner`."""
+    naraz; náklad nesie scenár) — pre porovnanie s `runner_cls=EmulatedRunner`. `early_exit` = po neúspešnom
+    kroku 4 (spoločnom pre všetky varianty) sa ďalšie kroky nepočítajú; rozhodnutie žiadneho variantu sa nemení."""
     from ..hyperopt import build_plan
     from ..native_hyperopt import overrides, run_search
     from ..overfit import candidate_ok
@@ -244,12 +266,18 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     best_ep = next((e for e in s.epochs if e.number == best_no), s.best)
     best = params_of_config(overrides(plan4, best_ep.params))
     roky4, rows4 = years_of(cand)
+    ne4 = n_eff([r["profit_abs"] for r in rows4])
     st["k4"] = {"passed": bool(candidate_ok(_pf(rows4), roky4)), "pf": _pf(rows4), "trades": len(rows4),
-                "params": cand, "best": best, "same_choice": cand == best}
+                "params": cand, "best": best, "same_choice": cand == best, "n_eff": ne4["n_eff"], "rho1": ne4["rho1"],
+                "years": {w: y["trades"] for w, y in roky4.items()}}
     rec["truth"] = {"cand_net_B": world.true_mean_r(cand, "B"), "cand_net_L": world.true_mean_r(cand, "L"),
                     "cand_gross_B": world.true_mean_r(cand, "B", net=False), "cand_g": world.edge_of(cand),
                     "opt_net_B": world.true_mean_r(world.opt_params(), "B"),
                     "cand_regf": cand.get("regf")}
+    if early_exit and not st["k4"]["passed"]:
+        rec["early_exit"] = True
+        rec["seconds"] = time.perf_counter() - t0
+        return rec
 
     # krok 5: tri varianty
     t = time.perf_counter()
@@ -322,8 +350,9 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     rows_b = runner.rows(cand, mc["B_range"])
     ve = vault_evaluate(rows_b, k=mc["k"], market=scn.market, timerange=mc["B_range"], regime_ok=True,
                         t_req_base=mc["t_req_base"], mc_paths=0)
+    ne8 = n_eff([r["profit_abs"] for r in rows_b])
     st["k8"] = {"passed": ve["status"] in ("🟡", "✅"), "status": ve["status"], "t": ve["t"], "t_req": ve["t_req"],
-                "pf": ve["pf"], "trades": ve["trades"]}
+                "pf": ve["pf"], "trades": ve["trades"], "n_eff": ne8["n_eff"], "rho1": ne8["rho1"]}
     tm["k8"] = time.perf_counter() - t
     rec["seconds"] = time.perf_counter() - t0
     return rec
