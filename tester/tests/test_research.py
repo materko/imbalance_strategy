@@ -371,9 +371,10 @@ def test_cumulative_mae_mfe_per_bar_in_summary():
     fr3 = ft.Frame(pd.DataFrame({"date": t3, "open": c3, "high": c3 + 0.25, "low": c3 - 0.25, "close": c3,
                                  "volume": 1.0}), tf_minutes=1)
     ev3 = pd.DataFrame({"signal_index": [5], "entry_index": [6], "entry_price": [100.0], "atr": [1.0], "direction": [1]})
-    _, summ = oc.excursions(fr3, ev3, [1200])
+    _, summ = oc.excursions(fr3, ev3, [7, 1200])
     at = summ["path"]["at"]
-    assert len(at) == oc.PATH_POINTS and at[0] == 1 and at[-1] == 1200 and len(summ["path"]["fav_mean"]) == len(at)
+    assert at[0] == 1 and at[-1] == 1200 and 7 in at and len(summ["path"]["fav_mean"]) == len(at)
+    assert oc.PATH_POINTS <= len(at) <= oc.PATH_POINTS + 2
 
 
 # -- štatistika ------------------------------------------------------------------- #

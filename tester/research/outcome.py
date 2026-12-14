@@ -331,7 +331,7 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     - `adjust` (`roll: adjust`) upraví cestu cez rolovanie (`path_prices`).
     - Súhrn `path` má kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`) po baroch `at` do najdlhšieho
       horizontu: priemer a medián cez udalosti, ktoré sú úplné a bez rolovania pri najdlhšom horizonte.
-      - Pri najdlhšom horizonte nad `PATH_POINTS` barov je `at` rovnomerný výber `PATH_POINTS` barov.
+      - Pri najdlhšom horizonte nad `PATH_POINTS` barov je `at` rovnomerný výber `PATH_POINTS` barov plus horizonty.
       - Bar pred vstupom (napríklad `entry: latency`) sa do štatistiky baru nezaráta; počet je v `n_at`.
       - Pri zmesi smerových a nesmerových udalostí berie krivka len smerové.
     """
@@ -418,7 +418,8 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     # kumulatívne MFE a MAE po baroch 1 až najdlhší horizont, udalosti úplné pri najdlhšom horizonte (§9)
     pok = vmax & ~np.isnan(cfav[:, -1]) & (nondir if sf == "up" else ~nondir)
     if pok.any():
-        at = np.unique(np.linspace(1, hmax, min(hmax, PATH_POINTS)).round().astype(int))
+        at = np.unique(np.concatenate([np.linspace(1, hmax, min(hmax, PATH_POINTS)).round(),
+                                       np.asarray(horizons, dtype=float)]).astype(int))
         pf, pa = cfav[pok][:, at - 1], cadv[pok][:, at - 1]
         cnt = np.sum(~np.isnan(pf), axis=0)
         with np.errstate(invalid="ignore"), warnings.catch_warnings():

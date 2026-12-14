@@ -238,7 +238,7 @@ Výrazy:
 - HTML report má 23 sekcií §16 vrátane bariér, mapy parametrov a režimov, rokov, trhov, nákladov a oneskorenia.
 - `summary.json` má pri variante s udalosťami úplnými pri najdlhšom horizonte `excursion.path` (§9).
   - Sú to kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`), priemer a medián po baroch `at`.
-  - Pri najdlhšom horizonte nad 500 barov je `at` rovnomerný výber 500 barov; `n_at` je počet udalostí pri bare (bar pred vstupom sa nezaráta).
+  - Pri najdlhšom horizonte nad 500 barov je `at` rovnomerný výber 500 barov a horizonty hypotézy; `n_at` je počet udalostí pri bare (bar pred vstupom sa nezaráta).
   - Pri zmesi smerových a nesmerových udalostí berie krivka len smerové.
 
 ## Šablóny (P12)
