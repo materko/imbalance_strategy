@@ -134,7 +134,7 @@ class Orb15Engine:
         self.history.roll(jump)
         self.or_high *= jump
         self.or_low *= jump
-        for name in ("or_open", "rth_close", "prev_rth_close"):
+        for name in ("rth_close", "prev_rth_close"):    # `or_open` nikto nečíta
             v = getattr(self, name)
             if v is not None:
                 setattr(self, name, v * jump)

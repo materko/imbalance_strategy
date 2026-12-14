@@ -418,14 +418,20 @@ ORB15_PRICES = {"atr": lambda e: e.history.atr, "or_high": lambda e: e.or_high i
 NOA_SETS = {"lookbackDays": 5, "checkEvery": 15, "maxTradesPerDay": 10, "gapAdjust": True}
 NOA_PRICES = {"atr": lambda e: e.history.atr, "open": lambda e: e.open, "prev_close": lambda e: e.prev_close,
               "last_close": lambda e: e.last_close, "vwap_pv": lambda e: e.vwap.pv}
+#: objem, smer gapu a pohyby |close / open − 1| sa nenásobia
+SIGMA_RATIOS = {"vol": lambda e: e.vol}
+ORB15_RATIOS = {"gap_dir": lambda e: e.gap_dir}
+NOA_RATIOS = {"vwap_v": lambda e: e.vwap.v, "hist": lambda e: [x for k in sorted(e.hist) for x in e.hist[k]],
+              "today": lambda e: [e.today[k] for k in sorted(e.today)]}
 
 
-@pytest.mark.parametrize("strategy,sets,prices", [("sigma", SIGMA_SETS, SIGMA_PRICES),
-                                                  ("orb15", ORB15_SETS, ORB15_PRICES),
-                                                  ("noa", NOA_SETS, NOA_PRICES)], ids=["sigma", "orb15", "noa"])
-def test_seansove_strategie_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices):
-    _values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices)
-    assert po_rolle >= 2
+@pytest.mark.parametrize("strategy,sets,prices,ratios", [("sigma", SIGMA_SETS, SIGMA_PRICES, SIGMA_RATIOS),
+                                                         ("orb15", ORB15_SETS, ORB15_PRICES, ORB15_RATIOS),
+                                                         ("noa", NOA_SETS, NOA_PRICES, NOA_RATIOS)],
+                         ids=["sigma", "orb15", "noa"])
+def test_seansove_strategie_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices, ratios):
+    values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices, ratios)
+    assert values > 100 and po_rolle >= 2
 
 
 @pytest.mark.parametrize("strategy,net,sets", [("sigma", "sigmanet", SIGMA_SETS), ("orb15", "orb15net", ORB15_SETS),

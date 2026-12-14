@@ -209,6 +209,9 @@ Test: `tester/tests/test_rolls_strategies.py`.
 - `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Test stavu preto
   porovnáva ordery až po bare rollu. Prahy v tickoch a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR.
   Rozbeh ATR TF zón (`_trs`) sa násobí, ale v okne testu prídu rolly až po rozbehu, takže ho test nevidí.
+- Známe obmedzenie `orb15` (kontrola A dávky 2): pri `entryAtLevel` a `lastEntry` po 19:00 NY môže čakajúci stop order
+  prejsť cez roll. Order ostane na úrovni starého kontraktu a prieraz druhej strany sa porovná s prenásobeným OR.
+  Pri predvolenom `lastEntry` 16:00 to nenastane. Platí pravidlo pre čakajúce ordery (ostávajú na surovom rade).
 - Test bar po bare beží s pevnou veľkosťou pozície. Veľkosť z rizika potrebuje účet v kontexte, ktorý test nemá.
 - Otvorené (kontrola C dávky 1): rozpracovanú periódu v C# `SessionVwap.Roll` netestuje nič. VWAP s periódou má len
   `vwaporb`, ktorá príznak nemá. Stratégia, ktorá ho dostane, potrebuje unit test C# `SessionVwap` s periódou.
@@ -220,7 +223,7 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `voltbreak` | história barov, priemer ATR (seansy aj denné sviečky), VWAP, Noise Up | `sess_open` (nikto ho nečíta) |
 | `onbiasorb` | história barov, priemer ATR, DMI, nočný range, opening range | ±DI, ADX, bias |
 | `sigma` | história barov, pohyby \|zavretie − open\| za N dní, otvorenie dňa, VWAP | — |
-| `orb15` | história barov, opening range, high / low dňa CME, zavretie seansy, šírky OR | — |
+| `orb15` | história barov, opening range, high / low dňa CME, zavretie seansy, šírky OR | `or_open` (nikto ho nečíta), smer gapu |
 | `noa` | história barov, otvorenie dňa, zavretie predošlej a poslednej seansy, VWAP | pohyby \|close / open − 1\| (pomery) |
 | `nyva` | história barov, high a low barov rangu, POC, VAH, VAL, VWAP obchodného dňa | tvar profilu (pomer), čakajúca limitka retestu |
 | `vwapadx` | história barov, DMI, VWAP, opening range | ±DI, ADX |
