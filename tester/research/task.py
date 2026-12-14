@@ -103,6 +103,9 @@ def validate(task: dict[str, Any]) -> list[str]:
         e.append("`baseline.methods` je prázdne")
     else:
         e += hy.required_baselines(task["baseline"]["methods"])
+    it = (task["baseline"] or {}).get("iterations", 1000)
+    if isinstance(it, bool) or not isinstance(it, int) or it < 100:
+        e.append(f"`baseline.iterations` {it!r} musí byť celé číslo ≥ 100")
     if "primary_metric" in task:
         try:
             if hy.parse_metric(str(task["primary_metric"]))[0] not in hy.METRICS:
@@ -206,8 +209,9 @@ def check_hypothesis(task: dict[str, Any], cfg: dict[str, Any]) -> list[str]:
     cb = cfg.get("baseline") or {}
     if sorted(cb.get("methods") or []) != sorted(tb["methods"]):
         e.append("`baseline.methods` hypotézy sa nezhodujú s úlohou")
-    if int(cb.get("iterations", 1000)) < int(tb.get("iterations", 1000)):
-        e.append("`baseline.iterations` hypotézy je menej ako v úlohe")
+    ci, ti = cb.get("iterations", 1000), tb.get("iterations", 1000)
+    if not all(isinstance(x, int) and not isinstance(x, bool) for x in (ci, ti)) or ci < ti:
+        e.append("`baseline.iterations` hypotézy je menej ako v úlohe alebo nie je celé číslo")
     if "seed" in tb and cb.get("seed") != tb["seed"]:
         e.append("`baseline.seed` hypotézy sa nezhoduje s úlohou (nový seed nie je nová hypotéza)")
     for k in PINNED_BLOCKS:

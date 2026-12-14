@@ -86,6 +86,12 @@ def threshold_errors(criteria: dict[str, Any] | None, stability: dict[str, Any] 
         for name, v in block.items():
             if isinstance(v, float) and not math.isfinite(v):
                 e.append(f"`{part}.{name}` {v!r} nie je konečné číslo")
+            elif isinstance(v, list):
+                bad = [x for x in v if isinstance(x, bool) or not isinstance(x, (int, float)) or not math.isfinite(x)
+                       or name == "entry_delays" and (x < 0 or not float(x).is_integer())]
+                if bad:
+                    e.append(f"`{part}.{name}` má prvok {bad[0]!r}; zoznam chce konečné čísla"
+                             + (" (celé, ≥ 0)" if name == "entry_delays" else ""))
     for key, op, limit in THRESHOLDS:
         part, name = key.split(".")
         if name not in src[part]:
@@ -585,8 +591,9 @@ def validate(cfg: dict[str, Any]) -> list[str]:
         e.append("`baseline.methods` je prázdne")
     else:
         e += required_baselines(bl["methods"])
-    if int(bl.get("iterations") or 0) < 100:
-        e.append("`baseline.iterations` ≥ 100 (predvolene 1000)")
+    it = bl.get("iterations")
+    if isinstance(it, bool) or not isinstance(it, int) or it < 100:
+        e.append(f"`baseline.iterations` {it!r} musí byť celé číslo ≥ 100 (predvolene 1000)")
     try:
         metric, h = parse_metric(cfg["primary_metric"])
         if metric not in METRICS:

@@ -101,8 +101,11 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 - Metodické overenie väzby na N, N_family a N_eff patrí do dodatku smernice.
 - ID výskumnej hypotézy má tvar `rs-<meno>`, aby sa nemiešalo s hypotézou automatu smernice.
 - `<meno>` má 2 až 61 znakov `a-z`, `0-9`, `_` a `-`; začína a končí písmenom alebo číslicou.
-- Prvý experiment pripne `family_id`, `test`, `min_effect`, `criteria`, `stability`, `primary_metric`, `task` a
-  kontrolné vzorky. Experiment so zmeneným pripnutým poľom sa odmietne; zmena = nová hypotéza.
+- Prvý experiment pripne `family_id`, `test`, `min_effect`, `criteria`, `stability`, `primary_metric`, `task`,
+  `entry` a kontrolné vzorky. Experiment so zmeneným pripnutým poľom sa odmietne; zmena = nová hypotéza.
+  - `entry` je pripnutý od 14. 12. 2026. Hypotéza s prvým experimentom pred týmto dátumom vstup neporovná.
+- `stability.entry_delays` chce celé čísla ≥ 0 a ostatné zoznamy stability konečné čísla.
+- `baseline.iterations` chce celé číslo ≥ 100.
 - Hypotéza s poľom `task` ide len cez `task run`.
 
 ## Konfigurácia hypotézy (P3)
@@ -249,7 +252,7 @@ Výrazy:
 - Čas vstupu je začiatok sviečky plnenia. Open baru vstupu v ceste je cena plnenia.
 - Cesta (MAE, MFE, bariéry) berie v minúte plnenia celý nepriaznivý extrém a priaznivý len close minúty alebo cenu plnenia, potom 1m sviečky po nej.
   - Pri stope je tak v MAE aj extrém pred spustením. Pri 1m TF je MAE prvého baru asi o 1 ATR vyššie a návrh stopu z MAE p75 a p90 je širší.
-- Pole `entry` nie je pripnuté (`registry.pinned`): zmena `type`, `offset_atr` alebo `valid_minutes` je nová konfigurácia a ide do rodiny cez `config_sha`, nie do variantov.
+- Pole `entry` je pripnuté (`registry.pinned`): zmena `type`, `offset_atr` alebo `valid_minutes` je nová hypotéza.
 - Vstup `order` potrebuje jeden smer (`long` alebo `short`, bez `event_short`).
 - Kontrolné vzorky berú len bary, pri ktorých by sa príkaz naplnil, teda ten istý mechanizmus ako udalosti.
 - Vlastný kód vstupu (plugin) výskum nemá, lebo plugin by videl budúce sviečky (kontrola A 14. 12. 2026).

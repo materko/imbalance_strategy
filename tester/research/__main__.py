@@ -76,6 +76,9 @@ def main(argv: list[str] | None = None) -> int:
     k.add_argument("--force", action="store_true", help="návrh aj zo stavu, ktorý nie je RESEARCH_CANDIDATE")
     k.add_argument("--overwrite", action="store_true", help="prepíše existujúci návrh (úpravy sa stratia)")
     a = ap.parse_args(argv)
+    if a.cmd == "run" or a.cmd == "task" and a.wcmd == "run":
+        from . import registry
+        registry.code_version()         # verzia kódu pred načítaním modulov a pluginov (§17.1)
 
     from . import features as ft
     from . import guard

@@ -300,7 +300,7 @@ def test_a2_fomc_plan_for_research_and_actual_for_fill_v2():
     assert set(actual) <= ms
     for ts in ("2020-03-18 14:00", "2020-03-03 10:00", "2020-03-15 17:00"):
         assert pd.Timestamp(ts, tz=ny).value // 10**6 not in ms        # fill v2 bez zmeny (audit A2)
-    days = {t.tz_convert(ny).strftime("%Y-%m-%d %H:%M") for t in ft.fomc_decisions()}
+    days = {t.tz_convert(ny).strftime("%Y-%m-%d %H:%M") for t, _ in ft.fomc_plan()}
     assert "2020-03-18 14:00" in days
     assert not {"2020-03-03 10:00", "2020-03-15 17:00"} & days
 
@@ -402,3 +402,32 @@ def test_c1_plan_with_only_cancelled_fomc_does_not_crash(monkeypatch):
     v = ft.Frame(df, tf_minutes=30).series("minutes_to_fomc").to_numpy()
     assert v[0] == (pd.Timestamp("2020-03-18 18:00", tz="UTC") - pd.Timestamp("2020-03-13 18:30", tz="UTC")) / pd.Timedelta(minutes=1)
     assert np.isnan(v[1])
+
+
+def test_entry_is_pinned_after_first_experiment(tmp_path):
+    """Zmena vstupu po prvom experimente je nová hypotéza; skorší zápis bez `entry` vstup neporovná."""
+    cfg = {"hypothesis_id": "rs-pin-entry", "family_id": "fam", "entry": {"mode": "next_open"}}
+    registry.start(cfg, experiment="rx-1", data={}, variants_planned=1, seed=1, root=tmp_path, code="abc")
+    assert registry.pinned_change(cfg, tmp_path) == []
+    assert registry.pinned_change({**cfg, "entry": None}, tmp_path) == []          # None = next_open
+    order = {"mode": "order", "type": "limit", "offset_atr": 0.5, "valid_minutes": 30}
+    assert registry.pinned_change({**cfg, "entry": order}, tmp_path) == ["entry"]
+    old = {**cfg, "hypothesis_id": "rs-pin-old"}
+    from tester import register as rg
+    rg.append_event("rs-pin-old", registry.KIND, {"hypothesis": "rs-pin-old", "status": "started",
+                    "pinned": {k: v for k, v in registry.pinned(old).items() if k != "entry"}}, tmp_path)
+    assert registry.pinned_change({**old, "entry": order}, tmp_path) == []
+
+
+def test_nan_in_lists_and_iterations_is_rejected():
+    from tester.research import task as tk
+    from tester.tests.test_research_task import _task
+
+    nan = json.loads('{"a": NaN}')["a"]
+    for bad in ([0, nan], [0, -1], [0, 1.5], [0, True], [0, "1"]):
+        assert any("entry_delays" in e for e in hy.validate(_cfg(stability={"entry_delays": bad}))), bad
+    assert any("cost_multipliers" in e for e in hy.validate(_cfg(stability={"cost_multipliers": [1.0, nan]})))
+    assert hy.validate(_cfg(stability={"entry_delays": [0, 1, 2]})) == []
+    for it in (nan, 1000.0, True, None, 50):
+        assert any("baseline.iterations" in e for e in hy.validate(_cfg(baseline={**_cfg()["baseline"], "iterations": it})))
+        assert any("baseline.iterations" in e for e in tk.validate(_task(baseline={**_task()["baseline"], "iterations": it})))

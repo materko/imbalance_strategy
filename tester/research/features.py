@@ -1114,18 +1114,6 @@ def fomc_plan() -> list[tuple[pd.Timestamp, pd.Timestamp | None]]:
     return sorted(out, key=lambda x: x[0])
 
 
-def fomc_decisions() -> list[pd.Timestamp]:
-    """Časy plánovaných rozhodnutí FOMC v UTC, vzostupne, z bloku `FOMC` v `tester/calendar_us.json`.
-
-    - Čas dňa je `times` daného dňa, inak `time_et` bloku (FOMC 2010 až 2013 vyhlasoval o 14:15 alebo 12:30).
-    - Zoznam je plán: `dates` a zrušené plánované zasadnutia `cancelled` (18. 3. 2020, audit A2).
-    - Zrušené zasadnutie platí pre bar len do oznámenia zrušenia (`fomc_plan`, audit C1).
-    - Mimoriadne vyhlásenia `unscheduled` (3. 3. a 15. 3. 2020) zoznam nemá, lebo neboli známe vopred.
-    - Okno správ fill v2 číta len `dates`, teda skutočné plánované vyhlásenia.
-    """
-    return [t for t, _ in fomc_plan()]
-
-
 @feature("minutes_to_fomc", group="time", unit="minutes")
 def _mtf(fr):
     """Minúty od zatvorenia baru do najbližšieho plánovaného rozhodnutia FOMC.

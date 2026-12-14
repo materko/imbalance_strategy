@@ -671,7 +671,7 @@ def test_minutes_to_ecb_uses_new_york_time_of_each_day():
 
 
 def test_minutes_to_fomc_counts_to_next_scheduled_decision():
-    times = ft.fomc_decisions()
+    times = [t for t, _ in ft.fomc_plan()]
     days = [t.tz_convert(ft.NY).date().isoformat() for t in times]
     assert "2020-03-03" not in days and "2020-03-15" not in days    # mimoriadne zasadnutia nie sú vopred známe
     assert "2020-03-18" in days                                     # plánované, zrušené 15. 3. 2020 (audit A2)
