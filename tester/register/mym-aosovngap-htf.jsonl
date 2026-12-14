@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosovngap", "lookahead": {"bars": 916, "cuts": 4, "diffs": [], "error": null, "signal_bars": 0, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosovngap/configs/ZAKLAD_MYM.json", "smernica": "V2-16", "time": "2026-12-14T04:44:07+00:00", "window": "20220806-20221001"}
