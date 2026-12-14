@@ -126,7 +126,8 @@ def test_koniec_seansy_zavrie_na_close_baru_a_koniec_dat_force_exit(monkeypatch)
     })
     result, _ = emulate(cfg(), MNQ, m1_frame(rows), 3)
     assert [t.reason for t in result.trades] == ["session_end"]
-    assert result.trades[0].exit == 103.0 and result.trades[0].close_ms == T0 + 6 * MIN
+    # čas výstupu na close baru = posledná reálna minúta baru grafu (BUG 01, 13. 12. 2026): bar 6–8 → minúta 8
+    assert result.trades[0].exit == 103.0 and result.trades[0].close_ms == T0 + 8 * MIN
     # PB_2 zadany na poslednom bare sa uz nevyplni (dalsi bar nie je)
 
 
