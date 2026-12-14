@@ -37,6 +37,22 @@ namespace TradeBot.Strategies.MtkZoneNet
             _atrLen = atrLen; _volLen = volLen; _keep = keep;
         }
 
+        /// <summary>Prvy bar noveho kontraktu (U5.2): rozpracovana sviecka, uzavrete sviecky, ATR a jeho rozbeh
+        /// krat skok. Priemer objemu sa nemeni. Python `_HtfSeries.roll`.</summary>
+        public void Roll(double jump)
+        {
+            _agg.Roll(jump);
+            for (int i = 0; i < Bars.Count; i++)
+            {
+                Bar b = Bars[i];
+                Bars[i] = new Bar(b.Time, b.Open * jump, b.High * jump, b.Low * jump, b.Close * jump, b.Volume);
+            }
+            for (int i = 0; i < AtrS.Count; i++)
+                if (AtrS[i].HasValue) AtrS[i] = AtrS[i].Value * jump;
+            if (_atr.HasValue) _atr = _atr.Value * jump;
+            for (int i = 0; i < _trs.Count; i++) _trs[i] *= jump;
+        }
+
         public Bar Push(Bar chartBar)
         {
             Bar closed = _agg.Push(chartBar);
@@ -152,6 +168,12 @@ namespace TradeBot.Strategies.MtkZoneNet
             _pv += (bar.High + bar.Low + bar.Close) / 3 * v;
             _vol += v;
             if (_vol > 0) Value = _pv / _vol;
+        }
+
+        public void Roll(double jump)
+        {
+            _pv *= jump;
+            if (Value.HasValue) Value = Value.Value * jump;
         }
     }
 
@@ -722,6 +744,24 @@ namespace TradeBot.Strategies.MtkZoneNet
             _pendOrder.Clear(); _pendId.Clear(); _pendEntry.Clear(); _pendSl.Clear(); _pendZone.Clear();
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, sviecky a ATR TF zon, VWAP,
+        /// hrany zon a urovne imbalance sviecky modelu IBS krat skok. Kvalita, vrchol profilu a pomer objemu su pomery.
+        /// Cakajuce limitky ostavaju na surovom rade. Python `MtkZoneEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            foreach (HtfSeries s in _slots) s.Roll(jump);
+            _vwap.Roll(jump);
+            foreach (MZone z in _zones)
+            {
+                z.Top *= jump;
+                z.Bot *= jump;
+                z.ImbOpen *= jump;
+                z.ImbBt *= jump;
+                z.ImbBb *= jump;
+            }
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -731,6 +771,7 @@ namespace TradeBot.Strategies.MtkZoneNet
             }
             MtkZoneConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             double atr = History.Atr;

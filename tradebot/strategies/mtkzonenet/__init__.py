@@ -26,6 +26,7 @@ CSHARP_KEY = "mtkzonenet"
 SPEC = StrategySpec(
     key="mtkzonenet",
     base_key="mtkzone",
+    roll_adjusted=True,
     title="MTK ZONE (C# jadro)",
     config_cls=MtkZoneNetConfig,
     profile_dir=CONFIG_DIR,

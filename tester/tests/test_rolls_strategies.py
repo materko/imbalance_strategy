@@ -18,7 +18,7 @@ from tradebot.core.candles import resample_ohlcv
 from tradebot.core.history import BarHistory
 from tradebot.core.orders import MarketContext
 from tradebot.core.rolls import RollJumps, adjust_factors, roll_points
-from tradebot.core.types import Bar
+from tradebot.core.types import Bar, SizeSpec
 
 
 @pytest.fixture(scope="module")
@@ -155,7 +155,7 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
             if a is not None:
                 values += 1
                 assert a == pytest.approx(c, abs=1e-7), (name, b.time)
-        if k == 1.0:
+        if k == 1.0 and jump == 1.0:   # na bare rollu smie surový engine preceniť čakajúcu limitku
             p_raw, p_adj = _plans(o_raw), _plans(o_adj)
             assert [x[:2] for x in p_raw] == [x[:2] for x in p_adj], b.time
             for x, y in zip(p_raw, p_adj):
@@ -543,3 +543,66 @@ def _vwapadx_cs(e) -> list:
 def test_va_vwap_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, profile, tf, sets, py_state,
                                                             cs_state):
     assert _check_parity(_m1, strategy, net, profile, tf, sets, py_state, cs_state) == 3
+
+
+# --------------------------------------------------------------------------- #
+# MTK ZONE (sviečky a ATR TF zón, zóny, úrovne IBS)
+# --------------------------------------------------------------------------- #
+
+MTK_SETS = {"minConf": 1, "minScore": 0.0, "volSpike": 1.3, "impMult": 0.8, "maxZones": 5, "usePocZone": True,
+            "pocEvery": 7, "useZ2": True, "zoneTf2": 15, "useLimit": True, "useIBS": True, "usePin": True,
+            "vwapMode": "with", "fixedQty": True, "qty": 1.0,
+            # prahy v bodoch a tickoch sa s faktorom nenásobia (zámer U5.2); test ich vypne alebo dá do ATR
+            "minImbSize": SizeSpec(0.3, "atr"), "pbMinRange": SizeSpec(0.3, "atr"), "imbMaxDistTicks": 2000,
+            "st2ConfTicks": 0}
+
+
+def _mtk_slots(e) -> list[float]:
+    out = []
+    for s in e.slots:
+        acc = s.agg._acc
+        out += [] if acc is None else [acc.open, acc.high, acc.low, acc.close]
+        out += [x for b in list(s.bars)[-3:] for x in (b.open, b.high, b.low, b.close)]   # celý rad je pomalý
+        out += [a for a in list(s.atr)[-3:] if a is not None] + ([] if s._atr is None else [s._atr])
+        out += list(s._trs) if s._atr is None else []
+    return out
+
+
+MTK_PRICES = {"atr": lambda e: e.history.atr, "vwap": lambda e: e.vwap.value, "vwap_pv": lambda e: e.vwap.pv,
+              "slots": _mtk_slots,
+              "zones": lambda e: [x for z in e.zones for x in (z.top, z.bot, z.imb_open, z.imb_bt, z.imb_bb)]}
+MTK_RATIOS = {"score": lambda e: sum(z.score for z in e.zones) if e.zones else None,
+              "vsma": lambda e: [v for s in e.slots for v in s.vsma if v is not None] or None}
+
+
+def test_mtkzone_stav_po_rolle_ako_back_adjust(_m1):
+    values, po_rolle = _check_state(_m1, "mtkzone", "ZAKLAD_MNQ", 3, MTK_SETS, MTK_PRICES, MTK_RATIOS)
+    assert values > 100 and po_rolle >= 2
+
+
+def test_mtkzone_emulator_python_a_csharp(_clr, _m1, monkeypatch):
+    _check_emulator(_m1, monkeypatch, "mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_SETS, min_trades=2)
+
+
+def _mtk_py(e) -> list:
+    v = e.vwap
+    return _hist_py(e.history) + [_mtk_slots(e), v.value, v.pv,
+                                  [x for z in e.zones for x in (z.top, z.bot, z.imb_open, z.imb_bt, z.imb_bb)]]
+
+
+def _mtk_cs(e) -> list:
+    slots = []
+    for s in _cs(e, "_slots"):
+        acc = _cs(s, "_agg", "_acc")
+        slots += [] if acc is None else [acc.Open, acc.High, acc.Low, acc.Close]
+        bars, atr, cur = list(_cs(s, "Bars")), list(_cs(s, "AtrS")), _cs(s, "_atr")
+        slots += [x for b in bars[-3:] for x in (b.Open, b.High, b.Low, b.Close)]
+        slots += [a for a in atr[-3:] if a is not None] + ([] if cur is None else [cur])
+        slots += list(_cs(s, "_trs")) if cur is None else []
+    v = _cs(e, "_vwap")
+    return _hist_cs(e) + [slots, _cs(v, "Value"), _cs(v, "_pv"),
+                          [_cs(z, n) for z in _cs(e, "_zones") for n in ("Top", "Bot", "ImbOpen", "ImbBt", "ImbBb")]]
+
+
+def test_mtkzone_stav_python_a_csharp_bar_po_bare(_clr, _m1):
+    assert _check_parity(_m1, "mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_SETS, _mtk_py, _mtk_cs) == 3

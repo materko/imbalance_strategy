@@ -71,6 +71,17 @@ class _HtfSeries:
         self._trs: list[float] = []
         self._vols: deque[float] = deque(maxlen=vol_len)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): rozpracovaná sviečka, uzavreté sviečky, ATR a jeho rozbeh × skok.
+        Priemer objemu sa nemení."""
+        self.agg.roll(jump)
+        self.bars = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
+                           for b in self.bars), maxlen=self.bars.maxlen)
+        self.atr = deque((None if a is None else a * jump for a in self.atr), maxlen=self.atr.maxlen)
+        if self._atr is not None:
+            self._atr *= jump
+        self._trs = [x * jump for x in self._trs]
+
     def push(self, chart_bar: Bar) -> Bar | None:
         closed = self.agg.push(chart_bar)
         if closed is None:
@@ -248,6 +259,11 @@ class _AnchoredVwap:
         self.pv += (bar.high + bar.low + bar.close) / 3 * v
         self.vol += v
         self.value = self.pv / self.vol if self.vol > 0 else self.value
+
+    def roll(self, jump: float) -> None:
+        self.pv *= jump
+        if self.value is not None:
+            self.value *= jump
 
 
 class MtkZoneEngine:
@@ -575,9 +591,29 @@ class MtkZoneEngine:
             out.orders.append(OrderIntent(OrderAction.CANCEL, oid, idx, reason=reason))
         self.pending.clear()
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, sviečky a ATR TF zón, VWAP,
+        hrany zón a úrovne imbalance sviečky modelu IBS × skok, stav ako na rade `back_adjust`.
+
+        - Kvalita, vrchol profilu a pomer objemu zóny sú pomery, nenásobia sa.
+        - Čakajúce limitky (`pending`) ostávajú na surovom rade ako ordery u brokera.
+        """
+        self.history.roll(jump)
+        for s in self.slots:
+            s.roll(jump)
+        self.vwap.roll(jump)
+        for z in self.zones:
+            z.top *= jump
+            z.bot *= jump
+            z.imb_open *= jump
+            z.imb_bt *= jump
+            z.imb_bb *= jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg, out = self.cfg, EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         atr = self.history.atr

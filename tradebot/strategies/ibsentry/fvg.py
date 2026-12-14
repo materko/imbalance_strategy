@@ -57,6 +57,12 @@ class TimeframeAggregator:
         self._open: int | None = None
         self._acc: Bar | None = None
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): rozpracovaná sviečka × skok (objem nie)."""
+        a = self._acc
+        if a is not None:
+            self._acc = Bar(a.time, a.open * jump, a.high * jump, a.low * jump, a.close * jump, a.volume)
+
     def push(self, bar: Bar) -> Bar | None:
         """Pridá bar grafu; vráti uzavretý bar vyššieho TF, ak sa práve uzavrel."""
         bucket = bar.time // self.tf_ms * self.tf_ms

@@ -33,6 +33,14 @@ namespace TradeBot.Strategies.IbsEntryNet
 
         public TimeframeAggregator(int minutes) { _tfMs = minutes * 60000L; }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): rozpracovana sviecka krat skok
+        /// (objem nie). Python `TimeframeAggregator.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_acc != null)
+                _acc = new Bar(_acc.Time, _acc.Open * jump, _acc.High * jump, _acc.Low * jump, _acc.Close * jump, _acc.Volume);
+        }
+
         /// <summary>Prida bar grafu; vrati uzavrety bar vyssieho TF, ak sa prave uzavrel (inak null).</summary>
         public Bar Push(Bar bar)
         {

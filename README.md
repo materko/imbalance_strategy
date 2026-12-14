@@ -307,7 +307,8 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
     a 1 seansu po ňom (Python aj C#).
   - **Back-adjust pomerom (U5.2, 13. 12.):** `cli run --roll-adjust off|on`, predvolene `off`. Pri `on` stratégia
     s `roll_adjusted` prenásobí stav naprieč dňami na bare s rollom (Python aj C#). Príznak majú `tks`, `voltbreak`,
-    `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva` a `vwapadx` s kópiami; ďalšie stratégie s C# portom idú po dávkach (`docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`).
+    `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`, `vwapadx` a `mtkzone` s kópiami (bod 3: stratégie s C# portom,
+    `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`); stratégie len v Pythone ho zatiaľ nemajú.
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
 - **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
   Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč
@@ -316,7 +317,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   a falošné ✅ na nulovej výhode; `tester.synth_pipeline` vedie syntetický trh so zasadenou výhodou celou cestou
   registra v izolovanom registri.
   - **Detektor návratov:** opravený (`tester.rolls_check`: len MGC 1/2011).
-  - **Indikátory naprieč dňami na back-adjustovanom rade (U5.2):** majú ich stratégie s `roll_adjusted` (bod 3, po dávkach).
+  - **Indikátory naprieč dňami na back-adjustovanom rade (U5.2):** majú ich stratégie s `roll_adjusted` (bod 3 hotový, stratégie len v Pythone sú bod 4).
 - **Fill v2 v emulátore MultiCharts (V2 U4)** (28.–30. 11.): Python `tradebot.core.fill` aj C# `FillV2`, parita bar
   po bare pre všetky C# stratégie. **Fill v2 je predvolený** pre všetky behy emulátora (rozhodnutie používateľa
   29. 11.); `--fill v1` len výslovne pre golden testy proti TradingView a porovnanie.
