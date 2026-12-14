@@ -78,10 +78,26 @@ class VoltBreakEngine:
         for b in bars:
             self.on_bar(b, ctx=MarketContext(in_trade_window=True))
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, priemer ATR, VWAP, otvorenie
+        dňa a Noise Up × skok, stav ako na rade `back_adjust`. Roll o 00:00 UTC leží vnútri dňa CT."""
+        self.history.roll(jump)
+        self.sess_atr.roll(jump)
+        self.daily_atr.roll(jump)
+        self.vwap.roll(jump)
+        if self.sess_open is not None:
+            self.sess_open *= jump
+        if self.noise_up is not None:
+            self.noise_up *= jump
+        if self._last_vwap is not None:
+            self._last_vwap = (self._last_vwap[0], self._last_vwap[1] * jump)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
 

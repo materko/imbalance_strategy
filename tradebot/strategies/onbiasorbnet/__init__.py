@@ -23,6 +23,7 @@ SPEC = replace(
     BASE_SPEC,
     key="onbiasorbnet",
     base_key="onbiasorb",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="Overnight Bias ORB (C# jadro)",
     config_cls=OnBiasOrbNetConfig,
     profile_dir=CONFIG_DIR,

@@ -12,6 +12,7 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
+    roll_adjusted=True,   # stav naprieč dňami prenásobí pri rolle (U5.2, test_rolls_strategies)
     key="tks",
     web_market="NASDAQ",
     style="TRENDOVÉ",

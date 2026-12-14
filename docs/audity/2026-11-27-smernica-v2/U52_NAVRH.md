@@ -191,6 +191,23 @@ Dátum: 14. 12. 2026.
 - C3: Signál, ktorý čaká na potvrdenie sviečkou, sa na prvom bare nového kontraktu zahodí. Python aj C#.
 - C3: Stratégia sa to dozvie na ďalšom bare, ako pri zahodení po prechode stopom. Čakajúca limitka `EntryOrderEngine` ostáva na surovom rade.
 
+## Bod 3: stratégie s C# portom
+
+Test: `tester/tests/test_rolls_strategies.py`.
+
+- Jadro: `BarHistory.roll` a `SessionVwap.roll` (Python aj C#) násobia uložené bary, ATR, VWAP a súčet cena × objem.
+- `DMI.roll` (`ibs/ta/trend.py`, C# `Ta/Trend.cs`) násobí predošlý bar a RMA true range a DM. ±DI a ADX sú pomery.
+- Každá stratégia má `roll(jump)` v Python engine aj v C# porte. `on_bar` ho volá pred spracovaním baru.
+- Test pre každú stratégiu: stav na surovom rade × faktor = stav na rade `back_adjust`. Po poslednom rolle sú ordery rovnaké.
+- Test pre každú stratégiu: emulátor Python a C# s `on` dá tie isté obchody. Pri `off` je výsledok ako pred zmenou.
+- `roll_adjusted=True` má predloha a jej `…net` spec. Kópie trhov a `…eod` ho dedia cez `replace`.
+
+| stratégia | čo sa násobí | čo sa nenásobí |
+|---|---|---|
+| `tks` | história barov, swingy, otvorenie dňa, nočný range, súčet cena × objem VWAP Kompasu | Kompas, pomery `today` a `hist`, tlak |
+| `voltbreak` | história barov, priemer ATR (seansy aj denné sviečky), VWAP, Noise Up | — |
+| `onbiasorb` | história barov, priemer ATR, DMI, nočný range, opening range | ±DI, ADX, bias |
+
 ## Poradie
 
 1. Kontrakt v jadre: `MarketContext.roll_jump`, emulátor Python a C#, prepínač `--roll-adjust`, seed.

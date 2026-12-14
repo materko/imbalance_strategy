@@ -27,6 +27,7 @@ CSHARP_KEY = "tksnet"
 SPEC = StrategySpec(
     key="tksnet",
     base_key="tks",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="TKS 1.0 (C# jadro)",
     config_cls=TksNetConfig,
     profile_dir=CONFIG_DIR,

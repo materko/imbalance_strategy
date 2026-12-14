@@ -64,6 +64,18 @@ namespace TradeBot.Strategies.TksNet
 
         public bool HasDay { get { return _hasDay; } }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): otvorenie dna, nocny range a sucet
+        /// cena x objem VWAP krat skok. Pomery (`_today`, `_hist`) a tlak sa nenasobia. Python `Kompas.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_open.HasValue) _open = _open.Value * jump;
+            if (_onHi.HasValue) _onHi = _onHi.Value * jump;
+            if (_onLo.HasValue) _onLo = _onLo.Value * jump;
+            if (_dayOnHi.HasValue) _dayOnHi = _dayOnHi.Value * jump;
+            if (_dayOnLo.HasValue) _dayOnLo = _dayOnLo.Value * jump;
+            _cpv *= jump;
+        }
+
         /// <summary>Hodnota 0-100, alebo null (mimo seansy / malo historie).</summary>
         public double? Push(Bar bar)
         {
@@ -217,6 +229,16 @@ namespace TradeBot.Strategies.TksNet
             if (mid.Low == lo) Bounded(_swingLo, mid.Low);
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, swingy a Kompas krat
+        /// skok. Python `TksEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            for (int i = 0; i < _swingHi.Count; i++) _swingHi[i] *= jump;
+            for (int i = 0; i < _swingLo.Count; i++) _swingLo[i] *= jump;
+            Kompas.Roll(jump);
+        }
+
         private void Track(EngineOutput o, Bar bar, MarketContext ctx)
         {
             if (_boxes.Count == 0) return;
@@ -250,6 +272,7 @@ namespace TradeBot.Strategies.TksNet
             }
             TksConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             Track(o, bar, ctx);

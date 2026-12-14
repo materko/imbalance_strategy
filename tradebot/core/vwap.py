@@ -95,6 +95,17 @@ class SessionVwap:
         self.history.append(self.value)
         self.updated = True
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, SMERNICA V2 U5.2): hodnota, história, súčet
+        cena × objem a ceny rozpracovanej periódy × skok, stav ako na rade `back_adjust`. Objem sa nemení."""
+        if self.value is not None:
+            self.value *= jump
+        self.history = deque((x * jump for x in self.history), maxlen=self.history.maxlen)
+        self._pv *= jump
+        if self._bucket is not None:
+            self._bucket = [self._bucket[0], self._bucket[1] * jump, self._bucket[2] * jump, self._bucket[3] * jump,
+                            self._bucket[4]]
+
     def push(self, bar: Bar) -> float | None:
         self.updated = False
         local = datetime.fromtimestamp(bar.time / 1000, tz=self.zone)

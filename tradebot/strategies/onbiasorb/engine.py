@@ -92,10 +92,24 @@ class OnBiasOrbEngine:
         for b in bars:
             self.on_bar(b, ctx=MarketContext(in_trade_window=True))
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, priemer ATR, DMI, nočný
+        range a opening range × skok, stav ako na rade `back_adjust`. Roll o 00:00 UTC leží v nočnom range."""
+        self.history.roll(jump)
+        self.sess_atr.roll(jump)
+        self.daily_atr.roll(jump)
+        self.dmi.roll(jump)
+        for name in ("on_h", "on_l", "or_h", "or_l"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
 

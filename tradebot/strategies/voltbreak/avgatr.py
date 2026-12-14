@@ -43,6 +43,15 @@ class SessionAvgAtr:
     def value(self) -> float | None:
         return sum(self.hist) / len(self.hist) if len(self.hist) >= self.avg_len else None
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): rozpracovaná seansa, predošlé zavretie, ATR
+        a história ATR × skok, stav ako na rade `back_adjust`."""
+        for name in ("s_h", "s_l", "s_c", "prev_c", "atr"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+        self.hist = deque((x * jump for x in self.hist), maxlen=self.hist.maxlen)
+
     def push(self, bar: Bar, bar_min: int) -> float | None:
         in_sess = bar_min < SESSION_END_MIN
         beg = in_sess and not self._prev_in
@@ -84,6 +93,20 @@ class DailyAvgAtr:
         self.atr: float | None = None
         self.hist: deque[float] = deque(maxlen=self.avg_len)
         self.value: float | None = None
+
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): rozpracovaný deň, predošlé zavretie, rozbeh
+        a hodnoty ATR × skok, stav ako na rade `back_adjust`."""
+        if self._ohlc is not None:
+            self._ohlc = [x * jump for x in self._ohlc]
+        if self._prev_close is not None:
+            self._prev_close *= jump
+        self._seed = [x * jump for x in self._seed]
+        if self.atr is not None:
+            self.atr *= jump
+        self.hist = deque((x * jump for x in self.hist), maxlen=self.hist.maxlen)
+        if self.value is not None:
+            self.value *= jump
 
     def push(self, bar: Bar, local: datetime) -> float | None:
         day = (local + self.DAY_SHIFT).date()

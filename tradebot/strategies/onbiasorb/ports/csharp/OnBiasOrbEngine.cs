@@ -120,6 +120,20 @@ namespace TradeBot.Strategies.OnBiasOrbNet
             }
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, priemer ATR, DMI,
+        /// nocny range a opening range krat skok. Python `OnBiasOrbEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            _sessAtr.Roll(jump);
+            _dailyAtr.Roll(jump);
+            _dmi.Roll(jump);
+            if (_onH.HasValue) _onH = _onH.Value * jump;
+            if (_onL.HasValue) _onL = _onL.Value * jump;
+            if (_orH.HasValue) _orH = _orH.Value * jump;
+            if (_orL.HasValue) _orL = _orL.Value * jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -129,6 +143,7 @@ namespace TradeBot.Strategies.OnBiasOrbNet
             }
             OnBiasOrbConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             DateTime local = TimeZoneInfo.ConvertTimeFromUtc(Epoch.AddMilliseconds(bar.Time), _zone);

@@ -22,6 +22,7 @@ SPEC = replace(
     BASE_SPEC,
     key="voltbreaknet",
     base_key="voltbreak",
+    roll_adjusted=True,   # C# port prenásobí stav pri rolle ako predloha (U5.2)
     title="Volt Break (C# jadro)",
     config_cls=VoltBreakNetConfig,
     profile_dir=CONFIG_DIR,

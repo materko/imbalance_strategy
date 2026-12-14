@@ -263,6 +263,15 @@ class DMI:
         (RMA `adxSmoothing`) — ADX sa ustáli až po ustálení DI, preto súčet."""
         return 1 + rma_bars(self.di_len) + rma_bars(self.smoothing)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, SMERNICA V2 U5.2): predošlý bar a RMA true range
+        a pohybov (DM) × skok, stav ako na rade `back_adjust`. ±DI a ADX sú pomery, nenásobia sa."""
+        if self._prev is not None:
+            p = self._prev
+            self._prev = Bar(p.time, p.open * jump, p.high * jump, p.low * jump, p.close * jump, p.volume)
+        for r in (self._tr, self._plus_dm, self._minus_dm):
+            r.roll(jump)
+
     def push(self, bar: Bar) -> float | None:
         self.bars += 1
         prev, self._prev = self._prev, bar
@@ -304,6 +313,12 @@ class _RMA:
         self.n = n
         self._seed: list[float] = []
         self.value: float | None = None
+
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): rozbeh aj hodnota × skok (RMA cenových rozdielov)."""
+        self._seed = [x * jump for x in self._seed]
+        if self.value is not None:
+            self.value *= jump
 
     def push(self, v: float) -> float | None:
         if self.value is not None:

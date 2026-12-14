@@ -35,6 +35,14 @@ class BarHistory:
         self.bar_index += 1
         self._update_atr(bar, prev_close)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, SMERNICA V2 U5.2): uložené bary, ATR a súčet true
+        range × skok, stav ako na rade `back_adjust`. Volá sa pred `append` baru nového kontraktu."""
+        self._bars = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
+                            for b in self._bars), maxlen=self._bars.maxlen)
+        self._atr *= jump
+        self._tr_sum *= jump
+
     def __len__(self) -> int:
         return len(self._bars)
 

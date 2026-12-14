@@ -74,6 +74,13 @@ namespace TradeBot.Strategies.IbsNet
 
         public Rma(int n) { _n = n; }
 
+        /// <summary>Prvy bar noveho kontraktu (U5.2): rozbeh aj hodnota krat skok. Python `_RMA.roll`.</summary>
+        public void Roll(double jump)
+        {
+            for (int i = 0; i < _seed.Count; i++) _seed[i] *= jump;
+            if (Value.HasValue) Value = Value.Value * jump;
+        }
+
         public double? Push(double v)
         {
             if (Value.HasValue)
@@ -229,6 +236,18 @@ namespace TradeBot.Strategies.IbsNet
             _plusDm = new Rma(DiLen);
             _minusDm = new Rma(DiLen);
             _dx = new Rma(Smoothing);
+        }
+
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): predosly bar a RMA true range a pohybov
+        /// krat skok. +-DI a ADX su pomery, nenasobia sa. Python `DMI.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_prev != null)
+                _prev = new Bar(_prev.Time, _prev.Open * jump, _prev.High * jump, _prev.Low * jump, _prev.Close * jump,
+                                _prev.Volume);
+            _tr.Roll(jump);
+            _plusDm.Roll(jump);
+            _minusDm.Roll(jump);
         }
 
         public bool Ready { get { return Adx.HasValue; } }

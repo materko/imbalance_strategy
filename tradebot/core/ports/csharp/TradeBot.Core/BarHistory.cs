@@ -33,6 +33,21 @@ namespace TradeBot.Core
             UpdateAtr(bar, hasPrev, prevClose);
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): ulozene bary, ATR a sucet true range
+        /// krat skok - stav ako na rade `back_adjust`. Vola sa pred `Append` baru noveho kontraktu. Python `BarHistory.roll`.</summary>
+        public void Roll(double jump)
+        {
+            for (int i = 0; i < _count; i++)
+            {
+                int j = _head - i;
+                if (j < 0) j += _ring.Length;
+                Bar b = _ring[j];
+                _ring[j] = new Bar(b.Time, b.Open * jump, b.High * jump, b.Low * jump, b.Close * jump, b.Volume);
+            }
+            _atr *= jump;
+            _trSum *= jump;
+        }
+
         public int Count { get { return _count; } }
 
         /// <summary>Pine `bar[offset]` - 0 je aktualny bar.</summary>

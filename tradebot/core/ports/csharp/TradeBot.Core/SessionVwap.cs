@@ -48,6 +48,21 @@ namespace TradeBot.Core
             _keep = Math.Max(2, keep);
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): hodnota, historia, sucet cena x objem
+        /// a ceny rozpracovanej periody krat skok - stav ako na rade `back_adjust`. Python `SessionVwap.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (Value.HasValue) Value = Value.Value * jump;
+            for (int i = 0; i < History.Count; i++) History[i] *= jump;
+            _pv *= jump;
+            if (_hasBucket)
+            {
+                _bHigh *= jump;
+                _bLow *= jump;
+                _bClose *= jump;
+            }
+        }
+
         private static int DayKey(DateTime d) { return d.Year * 10000 + d.Month * 100 + d.Day; }
 
         /// <summary>Den seansy a minuta od kotvy, alebo false mimo seansy.</summary>

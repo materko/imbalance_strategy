@@ -102,6 +102,18 @@ namespace TradeBot.Strategies.VoltBreakNet
             }
         }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, priemer ATR, VWAP
+        /// a Noise Up krat skok. Python `VoltBreakEngine.roll`.</summary>
+        public void Roll(double jump)
+        {
+            History.Roll(jump);
+            _sessAtr.Roll(jump);
+            _dailyAtr.Roll(jump);
+            _vwap.Roll(jump);
+            if (_noiseUp.HasValue) _noiseUp = _noiseUp.Value * jump;
+            if (_hasLastVwap) _lastVwapValue *= jump;
+        }
+
         public EngineOutput OnBar(Bar bar, HtfWindow htf, MarketContext ctx)
         {
             if (ctx == null)
@@ -111,6 +123,7 @@ namespace TradeBot.Strategies.VoltBreakNet
             }
             VoltBreakConfig cfg = _cfg;
             EngineOutput o = new EngineOutput();
+            if (ctx.RollJump != 1.0) Roll(ctx.RollJump);
             History.Append(bar);
             int idx = History.BarIndex;
             DateTime local = TimeZoneInfo.ConvertTimeFromUtc(Epoch.AddMilliseconds(bar.Time), _zone);

@@ -20,6 +20,18 @@ namespace TradeBot.Strategies.VoltBreakNet
 
         public double? Value { get { return _hist.Count >= _avgLen ? (double?)(PyMath.Sum(_hist) / _hist.Count) : null; } }
 
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): rozpracovana seansa, predosle zavretie,
+        /// ATR a historia ATR krat skok. Python `SessionAvgAtr.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_sH.HasValue) _sH = _sH.Value * jump;
+            if (_sL.HasValue) _sL = _sL.Value * jump;
+            if (_sC.HasValue) _sC = _sC.Value * jump;
+            if (_prevC.HasValue) _prevC = _prevC.Value * jump;
+            if (_atr.HasValue) _atr = _atr.Value * jump;
+            for (int i = 0; i < _hist.Count; i++) _hist[i] *= jump;
+        }
+
         public void Push(Bar bar, int barMin)
         {
             bool inSess = barMin < SessionEndMin;
@@ -57,6 +69,18 @@ namespace TradeBot.Strategies.VoltBreakNet
         public double? Value;
 
         public DailyAvgAtr(int atrLen, int avgLen) { _atrLen = Math.Max(1, atrLen); _avgLen = Math.Max(1, avgLen); }
+
+        /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): rozpracovany den, predosle zavretie,
+        /// rozbeh a hodnoty ATR krat skok. Python `DailyAvgAtr.roll`.</summary>
+        public void Roll(double jump)
+        {
+            if (_hasOhlc) { _h *= jump; _l *= jump; _c *= jump; }
+            if (_prevClose.HasValue) _prevClose = _prevClose.Value * jump;
+            for (int i = 0; i < _seed.Count; i++) _seed[i] *= jump;
+            if (_atr.HasValue) _atr = _atr.Value * jump;
+            for (int i = 0; i < _hist.Count; i++) _hist[i] *= jump;
+            if (Value.HasValue) Value = Value.Value * jump;
+        }
 
         public void Push(Bar bar, DateTime local)
         {

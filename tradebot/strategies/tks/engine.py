@@ -60,6 +60,20 @@ class Kompas:
         self.rth = False
         self.k_close = 0
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): ceny zo starého kontraktu × skok.
+
+        - Násobí sa otvorenie dňa, nočný range (bežiaci aj pred seansou) a súčet cena × objem VWAP.
+        - Pomery (`today`, `hist` = |close / open − 1|) a tlak (poloha v sviečke × objem) sa nenásobia.
+        """
+        if self.open is not None:
+            self.open *= jump
+        for name in ("on_hi", "on_lo", "day_on_hi", "day_on_lo"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+        self.cpv *= jump
+
     def push(self, bar: Bar) -> float | None:
         t = ny(bar.time)
         m = t.hour * 60 + t.minute                      # minúta OTVORENIA baru
@@ -146,9 +160,18 @@ class TksEngine:
         if mid.low == min(b.low for b in win):
             self.swing_lo.append(mid.low)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, swingy a Kompas × skok."""
+        self.history.roll(jump)
+        self.swing_hi = deque((x * jump for x in self.swing_hi), maxlen=self.swing_hi.maxlen)
+        self.swing_lo = deque((x * jump for x in self.swing_lo), maxlen=self.swing_lo.maxlen)
+        self.kompas.roll(jump)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg, out = self.cfg, EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         self.helper.track(out, bar, ctx)
