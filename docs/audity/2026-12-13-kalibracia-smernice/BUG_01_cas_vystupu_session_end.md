@@ -81,7 +81,7 @@ nie čas výstupu, a prešli.
 5. Portfólio a krok 6 (denný PnL podľa dňa výstupu): zmerané pred opravou, viď „Dosah“ — denné metriky totožné.
    Overenie po finálnej verzii pravidla (13. 12. 2026): `noaneteod`, profil `SMERNICE_CS_EOD_NOA_1`, MNQ L
    2019-05-05 – 2022-10-01, 5m, `tester.compare.csharp_backtest` (fill v1, poplatok 0,0005, bez
-   rolovania, preto 505 a nie 504 obchodov): 505 obchodov (395 `session_end`, 110 `stop_loss`), Python = C# obchod po obchode
+   s vynechaním rolovania): 505 obchodov namiesto 504 v registri je rozdiel **fill v1 proti v2**, nie rolovania — overené 14. 12. 2026, pozri [01_DOPLNUJUCE.md](../2026-12-14-alternativy-smernice/01_DOPLNUJUCE.md) § 2): 505 obchodov (395 `session_end`, 110 `stop_loss`), Python = C# obchod po obchode
    (vstup, výstup, dôvod, cena), výstup pred vstupom 0, všetkých 395 `session_end` má čas `bar.time + step − 1 min`
    (posledná minúta baru má vo všetkých prípadoch dáta), takže finálne pravidlo dáva pri NOA to isté ako zmeraná
    prvá verzia a závery „Dosahu“ platia. Do registra sa nič nezapisuje.

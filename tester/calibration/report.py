@@ -378,6 +378,12 @@ def write_report(stage: str) -> str:
     d = Path(CALIBRATION_WORK) / stage
     rows = _load(d / "runs.jsonl")
     cal = json.loads((d / "calibration.json").read_text(encoding="utf-8")) if (d / "calibration.json").exists() else {}
+    if stage.startswith("alt"):
+        from .report_alt import alt_report
+
+        text = alt_report(stage, rows, cal)
+        (d / "report.md").write_text(text, encoding="utf-8")
+        return text
     errs = [r for r in rows if "error" in r]
     ok = [r for r in rows if "error" not in r]
     walls = [r["wall"] for r in ok if r.get("wall")]
