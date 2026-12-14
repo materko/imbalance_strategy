@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from typing import Any, NamedTuple, Sequence
 
@@ -314,6 +315,10 @@ def path_prices(fr: ft.Frame, ev: pd.DataFrame, horizon: int, *,
     return hi, lo, op, inside
 
 
+#: najviac bodov krivky `path` v súhrne (veľkosť `summary.json` pri dlhých horizontoch)
+PATH_POINTS = 500
+
+
 def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targets: Sequence[float] = TARGETS_ATR,
                reference: Any = None, params: dict[str, Any] | None = None,
                valid: dict[int, np.ndarray] | None = None,
@@ -324,8 +329,11 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     - Pri nesmerovej udalosti merá pohyb hore (`up`) a dole (`down`) namiesto MFE a MAE.
     - `valid` (horizont -> maska) vylúči zo súhrnu neúplné pozorovania a rolovanie.
     - `adjust` (`roll: adjust`) upraví cestu cez rolovanie (`path_prices`).
-    - Súhrn `path` má kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`) po každom bare do najdlhšieho
+    - Súhrn `path` má kumulatívne MFE a MAE (pri nesmerovej udalosti `up` a `down`) po baroch `at` do najdlhšieho
       horizontu: priemer a medián cez udalosti, ktoré sú úplné a bez rolovania pri najdlhšom horizonte.
+      - Pri najdlhšom horizonte nad `PATH_POINTS` barov je `at` rovnomerný výber `PATH_POINTS` barov.
+      - Bar pred vstupom (napríklad `entry: latency`) sa do štatistiky baru nezaráta; počet je v `n_at`.
+      - Pri zmesi smerových a nesmerových udalostí berie krivka len smerové.
     """
     b = fr.bars
     n = len(b)
@@ -410,11 +418,15 @@ def excursions(fr: ft.Frame, ev: pd.DataFrame, horizons: Sequence[int], *, targe
     # kumulatívne MFE a MAE po baroch 1 až najdlhší horizont, udalosti úplné pri najdlhšom horizonte (§9)
     pok = vmax & ~np.isnan(cfav[:, -1]) & (nondir if sf == "up" else ~nondir)
     if pok.any():
-        summary["path"] = {"bars": int(hmax), "n": int(pok.sum()), "labels": [sf, sa],
-                           "fav_mean": np.mean(cfav[pok], axis=0).round(6).tolist(),
-                           "adv_mean": np.mean(cadv[pok], axis=0).round(6).tolist(),
-                           "fav_median": np.median(cfav[pok], axis=0).round(6).tolist(),
-                           "adv_median": np.median(cadv[pok], axis=0).round(6).tolist()}
+        at = np.unique(np.linspace(1, hmax, min(hmax, PATH_POINTS)).round().astype(int))
+        pf, pa = cfav[pok][:, at - 1], cadv[pok][:, at - 1]
+        cnt = np.sum(~np.isnan(pf), axis=0)
+        with np.errstate(invalid="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            stat = {"fav_mean": np.nanmean(pf, axis=0), "adv_mean": np.nanmean(pa, axis=0),
+                    "fav_median": np.nanmedian(pf, axis=0), "adv_median": np.nanmedian(pa, axis=0)}
+        summary["path"] = {"bars": int(hmax), "at": at.tolist(), "n": int(pok.sum()), "n_at": cnt.tolist(),
+                           "labels": [sf, sa], **{k: v.round(6).tolist() for k, v in stat.items()}}
     tm = np.where(vmax, out[f"t_{lab_f}_h{hmax}"].to_numpy(), np.nan)
     if np.any(~np.isnan(tm)):
         summary["time_to_mfe_median"] = float(np.nanmedian(tm))

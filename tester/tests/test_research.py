@@ -117,11 +117,12 @@ def test_rejected_experiments_are_registered(tmp_path):
     assert all(e["reason"] for e in ev)
 
 
-@pytest.mark.parametrize("body", ["{zlý json", "[1, 2]", '{"hypothesis_id": "rs-ine-meno"}'])
+@pytest.mark.parametrize("body", [b"{zl\xc3\xbd json", b"[1, 2]", b'{"hypothesis_id": "rs-ine-meno"}',
+                                  '{"explanation": "ľšč"}'.encode("cp1250")])
 def test_unloadable_config_is_rejected_under_file_name(tmp_path, body):
-    """§3.2: zlý JSON, iný typ alebo iné meno súboru ide do registra ako zamietnutie (audit zadania, nález 10)."""
+    """§3.2: zlý JSON, kódovanie, iný typ alebo iné meno súboru ide do registra ako zamietnutie (audit zadania, nález 10)."""
     p = tmp_path / "rs-zly.json"
-    p.write_text(body, encoding="utf-8")
+    p.write_bytes(body)
     with pytest.raises(engine.ResearchError):
         engine.run(p, root=tmp_path / "reg", out_dir=tmp_path / "out", code="test")
     ev = registry.experiments("rs-zly", tmp_path / "reg")
@@ -129,6 +130,12 @@ def test_unloadable_config_is_rejected_under_file_name(tmp_path, body):
     with pytest.raises(engine.ResearchError):                          # chýbajúci súbor sa nezapíše
         engine.run(tmp_path / "rs-nie-je.json", root=tmp_path / "reg", out_dir=tmp_path / "out", code="test")
     assert registry.experiments("rs-nie-je", tmp_path / "reg") == []
+    for name in ("config", "legacy-x"):                                 # meno bez tvaru rs-… sa nezapíše (kontrola A)
+        q = tmp_path / f"{name}.json"
+        q.write_text('{"hypothesis_id": "rs-ine"}', encoding="utf-8")
+        with pytest.raises(engine.ResearchError):
+            engine.run(q, root=tmp_path / "reg", out_dir=tmp_path / "out", code="test")
+        assert registry.experiments(name, tmp_path / "reg") == []
 
 
 def test_uncommitted_config_is_rejected(tmp_path):
@@ -346,12 +353,27 @@ def test_cumulative_mae_mfe_per_bar_in_summary():
     _, summ = oc.excursions(fr, ev, [1, 2, 5])
     path = summ["path"]
     assert path["bars"] == 5 and path["n"] == 1 and path["labels"] == ["mfe", "mae"]
+    assert path["at"] == [1, 2, 3, 4, 5] and path["n_at"] == [1, 1, 1, 1, 1]
     assert path["fav_mean"] == pytest.approx([0.25, 3.0, 3.0, 3.0, 3.0])
     assert path["adv_mean"] == pytest.approx([0.25, 0.25, 0.25, 2.0, 2.0])
     assert path["fav_median"] == path["fav_mean"]
     # udalosť neúplná pri najdlhšom horizonte do krivky nejde
     _, summ = oc.excursions(fr, ev, [5], valid={5: np.array([False])})
     assert "path" not in summ
+    # neskorší vstup jednej udalosti (latencia) nevynuluje bar 1 ostatných (kontrola A)
+    ev2 = pd.DataFrame({"signal_index": [49, 30], "entry_index": [50, 32], "entry_price": [100.0, 100.0],
+                        "atr": [1.0, 1.0], "direction": [1, 1]})
+    _, summ = oc.excursions(fr, ev2, [5])
+    assert summ["path"]["n_at"] == [1, 2, 2, 2, 2] and summ["path"]["fav_mean"][0] == pytest.approx(0.25)
+    # dlhý horizont sa zredukuje na PATH_POINTS bodov
+    t3 = pd.date_range("2016-01-05 15:00", periods=1500, freq="1min", tz="UTC")
+    c3 = np.full(1500, 100.0)
+    fr3 = ft.Frame(pd.DataFrame({"date": t3, "open": c3, "high": c3 + 0.25, "low": c3 - 0.25, "close": c3,
+                                 "volume": 1.0}), tf_minutes=1)
+    ev3 = pd.DataFrame({"signal_index": [5], "entry_index": [6], "entry_price": [100.0], "atr": [1.0], "direction": [1]})
+    _, summ = oc.excursions(fr3, ev3, [1200])
+    at = summ["path"]["at"]
+    assert len(at) == oc.PATH_POINTS and at[0] == 1 and at[-1] == 1200 and len(summ["path"]["fav_mean"]) == len(at)
 
 
 # -- štatistika ------------------------------------------------------------------- #

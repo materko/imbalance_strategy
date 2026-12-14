@@ -35,7 +35,7 @@ from . import features as ft
 __all__ = ["HypothesisError", "load", "validate", "variants", "evaluate", "leaves", "history", "custom", "CUSTOM",
            "ref_markets",
            "load_plugins", "OUTCOMES", "OUTCOMES_LATER", "REQUIRED", "BASELINES", "METRICS", "parse_metric",
-           "horizons_of", "session_bars", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
+           "horizons_of", "session_bars", "valid_id", "advice", "CLOCK_FEATURES", "THRESHOLDS", "threshold_errors",
            "REQUIRED_BASELINES", "required_baselines"]
 
 
@@ -595,11 +595,16 @@ def validate(cfg: dict[str, Any]) -> list[str]:
     return e
 
 
+def valid_id(name: str) -> bool:
+    """Meno má tvar ID hypotézy výskumu (`rs-…`)."""
+    return bool(_ID.match(str(name)))
+
+
 def load(path: Path | str) -> dict[str, Any]:
     p = Path(path)
     try:
         cfg = json.loads(p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as x:
+    except (OSError, ValueError) as x:                 # ValueError: zlý JSON aj kódovanie iné ako UTF-8
         raise HypothesisError(f"{p}: {x}") from None
     if not isinstance(cfg, dict):
         raise HypothesisError(f"{p.name}: hypotéza je objekt JSON")
