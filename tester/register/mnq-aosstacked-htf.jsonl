@@ -1,0 +1,1 @@
+{"event": "step1", "key": "aosstacked", "lookahead": {"bars": 916, "cuts": 10, "diffs": [], "error": null, "signal_bars": 17, "status": "OK"}, "parity": null, "passed": true, "profile": "tradebot/strategies/aosstacked/configs/ZAKLAD_MNQ.json", "smernica": "V2-16", "time": "2026-12-14T02:45:07+00:00", "window": "20220806-20221001"}
