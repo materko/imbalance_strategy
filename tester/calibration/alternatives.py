@@ -145,6 +145,19 @@ def wf_custom(runner: Any, plan: Any, tests: list[str], train_months: int, epoch
     return folds
 
 
+def _coverage(world: World, cand: dict[str, float], tests: list[str]) -> dict[str, Any]:
+    """Pokrytie okien WF kandidátom (len počty, nie výsledky): obchody okna podľa pozorovaného režimu 1/2/3 a dni okna."""
+    from .runner import window_ts
+
+    idx, _ = world.r_gross(cand)
+    out = []
+    for w in tests:
+        a, b = window_ts(w)
+        k = idx[(world.t_open[idx] >= a) & (world.t_open[idx] < b)]
+        out.append([int((world.obs[k] == r).sum()) for r in (1, 2, 3)])
+    return {"by_regime": out, "min_regime_trades": min((min(x) for x in out), default=0)}
+
+
 def _perf_stable(folds: list[dict[str, Any]]) -> bool:
     """Stabilita OOS výkonnosti (R2, variant 3): PF spojených OOS obchodov 1. aj 2. polovice okien ≥ 1,0."""
     h = len(folds) // 2
@@ -159,12 +172,17 @@ def _perf_stable(folds: list[dict[str, Any]]) -> bool:
     return pf(folds[:h]) >= 1.0 and pf(folds[h:]) >= 1.0
 
 
-def _gate(runner: Any, cfg: dict[str, float], space: dict[str, str], l_range: str) -> dict[str, Any]:
+def _gate(runner: Any, cfg: dict[str, float], space: dict[str, str], l_range: str, *,
+          numeric_only: bool = False) -> dict[str, Any]:
+    """Brána plató V2. `numeric_only` (ALT2, plató pri režimoch): kategorický filter režimu nie je sused —
+    susedia menia len numerické parametre, filter ostáva."""
     from ..plateau import v2_gate, v2_neighbours
 
     center = _pf(runner.rows(cfg, l_range))
     pfs = []
     for n in v2_neighbours(dict(space), _as_knobs(cfg)):
+        if numeric_only and "kind" in n["params"]:
+            continue
         rows = runner.rows(params_of_config({**_as_knobs(cfg), **n["params"]}), l_range)
         pfs.append(_pf(rows) if rows else 0.0)
     g = v2_gate(center, pfs)
@@ -240,6 +258,8 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     t = time.perf_counter()
     st["k5"]["best"] = st["k5"]["prod"] if cand == best else _gate(runner, best, space, mc["L_range"])
     tm["k5_best"] = time.perf_counter() - t
+    st["k5"]["cat"] = _gate(runner, cand, space, mc["L_range"], numeric_only=True) if "kind" in space \
+        else st["k5"]["prod"]
 
     # krok 6: schémy WF × brány
     m = MARKETS[scn.market]
@@ -275,6 +295,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
             "hard": bool(g["passed"]), "diag": bool(g["pf_ok"] and g["wfe_ok"] and g["positive_ok"]),
             "perf": bool(g["pf_ok"] and g["wfe_ok"] and g["positive_ok"] and perf),
             "fold_g": [world.edge_of(params_of_config(f["params"])) if f.get("params") else None for f in folds],
+            "fold_trades": per, "coverage": _coverage(world, cand, tests),
         }
         tm[f"k6_{name}"] = time.perf_counter() - t
 

@@ -6,3 +6,4 @@ Každý beh experimentu (aj neúspešný alebo zrušený) dostane riadok. Výsle
 | # | dátum | stage | commit | čo | seedy | úloh | stav | výsledok |
 |---|---|---|---|---|---|---|---|---|
 | 1 | 14. 12. 2026 | `alt1` | `aba35fa2d` | pilot alternatív R1–R5 + T2 podľa [00_METODIKA.md](00_METODIKA.md) | kalibračné 0–39 | 792 | hotový, 0 chýb, 6,1 h jadra | FP 0 vo všetkých 90 variantoch (nuly neprejdú krokom 4, test slabý); sila ref. PF 1,30/1 000 max 20 % (produkcia 15 %); stabilita hlavná príčina zamietnutí WF; plató prínos 0; T2 zjednotený = emulátor 100 % — [02_PILOT_ALT1.md](02_PILOT_ALT1.md) |
+| 2 | 14. 12. 2026 | `alt2` | (doplní sa) | náročnejšie nuly (podmienené FP po kroku 4), referencie PF 1,30 a 1,50 / 1 000, WF prod/K4/K8 × tvrdá/diag. stabilita, plató pri režimoch (`cat`); zjednotený model, snapshot `vaults.json` — [03_METODIKA_ALT2.md](03_METODIKA_ALT2.md) | kalibračné 0–99 | 1 500 | beží | — |

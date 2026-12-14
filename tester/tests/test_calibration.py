@@ -161,3 +161,28 @@ def test_t2_zjednoteny_rychly_model_ma_obchody_emulatora():
     assert len(e) == len(f) > 20
     assert [x["profit_abs"] > 0 for x in e] == [x["profit_abs"] > 0 for x in f]
     assert len(SyntheticRunner(w).rows(p, win)) >= len(f)
+
+
+def test_narocne_nuly_nemaju_vyhodu_v_trezore():
+    """ALT2: náročnejšie nuly majú v B skutočnú čistú hodnotu ≤ 0 (výhoda je len v L alebo len zdanlivá)."""
+    from tester.calibration.world import Scenario, World
+
+    for kind, pf in (("lonly", 1.4), ("lpart", 1.4), ("nwide", 1.4), ("rfake", 1.4), ("nacorr", None)):
+        s = Scenario(kind, "binary", pf, 600, cost_r=0.0329)
+        for seed in range(3):
+            w = World(s, seed, amp=0.3)
+            assert w.true_mean_r(w.opt_params(), "B") <= 0
+            if kind != "nacorr":
+                assert w.true_mean_r(w.opt_params(), "L", net=False) > 0
+
+
+def test_plato_kategoricky_filter_nie_je_sused():
+    from tester.calibration.alternatives import space_of
+    from tester.plateau import v2_neighbours
+    from tester.calibration.world import Scenario
+
+    sp = space_of(Scenario("rtrue", "binary", 1.5, 600))
+    center = {"len": 30, "slopeLen": 5, "bodyMin": 70, "atrMult": 1.5, "beR": 1.5, "kind": "RMA"}
+    ns = v2_neighbours(dict(sp), center)
+    assert any("kind" in n["params"] for n in ns)
+    assert any("kind" not in n["params"] for n in ns)

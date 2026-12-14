@@ -380,8 +380,9 @@ def write_report(stage: str) -> str:
     cal = json.loads((d / "calibration.json").read_text(encoding="utf-8")) if (d / "calibration.json").exists() else {}
     if stage.startswith("alt"):
         from .report_alt import alt_report
+        from .report_alt2 import alt2_report
 
-        text = alt_report(stage, rows, cal)
+        text = (alt2_report if stage == "alt2" else alt_report)(stage, rows, cal)
         (d / "report.md").write_text(text, encoding="utf-8")
         return text
     errs = [r for r in rows if "error" in r]

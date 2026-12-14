@@ -50,7 +50,11 @@ SIZES = {
                "plateau": 20, "stab2": 20, "folds": 20, "t2": 10},
     #: alternatívy smernice (14. 12. 2026): obmedzený pilot, `alt` = celá cesta so všetkými variantmi na svete
     "alt1": {"alt_null": 40, "alt_power": 20, "alt_t2": 8},
+    #: ALT2 (schválenie 14. 12. 2026): náročnejšie nuly, 100 svetov na referenčnú výhodu, varianty prod/K4/K8 ×
+    #: tvrdá/diagnostická stabilita, plató pri režimoch; všetko zjednoteným modelom (= emulátor v T2 alt1)
+    "alt2": {"alt_null": 40, "alt_hard": 100, "alt_ref": 100, "alt_power": 40, "alt_market": 20},
 }
+ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
 ALT_PER_YEAR = 300
@@ -70,7 +74,7 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
     base = CONFIRM_SEED_BASE if stage == "confirm" else CAL_SEED_BASE
     jobs: list[dict[str, Any]] = []
     if stage.startswith("alt"):
-        jobs = _alt_jobs(n, base)
+        jobs = _alt2_jobs(n, base) if stage == "alt2" else _alt_jobs(n, base)
         for j in jobs:
             j["key"] = json.dumps({k: v for k, v in j.items() if k != "key"}, sort_keys=True)
         return jobs
@@ -172,20 +176,60 @@ def _alt_jobs(n: dict[str, int], base: int) -> list[dict[str, Any]]:
     return jobs
 
 
-def _calib_scn(d: dict[str, Any]) -> Scenario:
+def _alt2_jobs(n: dict[str, int], base: int) -> list[dict[str, Any]]:
+    """Plán ALT2 (`docs/audity/2026-12-14-alternativy-smernice/03_METODIKA_ALT2.md`). Všetky svety zjednoteným
+    modelom (jedna pozícia naraz, náklad fill v2 `EMU_COST_R`); A sa kalibruje pri tom istom náklade."""
+    jobs: list[dict[str, Any]] = []
+    common = {"model": "unified", "schemes": list(ALT2_SCHEMES)}
+
+    def add(s: Scenario, count: int, **extra: Any) -> None:
+        jobs.extend({"kind": "alt", "scn": asdict(s), "seed": base + i, **common, **extra} for i in range(count))
+
+    def sc(kind: str, pf: float | None, tr: int, market: str = "MNQ", family: str = "binary", **kw: Any) -> Scenario:
+        return Scenario(kind, family, pf, tr, market, cost_r=EMU_COST_R, **kw)
+
+    # pôvodné nepodmienené nuly (ako alt1)
+    for tr in (600, 1000, 2000):
+        add(sc("null", None, tr), n["alt_null"])
+    for mk in ("ES", "MGC"):
+        add(sc("null", None, _trades_per_year(mk, ALT_PER_YEAR), mk), n["alt_null"])
+    add(sc("rnull", None, 1000), n["alt_null"])
+    # náročnejšie nuly (bez výhody v B; reportujú sa podmienene po kroku 4)
+    add(sc("null", None, 300, overlap=0.3), n["alt_hard"], epochs4=1000, label="nmax")       # náhodné maximá
+    add(sc("null", None, 300), n["alt_hard"], epochs4=1000, label="ncorr")                   # korelované varianty
+    add(sc("nwide", 1.40, 1000), n["alt_hard"])                                              # náhodné široké plató
+    add(sc("lonly", 1.40, 1000), n["alt_hard"])                                              # výhoda len vo vývoji
+    add(sc("lpart", 1.40, 1000), n["alt_hard"])                                              # len v časti vývoja
+    add(sc("nacorr", None, 1000), n["alt_hard"])                                             # autokorelácia
+    add(sc("null", None, 1000, family="garch"), n["alt_hard"])                               # zhluky volatility
+    add(sc("rfake", 1.40, 1000), n["alt_hard"])                                              # náhodná režimová výhoda
+    add(sc("stable", 1.00, 300), n["alt_hard"])                                              # nulová čistá výhoda
+    # referenčné výhody
+    add(sc("stable", 1.30, 1000), n["alt_ref"])
+    add(sc("stable", 1.50, 1000), n["alt_ref"])
+    # režimy a dĺžka histórie (trhy)
+    for kind in ("runi", "rtrue"):
+        add(sc(kind, 1.50, 1000), n["alt_power"])
+    for mk in ("ES", "6E", "MGC", "BTC"):
+        add(sc("stable", 1.50, _trades_per_year(mk, ALT_PER_YEAR), mk), n["alt_market"])
+    return jobs
+
+
+def _calib_scn(d: dict[str, Any], *, t2_unified: bool = False) -> Scenario:
     from dataclasses import replace
 
     s = Scenario(**d)
     if s.kind == "drift":          # posun optima: amplitúda ako pri stabilnej výhode s tým istým PF a šírkou
         s = replace(s, kind="stable")
-    s = replace(s, cost_r=0.05) if s.cost_r != 0.05 else s     # T2 zjednotený: A z pôvodného nákladu (svet je ten istý)
+    if t2_unified:                 # T2 zjednotený: A z pôvodného nákladu (svet je ten istý ako rýchly)
+        s = replace(s, cost_r=0.05)
     return replace(s, overlap=None) if s.overlap is not None else s
 
 
-def _calibrate_one(d: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+def _calibrate_one(arg: tuple[dict[str, Any], bool]) -> tuple[str, dict[str, Any]]:
     from .world import calibrate
 
-    s = _calib_scn(d)
+    s = _calib_scn(arg[0], t2_unified=arg[1])
     t = time.perf_counter()
     c = calibrate(s)
     c["seconds"] = time.perf_counter() - t
@@ -198,7 +242,7 @@ def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
     from .pipeline import run_one
 
     scn = Scenario(**job["scn"])
-    amp = amps[_calib_scn(job["scn"]).id]
+    amp = amps[_calib_scn(job["scn"], t2_unified=job.get("t2") == "unified").id]
     t = time.perf_counter()
     try:
         if job["kind"] == "alt":
@@ -206,9 +250,12 @@ def _run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
             from .emulated import EmulatedRunner
 
             t2 = job.get("t2")
-            out = alt_job(scn, job["seed"], amp, unified=t2 == "unified",
+            out = alt_job(scn, job["seed"], amp, unified=t2 == "unified" or job.get("model") == "unified",
+                          epochs4=job.get("epochs4", 200),
+                          schemes=tuple(job["schemes"]) if job.get("schemes") else None,
                           **({"runner_cls": EmulatedRunner} if t2 == "emu" else {}))
             out["t2"] = t2
+            out["label"] = job.get("label")
         elif job["kind"] == "pipeline":
             out = run_one(scn, job["seed"], amp, stop_early=False)
         elif job["kind"] == "plateau":
@@ -249,6 +296,40 @@ def _register_hash() -> str:
     return _register_snapshot()
 
 
+#: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
+SNAPSHOT_STAGES = ("alt2", "confirm_alt")
+
+
+def _input_snapshot(out: Path) -> dict[str, str] | None:
+    """Snapshot `vaults.json` do `<experiment>/inputs/` pri prvom behu stage (pri pokračovaní ten istý);
+    procesy ho čítajú cez `CALIBRATION_VAULTS` (`pipeline.market_constants`). Vráti {cesta: sha256}."""
+    import hashlib
+    import shutil
+
+    if out.name not in SNAPSHOT_STAGES:
+        return None
+    from ..register import _vaults_path
+
+    dst = out / "inputs" / "vaults.json"
+    if not dst.exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(_vaults_path(None), dst)
+    os.environ["CALIBRATION_VAULTS"] = str(dst)
+    return {str(dst): hashlib.sha256(dst.read_bytes()).hexdigest()}
+
+
+def _code_fingerprint() -> str:
+    """Commit + hash necommitnutých zmien kódu (tester/, tradebot/; bez registra, behov a auditu)."""
+    import hashlib
+
+    try:
+        diff = subprocess.run(["git", "diff", "HEAD", "--", "tester/*.py", "tradebot/*.py", "tradebot/*.cs"],
+                              capture_output=True, text=True, check=True).stdout
+    except Exception:  # noqa: BLE001
+        diff = "?"
+    return f"{_commit()}+{hashlib.sha256(diff.encode()).hexdigest()[:12]}"
+
+
 def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     import multiprocessing as mp
 
@@ -260,10 +341,12 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     out = Path(CALIBRATION_WORK) / stage
     out.mkdir(parents=True, exist_ok=True)
     runs = out / "runs.jsonl"
+    snap = _input_snapshot(out)
+    code0 = _code_fingerprint()
     reg0 = _register_hash()
     meta = {"stage": stage, "commit": _commit(), "python": sys.version.split()[0], "numpy": numpy.__version__,
             "optuna": optuna.__version__, "machine": platform.node(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "register_hash_before": reg0, "sizes": SIZES[stage]}
+            "register_hash_before": reg0, "sizes": SIZES[stage], "inputs": snap, "code_before": code0}
     (out / f"meta-{int(time.time())}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     jobs = build_jobs(stage)
     done = set()
@@ -284,9 +367,9 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     cal = json.loads(cal_path.read_text(encoding="utf-8")) if cal_path.exists() else {}
     need = {}
     for j in jobs:
-        sid = _calib_scn(j["scn"]).id
+        sid = _calib_scn(j["scn"], t2_unified=j.get("t2") == "unified").id
         if sid not in cal:
-            need[sid] = j["scn"]
+            need[sid] = (j["scn"], j.get("t2") == "unified")
     t0 = time.perf_counter()
     if need:
         print(f"kalibrácia sily: {len(need)} scenárov", flush=True)
@@ -307,9 +390,20 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 print(f"  {i}/{len(todo)} ({n_err} chýb), {el / 60:.1f} min, zostáva ~{el / i * (len(todo) - i) / 60:.0f} min",
                       flush=True)
     reg1 = _register_hash()
+    code1 = _code_fingerprint()
+    snap1 = _input_snapshot(out)
+    isolated = code0 == code1 and snap1 == snap
     meta.update(finished=time.strftime("%Y-%m-%dT%H:%M:%S"), register_hash_after=reg1, ok=n_ok, errors=n_err,
-                isolation_ok=reg0 == reg1, seconds=time.perf_counter() - t0)
+                isolation_ok=reg0 == reg1 if not snap else isolated, code_after=code1,
+                seconds=time.perf_counter() - t0)
     (out / f"meta-{int(time.time())}-end.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    if snap:      # vstupy zo snapshotu: zmena živého registra (commity automatu) výpočty neovplyvní
+        if not isolated:
+            print("POZOR: kód alebo snapshot vstupov sa počas behu zmenil — beh je neplatný", flush=True)
+            return 2
+        print(f"hotovo: {n_ok} behov, {n_err} chýb, kód a snapshot vstupov bez zmeny"
+              + ("" if reg0 == reg1 else " (živý register sa menil — nepoužíva sa)"), flush=True)
+        return 0
     if reg0 != reg1:
         print("POZOR: produkčný register sa počas behu zmenil — beh je neplatný (izolácia porušená alebo commit "
               "automatu z hubu; pozri git log tester/register)", flush=True)

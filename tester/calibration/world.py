@@ -47,12 +47,22 @@ SPACE: dict[str, str] = {k: f"{lo:g}:{hi:g}:{st:g}" for k, (lo, hi, st) in GRID.
 #: ZAKLAD = stred mriežky (zaokrúhlený na krok)
 CENTER: dict[str, float] = {k: lo + round((hi - lo) / 2 / st) * st for k, (lo, hi, st) in GRID.items()}
 KINDS = ("null", "stable", "plateau", "narrow", "spike", "twopeak", "degrade", "regime", "drift", "runi", "rtrue",
-         "rnull")
+         "rnull", "lonly", "lpart", "nwide", "nacorr", "rfake")
 #: R5 (14. 12. 2026): režimové scenáre s filtrom pozorovateľného režimu `regf` (0 vypnutý, 1 nízka, 2 stredná,
 #: 3 vysoká volatilita podľa **predošlého** dňa voči jeho 250 dňom pred ním — dostupné v čase rozhodnutia):
 #: `runi` = univerzálna výhoda (filter nepomáha), `rtrue` = výhoda len pri pozorovanej vysokej volatilite,
 #: `rnull` = bez výhody (filter vyberá len náhodne ziskové obdobia).
-REGIME_KINDS = ("runi", "rtrue", "rnull")
+REGIME_KINDS = ("runi", "rtrue", "rnull", "rfake")
+#: ALT2 (14. 12. 2026): náročnejšie nuly — bez skutočnej výhody v B, ale s nádejou prejsť krokom 4:
+#: `lonly` = výhoda len v L (vývojové obdobie), v B nič; `lpart` = výhoda len v prvej polovici L;
+#: `nwide` = náhodné široké plató: hladké náhodné pole (4 vrcholy so znamienkom) len v L, v B nič;
+#: `nacorr` = bez výhody, výsledky autokorelované (spoločný skrytý stav všetkých konfigurácií, dlhé série);
+#: `rfake` = režimová výhoda v L v náhodnom pozorovanom režime, v B v inom (náhodná režimová výhoda).
+#: Ďalšie náročné nuly sa skladajú z existujúcich: `null` + `garch` (zhluky volatility), `null` s malým počtom
+#: obchodov a 1 000 epochami (náhodné maximá; `overlap` 0,3 = málo korelované varianty, bez neho silne korelované),
+#: `stable` PF 1,00 (nulová čistá výhoda po nákladoch).
+NULLISH_KINDS = ("null", "rnull", "nacorr")
+FIELD_BUMPS = 4
 #: kľúče parametrov konfigurácie: mriežka + filter režimu
 PKEYS = (*GRID, "regf")
 #: filter režimu nesie pole `kind` nosiča (`aosapt`); poradie = susedia pri plató
@@ -145,7 +155,7 @@ _ACCEPT_CACHE: dict[float, tuple[float, float]] = {}
 def _shape(kind: str, x: np.ndarray, opt: np.ndarray, opt2: np.ndarray, width: float | None = None,
            peaks: np.ndarray | None = None) -> float:
     d = math.sqrt(float(np.mean((x - opt) ** 2)))
-    if kind in ("null", "rnull"):
+    if kind in NULLISH_KINDS:
         return 0.0
     w = width if width is not None else WIDTH.get(kind, 0.30)
     if kind == "spike":           # izolované maximá: niekoľko bodov mriežky, mimo nich nič
@@ -207,6 +217,15 @@ class World:
         # spike: optimum a ďalšie 2 izolované maximá presne na bodoch mriežky
         snap = lambda xs: np.array([round(xv * (hi - lo) / st) * st / (hi - lo)  # noqa: E731
                                     for xv, (lo, hi, st) in zip(xs, GRID.values())])
+        if s.kind == "nwide":     # hladké náhodné pole L (pole B sa nepoužíva); optimum = najvyšší vrch poľa L
+            self.field = {p: (geo.uniform(0.0, 1.0, (FIELD_BUMPS, len(GRID))), geo.choice([-1.0, 1.0], FIELD_BUMPS))
+                          for p in ("L", "B")}
+            self.field["L"][1][0] = 1.0
+            cand = self.field["L"][0][int(np.argmax([self._field("L", c) for c in self.field["L"][0]]))]
+            self.opt = np.clip(cand, 0.05, 0.95)
+        if s.kind == "rfake":     # režim výhody v L a iný v B (náhodne, z pozorovateľných 1–3)
+            self.reg_L = int(geo.integers(1, 4))
+            self.reg_B = int(geo.choice([r for r in (1, 2, 3) if r != self.reg_L]))
         if s.kind == "spike":
             self.opt = snap(self.opt)
             self.peaks = np.array([self.opt] + [snap(geo.uniform(0.1, 0.9, len(GRID))) for _ in range(2)])
@@ -217,7 +236,7 @@ class World:
         l_days = len(_trading_days(*self.L))
         # konfigurácia berie podiel ACCEPT udalostí -> hustota tak, aby na L mala `trades_L`
         per_day = s.trades_L / l_days / accept_share * self.scale
-        if s.kind == "rtrue":      # optimum obchoduje len v tretine dní (filter), na L má mať `trades_L`
+        if s.kind in ("rtrue", "rfake"):   # optimum obchoduje len v tretine dní (filter), na L má mať `trades_L`
             per_day *= 3.0
         counts = rng.poisson(per_day, len(days))
         n = int(counts.sum())
@@ -242,6 +261,9 @@ class World:
         t1 = datetime(max(self.L[1], self.B[1]).year, max(self.L[1], self.B[1]).month, max(self.L[1], self.B[1]).day,
                       tzinfo=timezone.utc).timestamp()
         self.tpos = np.clip((self.t_open - t0) / max(1.0, t1 - t0), 0, 1)
+        self.in_L = (self.t_open >= _ts(self.L[0])) & (self.t_open < _ts(self.L[1]) + 86400)
+        lmid = _ts(self.L[0]) + (_ts(self.L[1]) + 86400 - _ts(self.L[0])) / 2
+        self.in_L1 = self.in_L & (self.t_open < lmid)
         # šum výsledku podľa rodiny
         self.u = rng.uniform(0, 1, n)
         if s.family == "garch":
@@ -254,12 +276,14 @@ class World:
             self.z = z * sig / math.sqrt(w / (1 - a - b))
             # orezanie straty na −1 R posúva priemer nahor: bez výhody má byť hrubá stredná hodnota 0
             self.z_off = float(np.maximum(-1.0, self.z).mean()) if n else 0.0
-        elif s.family == "regime":
+        if s.family == "regime" or s.kind == "nacorr":
+            # skrytý stav spoločný všetkým konfiguráciám; `nacorr` = dlhé série (prepnutie 0,3 % na udalosť) a silnejší
             st = np.empty(n)
             cur = 1.0
             flip = rng.uniform(0, 1, n)
+            thr = 0.997 if s.kind == "nacorr" else 0.97
             for i in range(n):
-                if flip[i] > 0.97:
+                if flip[i] > thr:
                     cur = -cur
                 st[i] = cur
             self.reg = st
@@ -275,10 +299,42 @@ class World:
             return np.where(self.hi_vol, 3.0, 0.0)   # výhoda len v hornej tretine volatility
         if k == "rtrue":
             return np.where(self.obs == 3, 3.0, 0.0)  # výhoda len pri pozorovanej vysokej volatilite
+        if k == "rfake":
+            return np.where(self.in_L, np.where(self.obs == self.reg_L, 3.0, 0.0),
+                            np.where(self.obs == self.reg_B, 3.0, 0.0))
+        if k == "lonly":
+            return self.in_L.astype(float)
+        if k == "lpart":
+            return 2.0 * self.in_L1                  # priemer cez L ≈ 1, druhá polovica L a B 0
         return np.ones(self.n)
+
+    def _field(self, period: str, x: np.ndarray) -> float:
+        """Hladké náhodné pole `nwide` (σ 0,30, súčet `FIELD_BUMPS` vrchov so znamienkom), normované na max 1."""
+        c, sg = self.field[period]
+        d2 = ((c - x[None, :]) ** 2).mean(axis=1)
+        return float((sg * np.exp(-d2 / (2 * 0.30 ** 2))).sum())
+
+    def _fnorm(self, period: str) -> float:
+        """Hodnota poľa periódy na optime (normovanie na 1)."""
+        return max(1e-9, self._field(period, self.opt))
+
+    def _g(self, idx: np.ndarray, x: np.ndarray) -> np.ndarray | float:
+        """Tvar g pre udalosti `idx` konfigurácie `x` (pri `drift` a `nwide` závisí od času)."""
+        s = self.scenario
+        if s.kind == "drift":          # optimum sa počas L ∪ B lineárne presúva z `opt` do `opt2`
+            o = self.opt[None, :] + self.tpos[idx, None] * (self.opt2 - self.opt)[None, :]
+            dd = np.sqrt(((x[None, :] - o) ** 2).mean(axis=1))
+            w = s.width if s.width is not None else WIDTH["drift"]
+            return np.exp(-dd * dd / (2 * w ** 2))
+        if s.kind == "nwide":
+            # náhodné pole len v L (normované na 1 v optime); v B žiadna výhoda — pravda je čistá −náklad
+            return np.where(self.in_L[idx], self._field("L", x) / self._fnorm("L"), 0.0)
+        return _shape(s.kind, x, self.opt, self.opt2, s.width, self.peaks)
 
     def edge_of(self, params: dict[str, Any]) -> float:
         """Skutočný tvar g(x) konfigurácie (0 až 1) — pravda pre audit optimalizátora."""
+        if self.scenario.kind == "nwide":
+            return self._field("L", grid_x(params)) / self._fnorm("L")
         return _shape(self.scenario.kind, grid_x(params), self.opt, self.opt2, self.scenario.width, self.peaks)
 
     def r_gross(self, params: dict[str, Any], *, delay: bool = False) -> tuple[np.ndarray, np.ndarray]:
@@ -308,13 +364,7 @@ class World:
 
     def _outcome(self, idx: np.ndarray, x: np.ndarray, delay: bool) -> np.ndarray:
         s = self.scenario
-        if s.kind == "drift":          # optimum sa počas L ∪ B lineárne presúva z `opt` do `opt2`
-            o = self.opt[None, :] + self.tpos[idx, None] * (self.opt2 - self.opt)[None, :]
-            dd = np.sqrt(((x[None, :] - o) ** 2).mean(axis=1))
-            w = s.width if s.width is not None else WIDTH["drift"]
-            g = np.exp(-dd * dd / (2 * w ** 2))
-        else:
-            g = _shape(s.kind, x, self.opt, self.opt2, s.width, self.peaks)
+        g = self._g(idx, x)
         mu = self.amp * g * self.modifier()[idx] * (s.delay_keep if delay else 1.0)
         if s.family == "garch":
             r = np.maximum(-1.0, mu + self.z[idx] - self.z_off)
@@ -322,6 +372,8 @@ class World:
             p = (1.0 + mu) / (1.0 + s.rr)
             if s.family == "regime":
                 p = p + 0.06 * self.reg[idx]
+            elif s.kind == "nacorr":
+                p = p + 0.12 * self.reg[idx]
             r = np.where(self.u[idx] < np.clip(p, 0.0, 1.0), s.rr, -1.0)
         return r
 
@@ -378,6 +430,8 @@ class World:
             out[k] = lo + round(xv * (hi - lo) / st) * st
         if self.scenario.kind == "rtrue":
             out["regf"] = 3
+        if self.scenario.kind == "rfake":
+            out["regf"] = self.reg_L
         return out
 
     def true_mean_r(self, params: dict[str, Any], period: str = "B", *, net: bool = True) -> float | None:
@@ -390,15 +444,7 @@ class World:
         idx = idx[(self.t_open[idx] >= _ts(lo)) & (self.t_open[idx] < _ts(hi) + 86400)]
         if not len(idx):
             return None
-        x = grid_x(params)
-        if s.kind == "drift":
-            o = self.opt[None, :] + self.tpos[idx, None] * (self.opt2 - self.opt)[None, :]
-            dd = np.sqrt(((x[None, :] - o) ** 2).mean(axis=1))
-            w = s.width if s.width is not None else WIDTH["drift"]
-            g = np.exp(-dd * dd / (2 * w ** 2))
-        else:
-            g = _shape(s.kind, x, self.opt, self.opt2, s.width, self.peaks)
-        mu = float(np.mean(self.amp * g * self.modifier()[idx]))
+        mu = float(np.mean(self.amp * self._g(idx, grid_x(params)) * self.modifier()[idx]))
         return mu - s.cost_r if net else mu
 
 
@@ -473,7 +519,7 @@ VERIFY_SAMPLE_SEED = 9_000_000_002
 def calibrate(scn: Scenario, *, trades: int = 1_000_000) -> dict[str, Any]:
     """A tak, aby čistý PF optima na L (nezávislá vzorka) bol `scn.pf`; pri `null` A = 0. Overenie na druhej
     nezávislej vzorke (`VERIFY_SAMPLE_SEED`) ide do výsledku ako skutočná sila zasadenej výhody v L aj B."""
-    if scn.kind == "null" or scn.pf is None:
+    if scn.kind in NULLISH_KINDS or scn.pf is None:
         amp = 0.0
     else:
         ws = big_sample(scn, CALIBRATION_SAMPLE_SEED, trades)

@@ -17,8 +17,11 @@ dáta, seed a rozpočet); cesta ďalej pokračuje produkčným výberom PLATEAU.
 
 from __future__ import annotations
 
+import json
 import math
+import os
 import time
+from pathlib import Path
 from typing import Any
 
 from .runner import SyntheticRunner
@@ -36,11 +39,14 @@ def market_constants(market: str) -> dict[str, Any]:
         from ..walkforward import train_count, wf_windows
 
         m = MARKETS[market]
-        vt = vault_t_req(market)
+        data = None
+        if os.environ.get("CALIBRATION_VAULTS"):     # snapshot experimentu (cli._input_snapshot), nie živý register
+            data = json.loads(Path(os.environ["CALIBRATION_VAULTS"]).read_text(encoding="utf-8"))
+        vt = vault_t_req(market, data=data)
         _MARKET[market] = {
             "L": l_windows(market), "L_range": f"{m.L[0].replace('-', '')}-{_next_day(m.L[1])}",
             "B_range": f"{m.B[0].replace('-', '')}-{_next_day(m.B[1])}", "wf": wf_windows(market),
-            "train": train_count(market), "k": k_eff_of(market), "t_req_base": vt["t_req_base"],
+            "train": train_count(market), "k": k_eff_of(market, data=data), "t_req_base": vt["t_req_base"],
         }
     return _MARKET[market]
 
