@@ -255,8 +255,11 @@ def _html(cfg: dict[str, Any], res: dict[str, Any], vr: list[dict[str, Any]]) ->
         [(m, q["check"], q["status"], json.dumps(_clean(q["value"]), ensure_ascii=False, default=str))
          for m, qs in res["quality"].items() for q in qs])
     sec["Reprodukovateľná konfigurácia"] = "<pre>" + html.escape(json.dumps(cfg, ensure_ascii=False, indent=2)) + \
-        "</pre><p>Zopakovanie: <code>python -m tester.research run tester/research/hypotheses/" + \
-        html.escape(cfg["hypothesis_id"]) + ".json</code> s tým istým commitom a verziou dát.</p>"
+        "</pre><p>Zopakovanie: " + (
+            f"<code>python -m tester.research task run {html.escape(str(cfg['task']))}</code> (nová hypotéza úlohy)"
+            if cfg.get("task") else
+            "<code>python -m tester.research run tester/research/hypotheses/" + html.escape(cfg["hypothesis_id"])
+            + ".json --free</code>") + " s tým istým commitom a verziou dát.</p>"
     sec["Výskumný záver"] = f"<p><b>{html.escape(dec['state'])}</b>" + \
         (" (stabilita sa nedá posúdiť)" if dec.get("pending_stability") else "") + "</p><ul>" + \
         "".join(f"<li>{html.escape(x)}</li>" for x in dec.get("reasons") or []) + \

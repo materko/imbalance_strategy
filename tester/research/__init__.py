@@ -32,7 +32,7 @@ Moduly:
 - `engine` — poradie krokov experimentu.
 
     PY -m tester.research check tester/research/hypotheses/rs-example-sma-cross.json
-    PY -m tester.research run tester/research/hypotheses/rs-example-sma-cross.json
+    PY -m tester.research run tester/research/hypotheses/rs-example-sma-cross.json --free
     PY -m tester.research quality ES
     PY -m tester.research features
     PY -m tester.research template list

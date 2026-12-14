@@ -41,7 +41,8 @@
 PY -m tester.research features                                   # katalóg premenných
 PY -m tester.research quality ES                                 # kontrola kvality 1m dát v L
 PY -m tester.research check tester/research/hypotheses/<id>.json # konfigurácia, commit, Data Guard, upozornenia
-PY -m tester.research run tester/research/hypotheses/<id>.json   # experiment
+PY -m tester.research run tester/research/hypotheses/<id>.json --free  # voľný experiment bez úlohy (len na pokyn používateľa)
+PY -m tester.research task run <úloha>                            # experimenty úlohy s rozpočtom
 PY -m tester.research experiments <id>                           # udalosti research z registra
 PY -m tester.research template list [--group trend]              # šablóny knižnice
 PY -m tester.research template new <šablóna> rs-<meno> --markets ES --timeframes 15m [--other MNQ] [--run <beh>]
@@ -340,9 +341,20 @@ Zábrany v kóde a v klone (audit zadania, nález 4):
 - `research run` odmietne hypotézu bez úlohy a zapíše zamietnutie. Voľný beh mimo rozpočtu ide len s `--free`.
   - AI spustí `--free` len na pokyn používateľa. Register zapíše pri `started` pole `free`.
 - Hook Claude Code `PreToolUse` (`tester/datahook.py`, `.claude/settings.json`) platí pre každú rolu klonu.
-  - Zastaví nástroje Read, Grep a Glob s cestou v `data/archive/` alebo `data/live/`.
-  - Zastaví príkaz Bash, ktorý tieto adresáre spomenie. Prejdú len `git` príkazy, ktoré nevypíšu obsah súboru.
-  - Zastaví aj príkaz, ktorý cestu má len v texte (napríklad úpravu dokumentu cez Python); vtedy treba nástroj Edit.
-  - Dáta číta kód (`python -m tester.…`), ktorý ich oreže na L trhu.
-  - Hook je pohodlie: interpret s cestou poskladanou za behu ho obíde. Tú medzeru zákaz drží len ako pravidlo.
-  - Každé volanie nástroja trvá s hookom asi o 0,3 s dlhšie.
+  - Chránené sklady sviečok sú `data/archive`, `data/live`, `data/tester`, `data/quotemanager`, `data/ninjatrader`
+    a `tester/live/data_live_hub`. Cestu rozpozná aj v inom klone a vo worktree.
+  - Zastaví nástroje Read, Grep a Glob s cestou v chránenom sklade. Read metadát `*.rolls.json` a `*.contracts.json` prejde.
+  - Zastaví príkaz PowerShell, ktorý sklad spomenie.
+  - Zastaví príkaz Bash, ktorý sklad spomenie, okrem týchto bezpečných príkazov:
+    - `git` bez výpisu obsahu (`log` bez `-p` a `--text`, `diff` a `show` len so `--stat` alebo s metadátami rolovania);
+    - `python -m tester.…` a `python -m tradebot.…` bez `-c` (kód oreže dáta na L trhu);
+    - `ls`, `du` a `grep` so skladom len vo vzore;
+    - rúra za bezpečným príkazom do `head`, `tail`, `wc`, `sort`, `uniq` alebo `grep`.
+  - Zastaví aj iný príkaz, ktorý cestu má len v texte (napríklad úpravu dokumentu cez Python); vtedy treba nástroj Edit.
+  - Zastaví `cd` do adresára `data` a príkaz so `$(…)` alebo so spätnými úvodzovkami, ktorý sklad spomenie.
+  - Vo worktree bez `.venv` hook berie Python hlavného repozitára. Bez Pythonu hook nič nerobí.
+  - Hook je pohodlie. Obíde ho interpret s cestou poskladanou za behu, cesta z premennej prostredia a `find … | xargs …`.
+    Tieto medzery drží zákaz len ako pravidlo.
+  - Grep bez cesty z koreňa repozitára prehľadá aj textové súbory stavov v `data/live`.
+  - Používateľ (aj AI) vie hook vypnúť v `.claude/settings.local.json` (`disableAllHooks`); súbor je v `.gitignore`.
+  - Každé volanie nástroja trvá s hookom asi o 0,25 s dlhšie.

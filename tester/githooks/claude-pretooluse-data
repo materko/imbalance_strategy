@@ -1,8 +1,11 @@
 #!/bin/sh
 # Hook Claude Code PreToolUse (.claude/settings.json): AI nečíta surové dáta trhov priamo
-# (python -m tester.datahook, §19 smernice). Exit 2 nástroj zastaví. Bez Pythonu hook nič nerobí.
+# (python -m tester.datahook, §19 smernice). Exit 2 nástroj zastaví.
+# Vo worktree bez .venv hľadá Python v hlavnom repozitári (git --git-common-dir). Bez Pythonu hook nič nerobí.
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
-for py in .venv/bin/python .venv/Scripts/python.exe; do
+main=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+main=${main%/.git}
+for py in .venv/bin/python .venv/Scripts/python.exe "$main/.venv/bin/python" "$main/.venv/Scripts/python.exe"; do
     if [ -x "$py" ]; then
         exec "$py" -m tester.datahook
     fi
