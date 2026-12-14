@@ -19,7 +19,6 @@ SPEC = StrategySpec(
     config_cls=AosRsiConfig,
     profile_dir=CONFIG_DIR,
     default_profile="ZAKLAD_MNQ",
-    market="MNQ",
     pine_path=None,
     pine_input_count=0,
     removed_inputs=REMOVED_INPUTS,
