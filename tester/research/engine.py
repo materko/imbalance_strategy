@@ -156,6 +156,8 @@ def run(config: str | Path | dict[str, Any], *, root: Path | None = None, out_di
     try:
         result = _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, progress, refs)
         result["code_version"] = code
+        if dc.require_reproducible(result["rows"], code):
+            result["decision"] = dc.best(result["rows"])
         done = result["variants_done"]
         out = Path(out_dir or RESEARCH_RUNS) / exp
         files = rp.write(out, cfg, result)

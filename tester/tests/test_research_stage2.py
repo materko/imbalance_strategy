@@ -23,7 +23,7 @@ from tester.research import barrier as br
 from tester.research import construct as cs
 from tester.research import decision as dc
 from tester.research import features as ft
-from tester.research import guard, regimes, registry, signals, stability
+from tester.research import engine, guard, regimes, registry, signals, stability
 from tester.research import hypothesis as hy
 from tester.research import library as lb
 from tester.research import outcome as oc
@@ -267,3 +267,23 @@ def test_template_placeholder_is_rejected_and_write_does_not_overwrite(tmp_path)
         lb.write(cfg, directory=tmp_path)
     with pytest.raises(ValueError):
         lb.make("xm_divergence", hypothesis_id="rs-x", markets=["MNQ"], other="MNQ")
+
+
+@pytest.mark.parametrize("code,ok", [("abc123", True), ("abc123+dirty", False), ("unknown", False), ("", False),
+                                     (None, False)])
+def test_reproducible_code_version(code, ok):
+    assert dc.reproducible(code) is ok
+
+
+def test_candidate_from_dirty_code_drops_to_inconclusive(tmp_path):
+    """§17.1: kandidát potrebuje reprodukovateľný kód; verzia `+dirty` dá INCONCLUSIVE s dôvodom."""
+    cfg = _cfg(data={"timerange": "20161101-20170220"}, outcome=["directional_return", "barrier_outcome"])
+    df = _walk("2016-11-01", "2017-02-20", drift=_drift)
+    res = engine.run(cfg, root=tmp_path / "reg", out_dir=tmp_path / "out",
+                     loader=lambda m, tr: (df, {"data_version": "synthetic", "files": []}, list(ES_ROLLS_2016)),
+                     instrument=lambda m: _inst(0.01), code="abc123+dirty")
+    assert res["decision"] == "INCONCLUSIVE"
+    d = res["result"]["rows"][0]["decision"]
+    assert d["state"] == "INCONCLUSIVE" and "reprodukovateľná" in d["reasons"][-1]
+    done = [e for e in registry.experiments(cfg["hypothesis_id"], tmp_path / "reg") if e["status"] == "done"]
+    assert done[-1]["decision"] == "INCONCLUSIVE"

@@ -216,9 +216,10 @@ Výrazy:
 | NO_EDGE_DETECTED | horná hranica CI < `min_effect`, alebo významný priemer < `min_effect` |
 | UNSTABLE_EDGE | bez 1 % najlepších udalostí je priemer ≤ 0; alebo neprešli roky, plató, oneskorenie o 1 bar či koncentrácia |
 | INCONCLUSIVE | ostatné; `pending_stability` = stabilita sa nedá posúdiť (napríklad menej ako 2 roky) |
-| RESEARCH_CANDIDATE | štatistika, kontrolné vzorky a stabilita prešli; plató bez mriežky sa nehodnotí |
+| RESEARCH_CANDIDATE | štatistika, kontrolné vzorky a stabilita prešli; plató bez mriežky sa nehodnotí; verzia kódu je čistý commit |
 
 - Roky prejdú pri ≥ 2 rokoch a podiele kladných rokov ≥ 2/3.
+- Verzia kódu `+dirty` (necommitnutý výskum, jadro alebo register) alebo `unknown` zníži kandidáta na INCONCLUSIVE (§17.1, reprodukovateľnosť).
 - RESEARCH_CANDIDATE stratégiu neschvaľuje. Je to podklad pre hlavičku hypotézy a automat smernice.
 
 ## Výstupy

@@ -8,6 +8,7 @@
 - p-hodnota rozhodnutia je väčšia z BHY v experimente a BHY v rodine (`family_id`); pred nákladmi rovnako.
 - Bez kontrolnej vzorky s rozdelením (napríklad `circular_shift`) je stav najviac INCONCLUSIVE (audit A2.3).
 - Pri rovnakom stave rozhodne plató, potom menšia p-hodnota rozhodnutia, potom väčší priemer (audit A2.8).
+- RESEARCH_CANDIDATE vyžaduje reprodukovateľný kód: verzia `+dirty` alebo `unknown` dá INCONCLUSIVE (§17.1).
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-__all__ = ["STATES", "decide", "best"]
+__all__ = ["STATES", "decide", "best", "reproducible", "require_reproducible"]
 
 STATES = ("INVALID_DATA", "INSUFFICIENT_SAMPLE", "NO_EDGE_DETECTED", "UNSTABLE_EDGE", "COST_SENSITIVE",
           "INCONCLUSIVE", "RESEARCH_CANDIDATE")
@@ -88,6 +89,27 @@ def decide(*, quality_error: bool, st: dict[str, Any], p_adj: float | None, gros
                 "reasons": ["stabilita sa nedá posúdiť: " + ", ".join(names[k] for k in unknown)]}
     reasons.append("štatistika, kontrolné vzorky a stabilita prešli (prahy §19.4 smernice)")
     return {"state": "RESEARCH_CANDIDATE", "reasons": reasons, "stability": stability}
+
+
+def reproducible(code: str | None) -> bool:
+    """Verzia kódu je commit bez necommitnutých zmien výskumu, jadra a registra (`registry.code_version`)."""
+    c = str(code or "")
+    return bool(c) and c != "unknown" and not c.endswith("+dirty")
+
+
+def require_reproducible(rows: list[dict[str, Any]], code: str | None) -> int:
+    """Kandidát z nereprodukovateľného kódu klesne na INCONCLUSIVE (§17.1); vráti počet zmenených variantov."""
+    if reproducible(code):
+        return 0
+    n = 0
+    for r in rows:
+        d = r.get("decision") or {}
+        if d.get("state") == "RESEARCH_CANDIDATE":
+            d["state"] = "INCONCLUSIVE"
+            d["reasons"] = list(d.get("reasons") or []) + [f"verzia kódu {code or 'neznáma'} nie je reprodukovateľná "
+                                                            "(necommitnuté zmeny); kandidát potrebuje čistý commit"]
+            n += 1
+    return n
 
 
 def best(rows: list[dict[str, Any]]) -> dict[str, Any]:

@@ -352,6 +352,36 @@ def test_false_discovery_rate_on_null_overlapping():
     assert 0.01 <= hits / reps <= 0.09
 
 
+def test_false_discovery_rate_after_bhy_across_variants_and_horizons():
+    """§20: podiel falošných objavov po BHY cez varianty a horizonty jedného radu je ≤ 0,05 (audit zadania, nález 8).
+
+    - Každé opakovanie má 18 nulových testov a 6 testov s vloženou výhodou na tom istom rade (závislé testy).
+    - Testy sa prekrývajú: varianty sú rôzne výbery udalostí, horizonty 5, 10 a 20 barov.
+    """
+    rng = np.random.default_rng(23)
+    reps, fdp, power, raw = 100, [], [], []
+    for _ in range(reps):
+        r = rng.normal(0, 1, 3000)
+        ps, null = [], []
+        for v in range(8):
+            idx = np.sort(rng.choice(np.arange(5, 2970), 250, replace=False))
+            edge = v < 2
+            for h in (5, 10, 20):
+                fwd = np.array([r[i + 1:i + 1 + h].sum() for i in idx]) + (0.35 * np.sqrt(h) if edge else 0.0)
+                ps.append(stats.describe(fwd, idx, h, bootstrap=20)["p_hac"])
+                null.append(not edge)
+        adj = np.asarray(stats.bhy_adjust(ps))
+        null = np.asarray(null)
+        disc = adj < 0.05
+        fdp.append((disc & null).sum() / max(int(disc.sum()), 1))
+        power.append((disc & ~null).sum() / int((~null).sum()))
+        bare = np.asarray(ps) < 0.05
+        raw.append((bare & null).sum() / max(int(bare.sum()), 1))
+    assert np.mean(fdp) <= 0.05
+    assert np.mean(power) > 0.5
+    assert np.mean(raw) > 0.05                     # bez korekcie by test neprešiel (pri seed 23 asi 0,058)
+
+
 def test_baseline_matches_on_null_and_finds_selection():
     fr = _frame(tf=5)
     en = scanner.entries(fr, {"mode": "next_open"})
