@@ -76,6 +76,40 @@ def test_other_tools_and_paths_pass(tool, inp):
     assert datahook.verdict({"tool_name": tool, "tool_input": inp}, REPO) is None
 
 
+@pytest.mark.parametrize("cmd", [
+    f"git show --stat HEAD:{_A}/tester/x.csv",                  # blob sa vypíše aj so --stat
+    f"git diff --stat -U3 -- {_A}",
+    f"git log -U3 -- {_A}",
+    f"git log --cc -- {_A}",
+    f"git show -m --stat -W -- {_A}",
+    f"git log --ext-diff -- {_A}",
+    f"git -c core.pager=cat log --oneline -- {_A}",
+    f"git rebase --exec 'cat {_A}/x' HEAD~1",
+    f"grep -e. {_A}/x.csv",
+    f"grep --regexp=. {_A}/x.csv",
+    f"grep -f {_A}/x.csv tradebot",
+    f"rg -e close {_A}",
+    "git -C data log -p",
+    "pushd data && cat archive/x.csv",
+    "cat ./data" + "/./archive/x.csv",
+    f"grep -rn \"{_A}\" data",
+])
+def test_bash_bypasses_found_by_review_are_blocked(cmd):
+    assert datahook.verdict({"tool_name": "Bash", "tool_input": {"command": cmd}}, REPO)
+
+
+@pytest.mark.parametrize("cmd", [
+    f"git log --stat --format=%h -n 5 -- {_A}",
+    f"git show --name-only HEAD -- {_A}",
+    f"git add -u {_A} && git commit -a -m x && git push -u origin HEAD",
+    f"grep --include \"*.py\" -rn \"{_A}\" tradebot",
+    f"rg -g \"*.md\" \"{_A}\" docs",
+    f"grep -rn -e \"{_A}\" -e x tradebot",
+])
+def test_safe_git_and_grep_forms_pass(cmd):
+    assert datahook.verdict({"tool_name": "Bash", "tool_input": {"command": cmd}}, REPO) is None
+
+
 def test_bad_tool_input_does_not_crash():
     assert datahook.verdict({"tool_name": "Read", "tool_input": "retazec"}, REPO) is None
 

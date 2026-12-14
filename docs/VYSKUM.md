@@ -346,15 +346,22 @@ Zábrany v kóde a v klone (audit zadania, nález 4):
   - Zastaví nástroje Read, Grep a Glob s cestou v chránenom sklade. Read metadát `*.rolls.json` a `*.contracts.json` prejde.
   - Zastaví príkaz PowerShell, ktorý sklad spomenie.
   - Zastaví príkaz Bash, ktorý sklad spomenie, okrem týchto bezpečných príkazov:
-    - `git` bez výpisu obsahu (`log` bez `-p` a `--text`, `diff` a `show` len so `--stat` alebo s metadátami rolovania);
-    - `python -m tester.…` a `python -m tradebot.…` bez `-c` (kód oreže dáta na L trhu);
-    - `ls`, `du` a `grep` so skladom len vo vzore;
+    - `git log`, `git diff` a `git show` len s povolenými voľbami (napríklad `--oneline`, `--stat`, `--name-only`);
+      `diff` a `show` so skladom len so súhrnnou voľbou, bez cesty `rev:…`, alebo s metadátami rolovania;
+    - iný podpríkaz `git` (`status`, `add`, `commit`, `push` …) bez `-p` a `--exec`;
+    - `python -m tester.…` a `python -m tradebot.…` bez `-c`;
+    - `ls`, `du` a `grep` alebo `rg` so skladom len vo vzore (po `-e` a `-f` je každý ďalší argument cesta);
     - rúra za bezpečným príkazom do `head`, `tail`, `wc`, `sort`, `uniq` alebo `grep`.
   - Zastaví aj iný príkaz, ktorý cestu má len v texte (napríklad úpravu dokumentu cez Python); vtedy treba nástroj Edit.
-  - Zastaví `cd` do adresára `data` a príkaz so `$(…)` alebo so spätnými úvodzovkami, ktorý sklad spomenie.
+  - Zastaví `git commit -m "$(cat <<EOF …)"`, keď text spomenie sklad; vtedy treba `git commit -F súbor`.
+  - Zastaví `cd`, `pushd` a `git -C` do adresára `data` alebo do skladu a `git -c` s pagerom, aliasom či editorom.
+  - Zastaví príkaz so `$(…)` alebo so spätnými úvodzovkami, ktorý sklad spomenie.
   - Vo worktree bez `.venv` hook berie Python hlavného repozitára. Bez Pythonu hook nič nerobí.
-  - Hook je pohodlie. Obíde ho interpret s cestou poskladanou za behu, cesta z premennej prostredia a `find … | xargs …`.
-    Tieto medzery drží zákaz len ako pravidlo.
-  - Grep bez cesty z koreňa repozitára prehľadá aj textové súbory stavov v `data/live`.
+  - Hook je pohodlie. Tieto medzery drží zákaz len ako pravidlo:
+    - interpret s cestou poskladanou za behu a cesta z premennej prostredia;
+    - modul `python -m tester…`, ktorý číta všetky roky (napríklad štúdia pri stratégii); kód výskumu dáta oreže na L;
+    - `find … | xargs …` bez mena skladu a zoznam súborov v súbore;
+    - `cd tester` a potom relatívna cesta do `live/data_live_hub`.
+  - Grep bez cesty alebo s cestou `data` prehľadá aj textové súbory stavov v `data/live`.
   - Používateľ (aj AI) vie hook vypnúť v `.claude/settings.local.json` (`disableAllHooks`); súbor je v `.gitignore`.
   - Každé volanie nástroja trvá s hookom asi o 0,25 s dlhšie.
