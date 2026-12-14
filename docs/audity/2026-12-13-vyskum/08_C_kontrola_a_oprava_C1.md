@@ -43,3 +43,12 @@
 
 - Riadok „kontrolné vzorky“: doplniť, že `unconditional` je povinný, lebo kód ho od opravy A3 žiada.
 - Riadok „plató“: doplniť, že hypotéza s jedným variantom plató nemá.
+
+## Overenie opravy C1 (kontrola C, 14. 12. 2026)
+
+- Okraje `minutes_to_fomc` sedia: bar presne v čase oznámenia zrušenia už ukazuje na 29. 4. 2020, bar pred ním na 18. 3. 2020.
+- `fill.news_events_ms`, `fill.news_coverage_ms`, `spread.news_events` a `tester.calendar` dávajú bajtovo to isté ako pred opravami B.
+- `rs-prefomc-long` má znova ES 84, MNQ 26 a MYM 26 udalostí.
+- Nízka, opravená: plán len so zrušenými zasadnutiami zhodil `minutes_to_fomc` na `IndexError`; teraz vráti NaN (test `test_c1_plan_with_only_cancelled_fomc_does_not_crash`).
+- Nízka, otvorená: `fomc_decisions()` vracia aj zrušené 18. 3. 2020; mimo testov ju nikto nevolá, výskum používa `fomc_plan()`.
+- Na overenie: čas oznámenia zrušenia (15. 3. 2020 17:00 New York) treba potvrdiť na stránke Fedu.

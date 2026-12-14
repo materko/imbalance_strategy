@@ -1128,8 +1128,10 @@ def _mtf(fr):
         return pd.Series(np.nan, index=fr.bars.index)
     end = fr.close_time.dt.tz_convert("UTC").dt.as_unit("ns").astype("int64").to_numpy()
     arr = np.array([t.value for t, k in plan if k is None], dtype="int64")
-    k = np.searchsorted(arr, end, "left")
-    nxt = np.where(k < len(arr), arr[np.minimum(k, max(len(arr) - 1, 0))], np.iinfo("int64").max)
+    nxt = np.full(len(end), np.iinfo("int64").max, dtype="int64")
+    if len(arr):
+        k = np.searchsorted(arr, end, "left")
+        nxt = np.where(k < len(arr), arr[np.minimum(k, len(arr) - 1)], nxt)
     for t, known in plan:
         if known is not None:
             c = (end <= t.value) & (end < known.value) & (t.value < nxt)

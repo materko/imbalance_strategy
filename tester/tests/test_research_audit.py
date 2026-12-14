@@ -391,3 +391,14 @@ def test_c1_cancelled_fomc_counts_only_before_cancellation_known():
     assert v[1] == to("2020-03-16 12:30", "2020-04-29 18:00")       # po zrušení najbližšie riadne 29. 4.
     assert v[2] == to("2020-03-17 17:30", "2020-04-29 18:00")       # signál rs-prefomc-long 17. 3. už 18. 3. nevidí
     assert dict(ft.fomc_plan())[pd.Timestamp("2020-03-18 14:00", tz=ft.NY)] == pd.Timestamp("2020-03-15 17:00", tz=ft.NY)
+
+
+def test_c1_plan_with_only_cancelled_fomc_does_not_crash(monkeypatch):
+    """Nález C po C1: plán len so zrušeným zasadnutím (prázdny zoznam riadnych) nesmie zhodiť minutes_to_fomc."""
+    plan = [(pd.Timestamp("2020-03-18 14:00", tz=ft.NY), pd.Timestamp("2020-03-15 17:00", tz=ft.NY))]
+    monkeypatch.setattr(ft, "fomc_plan", lambda: plan)
+    t = pd.DatetimeIndex(["2020-03-13 18:00", "2020-03-16 12:00"], tz="UTC")
+    df = pd.DataFrame({"date": t, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0})
+    v = ft.Frame(df, tf_minutes=30).series("minutes_to_fomc").to_numpy()
+    assert v[0] == (pd.Timestamp("2020-03-18 18:00", tz="UTC") - pd.Timestamp("2020-03-13 18:30", tz="UTC")) / pd.Timedelta(minutes=1)
+    assert np.isnan(v[1])
