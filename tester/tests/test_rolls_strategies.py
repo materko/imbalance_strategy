@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from tester.tests import test_rolls_jump as _rj
@@ -74,6 +76,44 @@ def test_bar_history_roll_ako_back_adjust(_m1):
     assert sum(x != 1.0 for x in j) == 3
 
 
+def test_session_vwap_roll_v_rozpracovanej_periode_ako_back_adjust(_m1):
+    """Perióda 7 minút a seansa celý deň New York: roll o 00:00 UTC padne do rozpracovanej periódy (`_bucket`)."""
+    from tradebot.core.vwap import SessionVwap
+
+    bars, f, j = _bars(_m1, 1)
+    new = lambda: SessionVwap(1, start_minutes=0, end_minutes=24 * 60, period_minutes=7)   # noqa: E731
+    raw, adj = new(), new()
+    mid = 0
+    for b, k, jump in zip(bars, f, j):
+        if jump != 1.0:
+            mid += raw._bucket is not None
+            raw.roll(jump)
+        raw.push(b)
+        adj.push(_scaled(b, k))
+        assert _close(raw.value, adj.value, k) and _close(raw._pv, adj._pv, k), b.time
+        assert [x * k for x in raw.history] == pytest.approx(list(adj.history), rel=1e-9), b.time
+    assert mid == 3
+
+
+def test_rma_roll_pocas_rozbehu_ako_back_adjust():
+    """Roll počas rozbehu RMA (`_seed`) aj po ňom: RMA na surovom rade × faktor = RMA radu × faktor."""
+    from tradebot.strategies.ibs.ta.trend import _RMA
+
+    xs = [3.0, 5.0, 4.0, 6.0, 2.0, 7.0, 5.0, 4.0]
+    for at in (2, 6):                       # 2: rozbeh (n = 5), 6: hodnota
+        jump = 1.07
+        raw, adj = _RMA(5), _RMA(5)
+        for i, x in enumerate(xs):
+            k = 1.0 if i >= at else jump    # faktor back-adjustu: pred rollom × skok
+            if i == at:
+                raw.roll(jump)
+            raw.push(x)
+            adj.push(x * k)
+            assert [s * k for s in raw._seed] == pytest.approx(adj._seed, rel=1e-12)
+            assert _close(raw.value, adj.value, k)
+        assert raw.value is not None
+
+
 # --------------------------------------------------------------------------- #
 # spoločná kontrola: stav × faktor = stav na rade back_adjust, po poslednom rolle tie isté ordery
 # --------------------------------------------------------------------------- #
@@ -134,6 +174,91 @@ def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: 
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, None, tf)) == _trades_py(off)
 
 
+_CS_MEMBERS: dict = {}
+
+
+def _cs_member(t, name: str):
+    from System.Reflection import BindingFlags
+
+    key = (t.FullName, name)
+    if key not in _CS_MEMBERS:
+        flags = BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance
+        member = None
+        while t is not None and member is None:
+            member = t.GetField(name, flags) or t.GetProperty(name, flags)
+            t = t.BaseType
+        _CS_MEMBERS[key] = member
+    return _CS_MEMBERS[key]
+
+
+def _cs(obj, *path):
+    """Pole alebo vlastnosť C# objektu (aj súkromné, aj z predka) cez reflexiu; `path` ide do hĺbky."""
+    for name in path:
+        member = _cs_member(obj.GetType(), name)
+        if member is None:
+            raise KeyError(name)
+        obj = member.GetValue(obj)
+        if obj is None:
+            return None
+    return obj
+
+
+def _flat(x) -> list:
+    """Vnorené zoznamy, n-tice a C# zoznamy → plochý zoznam čísel; `None` ostane `None`."""
+    if x is None:
+        return [None]
+    if isinstance(x, (int, float)):
+        return [float(x)]
+    return [y for v in x for y in _flat(v)]
+
+
+def _hist_py(h) -> list:
+    """Posledné 3 bary histórie, ATR a súčet true range (celá história cez reflexiu je pomalá)."""
+    return [(b.open, b.high, b.low, b.close) for b in (h[i] for i in range(min(3, len(h))))] + [h.atr, h._tr_sum]
+
+
+def _hist_cs(e) -> list:
+    h = _cs(e, "History")
+    return [(b.Open, b.High, b.Low, b.Close) for b in (h[i] for i in range(min(3, h.Count)))] + \
+        [h.Atr, _cs(h, "_trSum")]
+
+
+def _check_parity(m1, strategy: str, key: str, profile: str, tf: int, sets: dict, py_state, cs_state) -> int:
+    """Python engine a C# engine (`EngineHost`) bar po bare so `roll_jump`: ten istý stav a ten istý počet orderov.
+
+    Test emulátora vidí len obchody; tento test vidí aj stav, ktorý obchod zatiaľ nezmenil (SL zo swingu, ATR, ±DI).
+    Vráti počet rollov."""
+    from tradebot.adapters.csharp import bridge
+    from tradebot.core import load_profile
+
+    from tester.native import instrument_json
+
+    py = _engine(strategy, profile, tf, sets)
+    _c, inst = load_profile(profile, strategy=strategy)
+    host = bridge._load_clr()(key, json.dumps(py.cfg.to_dict()), instrument_json(inst, None, None, None), tf)
+    cs = host.Engine
+    try:
+        cs = _cs(cs, "Inner")                # obal EOD / vstupov
+    except KeyError:
+        pass
+    bars, _f, jumps = _bars(m1, tf)
+    rolls, since = 0, None
+    for i, (b, jump) in enumerate(zip(bars, jumps)):
+        o = py.on_bar(b, None, MarketContext(in_trade_window=True, roll_jump=jump))
+        r = json.loads(host.OnBar(b.time, b.open, b.high, b.low, b.close, b.volume, None, None, 0.0, 0.0, False,
+                                  "", float(jump)))
+        assert len(o.orders) == len(r.get("o", [])), b.time
+        if jump != 1.0:
+            rolls, since = rolls + 1, i
+        if not ((since is not None and i - since < 300) or i % 25 == 0):   # každý bar len 300 barov po rolle
+            continue
+        a, c = _flat(py_state(py)), _flat(cs_state(cs))
+        assert len(a) == len(c) and [x is None for x in a] == [x is None for x in c], (b.time, len(a), len(c))
+        assert [x for x in a if x is not None] == pytest.approx([x for x in c if x is not None], rel=1e-12, abs=1e-9), \
+            b.time
+    return rolls
+
+
 # --------------------------------------------------------------------------- #
 # TKS
 # --------------------------------------------------------------------------- #
@@ -156,6 +281,22 @@ def test_tks_emulator_python_a_csharp_s_roll_adjust(_clr, _m1, monkeypatch):
     _check_emulator(_m1, monkeypatch, "tks", "tksnet", "ZAKLAD_MNQ", 3, TKS_SETS)
 
 
+def _tks_py(e) -> list:
+    k = e.kompas
+    return _hist_py(e.history) + [list(e.swing_hi), list(e.swing_lo), k.open, k.on_hi, k.on_lo, k.day_on_hi,
+                                  k.day_on_lo, k.cpv, e.value]
+
+
+def _tks_cs(e) -> list:
+    k = _cs(e, "Kompas")
+    return _hist_cs(e) + [list(_cs(e, "_swingHi")), list(_cs(e, "_swingLo"))] + \
+        [_cs(k, n) for n in ("_open", "_onHi", "_onLo", "_dayOnHi", "_dayOnLo", "_cpv")] + [_cs(e, "Value")]
+
+
+def test_tks_stav_python_a_csharp_bar_po_bare(_clr, _m1):
+    assert _check_parity(_m1, "tks", "tksnet", "ZAKLAD_MNQ", 3, TKS_SETS, _tks_py, _tks_cs) == 3
+
+
 # --------------------------------------------------------------------------- #
 # Volt Break a Overnight Bias ORB (priemer ATR za N seáns / dní)
 # --------------------------------------------------------------------------- #
@@ -170,7 +311,7 @@ ATR_PRICES = {
 }
 VB_SETS = {"atrLen": 3, "avgLen": 3, "noisePct": 30.0}          # Noise Up citlivý na priemer ATR
 VB_PRICES = {**ATR_PRICES, "vwap": lambda e: e.vwap.value, "vwap_pv": lambda e: e.vwap._pv,
-             "noise_up": lambda e: e.noise_up, "sess_open": lambda e: e.sess_open}
+             "noise_up": lambda e: e.noise_up}
 OB_SETS = {"atrLen": 3, "avgLen": 3, "adxMin": 0.0, "fixedQty": True, "qty": 1.0}   # riziko 300 $ na náhodnej prechádzke nedá obchod
 OB_PRICES = {**ATR_PRICES, **{n: (lambda e, n=n: getattr(e, n)) for n in ("on_h", "on_l", "or_h", "or_l")},
              "dmi_tr": lambda e: e.dmi._tr.value, "dmi_plus": lambda e: e.dmi._plus_dm.value,
@@ -198,3 +339,62 @@ def test_onbiasorb_stav_po_rolle_ako_back_adjust(_m1, source):
                          ids=["voltbreak", "voltbreak_denne", "onbiasorb", "onbiasorb_denne"])
 def test_atr_strategie_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, tf, sets):
     _check_emulator(_m1, monkeypatch, strategy, net, "ZAKLAD_MNQ", tf, sets, min_trades=2)
+
+
+def _avg_py(e) -> list:
+    a, d = e.sess_atr, e.daily_atr
+    return [a.s_h, a.s_l, a.s_c, a.prev_c, a.atr, list(a.hist), list(d._ohlc or []), d._prev_close, list(d._seed),
+            d.atr, list(d.hist), d.value]
+
+
+def _avg_cs(e) -> list:
+    a, d = _cs(e, "_sessAtr"), _cs(e, "_dailyAtr")
+    ohlc = [_cs(d, "_h"), _cs(d, "_l"), _cs(d, "_c")] if _cs(d, "_hasOhlc") else []
+    return [_cs(a, n) for n in ("_sH", "_sL", "_sC", "_prevC", "_atr")] + [list(_cs(a, "_hist")), ohlc,
+                                                                          _cs(d, "_prevClose"), list(_cs(d, "_seed")),
+                                                                          _cs(d, "_atr"), list(_cs(d, "_hist")),
+                                                                          _cs(d, "Value")]
+
+
+def _vb_py(e) -> list:
+    v = e.vwap
+    return _hist_py(e.history) + _avg_py(e) + [v.value, list(v.history), v._pv, e.noise_up,
+                                               e._last_vwap[1] if e._last_vwap else None]
+
+
+def _vb_cs(e) -> list:
+    v = _cs(e, "_vwap")
+    return _hist_cs(e) + _avg_cs(e) + [_cs(v, "Value"), list(_cs(v, "History")), _cs(v, "_pv"), _cs(e, "_noiseUp"),
+                                       _cs(e, "_lastVwapValue") if _cs(e, "_hasLastVwap") else None]
+
+
+def _ob_py(e) -> list:
+    d, p = e.dmi, e.dmi._prev
+    return _hist_py(e.history) + _avg_py(e) + [e.on_h, e.on_l, e.or_h, e.or_l,
+                                               [p.open, p.high, p.low, p.close] if p else None, d._tr.value,
+                                               d._plus_dm.value, d._minus_dm.value, list(d._tr._seed), d.plus, d.minus,
+                                               d.adx]
+
+
+def _ob_cs(e) -> list:
+    d = _cs(e, "_dmi")
+    p = _cs(d, "_prev")
+    return _hist_cs(e) + _avg_cs(e) + [_cs(e, n) for n in ("_onH", "_onL", "_orH", "_orL")] + \
+        [[p.Open, p.High, p.Low, p.Close] if p else None, _cs(d, "_tr", "Value"), _cs(d, "_plusDm", "Value"),
+         _cs(d, "_minusDm", "Value"), list(_cs(d, "_tr", "_seed")), _cs(d, "Plus"), _cs(d, "Minus"), _cs(d, "Adx")]
+
+
+@pytest.mark.parametrize("strategy,net,tf,sets,py_state,cs_state", [
+    ("voltbreak", "voltbreaknet", 30, VB_SETS, _vb_py, _vb_cs),
+    ("voltbreak", "voltbreaknet", 30, {**VB_SETS, "atrSource": DAILY}, _vb_py, _vb_cs),
+    ("onbiasorb", "onbiasorbnet", 15, OB_SETS, _ob_py, _ob_cs),
+    ("onbiasorb", "onbiasorbnet", 15, {**OB_SETS, "atrSource": DAILY}, _ob_py, _ob_cs)],
+    ids=["voltbreak", "voltbreak_denne", "onbiasorb", "onbiasorb_denne"])
+def test_atr_strategie_stav_python_a_csharp_bar_po_bare(_clr, _m1, strategy, net, tf, sets, py_state, cs_state):
+    assert _check_parity(_m1, strategy, net, "ZAKLAD_MNQ", tf, sets, py_state, cs_state) == 3
+
+
+def test_onbiasorb_emulator_s_filtrom_adx(_clr, _m1, monkeypatch):
+    """`adxMin` > 0: ADX filtruje vstup, takže chybný roll DMI v C# zmení obchody."""
+    _check_emulator(_m1, monkeypatch, "onbiasorb", "onbiasorbnet", "ZAKLAD_MNQ", 15, {**OB_SETS, "adxMin": 20.0},
+                    min_trades=2)

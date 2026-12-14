@@ -94,7 +94,8 @@ class OnBiasOrbEngine:
 
     def roll(self, jump: float) -> None:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, priemer ATR, DMI, nočný
-        range a opening range × skok, stav ako na rade `back_adjust`. Roll o 00:00 UTC leží v nočnom range."""
+        range a opening range × skok, stav ako na rade `back_adjust`. Roll (18:00 alebo 19:00 CT) leží v nočnom
+        range len pri `onStartHHMM` pred 18:00 CT; inak sa nočný a opening range pred použitím prepíšu."""
         self.history.roll(jump)
         self.sess_atr.roll(jump)
         self.daily_atr.roll(jump)

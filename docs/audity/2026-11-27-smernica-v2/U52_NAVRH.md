@@ -3,7 +3,7 @@
 - Dátum: 13. 12. 2026.
 - Rola: developer.
 - Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
-- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“ s opravami po kontrole A. Žiadna stratégia ešte nemá `roll_adjusted=True`.
+- Stav: hotový je primitív a body 1 a 2 sekcie „Poradie“ s opravami po kontrole A. Bod 3 ide po dávkach (sekcia „Bod 3“).
 - Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
 
 ## Čo je hotové
@@ -90,7 +90,7 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 | `gap` | nie | `prev_close`, `prev_high`, `prev_low` | gap = open − `prev_close`, skok MNQ 0,9 % je celý „gap“ |
 | `noa` | `NoaEngine.cs` | `prev_close`, história `hist` (ak nesie ceny) | pomerné hodnoty sa nenásobia |
 | `nyva` | `NyVaEngine.cs` | `prev_close`, POC / VAH / VAL predošlej seansy | — |
-| `onbiasorb` | `OnBiasOrbEngine.cs` | overnight H/L, Ø denné ATR (`avgatr.py`) | overnight 18:00–9:30 NY obsahuje roll o 00:00 UTC |
+| `onbiasorb` | `OnBiasOrbEngine.cs` | overnight H/L, Ø denné ATR (`avgatr.py`) | roll leží v nočnom range len pri `onStartHHMM` pred 18:00 CT (predvolene 00:00 CT) |
 | `tks` | `TksEngine.cs` | overnight H/L (`day_on_hi/lo`) | Kompas je pomer v RTH, roll ho nezasiahne |
 | `voltbreak` | `VoltBreakEngine.cs`, `AvgAtr.cs` | Ø denné ATR | rozsah sa násobí tým istým skokom |
 | `vwapadx` | `VwapAdxEngine.cs` | ADX/DMI cez dni (ak z cien, nie z pomerov) | overiť, čo presne číta predošlú seansu |
@@ -199,14 +199,21 @@ Test: `tester/tests/test_rolls_strategies.py`.
 - `DMI.roll` (`ibs/ta/trend.py`, C# `Ta/Trend.cs`) násobí predošlý bar a RMA true range a DM. ±DI a ADX sú pomery.
 - Každá stratégia má `roll(jump)` v Python engine aj v C# porte. `on_bar` ho volá pred spracovaním baru.
 - Test pre každú stratégiu: stav na surovom rade × faktor = stav na rade `back_adjust`. Po poslednom rolle sú ordery rovnaké.
-- Test pre každú stratégiu: emulátor Python a C# s `on` dá tie isté obchody. Pri `off` je výsledok ako pred zmenou.
+- Test pre každú stratégiu: emulátor Python a C# s `on` dá tie isté obchody, `on` sa líši od `off`.
+- Test pre každú stratégiu: Python engine a C# engine (`EngineHost`) bar po bare so skokom majú ten istý stav
+  a ten istý počet orderov. Stav sa kontroluje na každom bare 300 barov po rolle, inak na každom 25. bare.
+  Tento test zachytí chýbajúci `Roll` v C#, ktorý obchody v teste emulátora nezmení (kontrola A dávky 1).
+- Pri `off` ide každá cesta cez `adjust_active`, `roll_jump` je 1,0 a golden testy aj parity sa nemenia.
 - `roll_adjusted=True` má predloha a jej `…net` spec. Kópie trhov a `…eod` ho dedia cez `replace`.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
 |---|---|---|
 | `tks` | história barov, swingy, otvorenie dňa, nočný range, súčet cena × objem VWAP Kompasu | Kompas, pomery `today` a `hist`, tlak |
-| `voltbreak` | história barov, priemer ATR (seansy aj denné sviečky), VWAP, Noise Up | — |
+| `voltbreak` | história barov, priemer ATR (seansy aj denné sviečky), VWAP, Noise Up | `sess_open` (nikto ho nečíta) |
 | `onbiasorb` | história barov, priemer ATR, DMI, nočný range, opening range | ±DI, ADX, bias |
+
+- Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
+  Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.
 
 ## Poradie
 
