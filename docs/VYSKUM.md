@@ -120,7 +120,7 @@ PY -m tester.research task handoff <experiment> <hypotéza>       # doplnený n�
 | `markets`, `timeframes` | trhy §1; TF od 1m (D1 je deň v UTC podľa `tradebot.core.candles`) |
 | `params` | mriežka variantov `meno -> [hodnoty]`; vo výraze `"$meno"` |
 | `filters` | zoznam `{"name", "expr"}`, spája sa s udalosťou cez AND |
-| `horizons`, `horizons_minutes`, `horizons_sessions` | horizonty v baroch, v minútach (TF ich musí deliť) a v obchodných seansách (k × 1380 minút, BTC k × 1440 minút, zaokrúhlené na bary TF) |
+| `horizons`, `horizons_minutes`, `horizons_sessions` | horizonty v baroch, v minútach (minúty, ktoré TF nedelí, sa vynechajú) a v obchodných seansách: k × medián barov na obchodný deň CME v dátach trhu a TF (`features.session_length`, v `summary.json` ako `rows[].scan.session_bars`), aspoň 1 bar; najdlhší horizont určuje aj odstup pri `repeat: non_overlapping` a predvolený horizont bariér; dlhý horizont pri 1m TF zaberie veľa pamäte (matice udalosti × horizont) |
 | `repeat` | `every`, `first`, `cooldown` (`bars`), `session_once`, `non_overlapping`, `reset` (`reset`) |
 | `entry` | `next_open` (predvolené), `signal_close` (teoretické), `latency` (`latency_minutes`) |
 | `baseline` | `methods`, `iterations` (≥ 100, predvolene 1000), `seed` |

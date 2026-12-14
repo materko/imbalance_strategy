@@ -232,7 +232,8 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
             for r in refs:
                 if r != m:
                     fr.others[r] = _ref_frame(ref_cache, frames, r, tfm)
-            hs = hy.horizons_of(cfg, tfm, m)
+            sl = ft.session_length(fr) if cfg.get("horizons_sessions") else None
+            hs = hy.horizons_of(cfg, tfm, sl)
             en = sc.entries(fr, entry_cfg)
             rel = fr.series_other(rel_to, "close").to_numpy() if rel_to and rel_to != m else None
             by_h = {h: oc.BarOutcomes(fr, h, en, inst, rw, prior_bars=prior_bars, relative=rel, switches=sw)
@@ -272,6 +273,8 @@ def _compute(cfg, exp, markets, tfs, vs, frames, inst_of, seed, root, data, prog
                 if rwx.any():
                     ev = ev.loc[~rwx].reset_index(drop=True)
                 info["roll_warmup_excluded"] = int(rwx.sum())
+                if sl:
+                    info["session_bars"] = int(sl)
                 ev = oc.event_outcomes(ev, by_h, cfg)
                 if sw is not None and ph in by_h:
                     info["roll_adjusted"] = int(((ev[f"roll_adj_h{ph}"] != 1) & ev[f"complete_h{ph}"]

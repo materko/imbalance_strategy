@@ -443,30 +443,27 @@ def parse_metric(s: str) -> tuple[str, int]:
     return m.group(1), int(m.group(2))
 
 
-#: dĺžka jednej obchodnej seansy v minútach (§8.1); CME Globex 18:00 až 17:00 New York, BTC 24 hodín
-SESSION_MINUTES: dict[str, int] = {"BTC": 1440}
-SESSION_MINUTES_DEFAULT = 1380
+def session_bars(sessions: int, session_len: int) -> int:
+    """Počet barov pre `sessions` seáns: k × `session_len` (medián barov na seansu, `features.session_length`), aspoň 1."""
+    return max(1, int(sessions) * int(session_len))
 
 
-def session_bars(sessions: int, tf_minutes: int, market: str | None = None) -> int:
-    """Počet barov TF pre `sessions` seáns trhu: k × dĺžka seansy / TF, zaokrúhlené, aspoň 1 bar."""
-    mins = SESSION_MINUTES.get(str(market or "").upper(), SESSION_MINUTES_DEFAULT)
-    return max(1, int(round(int(sessions) * mins / int(tf_minutes))))
-
-
-def horizons_of(cfg: dict[str, Any], tf_minutes: int, market: str | None = None) -> list[int]:
+def horizons_of(cfg: dict[str, Any], tf_minutes: int, session_len: int | None = None) -> list[int]:
     """Horizonty v baroch TF.
 
     - `horizons` sú bary.
     - `horizons_minutes` sa prepočítajú na bary; minúty, ktoré TF nedelí, sa vynechajú.
-    - `horizons_sessions` sa prepočítajú cez `session_bars` (dĺžka seansy podľa trhu).
+    - `horizons_sessions` sa prepočítajú cez `session_bars`; potrebujú `session_len` z dát trhu a TF.
     """
     hs = {int(h) for h in cfg.get("horizons") or []}
     for mins in cfg.get("horizons_minutes") or []:
         if int(mins) % tf_minutes == 0:
             hs.add(int(mins) // tf_minutes)
-    for k in cfg.get("horizons_sessions") or []:
-        hs.add(session_bars(k, tf_minutes, market))
+    if cfg.get("horizons_sessions"):
+        if not session_len:
+            raise HypothesisError("`horizons_sessions` potrebuje dĺžku seansy v baroch z dát (session_len)")
+        for k in cfg["horizons_sessions"]:
+            hs.add(session_bars(k, session_len))
     return sorted(h for h in hs if h >= 1)
 
 

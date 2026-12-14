@@ -194,6 +194,18 @@ class Frame:
         return (m >= 570) & (m < 960) & (self.ny.dt.day_of_week < 5)
 
 
+def session_length(fr: Frame) -> int:
+    """Medián počtu barov na obchodný deň CME v rámci (§8.1, horizont v seansách).
+
+    - Obchodný deň je `Frame.trading_day` (seansa od 18:00 New York); BTC tak dostane 24-hodinové dni.
+    - Medián meria skutočné bary: denná prestávka CME 16:15 až 16:30 (ES a MNQ do 25. 6. 2021) a riedke 1m dáta sa prejavia.
+    - Jedna hodnota platí pre celý rámec (trh × TF × obdobie); po rokoch sa skutočná dĺžka líši, pri riedkych 1m dátach až o 10 % (MYM 2019).
+    """
+    if not len(fr.bars):
+        return 0
+    return int(round(float(pd.Series(fr.trading_day.to_numpy()).value_counts().median())))
+
+
 def _source(fr: Frame, name: str) -> pd.Series:
     b = fr.bars
     if name in ("open", "high", "low", "close", "volume"):

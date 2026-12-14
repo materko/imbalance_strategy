@@ -494,16 +494,33 @@ def test_advice_warns_on_clock_event_with_hour_matched_and_on_small_min_effect()
 
 
 def test_session_horizons_convert_to_bars_by_market():
-    """§8.1: horizont v seansách je k × dĺžka seansy trhu v baroch TF (CME 1380 minút, BTC 1440 minút)."""
-    assert hy.session_bars(1, 30, "MNQ") == 46
-    assert hy.session_bars(2, 60, "ES") == 46
-    assert hy.session_bars(1, 60, "BTC") == 24
-    assert hy.session_bars(1, 1440, "ES") == 1                     # D1: jedna seansa je jeden bar
-    assert hy.session_bars(1, 240, "6E") == 6                      # 5,75 baru sa zaokrúhli
-    cfg = _cfg(horizons=[1, 5], horizons_minutes=[60], horizons_sessions=[1], primary_metric="net_atr@5")
-    assert hy.horizons_of(cfg, 30, "MNQ") == [1, 2, 5, 46]
-    assert hy.horizons_of(cfg, 60, "BTC") == [1, 5, 24]
+    """§8.1: horizont v seansách je k × medián barov na obchodný deň CME v dátach (audit A: bez pevných 1380 minút)."""
+    from tradebot.core.candles import resample_ohlcv
+    one = lambda idx: pd.DataFrame({"date": idx, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0,  # noqa: E731
+                                    "volume": 1.0})
+    cme = one(_globex("2016-01-04", "2016-01-30"))
+    assert ft.session_length(ft.Frame(cme, tf_minutes=1)) == 1380
+    assert ft.session_length(ft.Frame(resample_ohlcv(cme, 30), tf_minutes=30)) == 46
+    btc = one(pd.date_range("2020-01-01", "2020-01-20", freq="1h", tz="UTC", inclusive="left"))
+    assert ft.session_length(ft.Frame(btc, tf_minutes=60)) == 24
+    # CME s dennou prestávkou 16:15 až 16:30 (ES do 25. 6. 2021) má o 15 barov menej
+    gap = pd.DatetimeIndex(_globex("2016-01-04", "2016-01-30"))
+    nyt = gap.tz_convert(NY)
+    keep = ~((nyt.hour == 16) & (nyt.minute >= 15) & (nyt.minute < 30))
+    assert ft.session_length(ft.Frame(one(gap[keep]), tf_minutes=1)) == 1365
+    assert hy.session_bars(3, 46) == 138
+    cfg = _cfg(horizons=[1, 5], horizons_minutes=[60], horizons_sessions=[1, 2], primary_metric="net_atr@5")
+    assert hy.horizons_of(cfg, 30, 46) == [1, 2, 5, 46, 92]
+    with pytest.raises(hy.HypothesisError):
+        hy.horizons_of(cfg, 30)
     assert hy.validate(cfg) == []
+
+
+def test_session_horizon_runs_through_engine(tmp_path):
+    """§8.1: experiment s `horizons_sessions` počíta horizont z dát a zapíše dĺžku seansy do `scan.session_bars`."""
+    res = _run(_cfg(timeframes=["30m"], horizons_sessions=[1]), _walk(), tmp_path)
+    row = res["result"]["rows"][0]
+    assert sorted(row["horizons"]) == [1, 5, 10, 46] and row["scan"]["session_bars"] == 46
 
 
 @pytest.mark.parametrize("bad", [[0], [1.5], "1", [True]])
