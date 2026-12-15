@@ -57,17 +57,28 @@ def profile_titles(strategy: str = DEFAULT_STRATEGY) -> dict[str, str]:
     return {name: title or name for name, title in _profile_key(strategy, "_title").items()}
 
 
-def profile_info(strategy: str = DEFAULT_STRATEGY) -> dict[str, dict[str, Any]]:
+#: Polia profilu, ktoré `profile_info` číta — len tie idú do cache súborov (`filecache`).
+_INFO_KEYS = ("_created", "_instrument", "_timeframe", "_title", "_robust")
+
+
+def _info_fields(path: Path) -> dict[str, Any]:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return {k: data[k] for k in _INFO_KEYS if k in data} if isinstance(data, dict) else {}
+
+
+def profile_info(strategy: str = DEFAULT_STRATEGY, cache: Any = None) -> dict[str, dict[str, Any]]:
     """Ku každému profilu: kedy vznikol, pár, TF a popis — stránka z toho skladá názov
     „dátum · pár TF · popis". Vlastný profil bez `_created` (starší) dostane čas súboru;
-    profil repozitára dátum nemá (čas súboru je čas checkoutu, nie vzniku)."""
+    profil repozitára dátum nemá (čas súboru je čas checkoutu, nie vzniku).
+
+    `cache` (`filecache.FileCache`) = súbor profilu sa otvorí, len keď sa od posledného čítania zmenil."""
     vlastne = set(profiles.user_names(strategy))
     out: dict[str, dict[str, str]] = {}
     for name, path in profiles.all_paths(strategy).items():
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            data = {}
+        data = cache.get("profile", path, lambda p=path: _info_fields(p)) if cache is not None else _info_fields(path)
         created = str(data.get("_created") or "")
         if not created and name in vlastne:
             created = datetime.fromtimestamp(path.stat().st_mtime).astimezone().isoformat(timespec="seconds")

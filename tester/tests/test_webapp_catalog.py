@@ -262,3 +262,123 @@ def test_presli_smernicou_je_stav_registra(tmp_path):
     assert up._register_status(prof("a", {**reg, "status": "🟡"})) == "🟡"
     assert up._register_status(prof("b", {**reg, "status": "✅", "source": None})) is None  # mimo registra nie
     assert up._register_status(prof("c", {"status": "✅"})) is None                     # starý `_robust` pred V2
+
+
+# --------------------------------------------------------------------------- #
+# cache súborov v sqlite (`filecache`) — katalóg z cache = katalóg zo súborov
+# --------------------------------------------------------------------------- #
+
+
+def test_filecache_cita_subor_len_ked_sa_zmenil(tmp_path):
+    import os
+
+    from tester.webapp.filecache import FileCache
+
+    f = tmp_path / "a.txt"
+    f.write_text("1", encoding="utf-8")
+    db = tmp_path / "files.sqlite3"
+    volania: list[str] = []
+
+    def calc():
+        volania.append(f.read_text(encoding="utf-8"))
+        return {"v": volania[-1]}
+
+    fc = FileCache(db)
+    assert fc.get("k", f, calc) == {"v": "1"} and fc.get("k", f, calc) == {"v": "1"}
+    assert len(volania) == 1
+    fc.flush()
+    # nový proces (nová inštancia) berie hodnotu zo sqlite, súbor neotvorí
+    assert FileCache(db).get("k", f, calc) == {"v": "1"} and len(volania) == 1
+    f.write_text("22", encoding="utf-8")
+    st = os.stat(f)
+    os.utime(f, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+    assert FileCache(db).get("k", f, calc) == {"v": "22"} and len(volania) == 2
+    # chýbajúci súbor sa nezapisuje; riadok zmiznutého súboru zmaže prvý `flush` procesu
+    f.unlink()
+    fc3 = FileCache(db)
+    assert fc3.get("k", f, lambda: None) is None
+    fc3.flush()
+    import sqlite3
+
+    assert sqlite3.connect(db).execute("SELECT COUNT(*) FROM files").fetchone()[0] == 0
+
+
+def test_filecache_bez_sqlite_funguje_v_pamati(tmp_path):
+    from tester.webapp.filecache import FileCache
+
+    f = tmp_path / "a.txt"
+    f.write_text("x", encoding="utf-8")
+    (tmp_path / "blok").write_text("", encoding="utf-8")
+    fc = FileCache(tmp_path / "blok" / "files.sqlite3")   # rodič je súbor — sqlite sa neotvorí
+    volania: list[int] = []
+    assert fc.get("k", f, lambda: volania.append(1) or 5) == 5
+    assert fc.get("k", f, lambda: volania.append(1) or 5) == 5 and len(volania) == 1
+    fc.flush()
+
+
+def test_last_status_od_konca_ako_cely_subor(tmp_path):
+    import json
+
+    from tester.webapp.api.catalog import last_status
+
+    p = tmp_path / "h.jsonl"
+    riadky = [json.dumps({"event": "trial", "x": "y" * 50, "i": i}) for i in range(300)]
+    riadky.insert(40, json.dumps({"event": "status", "status": "⏳", "reason": "prvý"}, ensure_ascii=False))
+    riadky.insert(120, json.dumps({"event": "status", "status": "🟡", "reason": "druhý"}, ensure_ascii=False))
+    p.write_text("\n".join(riadky) + "\n", encoding="utf-8")
+    for block in (7, 64, 1000, 1 << 16):   # stav ďaleko od konca a bloky menšie aj väčšie ako riadok
+        assert last_status(p, block=block) == {"status": "🟡", "reason": "druhý"}
+    p.write_text("\n".join(r for r in riadky if '"status"' not in r), encoding="utf-8")
+    assert last_status(p, block=64) is None
+    assert last_status(tmp_path / "chyba.jsonl") is None
+
+
+def test_katalog_z_cache_je_ten_isty_ako_zo_suborov(client, tmp_path):
+    import json
+
+    from tester.webapp.api import catalog as mod
+    from tester.webapp.filecache import FileCache
+
+    _, store = client
+    store.save(_run("20260905-120001-bbbbbb", "golden_binance_btcusdt_3m", pnl_pct=30.0),
+               trades=[{"open_rate": 100.0, "close_rate": 110.0, "initial_stop_loss_abs": 95.0, "is_short": False,
+                        "point_value": 1.0}])
+    store.save(_run("20260905-120002-cccccc", "multicharts_mnq_3m", pnl_pct=10.0))
+    zo_suborov = mod.catalog(store.all(), store.get, store.trades)
+
+    class Pocitadlo(FileCache):
+        vypocty = 0
+
+        def get(self, kind, path, compute):
+            def c():
+                Pocitadlo.vypocty += 1
+                return compute()
+            return super().get(kind, path, c)
+
+    db = tmp_path / "cache" / "files.sqlite3"
+    prvy = mod.catalog(store.all(), store.get, store.trades, cache=Pocitadlo(db), runs_root=store.root)
+    naplnene = Pocitadlo.vypocty
+    druhy = mod.catalog(store.all(), store.get, store.trades, cache=Pocitadlo(db), runs_root=store.root)
+    dump = lambda x: json.dumps(x, sort_keys=True, ensure_ascii=False, default=str)   # noqa: E731
+    assert dump(prvy) == dump(zo_suborov) and dump(druhy) == dump(zo_suborov)
+    assert naplnene > 0 and Pocitadlo.vypocty == naplnene   # druhé skladanie (nový proces) nič neprepočítalo
+    ibs = next(s for s in druhy if s["key"] == "ibs")
+    assert ibs["best"]["r_n"] == 1 and len(ibs["best"]["equity"]) == 48
+
+
+def test_odtlacok_katalogu_vidi_zmenu_registra(client, tmp_path, monkeypatch):
+    """Stav hypotézy z registra je vstup katalógu — zmena denníka musí katalóg poskladať znova."""
+    from tester.webapp.api import catalog as mod
+    from tradebot.core import paths
+
+    _, store = client
+    reg = tmp_path / "register"
+    reg.mkdir()
+    monkeypatch.setattr(paths, "REGISTER_DIR", reg)
+    (reg / "mnq-ibs.md").write_text("# h\n", encoding="utf-8")
+    (reg / "mnq-ibs.jsonl").write_text('{"event": "status", "status": "⏳"}\n', encoding="utf-8")
+    prvy = mod.inputs_key(store)
+    with open(reg / "mnq-ibs.jsonl", "a", encoding="utf-8") as fh:
+        fh.write('{"event": "status", "status": "❌"}\n')
+    assert mod.inputs_key(store) != prvy
+    assert mod.hypothesis_states()["ibs"]["stav"] == "❌"

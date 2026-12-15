@@ -501,6 +501,7 @@ tester/runs/<YYYYMMDD-HHMMSS-odtlačok>/      v gite
     log.txt         skrátený log
 tester/runs/.charts/<id>.json.gz               kresby enginu pre graf páru — lokálna cache, nie v gite
 tester/runs/.index/runs.sqlite3                index histórie — odvodený, nie v gite
+tester/runs/.index/files.sqlite3               cache súborov katalógu (karta Stratégie) — odvodená, nie v gite
 tester/sweeps/<druh>-<id>.json                 v gite: body mriežky (sweep), matice (matrix),
                                                overenia víťaza hyperoptu (hyperopt_run), okolia (plateau)
 tester/archive/runs-NNNN.jsonl.gz              v gite: behy odložené z histórie (`cli archive`)
@@ -523,6 +524,19 @@ postaví sa sám. Ručne: `cli reindex` (dorovnať), `cli reindex --rebuild` (od
 Hľadanie nad parametrami stratégie (`rrRatio>=5`) index nevie preložiť do SQL, tak dofiltruje
 Python — nad tým, čo prešlo indexom. Odpoveď je v oboch prípadoch tá istá; drží to test
 `tester/tests/test_run_index.py`, ktorý dopyt po dopyte porovnáva index s prehľadaním súborov.
+
+### Cache súborov katalógu
+
+Karta Stratégie skladá katalóg z ~2 300 súborov: profily, vysvetlivky, analytiky, denníky registra a krivky
+najlepších behov. Pri studenom disku stojí jedno otvorenie súboru ~19 ms, takže prvé otvorenie karty trvalo ~70 s.
+
+- `tester/runs/.index/files.sqlite3` (`tester/webapp/filecache.py`) drží pre každý súbor `(mtime, veľkosť)`
+  a z neho odvodenú hodnotu.
+- Skladanie spraví pre každý súbor len `stat`. Súbor otvorí, len keď sa zmenil, aj po reštarte webapp.
+- Stav hypotézy sa z denníka registra číta od konca, kým sa nenájde posledná udalosť `status`.
+- Cache je odvodená a nie je v gite. Zmazať sa dá kedykoľvek a postaví sa pri ďalšom otvorení karty.
+- Test `test_katalog_z_cache_je_ten_isty_ako_zo_suborov` (`tester/tests/test_webapp_catalog.py`) overuje,
+  že katalóg z cache je ten istý ako katalóg zo súborov.
 
 ### Archív starých behov
 

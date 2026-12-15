@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import re
 import threading
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Any
 
 from fastapi import APIRouter
@@ -19,6 +19,7 @@ from fastapi import APIRouter
 from tradebot.strategies import STRATEGIES
 
 from .. import profiles as user_profiles, vyber
+from ..filecache import FileCache
 from ..repo_profiles import profile_info
 from ..store import strategy_of
 from .context import AppContext
@@ -185,7 +186,19 @@ _MC_EDGE = re.compile(r"P\(edge > poplatok\) = \*\*([\d.]+) %\*\*")
 _MC_DD = re.compile(r"max drawdown: medián ([\d.]+) %, 95\. percentil ([\d.]+) %")
 
 
-def monte_carlo(key: str) -> dict[str, float]:
+def _mc_of(path: Path) -> dict[str, float] | None:
+    """Čísla Monte Carlo z jednej analytiky; `None` = súbor chýba alebo ich nemá."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    e, d = _MC_EDGE.search(text), _MC_DD.search(text)
+    if not (e or d):
+        return None
+    return {**({"p_edge": float(e.group(1))} if e else {}), **({"dd95": float(d.group(2))} if d else {})}
+
+
+def monte_carlo(key: str, cache: FileCache | None = None) -> dict[str, float]:
     """Monte Carlo (bootstrap) z analytiky stratégie (`docs/ANALYTIKA.md`, nastavenie č. 1): pravdepodobnosť,
     že edge prekoná poplatok, a 95. percentil max drawdownu. Pri C# porte bez vlastnej analytiky z predlohy."""
     from tester.checkup import doc_path
@@ -194,12 +207,14 @@ def monte_carlo(key: str) -> dict[str, float]:
     base = (spec.base_key if spec is not None else None) or key   # predlohu povie spec, nie meno kľúča (M-WEB-10)
     for k in dict.fromkeys((key, base)):
         try:
-            text = doc_path(k).read_text(encoding="utf-8")
-        except (OSError, KeyError, ValueError):
+            path = doc_path(k)
+        except (KeyError, ValueError):
             continue
-        e, d = _MC_EDGE.search(text), _MC_DD.search(text)
-        if e or d:
-            return {**({"p_edge": float(e.group(1))} if e else {}), **({"dd95": float(d.group(2))} if d else {})}
+        if cache is not None and not path.is_file():   # väčšina stratégií analytiku nemá; `stat` je lacnejší ako `open`
+            continue
+        mc = cache.get("mc", path, lambda p=path: _mc_of(p)) if cache is not None else _mc_of(path)
+        if mc:
+            return mc
     return {}
 
 
@@ -244,11 +259,38 @@ def strategy_added() -> dict[str, int]:
     return out
 
 
-def hypothesis_states() -> dict[str, dict[str, Any]]:
-    """Najlepší stav hypotéz automatu smernice za Python predlohu (`<trh>-<kľúč>[-r2|-p16…]` v registri, bez legacy-*)
-    — pre stratégie bez profilu so stavom, aby karta ukázala výsledok testov namiesto „nezmerané“."""
+_STATUS_EVENT = b'"event": "status"'
+
+
+def last_status(path: Path, block: int = 1 << 16) -> dict[str, Any] | None:
+    """Posledná udalosť `status` z denníka registra (`.jsonl`), čítaná od konca po blokoch.
+
+    Denník má megabajty a stav býva na jeho konci — celý súbor sa číta, len keď stav nie je nikde. `None` = žiadny."""
     import json as _json
 
+    try:
+        with open(path, "rb") as fh:
+            end = fh.seek(0, os.SEEK_END)
+            zvysok = b""
+            while end > 0:
+                start = max(0, end - block)
+                fh.seek(start)
+                buf = fh.read(end - start) + zvysok
+                end = start
+                riadky = buf.split(b"\n")
+                zvysok = riadky.pop(0) if start > 0 else b""   # prvý kus bloku môže byť koniec dlhšieho riadku
+                for riadok in reversed(riadky):
+                    if _STATUS_EVENT in riadok:
+                        ev = _json.loads(riadok.decode("utf-8"))
+                        return {"status": ev.get("status"), "reason": ev.get("reason")}
+    except OSError:
+        return None
+    return None
+
+
+def hypothesis_states(cache: FileCache | None = None) -> dict[str, dict[str, Any]]:
+    """Najlepší stav hypotéz automatu smernice za Python predlohu (`<trh>-<kľúč>[-r2|-p16…]` v registri, bez legacy-*)
+    — pre stratégie bez profilu so stavom, aby karta ukázala výsledok testov namiesto „nezmerané“."""
     from tradebot.core.paths import REGISTER_DIR
 
     out: dict[str, dict[str, Any]] = {}
@@ -258,28 +300,34 @@ def hypothesis_states() -> dict[str, dict[str, Any]]:
         js = md.with_suffix(".jsonl")
         if not m or not js.exists():
             continue
-        last = None
-        for line in js.read_text(encoding="utf-8").splitlines():
-            if '"event": "status"' in line:
-                last = line
-        if not last:
+        ev = cache.get("register_status", js, lambda p=js: last_status(p)) if cache is not None else last_status(js)
+        if not ev:
             continue
-        ev = _json.loads(last)
         st = ev.get("status")
         cur = out.get(m.group(1))
         if st and (cur is None or STAV_RANK.get(st, 9) < STAV_RANK.get(cur["stav"], 9)):
             out[m.group(1)] = {"stav": st, "hypothesis": h, "reason": ev.get("reason") or "", "market": h.split("-")[0]}
     return out
 
-def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[dict[str, Any]]:
+def catalog(records: list[dict[str, Any]], load_run, load_trades=None, cache: FileCache | None = None,
+            runs_root: Path | None = None) -> list[dict[str, Any]]:
     """Karta za každú stratégiu registry. `load_run(id)` vráti celý záznam behu (so `series`),
-    `load_trades(id)` jeho obchody (na „kde zatvára v R“; bez neho sa nepočíta)."""
+    `load_trades(id)` jeho obchody (na „kde zatvára v R“; bez neho sa nepočíta).
+
+    `cache` (`filecache.FileCache`) = profily, vysvetlivky, analytiky a register sa otvoria, len keď sa zmenili;
+    s `runs_root` (adresár behov) aj krivka a R najlepšieho behu. Výsledok je ten istý ako bez cache."""
     by_strategy: dict[str, list[dict[str, Any]]] = {}
     for rec in records:
         by_strategy.setdefault(strategy_of(rec), []).append(rec)
 
+    def cached(kind: str, path: Path, compute):
+        return cache.get(kind, path, compute) if cache is not None else compute()
+
+    def run_file(run_id: str, name: str) -> Path | None:
+        return Path(runs_root) / run_id / name if cache is not None and runs_root is not None else None
+
     out = []
-    hyp = hypothesis_states()
+    hyp = hypothesis_states(cache)
     import time as _time
 
     added = strategy_added()
@@ -298,8 +346,9 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
                 best_of_profile[stem] = (sc, rec)
 
         profiles = []
-        for name, info in vyber.filter_map(key, profile_info(key)).items():
-            group = profile_group(name, key)
+        vlastne = set(user_profiles.user_names(key))   # `profile_group` po jednom profile prechádzal adresár zakaždým
+        for name, info in vyber.filter_map(key, profile_info(key, cache)).items():
+            group = "user" if name in vlastne else "repo"
             hit = best_of_profile.get(name.lower())
             claimed: dict[str, Any] = {}
             best_run = _metrics(hit[1]) if hit else None
@@ -319,9 +368,16 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
 
         best_out = None
         if best:
+            bid = best["id"]
+            rf, tf = run_file(bid, "run.json"), run_file(bid, "trades.json")
+            eq = (cache.get("equity", rf, lambda: equity_curve(load_run(bid))) if rf is not None
+                  else equity_curve(load_run(bid)))
+            rr: dict[str, Any] = {}
+            if load_trades:
+                rr = (cache.get("realized_r", tf, lambda: realized_r(load_trades(bid))) if tf is not None
+                      else realized_r(load_trades(bid)))
             best_out = {**_metrics(best), "profile": _profile_stem((best.get("settings") or {}).get("profile")),
-                        "equity": equity_curve(load_run(best["id"])),
-                        **(realized_r(load_trades(best["id"])) if load_trades else {})}
+                        "equity": eq, **rr}
         stavy = [p["v2"]["stav"] for p in profiles if p["v2"]["stav"]]
         h = None
         if not stavy:   # kópia (…net, …eod, trhová) berie hypotézy svojej Python predlohy
@@ -341,11 +397,13 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None) -> list[d
             "added": added.get(key) or None, "is_new": added.get(key, _time.time()) >= novy_od,
             "druh": spec.druh,
             "default_timeframe": spec.default_timeframe, "has_explainer": spec.explainer_path.is_file(),
-            "lead": explainer_lead(spec.explainer()),
+            "lead": cached("lead", spec.explainer_path, lambda s=spec: explainer_lead(s.explainer())),
             "runs": sum(1 for r in runs if r.get("status") == "done"),
             "last_run": max((r.get("id") or "" for r in runs), default="") or None,
-            "best": best_out, "profiles": profiles, "mc": monte_carlo(key),
+            "best": best_out, "profiles": profiles, "mc": monte_carlo(key, cache),
         })
+    if cache is not None:
+        cache.flush()
     return out
 
 
@@ -359,9 +417,10 @@ def _stat(path) -> tuple[int, int]:
 
 def inputs_key(store) -> tuple | None:
     """Odtlačok všetkého, z čoho sa katalóg skladá: história behov (index), výber stratégií a profilov, súbory
-    profilov (repozitár aj vlastné), vysvetlivky a analytiky. Len `stat` a jeden dopyt do indexu — nič sa
-    nečíta. `None` = index nefunguje, katalóg sa necachuje."""
+    profilov (repozitár aj vlastné), vysvetlivky, analytiky a register hypotéz. Len `stat` a jeden dopyt do
+    indexu — nič sa nečíta. `None` = index nefunguje, katalóg sa necachuje."""
     from tester.checkup import doc_path
+    from tradebot.core import paths
 
     if not store.index.sync():
         return None
@@ -369,6 +428,13 @@ def inputs_key(store) -> tuple | None:
     if runs is None:
         return None
     files: list[tuple] = []
+    try:   # stav hypotézy z registra (`hypothesis_states`) — denník aj hlavička
+        for e in sorted(os.scandir(paths.REGISTER_DIR), key=lambda e: e.name):
+            if e.name.endswith((".jsonl", ".md")):
+                st = e.stat()
+                files.append(("register", e.name, st.st_mtime_ns, st.st_size))
+    except OSError:
+        pass
     dirs = {str(user_profiles._dir())}
     for key, spec in STRATEGIES.items():
         dirs.add(str(spec.profile_dir))
@@ -395,6 +461,10 @@ def build(ctx: AppContext) -> APIRouter:
     #: (audit M-WEB-3) — teraz sa skladá len vtedy, keď sa niečo z toho zmenilo.
     cache: dict[str, Any] = {"key": None, "value": None}
     cache_lock = threading.Lock()
+    #: Odvodené údaje zo súborov (profily, vysvetlivky, analytiky, register, krivky behov) v sqlite vedľa indexu
+    #: behov — nové skladanie aj po reštarte webapp otvorí len súbory, ktoré sa zmenili (`filecache`).
+    files = FileCache(store.index.path.parent / "files.sqlite3")
+    build_lock = threading.Lock()   # dve karty naraz neskladajú katalóg dvakrát
 
     @router.get("/api/catalog")
     def catalog_view():
@@ -403,10 +473,14 @@ def build(ctx: AppContext) -> APIRouter:
         with cache_lock:
             if key is not None and cache["key"] == key:
                 return cache["value"]
-        value = {"strategies": catalog(store.all(), store.get, store.trades)}
-        if key is not None:
+        with build_lock:
             with cache_lock:
-                cache["key"], cache["value"] = key, value
+                if key is not None and cache["key"] == key:
+                    return cache["value"]
+            value = {"strategies": catalog(store.all(), store.get, store.trades, cache=files, runs_root=store.root)}
+            if key is not None:
+                with cache_lock:
+                    cache["key"], cache["value"] = key, value
         return value
 
     @router.get("/api/catalog/{key}/report")
