@@ -310,7 +310,9 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
     `voltbreak`, `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`, `vwapadx` a `mtkzone` s kópiami (bod 3: stratégie
     s C# portom, `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`). Bod 4 (stratégie len v Pythone, ktoré čítajú
     predošlú seansu, `prior_session`) pridal `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`,
-    `mag7` a `silverbullet` a ich kópie. Ďalej je meranie `on` proti `--skip-roll auto` (bod 5).
+    `mag7` a `silverbullet` a ich kópie. Meranie `on` proti `--skip-roll auto` (bod 5, 15. 12.):
+    [docs/merania/2026-12-15-roll-adjust-proti-skip-roll.md](docs/merania/2026-12-15-roll-adjust-proti-skip-roll.md);
+    ďalej je rozhodnutie používateľa o predvolenom režime (bod 6).
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
 - **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
   Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč

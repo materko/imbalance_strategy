@@ -1,0 +1,261 @@
+asiasweep 6E off | 20261215-173659-5aba93  6E/USD 20160103-20211001 [multicharts]  obchodov 948  PnL -2227.00 % (-222700 USD)  PF 0.696  WR 32.49 %  maxDD 1930.901 %  break-even -0.0030 %  séria +6/-14
+asiasweep 6E on | 20261215-211558-c4688f  6E/USD 20160103-20211001 [multicharts]  obchodov 974  PnL -2222.09 % (-222209 USD)  PF 0.704  WR 32.75 %  maxDD 1926.69 %  break-even -0.0028 %  séria +6/-14
+asiasweep 6E raw | 20261215-211603-b95460  6E/USD 20160103-20211001 [multicharts]  obchodov 974  PnL -2222.09 % (-222209 USD)  PF 0.704  WR 32.75 %  maxDD 1926.69 %  break-even -0.0028 %  séria +6/-14
+asiasweep ES off | 20261215-173659-e59324  ES/USD 20150101-20250904 [multicharts]  obchodov 1499  PnL -6290.25 % (-629025 USD)  PF 0.528  WR 31.89 %  maxDD 5665.698 %  break-even -0.0082 %  séria +6/-18
+asiasweep ES on | 20261215-211603-95d43f  ES/USD 20150101-20250904 [multicharts]  obchodov 1544  PnL -6620.88 % (-662088 USD)  PF 0.521  WR 31.61 %  maxDD 5961.229 %  break-even -0.0085 %  séria +6/-20
+asiasweep ES raw | 20261215-211603-9d7353  ES/USD 20150101-20250904 [multicharts]  obchodov 1544  PnL -6620.88 % (-662088 USD)  PF 0.521  WR 31.61 %  maxDD 5961.229 %  break-even -0.0085 %  séria +6/-20
+asiasweep MGC off | 20261215-173659-ef767a  MGC/USD 20230101-20250904 [multicharts]  obchodov 351  PnL -759.55 % (-75955 USD)  PF 0.726  WR 33.62 %  maxDD 623.459 %  break-even -0.0045 %  séria +5/-9
+asiasweep MGC on | 20261215-211553-c311da  MGC/USD 20230101-20250904 [multicharts]  obchodov 366  PnL -840.12 % (-84012 USD)  PF 0.711  WR 33.06 %  maxDD 684.626 %  break-even -0.0053 %  séria +5/-9
+asiasweep MGC raw | 20261215-211553-c91213  MGC/USD 20230101-20250904 [multicharts]  obchodov 366  PnL -840.12 % (-84012 USD)  PF 0.711  WR 33.06 %  maxDD 684.626 %  break-even -0.0053 %  séria +5/-9
+asiasweep MNQ off | 20261215-173649-6f5f04  MNQ/USD 20190505-20221001 [multicharts]  obchodov 504  PnL -1093.94 % (-109394 USD)  PF 0.721  WR 30.95 %  maxDD 881.881 %  break-even -0.0083 %  séria +5/-24
+asiasweep MNQ on | 20261215-212105-115618  MNQ/USD 20190505-20221001 [multicharts]  obchodov 512  PnL -1135.43 % (-113543 USD)  PF 0.716  WR 30.86 %  maxDD 912.659 %  break-even -0.0085 %  séria +5/-24
+asiasweep MNQ raw | 20261215-211543-549319  MNQ/USD 20190505-20221001 [multicharts]  obchodov 512  PnL -1135.43 % (-113543 USD)  PF 0.716  WR 30.86 %  maxDD 912.659 %  break-even -0.0085 %  séria +5/-24
+asiasweep MYM off | 20261215-173649-5c6c9f  MYM/USD 20190602-20221001 [multicharts]  obchodov 527  PnL -1383.52 % (-138352 USD)  PF 0.687  WR 33.02 %  maxDD 1113.615 %  break-even -0.0055 %  séria +5/-12
+asiasweep MYM on | 20261215-211543-339122  MYM/USD 20190602-20221001 [multicharts]  obchodov 544  PnL -1475.43 % (-147543 USD)  PF 0.678  WR 32.72 %  maxDD 1196.611 %  break-even -0.0059 %  séria +5/-12
+asiasweep MYM raw | 20261215-211543-4e83bb  MYM/USD 20190602-20221001 [multicharts]  obchodov 544  PnL -1475.43 % (-147543 USD)  PF 0.678  WR 32.72 %  maxDD 1196.611 %  break-even -0.0059 %  séria +5/-12
+gap 6E off | 20261215-173527-afb88c  6E/USD 20160103-20211001 [multicharts]  obchodov 231  PnL -91.00 % (-9100 USD)  PF 0.603  WR 68.83 %  maxDD 95.987 %  break-even -0.0040 %  séria +12/-6
+gap 6E on | 20261215-212035-d25eae  6E/USD 20160103-20211001 [multicharts]  obchodov 236  PnL -88.25 % (-8825 USD)  PF 0.615  WR 69.49 %  maxDD 93.841 %  break-even -0.0036 %  séria +13/-6
+gap 6E raw | 20261215-211301-70a1f5  6E/USD 20160103-20211001 [multicharts]  obchodov 236  PnL -87.12 % (-8712 USD)  PF 0.62  WR 69.49 %  maxDD 92.612 %  break-even -0.0035 %  séria +14/-6
+gap ES off | 20261215-173528-6e38e6  ES/USD 20150101-20250904 [multicharts]  obchodov 231  PnL -67.38 % (-6738 USD)  PF 0.649  WR 65.37 %  maxDD 73.436 %  break-even 0.0005 %  séria +13/-5
+gap ES on | 20261215-211301-98b34c  ES/USD 20150101-20250904 [multicharts]  obchodov 239  PnL -87.75 % (-8775 USD)  PF 0.587  WR 63.6 %  maxDD 92.308 %  break-even -0.0020 %  séria +13/-5
+gap ES raw | 20261215-211301-789ef0  ES/USD 20150101-20250904 [multicharts]  obchodov 237  PnL -72.75 % (-7275 USD)  PF 0.632  WR 64.56 %  maxDD 78.512 %  break-even -0.0001 %  séria +13/-5
+gap MGC off | 20261215-173519-909281  MGC/USD 20230101-20250904 [multicharts]  obchodov 146  PnL -67.76 % (-6776 USD)  PF 0.598  WR 65.75 %  maxDD 71.492 %  break-even -0.0154 %  séria +9/-5
+gap MGC on | 20261215-211241-3b5b70  MGC/USD 20230101-20250904 [multicharts]  obchodov 153  PnL -64.99 % (-6499 USD)  PF 0.617  WR 66.67 %  maxDD 69.213 %  break-even -0.0133 %  séria +10/-5
+gap MGC raw | 20261215-211251-84e6fa  MGC/USD 20230101-20250904 [multicharts]  obchodov 150  PnL -66.47 % (-6647 USD)  PF 0.608  WR 66.0 %  maxDD 70.378 %  break-even -0.0143 %  séria +10/-5
+gap MNQ off | 20261215-173507-e184d8  MNQ/USD 20190505-20221001 [multicharts]  obchodov 234  PnL -16.93 % (-1693 USD)  PF 0.916  WR 68.8 %  maxDD 43.791 %  break-even -0.0014 %  séria +16/-4
+gap MNQ on | 20261215-211231-ad67df  MNQ/USD 20190505-20221001 [multicharts]  obchodov 238  PnL -12.33 % (-1233 USD)  PF 0.939  WR 69.33 %  maxDD 42.037 %  break-even 0.0002 %  séria +16/-4
+gap MNQ raw | 20261215-211241-1bfef7  MNQ/USD 20190505-20221001 [multicharts]  obchodov 239  PnL -13.25 % (-1325 USD)  PF 0.934  WR 69.46 %  maxDD 43.633 %  break-even -0.0001 %  séria +16/-4
+gap MYM off | 20261215-173517-9f27ca  MYM/USD 20190602-20221001 [multicharts]  obchodov 236  PnL -2.81 % (-280 USD)  PF 0.985  WR 68.64 %  maxDD 33.943 %  break-even 0.0052 %  séria +12/-7
+gap MYM on | 20261215-211241-40b92b  MYM/USD 20190602-20221001 [multicharts]  obchodov 243  PnL -5.61 % (-561 USD)  PF 0.971  WR 67.9 %  maxDD 37.27 %  break-even 0.0047 %  séria +12/-7
+gap MYM raw | 20261215-211241-8bbcdc  MYM/USD 20190602-20221001 [multicharts]  obchodov 244  PnL -2.31 % (-230 USD)  PF 0.988  WR 68.44 %  maxDD 34.507 %  break-even 0.0054 %  séria +12/-7
+ivb 6E off | 20261215-173719-1e72fe  6E/USD 20160103-20211001 [multicharts]  obchodov 684  PnL -889.84 % (-88984 USD)  PF 0.697  WR 56.73 %  maxDD 733.564 %  break-even -0.0053 %  séria +9/-8
+ivb 6E on | 20261215-211633-3f3106  6E/USD 20160103-20211001 [multicharts]  obchodov 714  PnL -929.09 % (-92909 USD)  PF 0.697  WR 56.72 %  maxDD 756.221 %  break-even -0.0053 %  séria +10/-8
+ivb 6E raw | 20261215-211633-f0a14f  6E/USD 20160103-20211001 [multicharts]  obchodov 713  PnL -934.56 % (-93456 USD)  PF 0.696  WR 56.66 %  maxDD 760.549 %  break-even -0.0054 %  séria +10/-8
+ivb ES off | 20261215-173720-2abdbd  ES/USD 20150101-20250904 [multicharts]  obchodov 1038  PnL -1085.25 % (-108525 USD)  PF 0.72  WR 60.4 %  maxDD 1061.183 %  break-even -0.0066 %  séria +18/-7
+ivb ES on | 20261215-211643-1bf0eb  ES/USD 20150101-20250904 [multicharts]  obchodov 1064  PnL -1151.12 % (-115112 USD)  PF 0.712  WR 60.15 %  maxDD 1110.178 %  break-even -0.0072 %  séria +18/-7
+ivb ES raw | 20261215-211653-aa4011  ES/USD 20150101-20250904 [multicharts]  obchodov 1064  PnL -1151.12 % (-115112 USD)  PF 0.712  WR 60.15 %  maxDD 1110.178 %  break-even -0.0072 %  séria +18/-7
+ivb MGC off | 20261215-173719-8929d1  MGC/USD 20230101-20250904 [multicharts]  obchodov 266  PnL +10.84 % (+1084 USD)  PF 1.011  WR 64.29 %  maxDD 97.81 %  break-even 0.0072 %  séria +8/-4
+ivb MGC on | 20261215-211633-ede180  MGC/USD 20230101-20250904 [multicharts]  obchodov 282  PnL +25.10 % (+2510 USD)  PF 1.024  WR 64.54 %  maxDD 104.559 %  break-even 0.0080 %  séria +9/-4
+ivb MGC raw | 20261215-211633-754aa5  MGC/USD 20230101-20250904 [multicharts]  obchodov 282  PnL +25.10 % (+2510 USD)  PF 1.024  WR 64.54 %  maxDD 104.559 %  break-even 0.0080 %  séria +9/-4
+ivb MNQ off | 20261215-173709-6aaaf7  MNQ/USD 20190505-20221001 [multicharts]  obchodov 362  PnL -3.97 % (-397 USD)  PF 0.997  WR 62.15 %  maxDD 106.484 %  break-even 0.0038 %  séria +11/-4
+ivb MNQ on | 20261215-211613-ef0466  MNQ/USD 20190505-20221001 [multicharts]  obchodov 371  PnL +1.53 % (+154 USD)  PF 1.001  WR 62.26 %  maxDD 125.02 %  break-even 0.0041 %  séria +11/-5
+ivb MNQ raw | 20261215-211613-4f90f2  MNQ/USD 20190505-20221001 [multicharts]  obchodov 371  PnL +1.53 % (+154 USD)  PF 1.001  WR 62.26 %  maxDD 125.02 %  break-even 0.0041 %  séria +11/-5
+ivb MYM off | 20261215-173709-ad037a  MYM/USD 20190602-20221001 [multicharts]  obchodov 334  PnL -130.79 % (-13080 USD)  PF 0.903  WR 61.98 %  maxDD 194.172 %  break-even -0.0001 %  séria +10/-5
+ivb MYM on | 20261215-211623-ed25c5  MYM/USD 20190602-20221001 [multicharts]  obchodov 349  PnL -158.55 % (-15855 USD)  PF 0.888  WR 61.6 %  maxDD 218.858 %  break-even -0.0011 %  séria +10/-5
+ivb MYM raw | 20261215-211633-51f46d  MYM/USD 20190602-20221001 [multicharts]  obchodov 349  PnL -158.55 % (-15855 USD)  PF 0.888  WR 61.6 %  maxDD 218.858 %  break-even -0.0011 %  séria +10/-5
+mag7 6E off | 20261215-173739-85e4f8  6E/USD 20160103-20211001 [multicharts]  obchodov 208  PnL -608.53 % (-60853 USD)  PF 0.606  WR 36.06 %  maxDD 515.796 %  break-even -0.0043 %  séria +5/-10
+mag7 6E on | 20261215-211714-f6628e  6E/USD 20160103-20211001 [multicharts]  obchodov 217  PnL -612.50 % (-61250 USD)  PF 0.619  WR 36.87 %  maxDD 514.444 %  break-even -0.0036 %  séria +6/-10
+mag7 6E raw | 20261215-211724-18d74c  6E/USD 20160103-20211001 [multicharts]  obchodov 217  PnL -612.50 % (-61250 USD)  PF 0.619  WR 36.87 %  maxDD 514.444 %  break-even -0.0036 %  séria +6/-10
+mag7 ES off | 20261215-173739-e52d18  ES/USD 20150101-20250904 [multicharts]  obchodov 1690  PnL -3897.25 % (-389725 USD)  PF 0.659  WR 40.0 %  maxDD 3632.326 %  break-even -0.0064 %  séria +10/-11
+mag7 ES on | 20261215-211724-18e4f8  ES/USD 20150101-20250904 [multicharts]  obchodov 1744  PnL -3956.12 % (-395612 USD)  PF 0.664  WR 40.14 %  maxDD 3687.093 %  break-even -0.0062 %  séria +10/-11
+mag7 ES raw | 20261215-211724-3d25ae  ES/USD 20150101-20250904 [multicharts]  obchodov 1743  PnL -3952.38 % (-395238 USD)  PF 0.664  WR 40.16 %  maxDD 3683.605 %  break-even -0.0062 %  séria +10/-11
+mag7 MGC off | 20261215-173739-6c9928  MGC/USD 20230101-20250904 [multicharts]  obchodov 202  PnL -406.10 % (-40610 USD)  PF 0.713  WR 37.13 %  maxDD 384.741 %  break-even -0.0109 %  séria +4/-8
+mag7 MGC on | 20261215-211714-2a9ecc  MGC/USD 20230101-20250904 [multicharts]  obchodov 212  PnL -471.04 % (-47104 USD)  PF 0.686  WR 36.32 %  maxDD 456.208 %  break-even -0.0123 %  séria +4/-8
+mag7 MGC raw | 20261215-211714-ca12f4  MGC/USD 20230101-20250904 [multicharts]  obchodov 212  PnL -475.59 % (-47559 USD)  PF 0.684  WR 36.32 %  maxDD 468.126 %  break-even -0.0123 %  séria +4/-8
+mag7 MNQ off | 20261215-173729-93e40e  MNQ/USD 20190505-20221001 [multicharts]  obchodov 551  PnL +333.93 % (+33393 USD)  PF 1.108  WR 45.01 %  maxDD 47.745 %  break-even 0.0121 %  séria +10/-7
+mag7 MNQ on | 20261215-211653-5b78af  MNQ/USD 20190505-20221001 [multicharts]  obchodov 565  PnL +433.50 % (+43350 USD)  PF 1.139  WR 45.66 %  maxDD 42.005 %  break-even 0.0144 %  séria +10/-7
+mag7 MNQ raw | 20261215-211653-73d719  MNQ/USD 20190505-20221001 [multicharts]  obchodov 565  PnL +433.50 % (+43350 USD)  PF 1.139  WR 45.66 %  maxDD 42.005 %  break-even 0.0144 %  séria +10/-7
+mag7 MYM off | 20261215-173739-028381  MYM/USD 20190602-20221001 [multicharts]  obchodov 442  PnL -332.86 % (-33286 USD)  PF 0.883  WR 41.4 %  maxDD 297.64 %  break-even -0.0018 %  séria +8/-9
+mag7 MYM on | 20261215-211653-6d6058  MYM/USD 20190602-20221001 [multicharts]  obchodov 457  PnL -201.60 % (-20160 USD)  PF 0.93  WR 42.67 %  maxDD 226.219 %  break-even 0.0014 %  séria +8/-9
+mag7 MYM raw | 20261215-211703-7becc0  MYM/USD 20190602-20221001 [multicharts]  obchodov 456  PnL -217.57 % (-21757 USD)  PF 0.925  WR 42.54 %  maxDD 226.219 %  break-even 0.0010 %  séria +8/-9
+mtkzonenet 6E off | 20261215-173910-5ee84b  6E/USD 20160103-20211001 [multicharts]  obchodov 7583  PnL -49261.97 % (-4926197 USD)  PF 0.281  WR 36.77 %  maxDD 41196.735 %  break-even -0.0045 %  séria +10/-19
+mtkzonenet 6E on | 20261215-211221-627aae  6E/USD 20160103-20211001 [multicharts]  obchodov 7802  PnL -50706.31 % (-5070631 USD)  PF 0.28  WR 36.76 %  maxDD 42404.127 %  break-even -0.0045 %  séria +10/-19
+mtkzonenet 6E raw | 20261215-211221-315b65  6E/USD 20160103-20211001 [multicharts]  obchodov 7798  PnL -51855.19 % (-5185519 USD)  PF 0.276  WR 36.71 %  maxDD 43364.525 %  break-even -0.0047 %  séria +10/-19
+mtkzonenet ES off | 20261215-173507-f4cabb  ES/USD 20150101-20250904 [multicharts]  obchodov 17173  PnL -109088.50 % (-10908850 USD)  PF 0.295  WR 38.95 %  maxDD 109117.875 %  break-even -0.0067 %  séria +12/-18
+mtkzonenet ES on | 20261215-211221-97032e  ES/USD 20150101-20250904 [multicharts]  obchodov 17685  PnL -112084.25 % (-11208425 USD)  PF 0.295  WR 38.99 %  maxDD 112113.625 %  break-even -0.0066 %  séria +12/-18
+mtkzonenet ES raw | 20261215-211231-6e23fe  ES/USD 20150101-20250904 [multicharts]  obchodov 17684  PnL -112447.50 % (-11244750 USD)  PF 0.295  WR 38.97 %  maxDD 112476.875 %  break-even -0.0067 %  séria +12/-18
+mtkzonenet MGC off | 20261215-173507-7c22d1  MGC/USD 20230101-20250904 [multicharts]  obchodov 5280  PnL -26417.02 % (-2641702 USD)  PF 0.387  WR 42.52 %  maxDD 25784.068 %  break-even -0.0044 %  séria +9/-14
+mtkzonenet MGC on | 20261215-211211-11f315  MGC/USD 20230101-20250904 [multicharts]  obchodov 5515  PnL -27886.26 % (-2788626 USD)  PF 0.383  WR 42.32 %  maxDD 27217.473 %  break-even -0.0045 %  séria +9/-14
+mtkzonenet MGC raw | 20261215-211221-16013d  MGC/USD 20230101-20250904 [multicharts]  obchodov 5508  PnL -29358.04 % (-2935804 USD)  PF 0.371  WR 42.34 %  maxDD 28653.356 %  break-even -0.0052 %  séria +9/-14
+mtkzonenet MNQ off | 20261215-173449-f21b1e  MNQ/USD 20190505-20221001 [multicharts]  obchodov 7565  PnL -21843.14 % (-2184314 USD)  PF 0.575  WR 46.23 %  maxDD 21905.423 %  break-even -0.0031 %  séria +11/-12
+mtkzonenet MNQ on | 20261215-211201-888516  MNQ/USD 20190505-20221001 [multicharts]  obchodov 7797  PnL -22695.81 % (-2269581 USD)  PF 0.572  WR 46.12 %  maxDD 22758.09 %  break-even -0.0032 %  séria +11/-12
+mtkzonenet MNQ raw | 20261215-211201-61b12d  MNQ/USD 20190505-20221001 [multicharts]  obchodov 7793  PnL -22722.44 % (-2272244 USD)  PF 0.572  WR 46.12 %  maxDD 22784.725 %  break-even -0.0032 %  séria +11/-12
+mtkzonenet MYM off | 20261215-173457-2c1b29  MYM/USD 20190602-20221001 [multicharts]  obchodov 7428  PnL -38460.13 % (-3846013 USD)  PF 0.388  WR 43.4 %  maxDD 38472.745 %  break-even -0.0046 %  séria +11/-20
+mtkzonenet MYM on | 20261215-211201-1042f2  MYM/USD 20190602-20221001 [multicharts]  obchodov 7659  PnL -39632.66 % (-3963266 USD)  PF 0.388  WR 43.41 %  maxDD 39645.275 %  break-even -0.0046 %  séria +11/-20
+mtkzonenet MYM raw | 20261215-211211-f15b9e  MYM/USD 20190602-20221001 [multicharts]  obchodov 7662  PnL -39589.79 % (-3958979 USD)  PF 0.389  WR 43.45 %  maxDD 39602.408 %  break-even -0.0046 %  séria +11/-20
+nakedpoc MNQ off | 20261215-173810-444501  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1272  PnL -74.25 % (-7426 USD)  PF 0.931  WR 39.7 %  maxDD 84.888 %  break-even -0.0086 %  séria +6/-9
+nakedpoc MNQ on | 20261215-211814-9ca82b  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1308  PnL -72.31 % (-7231 USD)  PF 0.934  WR 39.68 %  maxDD 85.266 %  break-even -0.0079 %  séria +6/-11
+nakedpoc MNQ raw | 20261215-211814-9b809c  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1304  PnL -66.06 % (-6606 USD)  PF 0.94  WR 39.65 %  maxDD 81.332 %  break-even -0.0069 %  séria +6/-11
+noanet 6E off | 20261215-173429-e85108  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+noanet 6E on | 20261215-211110-a40308  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+noanet 6E raw | 20261215-211110-f16864  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+noanet ES off | 20261215-173427-4e3b02  ES/USD 20150101-20250904 [multicharts]  obchodov 79  PnL -55.50 % (-5550 USD)  PF 0.676  WR 27.85 %  maxDD 58.375 %  break-even -0.0234 %  séria +2/-6
+noanet ES on | 20261215-211120-ffdd99  ES/USD 20150101-20250904 [multicharts]  obchodov 83  PnL -66.75 % (-6675 USD)  PF 0.635  WR 27.71 %  maxDD 69.625 %  break-even -0.0287 %  séria +2/-6
+noanet ES raw | 20261215-211120-7cff9b  ES/USD 20150101-20250904 [multicharts]  obchodov 83  PnL -66.75 % (-6675 USD)  PF 0.635  WR 27.71 %  maxDD 69.625 %  break-even -0.0287 %  séria +2/-6
+noanet MGC off | 20261215-173427-aaf04c  MGC/USD 20230101-20250904 [multicharts]  obchodov 564  PnL -51.07 % (-5107 USD)  PF 0.91  WR 33.51 %  maxDD 78.849 %  break-even 0.0013 %  séria +4/-15
+noanet MGC on | 20261215-211100-fe703b  MGC/USD 20230101-20250904 [multicharts]  obchodov 590  PnL -51.10 % (-5110 USD)  PF 0.912  WR 33.22 %  maxDD 78.815 %  break-even 0.0015 %  séria +4/-15
+noanet MGC raw | 20261215-211110-53327d  MGC/USD 20230101-20250904 [multicharts]  obchodov 590  PnL -51.10 % (-5110 USD)  PF 0.912  WR 33.22 %  maxDD 78.815 %  break-even 0.0015 %  séria +4/-15
+noanet MNQ off | 20261215-173417-6f4194  MNQ/USD 20190505-20221001 [multicharts]  obchodov 762  PnL +209.25 % (+20925 USD)  PF 1.164  WR 38.85 %  maxDD 56.777 %  break-even 0.0194 %  séria +6/-11
+noanet MNQ on | 20261215-211050-79c0d5  MNQ/USD 20190505-20221001 [multicharts]  obchodov 794  PnL +213.19 % (+21318 USD)  PF 1.159  WR 38.79 %  maxDD 53.051 %  break-even 0.0191 %  séria +6/-11
+noanet MNQ raw | 20261215-211050-f706ae  MNQ/USD 20190505-20221001 [multicharts]  obchodov 794  PnL +214.09 % (+21408 USD)  PF 1.16  WR 38.92 %  maxDD 52.755 %  break-even 0.0192 %  séria +6/-11
+noanet MYM off | 20261215-173427-849744  MYM/USD 20190602-20221001 [multicharts]  obchodov 759  PnL -228.98 % (-22898 USD)  PF 0.823  WR 33.33 %  maxDD 218.346 %  break-even -0.0106 %  séria +6/-17
+noanet MYM on | 20261215-211050-e39758  MYM/USD 20190602-20221001 [multicharts]  obchodov 784  PnL -240.21 % (-24021 USD)  PF 0.823  WR 33.16 %  maxDD 231.012 %  break-even -0.0108 %  séria +6/-13
+noanet MYM raw | 20261215-211100-726987  MYM/USD 20190602-20221001 [multicharts]  obchodov 784  PnL -238.03 % (-23804 USD)  PF 0.824  WR 33.55 %  maxDD 225.95 %  break-even -0.0107 %  séria +6/-13
+nocpon 6E off | 20261215-173539-35f738  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon 6E on | 20261215-211332-f0d34c  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon 6E raw | 20261215-211332-95d59b  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon ES off | 20261215-173548-e7a569  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon ES on | 20261215-211332-57cdd8  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon ES raw | 20261215-211342-c50994  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MGC off | 20261215-173539-fde85d  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MGC on | 20261215-211321-8b1c6b  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MGC raw | 20261215-211331-1f1039  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MNQ off | 20261215-173528-6d293f  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MNQ on | 20261215-211301-ae1cc5  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MNQ raw | 20261215-211308-c5a60b  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MYM off | 20261215-173538-fa15b5  MYM/USD 20190602-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MYM on | 20261215-211311-2f09b4  MYM/USD 20190602-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nocpon MYM raw | 20261215-211321-045e10  MYM/USD 20190602-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+nyvaesnet ES off | 20261215-173810-1156c3  ES/USD 20150101-20250904 [multicharts]  obchodov 2463  PnL -5324.62 % (-532462 USD)  PF 0.607  WR 48.48 %  maxDD 4090.658 %  break-even -0.0080 %  séria +10/-14
+nyvaesnet ES on | 20261215-211814-3d2f95  ES/USD 20150101-20250904 [multicharts]  obchodov 2539  PnL -5678.50 % (-567850 USD)  PF 0.597  WR 48.05 %  maxDD 4360.534 %  break-even -0.0086 %  séria +10/-14
+nyvaesnet ES raw | 20261215-211814-f2befb  ES/USD 20150101-20250904 [multicharts]  obchodov 2539  PnL -5678.50 % (-567850 USD)  PF 0.597  WR 48.05 %  maxDD 4360.534 %  break-even -0.0086 %  séria +10/-14
+onbiasorbnet 6E off | 20261215-173336-096d01  6E/USD 20160103-20211001 [multicharts]  obchodov 649  PnL -478.66 % (-47866 USD)  PF 0.787  WR 40.83 %  maxDD 519.859 %  break-even -0.0038 %  séria +8/-10
+onbiasorbnet 6E on | 20261215-210929-2c8488  6E/USD 20160103-20211001 [multicharts]  obchodov 678  PnL -475.09 % (-47509 USD)  PF 0.798  WR 41.0 %  maxDD 520.288 %  break-even -0.0033 %  séria +8/-10
+onbiasorbnet 6E raw | 20261215-210929-621490  6E/USD 20160103-20211001 [multicharts]  obchodov 679  PnL -461.91 % (-46191 USD)  PF 0.802  WR 41.09 %  maxDD 506.457 %  break-even -0.0031 %  séria +8/-10
+onbiasorbnet ES off | 20261215-173346-a8d6e0  ES/USD 20150101-20250904 [multicharts]  obchodov 818  PnL -430.25 % (-43025 USD)  PF 0.868  WR 41.81 %  maxDD 615.819 %  break-even -0.0015 %  séria +7/-16
+onbiasorbnet ES on | 20261215-210929-c11439  ES/USD 20150101-20250904 [multicharts]  obchodov 843  PnL -420.00 % (-42000 USD)  PF 0.875  WR 41.87 %  maxDD 589.27 %  break-even -0.0010 %  séria +7/-16
+onbiasorbnet ES raw | 20261215-212035-f5536a  ES/USD 20150101-20250904 [multicharts]  obchodov 841  PnL -423.88 % (-42388 USD)  PF 0.874  WR 41.74 %  maxDD 596.792 %  break-even -0.0011 %  séria +7/-16
+onbiasorbnet MGC off | 20261215-173900-fd0202  MGC/USD 20230101-20250904 [multicharts]  obchodov 254  PnL +76.98 % (+7698 USD)  PF 1.092  WR 47.64 %  maxDD 75.279 %  break-even 0.0127 %  séria +6/-6
+onbiasorbnet MGC on | 20261215-212035-6b9072  MGC/USD 20230101-20250904 [multicharts]  obchodov 267  PnL +98.96 % (+9896 USD)  PF 1.11  WR 48.31 %  maxDD 76.508 %  break-even 0.0140 %  séria +6/-6
+onbiasorbnet MGC raw | 20261215-210908-829c20  MGC/USD 20230101-20250904 [multicharts]  obchodov 267  PnL +100.44 % (+10044 USD)  PF 1.114  WR 48.31 %  maxDD 77.207 %  break-even 0.0142 %  séria +6/-6
+onbiasorbnet MNQ off | 20261215-173318-724b3c  MNQ/USD 20190505-20221001 [multicharts]  obchodov 310  PnL +146.66 % (+14666 USD)  PF 1.121  WR 50.0 %  maxDD 79.347 %  break-even 0.0183 %  séria +9/-7
+onbiasorbnet MNQ on | 20261215-210920-79a9f1  MNQ/USD 20190505-20221001 [multicharts]  obchodov 321  PnL +172.17 % (+17217 USD)  PF 1.138  WR 50.47 %  maxDD 86.659 %  break-even 0.0203 %  séria +9/-6
+onbiasorbnet MNQ raw | 20261215-210921-898eda  MNQ/USD 20190505-20221001 [multicharts]  obchodov 321  PnL +171.61 % (+17161 USD)  PF 1.137  WR 50.47 %  maxDD 87.185 %  break-even 0.0202 %  séria +9/-6
+onbiasorbnet MYM off | 20261215-173900-8c6dbd  MYM/USD 20190602-20221001 [multicharts]  obchodov 339  PnL +124.15 % (+12415 USD)  PF 1.087  WR 43.07 %  maxDD 74.207 %  break-even 0.0134 %  séria +5/-9
+onbiasorbnet MYM on | 20261215-210908-ad9897  MYM/USD 20190602-20221001 [multicharts]  obchodov 349  PnL +103.22 % (+10322 USD)  PF 1.069  WR 42.41 %  maxDD 75.266 %  break-even 0.0119 %  séria +5/-10
+onbiasorbnet MYM raw | 20261215-210908-61e592  MYM/USD 20190602-20221001 [multicharts]  obchodov 349  PnL +101.72 % (+10172 USD)  PF 1.068  WR 42.41 %  maxDD 75.19 %  break-even 0.0118 %  séria +5/-10
+orb15net 6E off | 20261215-173407-1588f0  6E/USD 20160103-20211001 [multicharts]  obchodov 1297  PnL -2153.56 % (-215356 USD)  PF 0.723  WR 37.09 %  maxDD 1457.553 %  break-even -0.0045 %  séria +8/-15
+orb15net 6E on | 20261215-211030-8ef8f9  6E/USD 20160103-20211001 [multicharts]  obchodov 1338  PnL -2225.75 % (-222575 USD)  PF 0.724  WR 37.0 %  maxDD 1477.789 %  break-even -0.0045 %  séria +8/-15
+orb15net 6E raw | 20261215-211040-76b0e1  6E/USD 20160103-20211001 [multicharts]  obchodov 1336  PnL -2290.72 % (-229072 USD)  PF 0.716  WR 36.83 %  maxDD 1519.578 %  break-even -0.0047 %  séria +8/-15
+orb15net ES off | 20261215-173417-017974  ES/USD 20150101-20250904 [multicharts]  obchodov 2017  PnL -1609.75 % (-160975 USD)  PF 0.842  WR 39.37 %  maxDD 1733.989 %  break-even -0.0033 %  séria +6/-13
+orb15net ES on | 20261215-211040-513049  ES/USD 20150101-20250904 [multicharts]  obchodov 2080  PnL -1704.50 % (-170450 USD)  PF 0.838  WR 39.13 %  maxDD 1771.366 %  break-even -0.0036 %  séria +6/-15
+orb15net ES raw | 20261215-211050-ee846a  ES/USD 20150101-20250904 [multicharts]  obchodov 2079  PnL -1672.38 % (-167238 USD)  PF 0.84  WR 39.2 %  maxDD 1764.372 %  break-even -0.0034 %  séria +6/-15
+orb15net MGC off | 20261215-173408-0e2307  MGC/USD 20230101-20250904 [multicharts]  obchodov 587  PnL -368.55 % (-36855 USD)  PF 0.875  WR 40.89 %  maxDD 432.935 %  break-even -0.0024 %  séria +5/-10
+orb15net MGC on | 20261215-211030-06071c  MGC/USD 20230101-20250904 [multicharts]  obchodov 614  PnL -383.69 % (-38369 USD)  PF 0.876  WR 41.04 %  maxDD 441.339 %  break-even -0.0024 %  séria +5/-10
+orb15net MGC raw | 20261215-211030-c67eb4  MGC/USD 20230101-20250904 [multicharts]  obchodov 612  PnL -319.46 % (-31946 USD)  PF 0.895  WR 41.34 %  maxDD 333.19 %  break-even -0.0009 %  séria +5/-10
+orb15net MNQ off | 20261215-173406-6b3110  MNQ/USD 20190505-20221001 [multicharts]  obchodov 795  PnL +278.37 % (+27837 USD)  PF 1.079  WR 46.29 %  maxDD 135.452 %  break-even 0.0134 %  séria +7/-12
+orb15net MNQ on | 20261215-211010-bf5d26  MNQ/USD 20190505-20221001 [multicharts]  obchodov 822  PnL +273.93 % (+27393 USD)  PF 1.075  WR 45.99 %  maxDD 147.106 %  break-even 0.0130 %  séria +7/-12
+orb15net MNQ raw | 20261215-211020-9c97d6  MNQ/USD 20190505-20221001 [multicharts]  obchodov 822  PnL +273.93 % (+27393 USD)  PF 1.075  WR 45.99 %  maxDD 147.106 %  break-even 0.0130 %  séria +7/-12
+orb15net MYM off | 20261215-173407-32c5c8  MYM/USD 20190602-20221001 [multicharts]  obchodov 748  PnL -332.59 % (-33259 USD)  PF 0.911  WR 43.05 %  maxDD 221.958 %  break-even -0.0023 %  séria +9/-12
+orb15net MYM on | 20261215-211030-ead401  MYM/USD 20190602-20221001 [multicharts]  obchodov 774  PnL -356.56 % (-35656 USD)  PF 0.908  WR 43.02 %  maxDD 249.478 %  break-even -0.0027 %  séria +9/-12
+orb15net MYM raw | 20261215-211020-66c47e  MYM/USD 20190602-20221001 [multicharts]  obchodov 774  PnL -367.96 % (-36796 USD)  PF 0.905  WR 42.89 %  maxDD 253.965 %  break-even -0.0029 %  séria +9/-12
+sigmanet 6E off | 20261215-173356-9b75cb  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet 6E on | 20261215-211000-44e85e  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet 6E raw | 20261215-211010-9b97c3  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet ES off | 20261215-173356-3d3a1f  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet ES on | 20261215-211010-63fb60  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet ES raw | 20261215-212045-0e4c80  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MGC off | 20261215-173348-fc2c1d  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MGC on | 20261215-210949-a9fc82  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MGC raw | 20261215-210948-e38e55  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MNQ off | 20261215-173346-d34059  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MNQ on | 20261215-210939-0f1e87  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MNQ raw | 20261215-210949-e03180  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+sigmanet MYM off | 20261215-173338-ee5a37  MYM/USD 20190602-20221001 [multicharts]  obchodov 9  PnL -4.77 % (-477 USD)  PF 0.637  WR 44.44 %  maxDD 13.157 %  break-even -0.2610 %  séria +4/-5
+sigmanet MYM on | 20261215-210949-73c730  MYM/USD 20190602-20221001 [multicharts]  obchodov 9  PnL -4.77 % (-477 USD)  PF 0.637  WR 44.44 %  maxDD 13.157 %  break-even -0.2610 %  séria +4/-5
+sigmanet MYM raw | 20261215-210949-7ad77e  MYM/USD 20190602-20221001 [multicharts]  obchodov 9  PnL -4.77 % (-477 USD)  PF 0.637  WR 44.44 %  maxDD 13.157 %  break-even -0.2610 %  séria +4/-5
+silverbullet 6E off | 20261215-173800-cd7a3c  6E/USD 20160103-20211001 [multicharts]  obchodov 258  PnL -694.88 % (-69488 USD)  PF 0.636  WR 31.01 %  maxDD 493.794 %  break-even -0.0062 %  séria +4/-13
+silverbullet 6E on | 20261215-211754-fe2b3b  6E/USD 20160103-20211001 [multicharts]  obchodov 268  PnL -772.56 % (-77256 USD)  PF 0.614  WR 30.22 %  maxDD 573.844 %  break-even -0.0069 %  séria +4/-13
+silverbullet 6E raw | 20261215-211754-e65955  6E/USD 20160103-20211001 [multicharts]  obchodov 268  PnL -772.56 % (-77256 USD)  PF 0.614  WR 30.22 %  maxDD 573.844 %  break-even -0.0069 %  séria +4/-13
+silverbullet ES off | 20261215-173800-61a06a  ES/USD 20150101-20250904 [multicharts]  obchodov 412  PnL -430.00 % (-43000 USD)  PF 0.837  WR 34.22 %  maxDD 344.9 %  break-even -0.0018 %  séria +5/-13
+silverbullet ES on | 20261215-211804-4f599e  ES/USD 20150101-20250904 [multicharts]  obchodov 420  PnL -468.38 % (-46838 USD)  PF 0.826  WR 34.05 %  maxDD 371.665 %  break-even -0.0024 %  séria +5/-14
+silverbullet ES raw | 20261215-211804-36f9ef  ES/USD 20150101-20250904 [multicharts]  obchodov 420  PnL -468.38 % (-46838 USD)  PF 0.826  WR 34.05 %  maxDD 371.665 %  break-even -0.0024 %  séria +5/-14
+silverbullet MGC off | 20261215-173759-44060a  MGC/USD 20230101-20250904 [multicharts]  obchodov 120  PnL -101.36 % (-10136 USD)  PF 0.885  WR 33.33 %  maxDD 293.954 %  break-even -0.0011 %  séria +5/-12
+silverbullet MGC on | 20261215-211754-f67433  MGC/USD 20230101-20250904 [multicharts]  obchodov 130  PnL -105.46 % (-10546 USD)  PF 0.888  WR 33.85 %  maxDD 309.725 %  break-even -0.0009 %  séria +5/-12
+silverbullet MGC raw | 20261215-211754-59709b  MGC/USD 20230101-20250904 [multicharts]  obchodov 130  PnL -105.46 % (-10546 USD)  PF 0.888  WR 33.85 %  maxDD 309.725 %  break-even -0.0009 %  séria +5/-12
+silverbullet MNQ off | 20261215-173759-6dc2db  MNQ/USD 20190505-20221001 [multicharts]  obchodov 178  PnL +66.43 % (+6643 USD)  PF 1.061  WR 38.76 %  maxDD 94.462 %  break-even 0.0088 %  séria +6/-13
+silverbullet MNQ on | 20261215-211734-6f3472  MNQ/USD 20190505-20221001 [multicharts]  obchodov 182  PnL +85.23 % (+8524 USD)  PF 1.078  WR 39.56 %  maxDD 90.038 %  break-even 0.0101 %  séria +6/-12
+silverbullet MNQ raw | 20261215-211734-5c6636  MNQ/USD 20190505-20221001 [multicharts]  obchodov 182  PnL +85.23 % (+8524 USD)  PF 1.078  WR 39.56 %  maxDD 90.038 %  break-even 0.0101 %  séria +6/-12
+silverbullet MYM off | 20261215-173759-5f3d12  MYM/USD 20190602-20221001 [multicharts]  obchodov 154  PnL -412.99 % (-41298 USD)  PF 0.653  WR 29.22 %  maxDD 337.254 %  break-even -0.0181 %  séria +4/-10
+silverbullet MYM on | 20261215-211744-ff9984  MYM/USD 20190602-20221001 [multicharts]  obchodov 160  PnL -478.73 % (-47872 USD)  PF 0.619  WR 28.12 %  maxDD 412.647 %  break-even -0.0208 %  séria +4/-12
+silverbullet MYM raw | 20261215-211744-a25d5a  MYM/USD 20190602-20221001 [multicharts]  obchodov 160  PnL -478.73 % (-47872 USD)  PF 0.619  WR 28.12 %  maxDD 412.647 %  break-even -0.0208 %  séria +4/-12
+svp 6E off | 20261215-173618-8d4156  6E/USD 20160103-20211001 [multicharts]  obchodov 559  PnL -1773.66 % (-177366 USD)  PF 0.571  WR 32.74 %  maxDD 1499.086 %  break-even -0.0067 %  séria +4/-9
+svp 6E on | 20261215-211442-134213  6E/USD 20160103-20211001 [multicharts]  obchodov 573  PnL -1808.91 % (-180891 USD)  PF 0.573  WR 32.81 %  maxDD 1528.553 %  break-even -0.0067 %  séria +4/-9
+svp 6E raw | 20261215-211442-cd4e8c  6E/USD 20160103-20211001 [multicharts]  obchodov 569  PnL -1812.09 % (-181209 USD)  PF 0.57  WR 32.69 %  maxDD 1531.217 %  break-even -0.0068 %  séria +4/-9
+svp ES off | 20261215-173619-5c54a8  ES/USD 20150101-20250904 [multicharts]  obchodov 1574  PnL -3390.62 % (-339062 USD)  PF 0.667  WR 36.79 %  maxDD 2755.767 %  break-even -0.0073 %  séria +5/-21
+svp ES on | 20261215-211452-06f5f1  ES/USD 20150101-20250904 [multicharts]  obchodov 1620  PnL -3417.12 % (-341712 USD)  PF 0.673  WR 37.04 %  maxDD 2777.031 %  break-even -0.0070 %  séria +5/-21
+svp ES raw | 20261215-211452-16cddc  ES/USD 20150101-20250904 [multicharts]  obchodov 1610  PnL -3303.38 % (-330338 USD)  PF 0.681  WR 37.27 %  maxDD 2685.757 %  break-even -0.0066 %  séria +5/-21
+svp MGC off | 20261215-173618-7b1ee8  MGC/USD 20230101-20250904 [multicharts]  obchodov 311  PnL -183.47 % (-18347 USD)  PF 0.911  WR 43.73 %  maxDD 204.209 %  break-even 0.0023 %  séria +6/-10
+svp MGC on | 20261215-211438-4aa37c  MGC/USD 20230101-20250904 [multicharts]  obchodov 322  PnL -181.83 % (-18183 USD)  PF 0.915  WR 43.79 %  maxDD 177.135 %  break-even 0.0025 %  séria +6/-10
+svp MGC raw | 20261215-211442-1f6cb2  MGC/USD 20230101-20250904 [multicharts]  obchodov 316  PnL -187.87 % (-18787 USD)  PF 0.91  WR 43.67 %  maxDD 201.701 %  break-even 0.0022 %  séria +6/-10
+svp MNQ off | 20261215-173608-aa4c56  MNQ/USD 20190505-20221001 [multicharts]  obchodov 558  PnL -295.25 % (-29525 USD)  PF 0.914  WR 40.14 %  maxDD 461.83 %  break-even -0.0014 %  séria +6/-10
+svp MNQ on | 20261215-211422-769b30  MNQ/USD 20190505-20221001 [multicharts]  obchodov 568  PnL -249.44 % (-24944 USD)  PF 0.929  WR 40.49 %  maxDD 461.97 %  break-even -0.0005 %  séria +6/-10
+svp MNQ raw | 20261215-212035-47330f  MNQ/USD 20190505-20221001 [multicharts]  obchodov 568  PnL -225.48 % (-22548 USD)  PF 0.935  WR 40.67 %  maxDD 452.245 %  break-even -0.0001 %  séria +6/-10
+svp MYM off | 20261215-173618-c5f2a0  MYM/USD 20190602-20221001 [multicharts]  obchodov 498  PnL -1090.18 % (-109018 USD)  PF 0.695  WR 35.74 %  maxDD 938.476 %  break-even -0.0096 %  séria +6/-12
+svp MYM on | 20261215-211432-5f95a4  MYM/USD 20190602-20221001 [multicharts]  obchodov 518  PnL -1158.23 % (-115823 USD)  PF 0.689  WR 35.52 %  maxDD 996.101 %  break-even -0.0100 %  séria +6/-12
+svp MYM raw | 20261215-211432-693cad  MYM/USD 20190602-20221001 [multicharts]  obchodov 514  PnL -1140.56 % (-114056 USD)  PF 0.691  WR 35.6 %  maxDD 981.142 %  break-even -0.0098 %  séria +6/-12
+tksnet 6E off | 20261215-173236-9adeae  6E/USD 20160103-20211001 [multicharts]  obchodov 2452  PnL -4539.25 % (-453925 USD)  PF 0.67  WR 47.43 %  maxDD 3767.234 %  break-even -0.0038 %  séria +8/-9
+tksnet 6E on | 20261215-210808-f03011  6E/USD 20160103-20211001 [multicharts]  obchodov 2526  PnL -4707.09 % (-470709 USD)  PF 0.668  WR 47.31 %  maxDD 3905.697 %  break-even -0.0039 %  séria +8/-9
+tksnet 6E raw | 20261215-210808-03519b  6E/USD 20160103-20211001 [multicharts]  obchodov 2527  PnL -4702.66 % (-470266 USD)  PF 0.668  WR 47.33 %  maxDD 3902.037 %  break-even -0.0039 %  séria +8/-9
+tksnet ES off | 20261215-173236-8deb54  ES/USD 20150101-20250904 [multicharts]  obchodov 4430  PnL -7307.25 % (-730725 USD)  PF 0.681  WR 49.95 %  maxDD 4535.819 %  break-even -0.0063 %  séria +13/-9
+tksnet ES on | 20261215-210808-a5cb6d  ES/USD 20150101-20250904 [multicharts]  obchodov 4550  PnL -7426.62 % (-742662 USD)  PF 0.684  WR 50.04 %  maxDD 4609.224 %  break-even -0.0061 %  séria +13/-9
+tksnet ES raw | 20261215-210808-02dc6d  ES/USD 20150101-20250904 [multicharts]  obchodov 4551  PnL -7491.62 % (-749162 USD)  PF 0.682  WR 49.99 %  maxDD 4649.193 %  break-even -0.0062 %  séria +13/-9
+tksnet MGC off | 20261215-173236-185a93  MGC/USD 20230101-20250904 [multicharts]  obchodov 992  PnL -824.48 % (-82448 USD)  PF 0.842  WR 51.01 %  maxDD 579.078 %  break-even -0.0020 %  séria +7/-7
+tksnet MGC on | 20261215-210748-a8b09f  MGC/USD 20230101-20250904 [multicharts]  obchodov 1040  PnL -915.48 % (-91548 USD)  PF 0.834  WR 50.77 %  maxDD 683.446 %  break-even -0.0024 %  séria +7/-7
+tksnet MGC raw | 20261215-210748-6ae6df  MGC/USD 20230101-20250904 [multicharts]  obchodov 1040  PnL -912.90 % (-91290 USD)  PF 0.834  WR 50.77 %  maxDD 681.664 %  break-even -0.0024 %  séria +7/-7
+tksnet MNQ off | 20261215-173236-b30408  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1403  PnL -231.79 % (-23179 USD)  PF 0.966  WR 51.96 %  maxDD 387.384 %  break-even 0.0018 %  séria +8/-8
+tksnet MNQ on | 20261215-210748-bbcadb  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1448  PnL -223.04 % (-22304 USD)  PF 0.968  WR 52.0 %  maxDD 377.026 %  break-even 0.0019 %  séria +8/-8
+tksnet MNQ raw | 20261215-210748-d323e2  MNQ/USD 20190505-20221001 [multicharts]  obchodov 1449  PnL -233.69 % (-23369 USD)  PF 0.967  WR 51.97 %  maxDD 384.958 %  break-even 0.0018 %  séria +8/-8
+tksnet MYM off | 20261215-173236-5ed7a6  MYM/USD 20190602-20221001 [multicharts]  obchodov 1388  PnL -1569.18 % (-156918 USD)  PF 0.794  WR 49.35 %  maxDD 1586.63 %  break-even -0.0063 %  séria +8/-9
+tksnet MYM on | 20261215-210747-e4ab59  MYM/USD 20190602-20221001 [multicharts]  obchodov 1438  PnL -1597.01 % (-159701 USD)  PF 0.798  WR 49.44 %  maxDD 1594.066 %  break-even -0.0061 %  séria +8/-9
+tksnet MYM raw | 20261215-210747-3d5995  MYM/USD 20190602-20221001 [multicharts]  obchodov 1437  PnL -1595.41 % (-159541 USD)  PF 0.798  WR 49.41 %  maxDD 1592.483 %  break-even -0.0060 %  séria +8/-9
+tmr 6E off | 20261215-173559-cd7014  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr 6E on | 20261215-211412-1843ef  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr 6E raw | 20261215-211412-eaa7c2  6E/USD 20160103-20211001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr ES off | 20261215-173608-a03a93  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr ES on | 20261215-211412-738ae0  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr ES raw | 20261215-211412-a51cfb  ES/USD 20150101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MGC off | 20261215-173559-021957  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MGC on | 20261215-211402-6da01c  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MGC raw | 20261215-211402-7f8573  MGC/USD 20230101-20250904 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MNQ off | 20261215-173548-6778ff  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MNQ on | 20261215-211342-869b64  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MNQ raw | 20261215-211352-25be0e  MNQ/USD 20190505-20221001 [multicharts]  obchodov 0  PnL +0.00 % (+0 USD)  PF 0.0  WR 0.0 %  maxDD 0.0 %  break-even None  séria +0/-0
+tmr MYM off | 20261215-173558-13aec3  MYM/USD 20190602-20221001 [multicharts]  obchodov 1  PnL +10.26 % (+1026 USD)  PF 1026.25  WR 100.0 %  maxDD 0.0 %  break-even 5.1436 %  séria +1/-0
+tmr MYM on | 20261215-211352-46b980  MYM/USD 20190602-20221001 [multicharts]  obchodov 1  PnL +10.26 % (+1026 USD)  PF 1026.25  WR 100.0 %  maxDD 0.0 %  break-even 5.1436 %  séria +1/-0
+tmr MYM raw | 20261215-211352-74451d  MYM/USD 20190602-20221001 [multicharts]  obchodov 1  PnL +10.26 % (+1026 USD)  PF 1026.25  WR 100.0 %  maxDD 0.0 %  break-even 5.1436 %  séria +1/-0
+varev 6E off | 20261215-173638-3a2b2d  6E/USD 20160103-20211001 [multicharts]  obchodov 282  PnL -659.41 % (-65941 USD)  PF 0.715  WR 27.3 %  maxDD 759.469 %  break-even -0.0045 %  séria +4/-13
+varev 6E on | 20261215-211523-b04005  6E/USD 20160103-20211001 [multicharts]  obchodov 291  PnL -669.00 % (-66900 USD)  PF 0.72  WR 27.15 %  maxDD 812.656 %  break-even -0.0044 %  séria +4/-13
+varev 6E raw | 20261215-211523-fac8a5  6E/USD 20160103-20211001 [multicharts]  obchodov 287  PnL -625.81 % (-62581 USD)  PF 0.734  WR 27.53 %  maxDD 755.094 %  break-even -0.0040 %  séria +4/-13
+varev ES off | 20261215-173649-55d68a  ES/USD 20150101-20250904 [multicharts]  obchodov 486  PnL -1159.00 % (-115900 USD)  PF 0.705  WR 27.78 %  maxDD 1332.125 %  break-even -0.0074 %  séria +4/-20
+varev ES on | 20261215-211523-042915  ES/USD 20150101-20250904 [multicharts]  obchodov 494  PnL -1243.62 % (-124362 USD)  PF 0.692  WR 27.53 %  maxDD 1396.875 %  break-even -0.0081 %  séria +4/-20
+varev ES raw | 20261215-211523-6493e1  ES/USD 20150101-20250904 [multicharts]  obchodov 489  PnL -1188.62 % (-118862 USD)  PF 0.7  WR 27.61 %  maxDD 1361.75 %  break-even -0.0078 %  séria +4/-20
+varev MGC off | 20261215-173638-cc7d51  MGC/USD 20230101-20250904 [multicharts]  obchodov 138  PnL -267.65 % (-26765 USD)  PF 0.761  WR 28.99 %  maxDD 254.981 %  break-even -0.0096 %  séria +4/-11
+varev MGC on | 20261215-211522-82134e  MGC/USD 20230101-20250904 [multicharts]  obchodov 141  PnL -279.14 % (-27914 USD)  PF 0.756  WR 29.08 %  maxDD 263.281 %  break-even -0.0101 %  séria +4/-11
+varev MGC raw | 20261215-211523-e3c504  MGC/USD 20230101-20250904 [multicharts]  obchodov 142  PnL -235.03 % (-23503 USD)  PF 0.794  WR 29.58 %  maxDD 254.75 %  break-even -0.0074 %  séria +4/-11
+varev MNQ off | 20261215-173628-4ec3ca  MNQ/USD 20190505-20221001 [multicharts]  obchodov 153  PnL -294.76 % (-29476 USD)  PF 0.75  WR 27.45 %  maxDD 220.724 %  break-even -0.0157 %  séria +3/-14
+varev MNQ on | 20261215-211502-f8462b  MNQ/USD 20190505-20221001 [multicharts]  obchodov 158  PnL -324.78 % (-32478 USD)  PF 0.734  WR 27.22 %  maxDD 244.558 %  break-even -0.0170 %  séria +3/-15
+varev MNQ raw | 20261215-211502-6d1cb5  MNQ/USD 20190505-20221001 [multicharts]  obchodov 160  PnL -347.17 % (-34716 USD)  PF 0.72  WR 26.88 %  maxDD 267.074 %  break-even -0.0181 %  séria +3/-16
+varev MYM off | 20261215-173628-a92a10  MYM/USD 20190602-20221001 [multicharts]  obchodov 161  PnL -8.66 % (-866 USD)  PF 0.993  WR 34.78 %  maxDD 82.298 %  break-even 0.0053 %  séria +4/-9
+varev MYM on | 20261215-211502-c525b9  MYM/USD 20190602-20221001 [multicharts]  obchodov 164  PnL -40.79 % (-4079 USD)  PF 0.968  WR 34.15 %  maxDD 91.275 %  break-even 0.0038 %  séria +4/-10
+varev MYM raw | 20261215-211502-7f418d  MYM/USD 20190602-20221001 [multicharts]  obchodov 163  PnL -30.18 % (-3018 USD)  PF 0.976  WR 34.36 %  maxDD 88.035 %  break-even 0.0043 %  séria +4/-10
+voltbreaknet 6E off | 20261215-173318-80e4a0  6E/USD 20160103-20211001 [multicharts]  obchodov 849  PnL -260.62 % (-26062 USD)  PF 0.869  WR 52.65 %  maxDD 211.583 %  break-even 0.0008 %  séria +8/-7
+voltbreaknet 6E on | 20261215-210828-9f18d8  6E/USD 20160103-20211001 [multicharts]  obchodov 877  PnL -299.16 % (-29916 USD)  PF 0.856  WR 52.34 %  maxDD 228.932 %  break-even 0.0004 %  séria +8/-7
+voltbreaknet 6E raw | 20261215-210828-863744  6E/USD 20160103-20211001 [multicharts]  obchodov 875  PnL -280.50 % (-28050 USD)  PF 0.864  WR 52.23 %  maxDD 219.735 %  break-even 0.0006 %  séria +8/-7
+voltbreaknet ES off | 20261215-173318-e78a36  ES/USD 20150101-20250904 [multicharts]  obchodov 1686  PnL -147.00 % (-14700 USD)  PF 0.959  WR 58.54 %  maxDD 257.016 %  break-even 0.0043 %  séria +10/-11
+voltbreaknet ES on | 20261215-212035-1c9bb7  ES/USD 20150101-20250904 [multicharts]  obchodov 1733  PnL -157.62 % (-15762 USD)  PF 0.958  WR 58.51 %  maxDD 260.0 %  break-even 0.0042 %  séria +10/-10
+voltbreaknet ES raw | 20261215-210919-212396  ES/USD 20150101-20250904 [multicharts]  obchodov 1730  PnL -133.62 % (-13362 USD)  PF 0.964  WR 58.67 %  maxDD 241.546 %  break-even 0.0046 %  séria +10/-10
+voltbreaknet MGC off | 20261215-173335-435120  MGC/USD 20230101-20250904 [multicharts]  obchodov 413  PnL +72.90 % (+7290 USD)  PF 1.085  WR 57.63 %  maxDD 57.76 %  break-even 0.0099 %  séria +12/-8
+voltbreaknet MGC on | 20261215-210828-4d0404  MGC/USD 20230101-20250904 [multicharts]  obchodov 439  PnL +81.45 % (+8145 USD)  PF 1.09  WR 57.63 %  maxDD 55.895 %  break-even 0.0101 %  séria +12/-8
+voltbreaknet MGC raw | 20261215-210828-a577d9  MGC/USD 20230101-20250904 [multicharts]  obchodov 437  PnL +77.67 % (+7767 USD)  PF 1.086  WR 57.67 %  maxDD 58.435 %  break-even 0.0099 %  séria +12/-8
+voltbreaknet MNQ off | 20261215-173236-ad756d  MNQ/USD 20190505-20221001 [multicharts]  obchodov 609  PnL +242.09 % (+24208 USD)  PF 1.189  WR 64.37 %  maxDD 22.132 %  break-even 0.0172 %  séria +10/-5
+voltbreaknet MNQ on | 20261215-210808-b82626  MNQ/USD 20190505-20221001 [multicharts]  obchodov 631  PnL +243.34 % (+24334 USD)  PF 1.183  WR 64.03 %  maxDD 21.104 %  break-even 0.0168 %  séria +10/-6
+voltbreaknet MNQ raw | 20261215-210808-c362fe  MNQ/USD 20190505-20221001 [multicharts]  obchodov 631  PnL +243.34 % (+24334 USD)  PF 1.183  WR 64.03 %  maxDD 21.104 %  break-even 0.0168 %  séria +10/-6
+voltbreaknet MYM off | 20261215-173316-4d177c  MYM/USD 20190602-20221001 [multicharts]  obchodov 542  PnL -240.73 % (-24073 USD)  PF 0.842  WR 58.3 %  maxDD 327.591 %  break-even -0.0046 %  séria +10/-6
+voltbreaknet MYM on | 20261215-210828-02d511  MYM/USD 20190602-20221001 [multicharts]  obchodov 561  PnL -274.64 % (-27464 USD)  PF 0.828  WR 58.11 %  maxDD 347.935 %  break-even -0.0057 %  séria +10/-6
+voltbreaknet MYM raw | 20261215-210828-bb8fb8  MYM/USD 20190602-20221001 [multicharts]  obchodov 561  PnL -274.64 % (-27464 USD)  PF 0.828  WR 58.11 %  maxDD 347.935 %  break-even -0.0057 %  séria +10/-6
+vwapadxnet 6E off | 20261215-173447-54c641  6E/USD 20160103-20211001 [multicharts]  obchodov 812  PnL -3832.88 % (-383288 USD)  PF 0.302  WR 35.34 %  maxDD 3832.875 %  break-even -0.0027 %  séria +5/-14
+vwapadxnet 6E on | 20261215-211141-acf2fc  6E/USD 20160103-20211001 [multicharts]  obchodov 841  PnL -4113.09 % (-411309 USD)  PF 0.291  WR 34.96 %  maxDD 4113.094 %  break-even -0.0029 %  séria +6/-14
+vwapadxnet 6E raw | 20261215-211151-07400b  6E/USD 20160103-20211001 [multicharts]  obchodov 841  PnL -4113.09 % (-411309 USD)  PF 0.291  WR 34.96 %  maxDD 4113.094 %  break-even -0.0029 %  séria +6/-14
+vwapadxnet ES off | 20261215-173449-1974ff  ES/USD 20150101-20250904 [multicharts]  obchodov 1351  PnL -5293.25 % (-529325 USD)  PF 0.231  WR 27.31 %  maxDD 5293.25 %  break-even -0.0060 %  séria +5/-23
+vwapadxnet ES on | 20261215-211151-f2b69b  ES/USD 20150101-20250904 [multicharts]  obchodov 1391  PnL -5503.38 % (-550338 USD)  PF 0.23  WR 26.89 %  maxDD 5503.375 %  break-even -0.0061 %  séria +5/-23
+vwapadxnet ES raw | 20261215-211151-14bd0d  ES/USD 20150101-20250904 [multicharts]  obchodov 1391  PnL -5503.38 % (-550338 USD)  PF 0.23  WR 26.89 %  maxDD 5503.375 %  break-even -0.0061 %  séria +5/-23
+vwapadxnet MGC off | 20261215-173447-78e408  MGC/USD 20230101-20250904 [multicharts]  obchodov 293  PnL -782.28 % (-78228 USD)  PF 0.366  WR 38.57 %  maxDD 791.89 %  break-even -0.0040 %  séria +10/-11
+vwapadxnet MGC on | 20261215-211140-74d4c2  MGC/USD 20230101-20250904 [multicharts]  obchodov 306  PnL -837.74 % (-83774 USD)  PF 0.358  WR 38.24 %  maxDD 847.35 %  break-even -0.0042 %  séria +11/-12
+vwapadxnet MGC raw | 20261215-211140-0cb528  MGC/USD 20230101-20250904 [multicharts]  obchodov 306  PnL -837.74 % (-83774 USD)  PF 0.358  WR 38.24 %  maxDD 847.35 %  break-even -0.0042 %  séria +11/-12
+vwapadxnet MNQ off | 20261215-173437-8fd652  MNQ/USD 20190505-20221001 [multicharts]  obchodov 404  PnL -344.46 % (-34446 USD)  PF 0.706  WR 52.23 %  maxDD 350.088 %  break-even -0.0010 %  séria +9/-9
+vwapadxnet MNQ on | 20261215-211120-1892ba  MNQ/USD 20190505-20221001 [multicharts]  obchodov 420  PnL -390.60 % (-39060 USD)  PF 0.684  WR 51.9 %  maxDD 403.672 %  break-even -0.0015 %  séria +9/-9
+vwapadxnet MNQ raw | 20261215-211130-c0e159  MNQ/USD 20190505-20221001 [multicharts]  obchodov 420  PnL -390.60 % (-39060 USD)  PF 0.684  WR 51.9 %  maxDD 403.672 %  break-even -0.0015 %  séria +9/-9
+vwapadxnet MYM off | 20261215-173437-4ff795  MYM/USD 20190602-20221001 [multicharts]  obchodov 377  PnL -1017.38 % (-101738 USD)  PF 0.385  WR 36.6 %  maxDD 1028.15 %  break-even -0.0044 %  séria +7/-11
+vwapadxnet MYM on | 20261215-211130-504fbe  MYM/USD 20190602-20221001 [multicharts]  obchodov 393  PnL -992.96 % (-99296 USD)  PF 0.412  WR 35.88 %  maxDD 1004.01 %  break-even -0.0038 %  séria +8/-12
+vwapadxnet MYM raw | 20261215-211130-e9215f  MYM/USD 20190602-20221001 [multicharts]  obchodov 393  PnL -992.96 % (-99296 USD)  PF 0.412  WR 35.88 %  maxDD 1004.01 %  break-even -0.0038 %  séria +8/-12

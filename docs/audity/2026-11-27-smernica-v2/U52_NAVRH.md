@@ -310,5 +310,6 @@ Test: `tester/tests/test_rolls_strategies.py`.
    `sigma`, `mtkzone`.
 4. Stratégie len v Pythone: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`, `mag7`,
    `silverbullet`. Hotové všetky (15. 12.).
-5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`.
+5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`. Hotové (15. 12.):
+   [2026-12-15-roll-adjust-proti-skip-roll.md](../../merania/2026-12-15-roll-adjust-proti-skip-roll.md).
 6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll.
