@@ -94,16 +94,16 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 | `tks` | `TksEngine.cs` | overnight H/L (`day_on_hi/lo`) | Kompas je pomer v RTH, roll ho nezasiahne |
 | `voltbreak` | `VoltBreakEngine.cs`, `AvgAtr.cs` | Ø denné ATR | rozsah sa násobí tým istým skokom |
 | `vwapadx` | `VwapAdxEngine.cs` | ADX/DMI cez dni (ak z cien, nie z pomerov) | overiť, čo presne číta predošlú seansu |
-| `asiasweep` | nie | naked POC z predošlých dní | — |
-| `ivb` | nie | Ø rozsahov IB za N dní | rozsah, malý vplyv |
-| `mag7` | nie | seedované EMA, ak je na dennom TF | overiť |
+| `asiasweep` | nie | naked POC z predošlých dní, profil dňa, range Ázie, extrémy sweepu | — |
+| `ivb` | nie | Ø rozsahov IB za N dní, IB dňa | rozsah, malý vplyv |
+| `mag7` | nie | EMA grafu, otvorenie NY, čiara sily, VWAP | — |
 | `nocpon` | nie | `closes` (SMA denných zavretí) | — |
 | `orb15` | `Orb15Engine.cs` | `prev_hl`, `tday_hl` (deň CME), `prev_rth_close`, `widths` | `tday_hl` beží cez 00:00 UTC |
 | `sigma` | `SigmaEngine.cs` | `slots` (\|zavretie − open RTH\| za N dní) | rozsah v bodoch, malý vplyv |
-| `silverbullet` | nie | `struct_hi`, `struct_lo` (swingy) | swingy z predošlých dní |
-| `svp` | nie | POC / VAL / VAH predošlej seansy | — |
+| `silverbullet` | nie | swingy a okno barov, úrovne likvidity, high a low pred oknom, sweepy, setup | swingy z predošlých dní |
+| `svp` | nie | POC / VAL / VAH predošlej seansy, profil bežiacej seansy, Fibonacciho nohy | — |
 | `tmr` | nie | `cur_open`, `prev_close` | — |
-| `varev` | nie | `prev_levels` (VAH, VAL, POC) | — |
+| `varev` | nie | `prev_levels` (VAH, VAL, POC), bary seansy, posledné zavretie, extrém úniku | — |
 | `mtkzone` | `MtkZoneEngine.cs` | HTF bary, ATR, zóny | výnimka z pravidla (meranie 30. 11.) |
 | `nakedpoc` | nie | zóny POC z HTF barov | — |
 | jadro `EntryFilterEngine` | `EntryLayers.cs` | `_ranges` (filter špičky), EMA filtra trendu pri `trendTF` ≥ 1440 | jeden zásah pre všetky stratégie s filtrom |
@@ -241,14 +241,23 @@ Test: `tester/tests/test_rolls_strategies.py`.
   profilu a to, čo z nich vyplýva, len pri faktore 1 (`grid`). `varev` má riadky pomerné k rozsahu a porovná sa
   na každom bare.
 - `nakedpoc`: dotyky pred posledným rollom zmažú na surovom rade a na rade `back_adjust` iné zóny. Test porovná pri
-  faktore 1 zóny s tým istým začiatkom a setup z tej istej zóny (`_np_common`), ordery neporovná. Zóna z tickov
-  (`pocFromTicks`) bary nemá a jej hrany sa násobia.
+  faktore 1 zóny s tým istým začiatkom, setup z tej istej zóny a rovnakú množinu zón narodených po rolle
+  (`_np_common`) a ordery po poslednom rolle. Zóna z tickov (`pocFromTicks`) bary nemá a jej hrany sa násobia. Zóna
+  z tickov periódy, ktorá skončí rollom (M15, M30, H1), sa na bare rollu vynásobí skokom pri vzniku.
+- Známe obmedzenie `nakedpoc` s `pocFromTicks`: tickový POC periódy D alebo H4, ktorá prechádza cez roll, zmieša
+  surové ticky dvoch kontraktov. `pocFromTicks` je rozšírenie portu s predvolenou hodnotou vypnuté.
 - Polia, ktoré engine číta len na bare rollu alebo v setupe, ktorý v okne testu cez roll neprejde, overí unit test
   `test_profil_roll_prenasobi_stav_mimo_okna_testu`: `varev` (posledné zavretie, extrém úniku, kreslený úsek),
   `asiasweep` (range Ázie a extrémy sweepu, range začína o 20:00 NY s rollom), `nakedpoc` (ATR predošlého baru,
   reakcia, profil M15, ktorého hranica padne na roll). Rozpracovaný bar TF swingov overí
   `test_agregator_swingov_roll_prenasobi_rozpracovany_bar`.
 - `svp` v okne testu emulátora dá `on` = `off` aj so seansou 17:00 až 23:00 NY, v ktorej leží roll; test to vyžaduje.
+- `ivb` a `silverbullet` obchodujú v RTH a v okne testu emulátora dajú `on` = `off`; test to vyžaduje. `mag7` potrebuje
+  v emulátore snímku akcií (htf), test emulátora preto nemá. Test stavu beží so seansou NY do 23:00, aby roll ležal
+  v nej; čiaru sily bez snímky overí `test_mag7_roll_prenasobi_ciaru_sily`.
+- Sweep a setup `silverbullet` žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY). Okno sa dá posunúť,
+  `roll` ich preto násobí a overí to `test_silverbullet_roll_prenasobi_sweep_a_setup`.
+- Jadro `tradebot.core.ma` má `roll` pre SMA, EMA a RMA (`test_klzave_priemery_roll_prenasobi_okno_sucet_a_hodnotu`).
   Čakajúca limitka na POC ostáva na surovom rade.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
@@ -269,6 +278,9 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `varev` (bod 4) | história barov, bary seansy, value area predošlej seansy, posledné zavretie, extrém úniku | objemy, únik, platná value area (prepíše sa pred čítaním) |
 | `asiasweep` (bod 4) | história barov, range Ázie, extrémy sweepu, profil dňa a naked POC (z barov znova) | príznaky setupu |
 | `nakedpoc` (bod 4) | história barov, okná pivotov, swingy, ATR predošlého baru, profil vyššieho TF, zóny POC (z barov znova), setup | trend, príznaky prerazenia |
+| `ivb` (bod 4) | história barov, IB dňa, rozsahy IB predošlých dní | objemy RTH |
+| `mag7` (bod 4) | história barov, EMA grafu (aj rozbeh), otvorenie NY, čiara sily, súčet cena × objem VWAP | sila (pomer pohybov akcií) |
+| `silverbullet` (bod 4) | história barov, úrovne likvidity, high a low pred oknom, okno barov swingov, štruktúra, sweepy, setup | MSS, indexy, čakajúca limitka |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.
@@ -280,7 +292,6 @@ Test: `tester/tests/test_rolls_strategies.py`.
 3. Stratégie s C# portom, ktoré idú naživo: `noa`, `tks`, `vwapadx`, `orb15`, `nyva`, `onbiasorb`, `voltbreak`,
    `sigma`, `mtkzone`.
 4. Stratégie len v Pythone: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`, `mag7`,
-   `silverbullet`. Hotové: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`. Čakajú `ivb`, `mag7`
-   a `silverbullet`.
+   `silverbullet`. Hotové všetky (15. 12.).
 5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`.
 6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll.

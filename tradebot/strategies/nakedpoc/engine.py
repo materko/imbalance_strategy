@@ -283,6 +283,9 @@ class NakedPocEngine:
         if self.htf_key is not None and hkey != self.htf_key:
             self.poc_bar_number += 1
             poc = self._poc()
+            if poc is not None and cfg.pocFromTicks and ctx.roll_jump != 1.0:
+                # perióda skončila rollom: tickový POC je zo starého kontraktu, × skok ako zóny, ktoré už sú
+                poc = (poc[0] * ctx.roll_jump, poc[1] * ctx.roll_jump)
             if poc is not None:
                 born = self.day_number + (1 if cfg.htf is not PocTF.D and not day_change else 0)
                 self.zones.append(_Zone(poc[0], poc[1], born, bar.time, self._bucket_end_ms(self.htf_key),

@@ -43,6 +43,11 @@ class SMA:
     def value(self) -> float | None:
         return self._sum / self.n if len(self._q) == self.n else None
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): hodnoty v okne a ich súčet × skok."""
+        self._q = deque((x * jump for x in self._q), maxlen=self._q.maxlen)
+        self._sum *= jump
+
     @property
     def warmup_bars(self) -> int:
         return self.n
@@ -67,6 +72,12 @@ class _Smooth:
             return self.value
         self.value = self.value + self.alpha * (v - self.value)
         return self.value
+
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): hodnota aj rozbeh z SMA × skok."""
+        if self.value is not None:
+            self.value *= jump
+        self._seed.roll(jump)
 
     @property
     def warmup_bars(self) -> int:

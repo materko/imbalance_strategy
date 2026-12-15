@@ -127,10 +127,28 @@ class Mag7Engine:
                 st = o
         return st
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, EMA, otvorenie NY, čiara sily
+        a súčet cena × objem VWAP × skok, stav ako na rade `back_adjust`.
+
+        - Pri predvolenej seanse do 16:00 NY roll (19:00 alebo 20:00 NY) leží mimo nej a nový deň otvorenie, VWAP aj
+          čiaru nastaví znova. Násobia sa pre `sessEndH`, pri ktorom roll leží v seanse.
+        - VWAP sa na každom bare seansy prepočíta zo súčtu. Sila je pomer pohybov akcií, nenásobí sa.
+        """
+        self.history.roll(jump)
+        self.ema.roll(jump)
+        if self.ny_open is not None:
+            self.ny_open *= jump
+        if self.mag_line is not None:
+            self.mag_line *= jump
+        self._pv *= jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         ema = self.ema.push(bar.close)

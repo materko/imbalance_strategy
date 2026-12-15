@@ -25,6 +25,7 @@ SPEC = StrategySpec(
     web_market="NASDAQ",
     style="TRENDOVÉ",
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý; 34_A A3)
+    roll_adjusted=True,   # SMERNICA V2 U5.2 bod 4: stav naprieč dňami × skok pri rolle
     title="SPX sila 1.0",
     config_cls=Mag7Config,
     profile_dir=CONFIG_DIR,

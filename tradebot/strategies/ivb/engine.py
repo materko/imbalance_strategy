@@ -101,10 +101,20 @@ class IvbEngine:
 
     # ------------------------------------------------------------------ #
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, IB dňa a rozsahy IB predošlých
+        dní × skok, stav ako na rade `back_adjust`. Objemy RTH sa nenásobia."""
+        self.history.roll(jump)
+        self.ib_high *= jump
+        self.ib_low *= jump
+        self.ib_ranges = [x * jump for x in self.ib_ranges]
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         pos = ctx.position_size

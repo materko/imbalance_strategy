@@ -333,9 +333,37 @@ class SilverBulletEngine:
 
     # ------------------------------------------------------------------ #
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, úrovne likvidity, high a low pred
+        oknom, okno barov swingov, štruktúra, sweepy a setup × skok, stav ako na rade `back_adjust`.
+
+        - Indexy, časy a príznak MSS sa nenásobia.
+        - Čakajúca limitka (`_pending`) ostáva na surovom rade ako order u brokera.
+        """
+        self.history.roll(jump)
+        for lv in self.levels:
+            lv.price *= jump
+        if self.range_hi is not None:
+            self.range_hi *= jump
+            self.range_lo *= jump
+        self._win = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
+                           for b in self._win), maxlen=self._win.maxlen)
+        self.struct_hi = deque(((t, p * jump) for t, p in self.struct_hi), maxlen=self.struct_hi.maxlen)
+        self.struct_lo = deque(((t, p * jump) for t, p in self.struct_lo), maxlen=self.struct_lo.maxlen)
+        for s in self.sweeps.values():
+            s.level *= jump
+            s.extreme *= jump
+            if s.mss_level is not None:
+                s.mss_level *= jump
+        st = self.setup
+        if st is not None:
+            st.extreme, st.top, st.bottom = st.extreme * jump, st.top * jump, st.bottom * jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg, out = self.cfg, EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         pos = ctx.position_size
         if self._boxes:                              # boxy bežiaceho obchodu rastú doprava
             for oid in self._boxes:

@@ -145,7 +145,7 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
     rovnať nemôže. Od posledného rollu ho engine postaví z prenásobených barov a musí sedieť presne.
 
     `common(raw, adj)` porovná pri faktore 1 to, čo majú oba enginy spoločné, a vráti počet porovnaní. Je pre stratégiu,
-    ktorej množina úrovní závisí od mriežky (dotyky pred rollom zmažú iné zóny). Ordery sa pri nej neporovnajú.
+    ktorej množina úrovní spred rollu závisí od mriežky (dotyky pred rollom zmažú iné zóny).
 
     Vráti (počet porovnaní nenulového pomeru, počet vstupov po poslednom rolle)."""
     bars, f, j = _bars(m1, tf)
@@ -170,10 +170,9 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
             if a is not None:
                 values += 1 if a else 0
                 assert a == pytest.approx(c, abs=1e-7), (name, b.time)
-        if common is not None:
-            if k == 1.0:
-                values += common(raw, adj)
-        elif k == 1.0 and jump != 1.0 and roll_bar is not None:
+        if common is not None and k == 1.0:
+            values += common(raw, adj)
+        if k == 1.0 and jump != 1.0 and roll_bar is not None:
             roll_bar(raw, adj, o_raw)
         elif k == 1.0:
             p_raw, p_adj = _plans(o_raw), _plans(o_adj)
@@ -186,11 +185,12 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
 
 def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: int, sets: dict, min_trades: int = 3,
                     differs: bool = True):
-    """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off` (pri `differs`)."""
+    """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off` pri `differs`, inak
+    `on` = `off` (pozorovanie z okna testu)."""
     on, cfg, inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off, _c, _i, _l = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
-    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off) or not differs)
+    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off)) == differs
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)) == _trades_py(on)
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, None, tf)) == _trades_py(off)
 
@@ -823,17 +823,23 @@ NP_PRICES = {"atr": lambda e: e.history.atr, "prev_atr": lambda e: e.prev_atr,
              "swings": lambda e: [v for v in (e.ah, e.al, e.bh, e.bl) if v is not None],
              "piv": lambda e: [*e.piv_a._h, *e.piv_a._l, *e.piv_b._h, *e.piv_b._l],
              "profile": lambda e: _lohi(e._prof_bars), "poc": lambda e: list(e._poc() or ())}
-#: zóny, setup a strana závisia od mriežky cez dotyky pred rollom, porovná ich `_np_common`
+#: zóny, setup a strana závisia od mriežky cez dotyky pred rollom, porovná ich `_np_common`; ordery po poslednom
+#: rolle sa porovnajú (setup zo zóny spred rollu, ktorú surový rad zmazal inak, by ich rozbil, v okne testu nie je)
 NP_RATIOS = {"trend": lambda e: float(e.trend), "ext_trend": lambda e: float(e.ext_trend)}
 SVP_GRID = frozenset({"prev", "poc", "side", "armed"})
 ASIA_GRID = frozenset({"npocs"})
 NP_GRID = frozenset({"poc"})
 
 
+_LAST_ROLL_MS = roll_points(EMU_ROLLS)[-1][0]
+
+
 def _np_common(raw, adj) -> int:
-    """Zóny s tým istým začiatkom majú tie isté hrany, setup z tej istej zóny tie isté ceny (faktor 1)."""
+    """Zóny s tým istým začiatkom majú tie isté hrany, setup z tej istej zóny tie isté ceny (faktor 1). Zóny narodené
+    po poslednom rolle sú v oboch enginoch tie isté."""
     a = {z.origin_ms: (z.top, z.bottom) for z in raw.zones}
     c = {z.origin_ms: (z.top, z.bottom) for z in adj.zones}
+    assert {t for t in a if t > _LAST_ROLL_MS} == {t for t in c if t > _LAST_ROLL_MS}
     same = sorted(a.keys() & c.keys())
     assert [x for t in same for x in a[t]] == pytest.approx([x for t in same for x in c[t]], rel=1e-12)
     za, zc = raw._setup_zone, adj._setup_zone
@@ -916,3 +922,98 @@ PROFILE_DIFFERS = [False, False, True, True, True]
                          ids=PROFILE_IDS)
 def test_profil_emulator_s_roll_adjust(_m1, monkeypatch, strategy, profile, sets, differs):
     _check_emulator_py(_m1, monkeypatch, strategy, profile, 5, sets, min_trades=1, differs=differs)
+
+
+# --------------------------------------------------------------------------- #
+# Bod 4, tretia dávka: IVB, MAG7 a Silver Bullet
+# --------------------------------------------------------------------------- #
+
+IVB_SETS: dict = {}
+IVB_PRICES = {"atr": lambda e: e.history.atr, "ib_ranges": lambda e: list(e.ib_ranges),
+              "ib": lambda e: [x for x in (e.ib_high, e.ib_low) if abs(x) != float("inf")]}
+IVB_RATIOS = {"rth_volumes": lambda e: list(e.rth_volumes), "ib_built": lambda e: float(e.ib_built)}
+#: seansa NY do 23:00: roll (19:00 alebo 20:00 NY) leží v nej; bez snímky akcií (htf) sila nie je a čiara sily tiež
+MAG7_SETS = {"sessEndH": 23, "sessEndM": 0}
+MAG7_PRICES = {"atr": lambda e: e.history.atr, "ema": lambda e: e.ema.value,
+               "ema_seed": lambda e: list(e.ema._seed._q), "ny_open": lambda e: e.ny_open, "pv": lambda e: e._pv,
+               "vwap": lambda e: e.vwap}
+MAG7_RATIOS = {"vol": lambda e: e._vol}
+SB_SETS = {"fixedQty": True, "qty": 1.0}
+SB_PRICES = {"atr": lambda e: e.history.atr, "levels": lambda e: [lv.price for lv in e.levels],
+             "range": lambda e: [x for x in (e.range_hi, e.range_lo) if x is not None],
+             "win": lambda e: [x for b in e._win for x in (b.open, b.high, b.low, b.close)],
+             "struct": lambda e: [p for _t, p in (*e.struct_hi, *e.struct_lo)],
+             "sweeps": lambda e: [x for _d, s in sorted(e.sweeps.items(), key=lambda kv: kv[0].value)
+                                  for x in (s.level, s.extreme, *(() if s.mss_level is None else (s.mss_level,)))],
+             "setup": lambda e: [] if e.setup is None else [e.setup.extreme, e.setup.top, e.setup.bottom]}
+SB_RATIOS = {"levels": lambda e: float(len(e.levels)), "mss": lambda e: [float(s.mss) for s in e.sweeps.values()]}
+LAST_CASES = [("ivb", IVB_SETS, IVB_PRICES, IVB_RATIOS), ("mag7", MAG7_SETS, MAG7_PRICES, MAG7_RATIOS),
+              ("silverbullet", SB_SETS, SB_PRICES, SB_RATIOS)]
+
+
+@pytest.mark.parametrize("strategy,sets,prices,ratios", LAST_CASES, ids=["ivb", "mag7", "silverbullet"])
+def test_posledna_davka_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices, ratios):
+    values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices, ratios)
+    # MAG7 bez snímky akcií nevstúpi (sila nie je), test stavu porovná EMA, otvorenie NY a VWAP
+    assert values > 100 and (po_rolle >= 1 or strategy == "mag7")
+
+
+@pytest.mark.parametrize("strategy,sets", [("ivb", IVB_SETS), ("silverbullet", SB_SETS)], ids=["ivb", "silverbullet"])
+def test_posledna_davka_emulator_s_roll_adjust(_m1, monkeypatch, strategy, sets):
+    """IVB a Silver Bullet obchodujú v RTH, roll (19:00 alebo 20:00 NY) v okne testu obchody nezmení: `on` = `off`.
+    MAG7 v emulátore potrebuje snímku akcií (htf), test ju nemá."""
+    _check_emulator_py(_m1, monkeypatch, strategy, "ZAKLAD_MNQ", 5, sets, min_trades=3, differs=False)
+
+
+def test_mag7_roll_prenasobi_ciaru_sily():
+    """Čiara sily potrebuje snímku akcií, ktorú test stavu nemá."""
+    e = _engine("mag7", "ZAKLAD_MNQ", 5, MAG7_SETS)
+    e.mag_line = 100.0
+    e.roll(1.05)
+    assert e.mag_line == pytest.approx(105.0)
+
+
+def test_silverbullet_roll_prenasobi_sweep_a_setup():
+    """Sweep a setup žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY), roll v okne testu do neho nepadne.
+    Okno sa dá posunúť (`sbStartH`, `sbEndH`), `roll` ich preto násobí; MSS a časy nie."""
+    from tradebot.strategies.silverbullet.engine import _Setup, _Sweep
+
+    e = _engine("silverbullet", "ZAKLAD_MNQ", 5, SB_SETS)
+    e.sweeps = {Direction.LONG: _Sweep(Direction.LONG, 100.0, 98.0, 7, 3, 102.0, True)}
+    e.setup = _Setup(Direction.LONG, 98.0, 101.0, 100.0, 7, 3)
+    e.roll(1.05)
+    s, st = e.sweeps[Direction.LONG], e.setup
+    assert [s.level, s.extreme, s.mss_level, st.extreme, st.top, st.bottom] == pytest.approx(
+        [105.0, 102.9, 107.1, 102.9, 106.05, 105.0]) and s.mss and (s.extreme_ms, st.t0) == (7, 7)
+
+
+def test_klzave_priemery_roll_prenasobi_okno_sucet_a_hodnotu():
+    """SMA násobí okno aj súčet, EMA a RMA hodnotu aj rozbeh z SMA (`tradebot.core.ma`)."""
+    from tradebot.core.ma import EMA, SMA
+
+    sma = SMA(3)
+    for v in (1.0, 2.0):
+        sma.push(v)
+    sma.roll(2.0)
+    assert sma.push(6.0) == pytest.approx(4.0)
+    ema = EMA(2)
+    seeded = EMA(2)
+    for v in (1.0, 3.0, 5.0):
+        seeded.push(v)
+    ema.push(1.0)
+    ema.roll(2.0)
+    seeded.roll(2.0)
+    assert ema.push(6.0) == pytest.approx(4.0) and seeded.value == pytest.approx(2 * (2.0 + 2 / 3 * 3.0))
+
+
+def test_nakedpoc_zona_z_tickov_na_bare_rollu_x_skok():
+    """Perióda M15 skončí o 00:00 UTC s rollom: zóna z tickov starého kontraktu vznikne na bare rollu a × skok ako
+    zóny, ktoré už sú. Ticky test nečíta, `_tick_poc` vráti pevný POC."""
+    e = _engine("nakedpoc", "ZAKLAD_MNQ", 5, {**NP_SETS, "pocFromTicks": True})
+    e._tick_poc = lambda key: (101.0, 100.0)
+    t0 = _LAST_ROLL_MS - 10 * 60_000
+    e.on_bar(Bar(t0, 100.0, 101.0, 99.0, 100.5, 5.0), None, MarketContext(in_trade_window=True))
+    e.on_bar(Bar(t0 + 5 * 60_000, 100.5, 101.0, 100.0, 100.5, 5.0), None, MarketContext(in_trade_window=True))
+    e.on_bar(Bar(_LAST_ROLL_MS, 111.0, 112.0, 110.0, 111.5, 5.0), None,   # mimo zóny: dotyk by ju zmazal
+             MarketContext(in_trade_window=True, roll_jump=1.05))
+    assert [(z.top, z.bottom) for z in e.zones] == [pytest.approx((106.05, 105.0))]
