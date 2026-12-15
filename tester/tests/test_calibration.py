@@ -476,3 +476,121 @@ def test_e1_zhoda_s_e0_a_rodiny_z_premennej(monkeypatch, tmp_path):
     monkeypatch.setattr(e1, "_FAM_CACHE", None)
     monkeypatch.setenv("CALIBRATION_E1_FAMILIES", str(p))
     assert e1.fam_params("garch", 1.0) == {"mu": 0.1, "z_off": 0.0}
+
+
+# ---------------------------------------------------------------------------------------------------- E2 (16_METODIKA_E2.md)
+E2_AMP = 0.28606975078582764      # amplitúda r150 z confirm_alt/calibration.json (PF optima na L 1,50)
+
+
+def _e2_world(level=1.0, shape="sudden", onset="trans", seed=812_345, ac=None):
+    from tester.calibration.e2 import DegradedWorld, base_scenario
+
+    return DegradedWorld(base_scenario(), seed, amp=E2_AMP, shape=shape, onset=onset, level=level, ac=ac)
+
+
+def test_e2_kappa_a_naklad_davaju_cielovy_pf():
+    from tester.calibration.e2 import cost_for, kappa, mu_of, p_of
+
+    rr, c = 1.5, 0.0329
+    for t in (1.5, 1.2, 1.0, 0.8):
+        p = p_of(t, rr, c)
+        assert p * (rr - c) / ((1 - p) * (1 + c)) == pytest.approx(t)
+        assert mu_of(1.5, rr, c) * kappa(t, rr, c) == pytest.approx(mu_of(t, rr, c))
+        p15, c2 = p_of(1.5, rr, c), cost_for(t, rr, c)
+        assert p15 * (rr - c2) / ((1 - p15) * (1 + c2)) == pytest.approx(t)
+
+
+def test_e2_plan_seedy_a_pocty():
+    from tester.calibration import e2
+
+    jobs = e2.plan()
+    assert len(jobs) == 63 * 200 + 36 * 400 + 7 * 170
+    seeds = [j["seed"] for j in jobs]
+    assert len(set(seeds)) == len(seeds)                      # nezávislé svety v každej bunke
+    assert all(3_400_000 <= s < 3_600_000 for s in seeds)
+    assert all(j["seed"] < 3_500_000 for j in jobs if j["part"] == "e2")
+    assert len({j["key"] for j in jobs}) == len(jobs)
+
+
+def test_e2_pravda_tvarov():
+    from tester.calibration.e2 import periods
+
+    per = periods()
+    w = _e2_world(1.0, "sudden", "trans")
+    op = w.opt_params()
+    assert w.truth(op, per["L"])["pf"] > 1.3
+    assert w.truth(op, per["post"])["pf"] == pytest.approx(w.truth(op, per["B"])["pf"], rel=1e-9)
+    lin = _e2_world(1.0, "linear", "trans")
+    tb1, tb2 = lin.truth(op, per["B1"])["pf"], lin.truth(op, per["B2"])["pf"]
+    assert tb1 > tb2 > lin.truth(op, per["post"])["pf"]       # pokles v B, po B stav konca
+    cst = _e2_world(1.0, "cost", "trans")
+    rows = cst.rows(op, *per["B"], one_position=True)
+    assert all(r["fees_abs"] > 200 for r in rows)             # c' ≈ 0,284 R × 1 000 $
+    rows_l = cst.rows(op, *per["L"], one_position=True)
+    assert all(abs(r["fees_abs"] - 32.9) < 0.01 for r in rows_l)
+
+
+def test_e2_obdobie_po_b_nemeni_rozhodnutia():
+    """Kroky čítajú len L, WF a B: prepísanie výhody a nákladu po B nesmie zmeniť žiadny krok."""
+    import numpy as np
+
+    from tester.calibration.alternatives import alt_job
+    from tester.calibration.e2 import SCHEMES, base_scenario, periods
+
+    scn = base_scenario()
+    vol = {"type": "markov", "delta": 0.17, "flip": 0.05, "vol": True, "vol_gamma": 0.2}
+    for shape, ac in (("sudden", None), ("regime", None), ("sudden", vol)):
+        a = _e2_world(1.0, shape, "trans", seed=812_346, ac=ac)
+        b = _e2_world(1.0, shape, "trans", seed=812_346, ac=ac)
+        post = b.t_open >= periods()["B"][1]
+        assert post.any()
+        b._m = np.where(post, -3.0, b._m)
+        b._dc = np.where(post, 0.9, b._dc)
+        b._mag = np.where(post, 7.0, b._mag)
+        ra = alt_job(scn, 812_346, E2_AMP, unified=True, epochs4=30, schemes=SCHEMES, early_exit=False, world=a)
+        rb = alt_job(scn, 812_346, E2_AMP, unified=True, epochs4=30, schemes=SCHEMES, early_exit=False, world=b)
+        assert ra["steps"] == rb["steps"], (shape, ac)
+
+
+def test_e2_autokorelacia_markov_po_dnoch():
+    import numpy as np
+
+    w = _e2_world(1.0, ac={"type": "markov", "delta": 0.29, "flip": 0.05}, seed=812_347)
+    day = np.floor(w.t_open / 86400.0)
+    for d in np.unique(day)[:50]:                            # udalosti dňa zdieľajú stav
+        assert len(set(np.round(w._shift[day == d], 9))) == 1
+    assert abs(w._shift.mean()) < 0.06                        # marginálne p sa nemení (symetrický stav)
+    v = _e2_world(1.0, ac={"type": "markov", "delta": 0.1, "flip": 0.05, "vol": True}, seed=812_347)
+    assert v._mag.mean() == pytest.approx(1.0, abs=0.05) and v._mag.std() > 0.1
+
+
+def test_e2_alt_job_bez_sveta_nezmeneny():
+    """`alt_job` bez argumentu `world` postaví ten istý svet ako predtým (spätná zhoda E0 a potvrdenia)."""
+    from tester.calibration.alternatives import alt_job
+    from tester.calibration.world import World
+
+    scn = Scenario("stable", "binary", 1.5, 300, cost_r=0.0329)
+    r1 = alt_job(scn, 7, 0.3, unified=True, epochs4=20, schemes=("prod",), early_exit=True)
+    r2 = alt_job(scn, 7, 0.3, unified=True, epochs4=20, schemes=("prod",), early_exit=True,
+                 world=World(scn, 7, amp=0.3))
+    assert r1["steps"] == r2["steps"]
+
+
+def test_e2_gap_a_normovanie_vol():
+    import numpy as np
+
+    from tester.calibration.e2 import kappa, periods
+
+    per = periods()
+    g = _e2_world(1.2, "gap", "trans", seed=812_348)
+    tb0, tb1 = per["B"]
+    third = (tb1 - tb0) / 3
+    mid = (g.t_open >= tb0 + third) & (g.t_open < tb0 + 2 * third)
+    rest = (g.t_open >= tb0) & ~mid
+    assert np.allclose(g._m[mid], kappa(1.0, 1.5, 0.0329)) and np.allclose(g._m[rest], kappa(1.2, 1.5, 0.0329))
+    low = _e2_world(0.9, "gap", "trans", seed=812_348)       # pri T ≤ 1,00 medzera = zvyšok (replika náhleho)
+    assert np.allclose(low._m[low.t_open >= tb0], kappa(0.9, 1.5, 0.0329))
+    v = _e2_world(1.0, ac={"type": "markov", "delta": 0.1, "flip": 0.05, "vol": True, "vol_gamma": 0.2},
+                  seed=812_349)
+    assert v._mag[v.t_open < tb1].mean() == pytest.approx(1.0)
+    assert per["B1"][1] % 86400 == 0 and per["B2"][0] == per["B1"][1]

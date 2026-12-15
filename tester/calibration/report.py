@@ -377,6 +377,8 @@ def write_report(stage: str) -> str:
 
     if stage == "e1":
         raise SystemExit("e1: report robí docs/audity/2026-12-14-alternativy-smernice/12_e1_report.py")
+    if stage == "e2":
+        raise SystemExit("e2: report robí docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py")
     d = Path(CALIBRATION_WORK) / stage
     rows = _load(d / "runs.jsonl")
     cal = json.loads((d / "calibration.json").read_text(encoding="utf-8")) if (d / "calibration.json").exists() else {}

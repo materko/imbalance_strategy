@@ -219,8 +219,10 @@ def n_eff(xs: list[float], max_lag: int = 20) -> dict[str, Any]:
 
 
 def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_cls: type = SyntheticRunner,
-            unified: bool = False, schemes: tuple[str, ...] | None = None, early_exit: bool = False) -> dict[str, Any]:
-    """Všetky komponenty alternatív na jednom svete. `unified` = rýchly model zjednotený s emulátorom (jedna pozícia
+            unified: bool = False, schemes: tuple[str, ...] | None = None, early_exit: bool = False,
+            world: World | None = None) -> dict[str, Any]:
+    """Všetky komponenty alternatív na jednom svete (`world` = hotový svet, napr. s degradáciou E2; inak
+    `World(scn, seed, amp)`). `unified` = rýchly model zjednotený s emulátorom (jedna pozícia
     naraz; náklad nesie scenár) — pre porovnanie s `runner_cls=EmulatedRunner`. `early_exit` = po neúspešnom
     kroku 4 (spoločnom pre všetky varianty) sa ďalšie kroky nepočítajú; rozhodnutie žiadneho variantu sa nemení."""
     from ..hyperopt import build_plan
@@ -235,7 +237,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     mc = market_constants(scn.market)
     space = space_of(scn)
     t0 = time.perf_counter()
-    world = World(scn, seed, amp=amp)
+    world = world if world is not None else World(scn, seed, amp=amp)
     kw = {"one_position": True} if unified and runner_cls is SyntheticRunner else {}
     runner = runner_cls(world, **kw)
     quiet = lambda *a, **k: None  # noqa: E731

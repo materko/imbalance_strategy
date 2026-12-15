@@ -59,9 +59,11 @@ SIZES = {
     "e0": {"new": 400},
     #: výskumná fáza E1 (10_METODIKA_E1.md): vzorky trezoru so známou populačnou výhodou, presná nulová časť, zhoda s E0
     "e1": {"power": 1000, "null": 2000, "null_precise": 2_000_000, "mix_reps": 5},
+    #: výskumná fáza E2 a E2-AC (16_METODIKA_E2.md): degradácia výhody (9 režimov × 11 úrovní), sériová závislosť
+    "e2": {"power": 200, "protect": 400, "ac": 170},     # len popis; plán je v e2.plan() (POWER_N, PROTECT_N, AC_N)
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -97,6 +99,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e1 import plan as e1_plan
 
         return e1_plan(Path(CALIBRATION_WORK) / "e1" / "inputs" / "e0_runs.jsonl")
+    if stage == "e2":
+        from .e2 import plan as e2_plan
+
+        return e2_plan()
     if stage.startswith("alt"):
         jobs = _alt2_jobs(n, base) if stage == "alt2" else _alt_jobs(n, base)
         for j in jobs:
@@ -302,7 +308,11 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
     scn = Scenario(**job["scn"])
     amp = amps[_calib_scn(job["scn"], t2_unified=job.get("t2") == "unified").id]
     try:
-        if job["kind"] in ("vault_re", "e0new"):
+        if job["kind"] == "e2":
+            from .e2 import run_job as e2_run
+
+            out = e2_run(job, amp)
+        elif job["kind"] in ("vault_re", "e0new"):
             from .e0 import run_job as e0_run
 
             out = e0_run(job, amp)
@@ -361,7 +371,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -377,7 +387,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1"):   # ten istý snapshot ako potvrdenie, nie živý register
+        if out.name in ("e0", "e1", "e2"):   # ten istý snapshot ako potvrdenie, nie živý register
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -433,14 +443,32 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(fam)
         os.environ["CALIBRATION_E1_FAMILIES"] = str(fam)
         snap[str(fam)] = hashlib.sha256(fam.read_bytes()).hexdigest()
-    if out.name in ("confirm_alt", "e0"):   # amplitúdy výhody = definícia scenárov z ALT2 (nezávislá vzorka)
+    if out.name in ("confirm_alt", "e0", "e2"):   # amplitúdy výhody = definícia scenárov z ALT2 (nezávislá vzorka)
         cal = out / "calibration.json"
         if not cal.exists():
-            src = out.parent / "alt2" / "calibration.json"
+            src = out.parent / ("confirm_alt" if out.name == "e2" else "alt2") / "calibration.json"
             if not src.exists():
                 raise SystemExit(f"{out.name}: chýba alt2/calibration.json — kalibrácia sa nesmie prepočítať")
             shutil.copyfile(src, cal)
         snap[str(cal)] = hashlib.sha256(cal.read_bytes()).hexdigest()
+    if out.name == "e2":            # overenie cieľových úrovní degradácie na nezávislých svetoch (raz, sha)
+        ver = out / "verify.json"
+        if not ver.exists():
+            from dataclasses import asdict
+
+            from .e2 import base_scenario, verify
+
+            amp = json.loads((out / "calibration.json").read_text(encoding="utf-8"))[
+                _calib_scn(asdict(base_scenario())).id]["amp"]
+            tmp = ver.with_suffix(".tmp")
+            tmp.write_text(json.dumps({**verify(amp), "amp": amp}, indent=1), encoding="utf-8")
+            tmp.replace(ver)
+        from .e2 import verify_problems
+
+        bad = verify_problems(json.loads(ver.read_text(encoding="utf-8")))
+        if bad:                     # cieľové úrovne mimo tolerancie: beh sa nespustí (§ 8)
+            raise SystemExit("e2: overenie cieľových úrovní mimo tolerancie: " + "; ".join(bad[:10]))
+        snap[str(ver)] = hashlib.sha256(ver.read_bytes()).hexdigest()
     return snap
 
 
@@ -468,7 +496,9 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
           "e0": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/08_METODIKA_E0.md"),
           "e1": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/10_METODIKA_E1.md",
                  "docs/audity/2026-12-14-alternativy-smernice/11_AUDIT_T_REQ.md",
-                 "docs/audity/2026-12-14-alternativy-smernice/12_e1_report.py")}
+                 "docs/audity/2026-12-14-alternativy-smernice/12_e1_report.py"),
+          "e2": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/16_METODIKA_E2.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py")}
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
