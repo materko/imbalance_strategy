@@ -53,10 +53,20 @@ class TmrEngine:
         self.last_exit = None
         self.draw = TradeDraw(self.step_ms)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, otvorenie dňa a posledné zavretie
+        × skok, stav ako na rade `back_adjust`. Červený piatok je porovnanie, nenásobí sa. Pri rolle o 00:00 UTC bar
+        rollu otvorenie dňa aj zavretie prepíše skôr, ako ich engine prečíta; násobenie drží stav aj tak zhodný."""
+        self.history.roll(jump)
+        self.cur_open *= jump
+        self.prev_close *= jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         pos = ctx.position_size

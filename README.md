@@ -308,8 +308,8 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
   - **Back-adjust pomerom (U5.2, 13. 12.):** `cli run --roll-adjust off|on`, predvolene `off`. Pri `on` stratégia
     s `roll_adjusted` prenásobí stav naprieč dňami na bare s rollom (Python aj C#). Príznak majú `tks`, `voltbreak`,
     `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`, `vwapadx` a `mtkzone` s kópiami (bod 3: stratégie s C# portom,
-    `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`). Bod 3 berie stratégie s C# portom, ktoré čítajú predošlú
-    seansu (`prior_session`); stratégie len v Pythone sú bod 4.
+    `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`) a `gap`, `nocpon` a `tmr` s kópiami (bod 4: stratégie len
+    v Pythone, ktoré čítajú predošlú seansu, `prior_session`; ostatné idú po dávkach).
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
 - **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
   Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč

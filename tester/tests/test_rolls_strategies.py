@@ -704,3 +704,55 @@ def test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha():
     assert not diff
     assert {"tksnet", "voltbreaknet", "onbiasorbnet", "sigmanet", "orb15net", "noanet", "nyvaesnet", "vwapadxnet",
             "mtkzonenet"} <= {k for k, s in STRATEGIES.items() if s.roll_adjusted}
+
+
+# --------------------------------------------------------------------------- #
+# Bod 4: stratégie len v Pythone — Gap, NOC/PON a TMR (predošlá seansa, denné zavretia)
+# --------------------------------------------------------------------------- #
+
+def _check_emulator_py(m1, monkeypatch, strategy: str, profile: str, tf: int, sets: dict, min_trades: int = 2,
+                       differs: bool = True):
+    """Python engine v emulátore s `roll_adjust on`: 3 rolly v logu, dosť obchodov; `on` ≠ `off` (pri `differs`)."""
+    on, _cfg, _inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
+    off = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)[0]
+    assert any("back-adjust pomerom: 3 rollov" in s for s in log)
+    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off) or not differs)
+
+
+#: medzera do 3 ATR: bez back-adjustu je medzera v deň rollu (skok 4 až 5 %) mimo pásma, s ním v pásme
+GAP_SETS = {"fixedQty": True, "qty": 1.0, "maxGapAtr": SizeSpec(3.0, "atr")}
+GAP_DAY = ("prev_close", "prev_high", "prev_low", "high", "low", "close", "open_price", "gap", "open_bar_high",
+           "open_bar_low")
+GAP_PRICES = {"atr": lambda e: e.history.atr,
+              "day": lambda e: [v for v in (getattr(e.day, n) for n in GAP_DAY) if v is not None]}
+GAP_RATIOS = {"ok": lambda e: float(e.day.ok)}
+NOC_SETS = {"smaLen": 5, "skipRoll": False}
+NOC_PRICES = {"atr": lambda e: e.history.atr, "closes": lambda e: list(e.closes), "sma": lambda e: e.sma}
+NOC_RATIOS = {"trend": lambda e: float(e.trend)}
+TMR_SETS = {"requireRedFriday": True}
+TMR_PRICES = {"atr": lambda e: e.history.atr, "cur_open": lambda e: e.cur_open, "prev_close": lambda e: e.prev_close}
+TMR_RATIOS = {"friday_red": lambda e: float(e.friday_red)}
+
+
+@pytest.mark.parametrize("strategy,sets,prices,ratios", [("gap", GAP_SETS, GAP_PRICES, GAP_RATIOS),
+                                                         ("nocpon", NOC_SETS, NOC_PRICES, NOC_RATIOS),
+                                                         ("tmr", TMR_SETS, TMR_PRICES, TMR_RATIOS)],
+                         ids=["gap", "nocpon", "tmr"])
+def test_predosla_seansa_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices, ratios):
+    values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices, ratios)
+    assert values > 100 and po_rolle >= 1
+
+
+@pytest.mark.parametrize("strategy,sets,differs", [("gap", GAP_SETS, True), ("nocpon", NOC_SETS, True),
+                                                   ("tmr", TMR_SETS, False)], ids=["gap", "nocpon", "tmr"])
+def test_predosla_seansa_emulator_s_roll_adjust(_m1, monkeypatch, strategy, sets, differs):
+    _check_emulator_py(_m1, monkeypatch, strategy, "ZAKLAD_MNQ", 5, sets, min_trades=1, differs=differs)
+
+
+def test_tmr_roll_prenasobi_otvorenie_dna_a_posledne_zavretie():
+    """Roll je o 00:00 UTC a T-MR počíta deň v UTC: bar rollu otvorenie dňa aj posledné zavretie prepíše skôr, ako ich
+    engine prečíta, test stavu ich preto nevidí. `roll` ich aj tak drží ako rad `back_adjust`; piatok sa nenásobí."""
+    e = _engine("tmr", "ZAKLAD_MNQ", 5, TMR_SETS)
+    e.cur_open, e.prev_close, e.friday_red = 100.0, 90.0, True
+    e.roll(1.05)
+    assert (e.cur_open, e.prev_close, e.friday_red) == (pytest.approx(105.0), pytest.approx(94.5), True)

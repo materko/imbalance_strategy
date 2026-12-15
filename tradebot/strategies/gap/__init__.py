@@ -27,6 +27,7 @@ from .params import GROUPS, PARAMS
 
 SPEC = StrategySpec(
     prior_session=True,   # číta predošlé dni (SMERNICA V2 U5: skipRoll predvolene zapnutý)
+    roll_adjusted=True,   # SMERNICA V2 U5.2 bod 4: stav naprieč dňami × skok pri rolle
     key="gap",
     web_market="NASDAQ",
     style="RANGEOVÉ",

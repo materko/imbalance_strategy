@@ -225,6 +225,12 @@ Test: `tester/tests/test_rolls_strategies.py`.
 - Otvorené (kontrola C dávky 1): rozpracovanú periódu v C# `SessionVwap.Roll` netestuje nič. VWAP s periódou má len
   `vwaporb`, ktorá príznak nemá. Stratégia, ktorá ho dostane, potrebuje unit test C# `SessionVwap` s periódou.
 - `roll_adjusted=True` má predloha a jej `…net` spec. Kópie trhov a `…eod` ho dedia cez `replace`.
+- Bod 4 (stratégie len v Pythone): test stavu proti radu `back_adjust` a test emulátora Python `on` proti `off`.
+  Parita s C# odpadá. `gap` a `nocpon` dajú v okne testu `on ≠ off` a test to vyžaduje. `gap` na to berie medzeru
+  do 3 ATR: bez back-adjustu je medzera v deň rollu mimo pásma.
+- `tmr` počíta deň v UTC a roll je o 00:00 UTC. Bar rollu prepíše otvorenie dňa aj posledné zavretie skôr, ako ich
+  engine prečíta, test stavu ich preto nevidí a emulátor dá `on` = `off`. Násobenie overí unit test
+  `test_tmr_roll_prenasobi_otvorenie_dna_a_posledne_zavretie`.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
 |---|---|---|
@@ -237,6 +243,9 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `nyva` | história barov, high a low barov rangu, POC, VAH, VAL, VWAP obchodného dňa | tvar profilu (pomer), čakajúca limitka retestu |
 | `vwapadx` | história barov, DMI, VWAP, opening range | ±DI, ADX |
 | `mtkzone` | história barov, rozpracovaná aj uzavreté sviečky TF zón, ich ATR, VWAP, hrany zón, úrovne imbalance sviečky IBS | kvalita, vrchol profilu a pomer objemu zóny, priemer objemu, čakajúce limitky |
+| `gap` (bod 4) | história barov, zavretie, high a low predošlej aj rozpracovanej seansy, otvorenie, medzera, bar otvorenia | príznak platnej medzery, čakajúci order |
+| `nocpon` (bod 4) | história barov, denné zavretia a ich SMA | trend |
+| `tmr` (bod 4) | história barov, otvorenie dňa, posledné zavretie | červený piatok |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.

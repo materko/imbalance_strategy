@@ -219,10 +219,26 @@ class GapEngine:
 
     # ------------------------------------------------------------------ #
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, predošlá a rozpracovaná seansa,
+        otvorenie, medzera a bar otvorenia × skok, stav ako na rade `back_adjust`. Čakajúci order ostáva na surovom rade."""
+        self.history.roll(jump)
+        d = self.day
+        for name in ("prev_close", "prev_high", "prev_low", "high", "low", "close"):
+            v = getattr(d, name)
+            if v is not None:
+                setattr(d, name, v * jump)
+        d.open_price *= jump
+        d.gap *= jump
+        d.open_bar_high *= jump
+        d.open_bar_low *= jump
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg, d = self.cfg, self.day
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
 
         self.history.append(bar)
         atr = self.history.atr
