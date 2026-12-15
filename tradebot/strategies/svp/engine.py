@@ -55,15 +55,28 @@ class VolumeProfile:
         self.row = float(row)
         self.rows: dict[int, float] = {}
         self.total = 0.0
+        self.bars: list[tuple[float, float, float]] = []   #: (low, high, objem) pridaných barov, pre `roll`
 
     def add(self, bar: Bar) -> None:
         if bar.volume <= 0 or self.row <= 0:
             return
-        a, b = int(bar.low // self.row), int(bar.high // self.row)
-        share = bar.volume / (b - a + 1)
+        self._add(bar.low, bar.high, bar.volume)
+        self.bars.append((bar.low, bar.high, bar.volume))
+
+    def _add(self, low: float, high: float, volume: float) -> None:
+        a, b = int(low // self.row), int(high // self.row)
+        share = volume / (b - a + 1)
         for k in range(a, b + 1):
             self.rows[k] = self.rows.get(k, 0.0) + share
-        self.total += bar.volume
+        self.total += volume
+
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): bary × skok a riadky sa rozložia znova, profil ako na rade `back_adjust`.
+        Riadok má pevnú výšku v tickoch, prenásobené riadky by na mriežku nesadli."""
+        self.bars = [(lo * jump, hi * jump, v) for lo, hi, v in self.bars]
+        self.rows, self.total = {}, 0.0
+        for lo, hi, v in self.bars:
+            self._add(lo, hi, v)
 
     def price(self, k: int) -> float:
         return (k + 0.5) * self.row
@@ -143,6 +156,7 @@ class SvpEngine:
         self.profile: VolumeProfile | None = None     #: profil práve bežiacej seansy
         self.profile_day: tuple[int, int, int] | None = None
         self.prev: _Level | None = None               #: hotový profil predošlej seansy
+        self._prev_profile: VolumeProfile | None = None   #: profil, z ktorého je `prev` (pre `roll`)
         self._day: tuple[int, int, int] | None = None
         self._trades_today = 0
         self._side = 0            #: +1 cena je nad úrovňou, -1 pod, 0 ešte neodišla
@@ -173,6 +187,7 @@ class SvpEngine:
             self._draw_level(out, self.prev, end_ms)
         va = p.value_area(self.cfg.valueAreaPct)
         self.prev = _Level(p.poc, va[0], va[1], end_ms)
+        self._prev_profile = p
         if self.cfg.pocSource is PocSource.PREVIOUS:   # nová úroveň — strana a dotyky sa rátajú odznova
             self._side, self._armed, self._await, self._break_idx = 0, False, None, -10**9
 
@@ -282,10 +297,31 @@ class SvpEngine:
             return not fresh
         return True
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, Fibonacciho nohy, profil
+        bežiacej seansy a POC, VAL a VAH predošlej × skok, stav ako na rade `back_adjust`.
+
+        - Profily sa z prenásobených barov rozložia do riadkov znova.
+        - Strana, dotyky a čakanie na vstup sú porovnania, nenásobia sa.
+        - Čakajúca limitka na POC ostáva na surovom rade ako order u brokera.
+        """
+        self.history.roll(jump)
+        if self.legs is not None:
+            self.legs.roll(jump)
+        if self.profile is not None:
+            self.profile.roll(jump)
+        p = self._prev_profile
+        if p is not None and self.prev is not None:
+            p.roll(jump)
+            va = p.value_area(self.cfg.valueAreaPct)
+            self.prev = _Level(p.poc, va[0], va[1], self.prev.from_ms)
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         atr = self.history.atr
         idx = self.history.bar_index

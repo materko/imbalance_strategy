@@ -87,7 +87,7 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 
 | stratégia | C# port | čo sa násobí pri rolle | poznámka |
 |---|---|---|---|
-| `gap` | nie | `prev_close`, `prev_high`, `prev_low` | gap = open − `prev_close`, skok MNQ 0,9 % je celý „gap“ |
+| `gap` | nie | predošlá a rozpracovaná seansa, otvorenie, medzera, bar otvorenia | gap = open − `prev_close`, skok MNQ 0,9 % je celý „gap“ |
 | `noa` | `NoaEngine.cs` | `prev_close`, história `hist` (ak nesie ceny) | pomerné hodnoty sa nenásobia |
 | `nyva` | `NyVaEngine.cs` | POC / VAH / VAL bežiaceho dňa, bary rangu, VWAP obchodného dňa | — |
 | `onbiasorb` | `OnBiasOrbEngine.cs` | overnight H/L, Ø denné ATR (`avgatr.py`) | roll leží v nočnom range len pri `onStartHHMM` pred 18:00 CT (predvolene 00:00 CT) |
@@ -102,7 +102,7 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 | `sigma` | `SigmaEngine.cs` | `slots` (\|zavretie − open RTH\| za N dní) | rozsah v bodoch, malý vplyv |
 | `silverbullet` | nie | `struct_hi`, `struct_lo` (swingy) | swingy z predošlých dní |
 | `svp` | nie | POC / VAL / VAH predošlej seansy | — |
-| `tmr` | nie | `prev_close` | — |
+| `tmr` | nie | `cur_open`, `prev_close` | — |
 | `varev` | nie | `prev_levels` (VAH, VAL, POC) | — |
 | `mtkzone` | `MtkZoneEngine.cs` | HTF bary, ATR, zóny | výnimka z pravidla (meranie 30. 11.) |
 | `nakedpoc` | nie | zóny POC z HTF barov | — |
@@ -228,9 +228,28 @@ Test: `tester/tests/test_rolls_strategies.py`.
 - Bod 4 (stratégie len v Pythone): test stavu proti radu `back_adjust` a test emulátora Python `on` proti `off`.
   Parita s C# odpadá. `gap` a `nocpon` dajú v okne testu `on ≠ off` a test to vyžaduje. `gap` na to berie medzeru
   do 3 ATR: bez back-adjustu je medzera v deň rollu mimo pásma.
-- `tmr` počíta deň v UTC a roll je o 00:00 UTC. Bar rollu prepíše otvorenie dňa aj posledné zavretie skôr, ako ich
-  engine prečíta, test stavu ich preto nevidí a emulátor dá `on` = `off`. Násobenie overí unit test
-  `test_tmr_roll_prenasobi_otvorenie_dna_a_posledne_zavretie`.
+- `tmr` počíta deň v UTC a roll je o 00:00 UTC. Otvorenie dňa a posledné zavretie sú preto vždy z jedného kontraktu
+  a porovnanie červeného piatku sa pri násobení nemení. Test stavu násobenie nevidí a emulátor dá `on` = `off`
+  (test to vyžaduje). Násobenie overí unit test `test_tmr_roll_prenasobi_otvorenie_dna_a_posledne_zavretie`.
+- `nocpon` drží nočnú pozíciu cez roll o 00:00 UTC. Pri `on` neplatia okná `--skip-roll auto`, výsledok takého
+  obchodu preto nesie skok surového radu (riziko „Pozícia otvorená cez roll“). Pri `nocpon` to nastáva pri každom
+  rolle. Meranie v bode 5 to musí oddeliť.
+- Profily s riadkami v tickoch (`svp`, `asiasweep`, `nakedpoc`): mriežka riadkov nie je invariantná voči mierke.
+  Roll preto profily nenásobí. Engine drží bary každého profilu (low, high, objem) a z prenásobených barov ho
+  rozloží do riadkov znova. Od posledného rollu je profil ten istý ako na rade `back_adjust`.
+- Pred posledným rollom sa surový profil × faktor s profilom `back_adjust` rovnať nemôže. Test stavu porovná úrovne
+  profilu a to, čo z nich vyplýva, len pri faktore 1 (`grid`). `varev` má riadky pomerné k rozsahu a porovná sa
+  na každom bare.
+- `nakedpoc`: dotyky pred posledným rollom zmažú na surovom rade a na rade `back_adjust` iné zóny. Test porovná pri
+  faktore 1 zóny s tým istým začiatkom a setup z tej istej zóny (`_np_common`), ordery neporovná. Zóna z tickov
+  (`pocFromTicks`) bary nemá a jej hrany sa násobia.
+- Polia, ktoré engine číta len na bare rollu alebo v setupe, ktorý v okne testu cez roll neprejde, overí unit test
+  `test_profil_roll_prenasobi_stav_mimo_okna_testu`: `varev` (posledné zavretie, extrém úniku, kreslený úsek),
+  `asiasweep` (range Ázie a extrémy sweepu, range začína o 20:00 NY s rollom), `nakedpoc` (ATR predošlého baru,
+  reakcia, profil M15, ktorého hranica padne na roll). Rozpracovaný bar TF swingov overí
+  `test_agregator_swingov_roll_prenasobi_rozpracovany_bar`.
+- `svp` v okne testu emulátora dá `on` = `off` aj so seansou 17:00 až 23:00 NY, v ktorej leží roll; test to vyžaduje.
+  Čakajúca limitka na POC ostáva na surovom rade.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
 |---|---|---|
@@ -246,6 +265,10 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `gap` (bod 4) | história barov, zavretie, high a low predošlej aj rozpracovanej seansy, otvorenie, medzera, bar otvorenia | príznak platnej medzery, čakajúci order |
 | `nocpon` (bod 4) | história barov, denné zavretia a ich SMA | trend |
 | `tmr` (bod 4) | história barov, otvorenie dňa, posledné zavretie | červený piatok |
+| `svp` (bod 4) | história barov, Fibonacciho nohy a swingy, profil bežiacej seansy, POC, VAL a VAH predošlej (profily z barov znova) | strana, dotyky, čakajúca limitka |
+| `varev` (bod 4) | história barov, bary seansy, value area predošlej seansy, posledné zavretie, extrém úniku | objemy, únik, platná value area (prepíše sa pred čítaním) |
+| `asiasweep` (bod 4) | história barov, range Ázie, extrémy sweepu, profil dňa a naked POC (z barov znova) | príznaky setupu |
+| `nakedpoc` (bod 4) | história barov, okná pivotov, swingy, ATR predošlého baru, profil vyššieho TF, zóny POC (z barov znova), setup | trend, príznaky prerazenia |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.
@@ -257,6 +280,7 @@ Test: `tester/tests/test_rolls_strategies.py`.
 3. Stratégie s C# portom, ktoré idú naživo: `noa`, `tks`, `vwapadx`, `orb15`, `nyva`, `onbiasorb`, `voltbreak`,
    `sigma`, `mtkzone`.
 4. Stratégie len v Pythone: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`, `mag7`,
-   `silverbullet`.
+   `silverbullet`. Hotové: `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`. Čakajú `ivb`, `mag7`
+   a `silverbullet`.
 5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`.
 6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll.

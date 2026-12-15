@@ -233,9 +233,27 @@ class VaRevEngine:
         return TradePlan(direction=d, entry=self.inst.round_price(entry), stop_loss=self.inst.round_price(stop),
                          take_profit=self.inst.round_price(take), qty=qty if qty > 0 else 1.0, sl_distance=sl)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, bary seansy (high, low), value
+        area predošlej seansy, posledné zavretie, extrém úniku a úroveň kresleného úseku × skok, stav ako na rade
+        `back_adjust`. Riadky profilu sú pomerné k rozsahu, objem a pomery sa nenásobia. Platnú value area (`levels`)
+        `_update` prepíše skôr, ako ju niekto prečíta."""
+        self.history.roll(jump)
+        self._bars = [(h * jump, lo * jump, v) for h, lo, v in self._bars]
+        if self.prev_levels is not None:
+            self.prev_levels = tuple(x * jump for x in self.prev_levels)
+        if self._prev_close is not None:
+            self._prev_close *= jump
+        if self.escape is not None:
+            self.escape.extreme *= jump
+        if self._seg is not None:
+            self._seg[1] = tuple(x * jump for x in self._seg[1])
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg, out = self.cfg, EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         esc = self.escape
         extreme = None if esc is None else min(esc.extreme, bar.low) if esc.direction is Direction.LONG \
             else max(esc.extreme, bar.high)

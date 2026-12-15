@@ -18,7 +18,7 @@ from tradebot.core.candles import resample_ohlcv
 from tradebot.core.history import BarHistory
 from tradebot.core.orders import MarketContext
 from tradebot.core.rolls import RollJumps, adjust_factors, roll_points
-from tradebot.core.types import Bar, SizeSpec
+from tradebot.core.types import Bar, Direction, SizeSpec
 
 
 @pytest.fixture(scope="module")
@@ -134,13 +134,20 @@ def _plans(out) -> list[tuple]:
 
 
 def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: dict, ratios: dict = None,
-                 roll_bar=None) -> tuple:
+                 roll_bar=None, grid: frozenset = frozenset(), common=None) -> tuple:
     """Surový rad so `roll_jump` proti radu `back_adjust`; `prices` sú ceny v stave (× faktor), `ratios` pomery.
 
     Po poslednom rolle (faktor 1) sú ordery rovnaké. Na bare posledného rollu ich namiesto toho overí `roll_bar(raw, adj,
     o_raw)`, ak ho stratégia dá (engine, ktorý na bare rollu precení čakajúcu limitku).
 
-    Vráti (počet barov s pomerom, počet vstupov po poslednom rolle)."""
+    Mená v `grid` (úrovne profilu s riadkami v tickoch a to, čo z nich vyplýva) sa porovnajú len pri faktore 1: mriežka
+    riadkov nie je invariantná voči mierke, pred posledným rollom sa surový profil × faktor s profilom `back_adjust`
+    rovnať nemôže. Od posledného rollu ho engine postaví z prenásobených barov a musí sedieť presne.
+
+    `common(raw, adj)` porovná pri faktore 1 to, čo majú oba enginy spoločné, a vráti počet porovnaní. Je pre stratégiu,
+    ktorej množina úrovní závisí od mriežky (dotyky pred rollom zmažú iné zóny). Ordery sa pri nej neporovnajú.
+
+    Vráti (počet porovnaní nenulového pomeru, počet vstupov po poslednom rolle)."""
     bars, f, j = _bars(m1, tf)
     raw, adj = _engine(strategy, profile, tf, sets), _engine(strategy, profile, tf, sets)
     po_rolle = values = 0
@@ -148,18 +155,25 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
         o_raw = raw.on_bar(b, None, MarketContext(in_trade_window=True, roll_jump=jump))
         o_adj = adj.on_bar(_scaled(b, k), None, MarketContext(in_trade_window=True))
         for name, get in prices.items():
+            if name in grid and k != 1.0:
+                continue
             a, c = get(raw), get(adj)
             if isinstance(a, (list, tuple)):
                 assert [x * k for x in a] == pytest.approx(list(c), rel=1e-9), (name, b.time)
             else:
                 assert _close(a, c, k), (name, b.time, a, c, k)
         for name, get in (ratios or {}).items():
+            if name in grid and k != 1.0:
+                continue
             a, c = get(raw), get(adj)
             assert (a is None) == (c is None), name
             if a is not None:
-                values += 1
+                values += 1 if a else 0
                 assert a == pytest.approx(c, abs=1e-7), (name, b.time)
-        if k == 1.0 and jump != 1.0 and roll_bar is not None:
+        if common is not None:
+            if k == 1.0:
+                values += common(raw, adj)
+        elif k == 1.0 and jump != 1.0 and roll_bar is not None:
             roll_bar(raw, adj, o_raw)
         elif k == 1.0:
             p_raw, p_adj = _plans(o_raw), _plans(o_adj)
@@ -712,11 +726,12 @@ def test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha():
 
 def _check_emulator_py(m1, monkeypatch, strategy: str, profile: str, tf: int, sets: dict, min_trades: int = 2,
                        differs: bool = True):
-    """Python engine v emulátore s `roll_adjust on`: 3 rolly v logu, dosť obchodov; `on` ≠ `off` (pri `differs`)."""
+    """Python engine v emulátore s `roll_adjust on`: 3 rolly v logu, dosť obchodov; `on` ≠ `off` pri `differs`, inak
+    `on` = `off` (pozorovanie z okna testu, ktoré test drží, aby zmenu obchodov nikto neprehliadol)."""
     on, _cfg, _inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)[0]
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
-    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off) or not differs)
+    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off)) == differs
 
 
 #: medzera do 3 ATR: bez back-adjustu je medzera v deň rollu (skok 4 až 5 %) mimo pásma, s ním v pásme
@@ -750,9 +765,154 @@ def test_predosla_seansa_emulator_s_roll_adjust(_m1, monkeypatch, strategy, sets
 
 
 def test_tmr_roll_prenasobi_otvorenie_dna_a_posledne_zavretie():
-    """Roll je o 00:00 UTC a T-MR počíta deň v UTC: bar rollu otvorenie dňa aj posledné zavretie prepíše skôr, ako ich
-    engine prečíta, test stavu ich preto nevidí. `roll` ich aj tak drží ako rad `back_adjust`; piatok sa nenásobí."""
+    """Roll je o 00:00 UTC a T-MR počíta deň v UTC: otvorenie dňa a posledné zavretie sú vždy z jedného kontraktu,
+    test stavu násobenie nevidí. `roll` ich aj tak drží ako rad `back_adjust`; piatok sa nenásobí."""
     e = _engine("tmr", "ZAKLAD_MNQ", 5, TMR_SETS)
     e.cur_open, e.prev_close, e.friday_red = 100.0, 90.0, True
     e.roll(1.05)
     assert (e.cur_open, e.prev_close, e.friday_red) == (pytest.approx(105.0), pytest.approx(94.5), True)
+
+
+# --------------------------------------------------------------------------- #
+# Bod 4, druhá dávka: profily — SVP, VA Reversion, Asia Sweep a Naked POC
+# --------------------------------------------------------------------------- #
+
+def _lohi(bars) -> list:
+    return [x for b in bars for x in b[:2]]
+
+
+def _legs(e) -> list:
+    lg = e.legs
+    if lg is None:
+        return []
+    out = [lg.atr, *lg._atr_seed, *(x for b in lg.bars for x in (b.open, b.high, b.low, b.close))]
+    out += [p[0] for p in (lg.ph, lg.pl) if p is not None]
+    out += [x for _d, leg in sorted(lg.legs.items(), key=lambda kv: kv[0].value) for x in (leg.start, leg.end)]
+    if lg.agg.started:
+        out += [lg.agg._o, lg.agg._h, lg.agg._l, lg.agg._c]
+    return out
+
+
+def _svp_prev(e) -> list:
+    return [] if e.prev is None else [e.prev.poc, e.prev.val, e.prev.vah]
+
+
+#: seansa profilu 17:00 až 23:00 NY: roll (19:00 alebo 20:00 NY) leží vnútri vyvíjajúceho sa profilu
+SVP_SETS = {"fixedQty": True, "qty": 1.0}
+SVP_NOC = {**SVP_SETS, "sessionStartH": 17, "sessionStartM": 0, "sessionEndH": 23, "pocSource": "developing",
+           "useFibo": True, "useTradeWindow": False}
+SVP_PRICES = {"atr": lambda e: e.history.atr, "prev": _svp_prev, "legs": _legs,
+              "profile": lambda e: [] if e.profile is None else _lohi(e.profile.bars),
+              "poc": lambda e: [] if e.profile is None or e.profile.poc is None else [e.profile.poc]}
+SVP_RATIOS = {"side": lambda e: float(e._side), "armed": lambda e: float(e._armed),
+              "total": lambda e: 0.0 if e.profile is None else e.profile.total}
+VAREV_SETS = {"fixedQty": True, "qty": 1.0}
+VAREV_PRICES = {"atr": lambda e: e.history.atr, "bars": lambda e: _lohi(e._bars),
+                "prev_levels": lambda e: list(e.prev_levels or ()), "levels": lambda e: list(e.levels or ()),
+                "prev_close": lambda e: e._prev_close,
+                "escape": lambda e: [] if e.escape is None else [e.escape.extreme],
+                "seg": lambda e: [] if e._seg is None else list(e._seg[1])}
+VAREV_RATIOS = {"vols": lambda e: [b[2] for b in e._bars], "escape": lambda e: 0.0 if e.escape is None else 1.0}
+ASIA_SETS = {"fixedQty": True, "qty": 1.0, "useNpoc": True, "npocDays": 5, "vpRowTicks": 20000}
+ASIA_PRICES = {"atr": lambda e: e.history.atr, "range": lambda e: [x for x in (e.range_hi, e.range_lo) if x is not None],
+               "extreme": lambda e: [s.extreme for s in (e.hi, e.lo) if s.started],
+               "vp": lambda e: [] if e._vp is None else _lohi(e._vp.bars), "npocs": lambda e: [n.price for n in e.npocs]}
+ASIA_RATIOS = {"range_ok": lambda e: float(e._range_ok), "npocs": lambda e: float(len(e.npocs))}
+NP_SETS = {"sizingMode": "Fixed Contracts", "qty": 1.0}
+NP_PRICES = {"atr": lambda e: e.history.atr, "prev_atr": lambda e: e.prev_atr,
+             "swings": lambda e: [v for v in (e.ah, e.al, e.bh, e.bl) if v is not None],
+             "piv": lambda e: [*e.piv_a._h, *e.piv_a._l, *e.piv_b._h, *e.piv_b._l],
+             "profile": lambda e: _lohi(e._prof_bars), "poc": lambda e: list(e._poc() or ())}
+#: zóny, setup a strana závisia od mriežky cez dotyky pred rollom, porovná ich `_np_common`
+NP_RATIOS = {"trend": lambda e: float(e.trend), "ext_trend": lambda e: float(e.ext_trend)}
+SVP_GRID = frozenset({"prev", "poc", "side", "armed"})
+ASIA_GRID = frozenset({"npocs"})
+NP_GRID = frozenset({"poc"})
+
+
+def _np_common(raw, adj) -> int:
+    """Zóny s tým istým začiatkom majú tie isté hrany, setup z tej istej zóny tie isté ceny (faktor 1)."""
+    a = {z.origin_ms: (z.top, z.bottom) for z in raw.zones}
+    c = {z.origin_ms: (z.top, z.bottom) for z in adj.zones}
+    same = sorted(a.keys() & c.keys())
+    assert [x for t in same for x in a[t]] == pytest.approx([x for t in same for x in c[t]], rel=1e-12)
+    za, zc = raw._setup_zone, adj._setup_zone
+    if za is not None and zc is not None and za.origin_ms == zc.origin_ms:
+        assert [raw.poc_mid, raw.poc_top, raw.poc_bottom] == pytest.approx([adj.poc_mid, adj.poc_top, adj.poc_bottom],
+                                                                           rel=1e-12)
+        if raw.side != 0 and raw.side == adj.side and raw.touched == adj.touched:
+            assert [raw.react_hi, raw.react_lo] == pytest.approx([adj.react_hi, adj.react_lo], rel=1e-12)
+    return len(same)
+PROFILE_CASES = [("svp", "ZAKLAD_MNQ", SVP_SETS, SVP_PRICES, SVP_RATIOS, SVP_GRID, None),
+                 ("svp", "ZAKLAD_MNQ", SVP_NOC, SVP_PRICES, SVP_RATIOS, SVP_GRID, None),
+                 ("varev", "ZAKLAD_MNQ", VAREV_SETS, VAREV_PRICES, VAREV_RATIOS, frozenset(), None),
+                 ("asiasweep", "ZAKLAD_6E", ASIA_SETS, ASIA_PRICES, ASIA_RATIOS, ASIA_GRID, None),
+                 ("nakedpoc", "ZAKLAD_MNQ", NP_SETS, NP_PRICES, NP_RATIOS, NP_GRID, _np_common)]
+PROFILE_IDS = ["svp", "svp-noc", "varev", "asiasweep", "nakedpoc"]
+
+
+@pytest.mark.parametrize("strategy,profile,sets,prices,ratios,grid,common", PROFILE_CASES, ids=PROFILE_IDS)
+def test_profil_stav_po_rolle_ako_back_adjust(_m1, strategy, profile, sets, prices, ratios, grid, common):
+    values, po_rolle = _check_state(_m1, strategy, profile, 5, sets, prices, ratios, grid=grid, common=common)
+    assert values > 100 and (po_rolle >= 1 or common is not None)
+
+
+def _roll_varev(e) -> tuple:
+    from tradebot.strategies.varev.engine import _Escape
+
+    e._prev_close, e.escape, e._seg = 100.0, _Escape(Direction.LONG, 3, 90.0, [5.0]), [0, (110.0, 90.0, 100.0)]
+    e.roll(1.05)
+    return [e._prev_close, e.escape.extreme, *e._seg[1]], [105.0, 94.5, 115.5, 94.5, 105.0], e.escape.vols == [5.0]
+
+
+def _roll_asia(e) -> tuple:
+    e.range_hi, e.range_lo, e.hi.extreme, e.lo.extreme = 110.0, 90.0, 112.0, 88.0
+    e.roll(1.05)
+    return [e.range_hi, e.range_lo, e.hi.extreme, e.lo.extreme], [115.5, 94.5, 117.6, 92.4], True
+
+
+def _roll_np(e) -> tuple:
+    e.prev_atr, e.react_hi, e.react_lo = 10.0, 110.0, 90.0
+    e._prof_bars = [(100.0, 101.0, 10.0)]
+    e.roll(1.05)
+    expect = e._profile_of([(105.0, 106.05, 10.0)])
+    return [e.prev_atr, e.react_hi, e.react_lo], [10.5, 115.5, 94.5], e.profile == pytest.approx(expect)
+
+
+@pytest.mark.parametrize("strategy,profile,sets,case", [("varev", "ZAKLAD_MNQ", VAREV_SETS, _roll_varev),
+                                                        ("asiasweep", "ZAKLAD_6E", ASIA_SETS, _roll_asia),
+                                                        ("nakedpoc", "ZAKLAD_MNQ", NP_SETS, _roll_np)],
+                         ids=["varev", "asiasweep", "nakedpoc"])
+def test_profil_roll_prenasobi_stav_mimo_okna_testu(strategy, profile, sets, case):
+    """Polia, ktoré engine číta len na bare rollu alebo v setupe, čo v okne testu cez roll neprejde (únik, sweep,
+    reakcia na zónu, ATR predošlého baru), a profil vyššieho TF, ktorého hranica pri M15 padne na roll."""
+    got, expect, other = case(_engine(strategy, profile, 5, sets))
+    assert got == pytest.approx(expect) and other
+
+
+def test_agregator_swingov_roll_prenasobi_rozpracovany_bar():
+    """Perióda TF swingov, ktorý delí deň, začína o 00:00 UTC s rollom; rozpracovaný bar cez roll má len TF, ktorý
+    deň nedelí. `roll` násobí ceny, objem nie; `SwingLegs.roll` ho volá."""
+    from tradebot.strategies.fibo.legs import SwingLegs
+    from tradebot.strategies.jss.engine import StructAggregator
+
+    legs = SwingLegs(7, 1, 2, 3, 0.0)
+    legs.on_bar(Bar(0, 100.0, 102.0, 99.0, 101.0, 7.0))
+    legs.roll(1.05)
+    assert [legs.agg._o, legs.agg._c, legs.agg._v] == pytest.approx([105.0, 106.05, 7.0])
+
+    agg = StructAggregator(7, 1)
+    agg.push(Bar(0, 100.0, 102.0, 99.0, 101.0, 7.0))
+    agg.roll(1.05)
+    b = agg.push(Bar(60_000, 106.0, 106.5, 105.5, 106.0, 3.0))
+    assert not b and [agg._o, agg._h, agg._l, agg._c, agg._v] == pytest.approx([105.0, 107.1, 103.95, 106.0, 10.0])
+
+
+#: SVP v okne testu dá `on` = `off` aj so seansou cez roll; ostatné `on` ≠ `off`
+PROFILE_DIFFERS = [False, False, True, True, True]
+
+
+@pytest.mark.parametrize("strategy,profile,sets,differs", [(*c[:3], d) for c, d in zip(PROFILE_CASES, PROFILE_DIFFERS)],
+                         ids=PROFILE_IDS)
+def test_profil_emulator_s_roll_adjust(_m1, monkeypatch, strategy, profile, sets, differs):
+    _check_emulator_py(_m1, monkeypatch, strategy, profile, 5, sets, min_trades=1, differs=differs)

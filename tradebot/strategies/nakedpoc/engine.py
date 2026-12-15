@@ -54,6 +54,7 @@ class _Zone:
     origin_ms: int
     born_ms: int = 0          # v2.1: koniec uzavretého baru vyššieho TF (Pine `time_close[1]`)
     born_bar: int = 0         # v2.1: poradie baru vyššieho TF (Pine `pocBarNumber`)
+    bars: list | None = None  # (low, high, objem) barov profilu, z ktorého je zóna (pre `roll`); POC z tickov ich nemá
 
 
 class NakedPocEngine:
@@ -87,6 +88,7 @@ class NakedPocEngine:
         self.htf_key: tuple | None = None
         self.poc_bar_number = 0
         self.profile: dict[int, float] = {}
+        self._prof_bars: list[tuple[float, float, float]] = []   #: bary profilu (low, high, objem), pre `roll`
         self.day_key = None
         self.day_number = 0
         self.zones: list[_Zone] = []
@@ -96,6 +98,7 @@ class NakedPocEngine:
         self.side = 0
         self.touched = 0
         self.poc_mid = self.poc_top = self.poc_bottom = 0.0
+        self._setup_zone: _Zone | None = None   #: zóna, z ktorej je setup (pre `roll`)
         self.react_hi = self.react_lo = 0.0
         self.today_trades = 0
 
@@ -129,10 +132,55 @@ class NakedPocEngine:
     def _add_volume(self, bar: Bar) -> None:
         if bar.volume <= 0 or self.row <= 0:
             return
-        a, b = int(math.floor(bar.low / self.row)), int(math.floor(bar.high / self.row))
-        share = bar.volume / (b - a + 1)
+        self._add_row(self.profile, bar.low, bar.high, bar.volume)
+        self._prof_bars.append((bar.low, bar.high, bar.volume))
+
+    def _add_row(self, profile: dict[int, float], low: float, high: float, volume: float) -> None:
+        a, b = int(math.floor(low / self.row)), int(math.floor(high / self.row))
+        share = volume / (b - a + 1)
         for k in range(a, b + 1):
-            self.profile[k] = self.profile.get(k, 0.0) + share
+            profile[k] = profile.get(k, 0.0) + share
+
+    def _profile_of(self, bars: list[tuple[float, float, float]]) -> dict[int, float]:
+        profile: dict[int, float] = {}
+        for lo, hi, v in bars:
+            self._add_row(profile, lo, hi, v)
+        return profile
+
+    def _roll_zone(self, z: _Zone, jump: float) -> None:
+        """Zóna z profilu barov sa z prenásobených barov postaví znova (riadky sú v tickoch), zóna z tickov × skok."""
+        if z.bars:
+            z.bars = [(lo * jump, hi * jump, v) for lo, hi, v in z.bars]
+            z.top, z.bottom = self._poc_of(self._profile_of(z.bars))
+        else:
+            z.top, z.bottom = z.top * jump, z.bottom * jump
+
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, okná pivotov, swingy štruktúry,
+        ATR predošlého baru, profil vyššieho TF, zóny POC a setup (zóna, reakcia) × skok, stav ako na rade
+        `back_adjust`.
+
+        - Profil a zóny z barov sa z prenásobených barov rozložia do riadkov znova.
+        - Trend, príznaky prerazenia, indexy a časy sa nenásobia.
+        """
+        self.history.roll(jump)
+        self.piv_a.roll(jump)
+        self.piv_b.roll(jump)
+        for name in ("ah", "al", "bh", "bl"):
+            v = getattr(self, name)
+            if v is not None:
+                setattr(self, name, v * jump)
+        self.prev_atr *= jump
+        self._prof_bars = [(lo * jump, hi * jump, v) for lo, hi, v in self._prof_bars]
+        self.profile = self._profile_of(self._prof_bars)
+        for z in self.zones:
+            self._roll_zone(z, jump)
+        z = self._setup_zone
+        if z is not None:
+            self._roll_zone(z, jump)
+            self.poc_mid, self.poc_top, self.poc_bottom = (z.top + z.bottom) / 2.0, z.top, z.bottom
+        self.react_hi *= jump
+        self.react_lo *= jump
 
     def _tick_poc(self, key: tuple) -> tuple[float, float] | None:
         """POC periódy vyššieho TF zo skutočných tickov (footprint ako v Pine); mesiace sa načítajú raz."""
@@ -161,10 +209,13 @@ class NakedPocEngine:
     def _poc(self) -> tuple[float, float] | None:
         if self.cfg.pocFromTicks and self.htf_key is not None:
             return self._tick_poc(self.htf_key)
-        if not self.profile:
+        return self._poc_of(self.profile)
+
+    def _poc_of(self, profile: dict[int, float]) -> tuple[float, float] | None:
+        if not profile:
             return None
-        top = max(self.profile.values())
-        k = min(k for k, v in self.profile.items() if v == top)
+        top = max(profile.values())
+        k = min(k for k, v in profile.items() if v == top)
         return (k + 1) * self.row, k * self.row
 
     def _in_session(self, t_ms: int) -> bool:
@@ -181,6 +232,8 @@ class NakedPocEngine:
         ctx = ctx or MarketContext(in_trade_window=True)
         cfg = self.cfg
         out = EngineOutput()
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         prev = self.history.current if self.history else None
         self.history.append(bar)
         idx = self.history.bar_index
@@ -233,10 +286,11 @@ class NakedPocEngine:
             if poc is not None:
                 born = self.day_number + (1 if cfg.htf is not PocTF.D and not day_change else 0)
                 self.zones.append(_Zone(poc[0], poc[1], born, bar.time, self._bucket_end_ms(self.htf_key),
-                                        self.poc_bar_number))
+                                        self.poc_bar_number, None if cfg.pocFromTicks else self._prof_bars))
                 if len(self.zones) > int(cfg.zoneLimit):
                     self.zones.pop(0)
             self.profile = {}
+            self._prof_bars = []
         self.htf_key = hkey
         self._add_volume(bar)
 
@@ -266,7 +320,7 @@ class NakedPocEngine:
             del self.zones[i]
 
         if self.entry_ok and candidate != 0 and self.side == 0 and flat and cand is not None:
-            self.side, self.touched = candidate, idx
+            self.side, self.touched, self._setup_zone = candidate, idx, cand
             self.poc_mid, self.poc_top, self.poc_bottom = (cand.top + cand.bottom) / 2.0, cand.top, cand.bottom
             self.react_hi, self.react_lo = bar.high, bar.low
 

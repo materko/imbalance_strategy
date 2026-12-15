@@ -75,6 +75,22 @@ class SwingLegs:
         self._seeding = False
         self.agg.prime(partial)
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): rozpracovaný bar TF swingov, bary swingov,
+        ATR a jeho rozbeh, posledné swingy a nohy × skok, stav ako na rade `back_adjust`. Volá sa pred `on_bar`."""
+        self.agg.roll(jump)
+        self.bars = deque((Bar(b.time, b.open * jump, b.high * jump, b.low * jump, b.close * jump, b.volume)
+                           for b in self.bars), maxlen=self.bars.maxlen)
+        self.atr *= jump
+        self._atr_seed = [x * jump for x in self._atr_seed]
+        if self.ph is not None:
+            self.ph = (self.ph[0] * jump, self.ph[1], self.ph[2])
+        if self.pl is not None:
+            self.pl = (self.pl[0] * jump, self.pl[1], self.pl[2])
+        for leg in self.legs.values():
+            leg.start *= jump
+            leg.end *= jump
+
     def on_bar(self, bar: Bar) -> None:
         for d in list(self.legs):
             leg = self.legs[d]

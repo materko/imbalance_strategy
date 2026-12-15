@@ -22,6 +22,7 @@ SPEC = StrategySpec(
     style="RANGEOVÉ",
     druh="Mean Reversion",
     prior_session=True,
+    roll_adjusted=True,   # SMERNICA V2 U5.2 bod 4: stav naprieč dňami × skok pri rolle
     title="Naked POC & MSS Pro v2.1 SK",
     config_cls=NakedPocConfig,
     profile_dir=CONFIG_DIR,

@@ -421,6 +421,11 @@ class Pivots:
             pl = (self._idx - self.prd, lv, self._t[mid])
         return ph, pl
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): okno high a low × skok, ako na rade `back_adjust`."""
+        self._h = deque((x * jump for x in self._h), maxlen=self._h.maxlen)
+        self._l = deque((x * jump for x in self._l), maxlen=self._l.maxlen)
+
     @property
     def warmup_bars(self) -> int:
         return 2 * self.prd + 1

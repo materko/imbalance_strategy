@@ -55,6 +55,7 @@ class _Npoc:
     price: float
     born: int   #: čas (ms), od ktorého je POC naked (prvý bar po konci dňa profilu)
     seq: int    #: poradové číslo dňa profilu
+    profile: VolumeProfile | None = None   #: profil dňa, z ktorého je POC (pre `roll`)
 
 
 @dataclass(slots=True)
@@ -106,7 +107,7 @@ class AsiaSweepEngine:
         """Deň profilu skončil: jeho POC je odteraz naked."""
         if self._vp is not None and self._vp_valid and self._vp.poc is not None:
             self._vp_seq += 1
-            n = _Npoc(self._vp.poc, bar.time, self._vp_seq)
+            n = _Npoc(self._vp.poc, bar.time, self._vp_seq, self._vp)
             self.npocs.append(n)
             if self.cfg.showNpoc:
                 out.drawings.append(DrawLine(AS_NPOC, bar.time, n.price, bar.time + self.step_ms, n.price, _NPOC_COLOR,
@@ -231,10 +232,33 @@ class AsiaSweepEngine:
                 AS_SWEEP, bar.time, bar.high if high else bar.low, "sweep", _SWEEP_COLOR,
                 style=LabelStyle.NONE, above=high, obj_id=f"as.s{'h' if high else 'l'}.{bar.time}"))
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, range Ázie, extrémy sweepu,
+        profil dňa a naked POC × skok, stav ako na rade `back_adjust`.
+
+        - Profily sa z prenásobených barov rozložia do riadkov znova a naked POC sa z nich vezme znova.
+        - Príznaky setupu a počty sa nenásobia. Čakajúci order ostáva na surovom rade.
+        """
+        self.history.roll(jump)
+        if self.range_hi is not None:
+            self.range_hi *= jump
+        if self.range_lo is not None:
+            self.range_lo *= jump
+        self.hi.extreme *= jump
+        self.lo.extreme *= jump
+        if self._vp is not None:
+            self._vp.roll(jump)
+        for n in self.npocs:
+            if n.profile is not None:
+                n.profile.roll(jump)
+                n.price = n.profile.poc
+
     def on_bar(self, bar: Bar, htf=None, ctx: MarketContext | None = None) -> EngineOutput:
         ctx = ctx or MarketContext(in_trade_window=True)
         out = EngineOutput()
         cfg = self.cfg
+        if ctx.roll_jump != 1.0:
+            self.roll(ctx.roll_jump)
         self.history.append(bar)
         idx = self.history.bar_index
         atr = self.history.atr

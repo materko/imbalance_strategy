@@ -55,8 +55,8 @@ class TmrEngine:
 
     def roll(self, jump: float) -> None:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, otvorenie dňa a posledné zavretie
-        × skok, stav ako na rade `back_adjust`. Červený piatok je porovnanie, nenásobí sa. Pri rolle o 00:00 UTC bar
-        rollu otvorenie dňa aj zavretie prepíše skôr, ako ich engine prečíta; násobenie drží stav aj tak zhodný."""
+        × skok, stav ako na rade `back_adjust`. Červený piatok je porovnanie, nenásobí sa. Pri rolle o 00:00 UTC sú
+        otvorenie dňa aj zavretie vždy z jedného kontraktu a porovnanie sa pri násobení nemení."""
         self.history.roll(jump)
         self.cur_open *= jump
         self.prev_close *= jump

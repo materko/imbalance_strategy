@@ -84,6 +84,10 @@ class StructAggregator:
             out.append(self._emit())
         return out
 
+    def roll(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (U5.2): ceny rozpracovaného baru × skok, objem sa nenásobí."""
+        self._o, self._h, self._l, self._c = self._o * jump, self._h * jump, self._l * jump, self._c * jump
+
     def prime(self, partial: Bar | None) -> None:
         if partial is None:
             return
