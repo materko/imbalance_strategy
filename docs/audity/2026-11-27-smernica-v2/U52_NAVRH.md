@@ -256,7 +256,8 @@ Test: `tester/tests/test_rolls_strategies.py`.
   Čakajúca limitka na POC ostáva na surovom rade.
 - Predvolené `ivb` a `silverbullet` dajú v okne testu emulátora `on` = `off`; test to vyžaduje. Užšie pásmo IB
   (`maxContractionRatio` 0,8: priemer IB beží cez dni) a okno Silver Bullet 19:45 až 22:00 NY cez roll dajú
-  `on` ≠ `off` a test to vyžaduje; okno večer beží aj v teste stavu. `mag7` potrebuje
+  `on` ≠ `off` a test to vyžaduje. Test stavu s oknom večer porovná úrovne, range, štruktúru a `mss_level`; extrém
+  sweepu a setup overí len unit test. `mag7` potrebuje
   v emulátore snímku akcií (htf), test emulátora preto nemá. Test stavu beží so seansou NY do 23:00, aby roll ležal
   v nej; čiaru sily bez snímky overí `test_mag7_roll_prenasobi_ciaru_sily`.
 - Sweep a setup `silverbullet` žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY). Okno sa dá posunúť,
@@ -285,7 +286,7 @@ Test: `tester/tests/test_rolls_strategies.py`.
 | `nakedpoc` (bod 4) | história barov, okná pivotov, swingy, ATR predošlého baru, profil vyššieho TF, zóny POC (z barov znova), setup | trend, príznaky prerazenia |
 | `ivb` (bod 4) | história barov, IB dňa, rozsahy IB predošlých dní | objemy RTH |
 | `mag7` (bod 4) | história barov, EMA grafu (aj rozbeh), otvorenie NY, čiara sily, súčet cena × objem VWAP | sila (pomer pohybov akcií) |
-| `silverbullet` (bod 4) | história barov, úrovne likvidity, high a low pred oknom, okno barov swingov, štruktúra, sweepy, setup | MSS, indexy, čakajúca limitka |
+| `silverbullet` (bod 4) | história barov, úrovne likvidity, high a low pred oknom, okno barov swingov, štruktúra, sweepy, setup | MSS, indexy, úroveň sweepu (nikto ju nečíta), čakajúca limitka |
 
 - Nočný a opening range, otvorenie dňa a nočný range Kompasu (`tks`) sa pred použitím prepíšu, ak roll leží mimo nich.
   Pri predvolených časoch je ich násobenie neškodné. Násobia sa pre nastavenia, pri ktorých roll leží vnútri.
