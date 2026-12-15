@@ -3,19 +3,34 @@
 Záväzné požiadavky na výskum po kalibrácii smernice. Nemenia produkciu, existujúce stratégie ani rozbehnuté
 experimenty (E2, E2-AC, diagnostika L); zohľadnia sa pri príprave metodiky E3 a v ďalšom výskume stratégií.
 
-## 1. Timeframy nových stratégií (15. 12. 2026)
+## 1. Timeframy budúceho výskumu AOS (aktualizácia 15. 12. 2026)
 
-Po dokončení kalibrácie smernice sa nové obchodné stratégie prioritne vyvíjajú a testujú na **signálnom TF
-15m, 30m, 1h, 2h a 4h**.
+> **Nahrádza** pôvodný bod z 15. 12. 2026 („nové stratégie len na signálnom TF 15m–4h, pod 15m nie“). Obmedzenie
+> od 15m už neplatí.
 
-- **Signálny TF pod 15m sa do nového výskumu nezaraďuje.**
-- **Nižšie TF ostávajú** na presnejšiu simuláciu exekúcie: plnenie objednávok, SL, TP a pohyb vnútri baru
-  (`--timeframe-detail 1m` sa nemení).
-- Existujúce stratégie a hypotézy v registri a automate sa kvôli tomu nemenia ani nevyraďujú.
+Budúci výskum AOS smie testovať stratégie na signálnom TF **2m, 3m, 5m, 10m, 15m, 20m, 30m, 45m, 1h, 2h, 3h a 4h**.
+
+**Pravidlá:**
+- **Každá kombinácia stratégie a TF je samostatný experiment** a v registri sa tak eviduje.
+- **Viacnásobné testovanie a závislosť medzi TF:** pokusy na všetkých TF jednej stratégie sa započítajú do N
+  hypotézy. Susedné TF tej istej stratégie sú silno závislé; korekcia (k_eff, N_eff) ich nesmie rátať ako nezávislé
+  pokusy ani ich ignorovať. Ako presne, navrhne E1R.
+- **TF sa nevyberá podľa trezoru.** Vyberá sa výhradne na vývojových dátach L podľa pravidiel definovaných vopred
+  v hlavičke hypotézy, pred prvým behom. Trezor (B), rok A ani C sa pri výbere TF nepoužijú.
+- **Rovnaké štandardy** robustnosti a štatistického dokazovania pre všetky TF.
+- **Rozdiely medzi TF sa zohľadnia:** náklad a sklz na obchod (fill v2), počet obchodov a efektívna veľkosť vzorky (n_eff).
+- **Simulácia exekúcie na 1m** (`--timeframe-detail 1m`) ostáva pri každom TF. Stratégia sa nespúšťa priamo na 1m grafe.
+- **E3** zohľadní rozdielnu frekvenciu obchodovania jednotlivých TF (bod 2).
+- **Report úspešnosti podľa TF:** samostatný report (po TF koľko hypotéz prešlo krokmi 4, 5, 6, 9 a 8 a pri akom N
+  a n_eff), aby bolo vidno, na ktorých TF je najviac robustných výhod. Prieskum sa normuje počtom pokusov na TF,
+  inak by TF s viac hypotézami vyzeral úspešnejší.
+
+Toto je len záznam do budúceho plánu. Rozbehnuté E2 a E2-AC sa kvôli nemu nemenia, neprerušujú ani nerozširujú.
+Produkčná smernica, existujúce stratégie ani chránené dáta sa nemenia.
 
 ## 2. Požiadavky na E3 (štatistická sila podľa počtu obchodov)
 
-E3 musí pokryť aj stratégie s **nižšou frekvenciou obchodovania**, typické pre 1h–4h.
+E3 musí pokryť aj stratégie s **nižšou frekvenciou obchodovania** (vyššie TF) a rozdielnu frekvenciu všetkých TF z bodu 1.
 
 **Počet obchodov:** 50 · 100 · 150 · 200 · 300 · 500 · 750 · 1 000 · 1 500 · 2 000 · 3 000. Pôvodný návrh
 v [07](07_DIAGNOSTIKA_A_PLAN.md) nemal 150; doplní sa.
