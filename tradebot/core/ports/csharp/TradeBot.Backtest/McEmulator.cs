@@ -53,6 +53,8 @@ namespace TradeBot.Backtest
         public int RollWindows;
         /// <summary>Okna rolovania, v ktorych broker zamietol aspon jeden vstup (Python `rejected_windows`).</summary>
         public int RejectedWindows;
+        /// <summary>Back-adjust (U5.2): vstupy zo stareho kontraktu zrusene na prvom bare noveho (Python `roll_cancelled`).</summary>
+        public int RollCancelled;
         public string Log = "";
         /// <summary>Close posledneho baru kazdeho dna UTC (zaciatok dna v ms) - krivka trhu v suhrne behu.</summary>
         public SortedDictionary<long, double> Daily = new SortedDictionary<long, double>();
@@ -536,7 +538,8 @@ namespace TradeBot.Backtest
 
         /// <summary>`rollStart` / `rollJump` = body rollov (Python `rolls.roll_points`), null = bez back-adjustu: engine
         /// dostane `MarketContext.RollJump` na prvom bare noveho kontraktu (`RollJumps`, aj v predhistorii grafu) a
-        /// predhistoria indikatorov ide z `RollAdjust.ScaleTo`. Ordery a fill ostavaju na surovom rade (U5.2).</summary>
+        /// predhistoria indikatorov ide z `RollAdjust.ScaleTo`. Ordery a fill ostavaju na surovom rade (U5.2); cakajuci vstup
+        /// zo stareho kontraktu broker na prvom bare noveho zrusi (`RollCancelled`, U5.2 bod 5).</summary>
         public static EmuResult Run(IEngine engine, Dictionary<string, object> config, EmuData data, double fee, FillV2 fill,
                                     long[][] blocked, long[] rollStart, double[] rollJump)
         {
@@ -617,6 +620,15 @@ namespace TradeBot.Backtest
                 else { single[0] = bar; subs = single; subStart = 0; subCount = 1; }
                 exitMs = ExitMinute(bar, range != null ? detail[range[0] + range[1] - 1].Time : (long?)null, step, data.ToMs);
 
+                double rj = jumps != null ? jumps.At(bar.Time) : 1.0;
+                if (rj != 1.0 && open == null && pending.Count > 0)
+                {
+                    // back-adjust: vstup zadany na starom kontrakte broker pri rolle zrusi - na novom by sa vyplnil za
+                    // cenu stareho (U5.2 bod 5, nalez H1); runner ho odmietne ako vstup v okne skip-roll
+                    foreach (LiveOrder x in pending) runner.Reject(x.OrderId);
+                    res.RollCancelled += pending.Count;
+                    pending = new List<LiveOrder>();
+                }
                 List<string> poslane = new List<string>();
                 foreach (LiveOrder x in pending) poslane.Add(x.OrderId);
 
@@ -749,7 +761,7 @@ namespace TradeBot.Backtest
                 double position = open != null ? open.Qty * (open.IsLong ? 1.0 : -1.0) : 0.0;
                 List<double> pnls = new List<double>();
                 for (int t = reported; t < trades.Count; t++) pnls.Add(NetPnl(trades[t], engine.Inst, fee));
-                BarOutput o = runner.OnBar(bar, position, trades.Count, pnls, filledId, jumps != null ? jumps.At(bar.Time) : 1.0);
+                BarOutput o = runner.OnBar(bar, position, trades.Count, pnls, filledId, rj);
                 reported = trades.Count;
 
                 if (o.CloseSession && open != null)
@@ -801,6 +813,7 @@ namespace TradeBot.Backtest
             log.Add("hotovo: " + trades.Count + " obchodov, nerozhodnutelnych minut " + res.Ambiguous
                     + (res.Rejected > 0 ? ", zamietnutych vstupov pri rolovani " + res.Rejected + " orderov v " + res.RejectedWindows + " oknach" : "")
                     + (res.LimitAsMarket > 0 ? ", limitiek za trhom vyplnenych ako market " + res.LimitAsMarket : "")
+                    + (res.RollCancelled > 0 ? ", zrusenych vstupov na prvom bare noveho kontraktu " + res.RollCancelled : "")
                     + (fill != null ? " (fill v2 " + fill.Instrument + ")" : ""));
             res.Log = string.Join("\n", log.ToArray());
             return res;

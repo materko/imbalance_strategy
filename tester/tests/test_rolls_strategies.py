@@ -184,14 +184,17 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
 
 
 def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: int, sets: dict, min_trades: int = 3,
-                    differs: bool = True):
+                    differs: bool = True, cancels: bool = False):
     """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off` pri `differs`, inak
     `on` = `off` (pozorovanie z okna testu)."""
     on, cfg, inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off, _c, _i, _l = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
     assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off)) == differs
-    assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)) == _trades_py(on)
+    raw_on = _emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)
+    assert _trades_cs(raw_on) == _trades_py(on)
+    assert raw_on["roll_cancelled"] == on.roll_cancelled    # vstupy zo starého kontraktu zruší aj C# (nález H1)
+    assert (on.roll_cancelled > 0) == cancels               # okno testu, v ktorom vstup cez roll naozaj čaká
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, None, tf)) == _trades_py(off)
 
 
@@ -626,7 +629,7 @@ def test_mtkzone_stav_po_rolle_ako_back_adjust(_m1):
 
 
 def test_mtkzone_emulator_python_a_csharp(_clr, _m1, monkeypatch):
-    _check_emulator(_m1, monkeypatch, "mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_SETS, min_trades=2)
+    _check_emulator(_m1, monkeypatch, "mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_SETS, min_trades=2, cancels=True)
 
 
 def _mtk_py(e) -> list:

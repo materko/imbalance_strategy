@@ -746,7 +746,8 @@ namespace TradeBot.Strategies.MtkZoneNet
 
         /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, sviecky a ATR TF zon, VWAP,
         /// hrany zon a urovne imbalance sviecky modelu IBS krat skok. Kvalita, vrchol profilu a pomer objemu su pomery.
-        /// Cakajuce limitky ostavaju na surovom rade; limitka sa kazdy bar odvodi od hrany zony, preto engine na tom
+        /// Cakajuce limitky ostavaju na surovom rade (emulator ich na prvom bare noveho kontraktu zrusi, U5.2 bod 5);
+        /// limitka sa kazdy bar odvodi od hrany zony, preto engine na tom
         /// istom bare vyda CANCEL a novy ENTRY v mierke noveho kontraktu. Python `MtkZoneEngine.roll`.</summary>
         public void Roll(double jump)
         {

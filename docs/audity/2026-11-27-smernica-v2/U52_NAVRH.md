@@ -60,6 +60,16 @@ Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
 - Stratégia na bare s `roll_jump != 1.0` vynásobí ním všetky uložené ceny a rozsahy naprieč dňami.
 - Výsledok: stav je vždy v mierke aktuálneho kontraktu. To je ten istý rad ako `back_adjust` / faktor teraz.
 - Ordery, SL, TP a fill ostávajú na surovom rade. Emulátor ich neprepočítava.
+- Výnimka (bod 5, nález H1): vstup, ktorý čaká z posledného baru starého kontraktu, emulátor na prvom bare nového
+  zruší (runner ho odmietne, `roll_cancelled`), Python aj C#. Inak by sa vyplnil na novom kontrakte za cenu starého.
+  Order s tým istým `order_id` runner znova nepošle, kým ho engine nezruší (`MCRunner.reject`, ako okno skip-roll).
+  Stratégie s `roll_adjusted` majú `order_id` s indexom alebo časom baru, nový order preto zrušenie neblokuje.
+  SL a TP otvorenej pozície ostávajú na surovom rade.
+- Známe obmedzenie (kontrola A opravy H1): stratégia o zrušení nevie. `svp` a `nyva` poznajú fill podľa dotyku ceny.
+  Keď nový surový bar prejde starú cenu, započítajú obchod, ktorý emulátor nevyplnil (`maxTradesPerDay`); `svp` aj
+  nakreslí vstup. `EntryOrderEngine` si drží `_pending` na starej cene do `limitValidBars` a pri dotyku starej ceny
+  vyhlási fill, ktorý emulátor neurobil (presunie kresbu). Oprava (zahodiť čakajúci vstup pri
+  `roll_jump != 1`, ako `EntryConfirmEngine`) je ďalšia práca.
 - Prepínač behu: `--roll-adjust off|on`, predvolene `off`. Pri `off` je `roll_jump` vždy 1,0.
 - Pri `off` sú čísla bajtovo ako dnes. Golden testy a parity sa nemenia.
 
@@ -190,7 +200,7 @@ Dátum: 14. 12. 2026.
 - C1: Zápis roka A v registri (`record_year_a`) beh s `roll_adjust: on` odmietne, ako trezor a publikovaný test.
 - C2: `POST /api/hyperopts` odmietne `roll_adjust: on` hneď pri zadaní (422).
 - C3: Signál, ktorý čaká na potvrdenie sviečkou, sa na prvom bare nového kontraktu zahodí. Python aj C#.
-- C3: Stratégia sa to dozvie na ďalšom bare, ako pri zahodení po prechode stopom. Čakajúca limitka `EntryOrderEngine` ostáva na surovom rade.
+- C3: Stratégia sa to dozvie na ďalšom bare, ako pri zahodení po prechode stopom. Čakajúcu limitku `EntryOrderEngine` emulátor na prvom bare nového kontraktu zruší (bod 5).
 
 ## Bod 3: stratégie s C# portom
 
@@ -211,17 +221,18 @@ Test: `tester/tests/test_rolls_strategies.py`.
   Variant s rangeom 19:30–20:30 NY (roll vnútri rangu, vstupy do 23:00 NY) dá `on ≠ off` a test ho vyžaduje.
 - `vwapadx`: VWAP RTH sa nuluje o 8:30 CT, vstupy sú len medzi koncom OR a časovým exitom. `on` dá tie isté obchody
   ako `off`. `_prev_adx` sa prepíše na konci každého baru, roll ho preto nenásobí; vplýva len na bar rollu mimo okna vstupu.
-- Známe obmedzenie `nyva`: čakajúca limitka retestu ostane na úrovni starého kontraktu. Pri predvolenom `entryEnd`
+- `nyva`: čakajúcu limitku retestu emulátor na prvom bare nového kontraktu zruší (bod 5). Pri predvolenom `entryEnd`
   16:00 NY a `retestBars` 10 neprejde cez roll o 19:00 alebo 20:00 NY.
 - Test emulátora dáva body rollov do C# priamo, príznak `…net` specu preto nevidí. Príznak kontroluje
   `test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha`.
-- `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Test stavu
+- `mtkzone`: na bare rollu engine precení čakajúcu limitku na novú hranu zóny (zruší a vloží nový order). Order zo
+  starého kontraktu emulátor zruší už pred plnením baru rollu (bod 5, nález H1). Test stavu
   na bare rollu overí, že čakajúce limitky majú ceny enginu na rade `back_adjust` (`_mtk_roll_bar`). Prahy v tickoch
   a bodoch sa nenásobia (zámer), test ich vypne alebo zadá v ATR. Rozbeh ATR TF zón (`_trs`) overia unit testy
   `test_mtkzone_htf_roll_pocas_rozbehu_atr_ako_back_adjust` (Python) a `…_python_a_csharp` (C# `HtfSeries`). `_AnchoredVwap.value` sa prepočíta na každom bare s objemom.
 - Známe obmedzenie `orb15` (kontrola A dávky 2): pri `entryAtLevel` a `lastEntry` po 19:00 NY môže čakajúci stop order
-  prejsť cez roll. Order ostane na úrovni starého kontraktu a prieraz druhej strany sa porovná s prenásobeným OR.
-  Pri predvolenom `lastEntry` 16:00 to nenastane. Platí pravidlo pre čakajúce ordery (ostávajú na surovom rade).
+  prejsť cez roll. Emulátor order zo starého kontraktu na prvom bare nového zruší (bod 5) a prieraz druhej strany sa
+  porovná s prenásobeným OR. Pri predvolenom `lastEntry` 16:00 to nenastane.
 - Test bar po bare beží s pevnou veľkosťou pozície. Veľkosť z rizika potrebuje účet v kontexte, ktorý test nemá.
 - Otvorené (kontrola C dávky 1): rozpracovanú periódu v C# `SessionVwap.Roll` netestuje nič. VWAP s periódou má len
   `vwaporb`, ktorá príznak nemá. Stratégia, ktorá ho dostane, potrebuje unit test C# `SessionVwap` s periódou.
@@ -253,7 +264,7 @@ Test: `tester/tests/test_rolls_strategies.py`.
   reakcia, profil M15, ktorého hranica padne na roll). Rozpracovaný bar TF swingov overí
   `test_agregator_swingov_roll_prenasobi_rozpracovany_bar`.
 - `svp` v okne testu emulátora dá `on` = `off` aj so seansou 17:00 až 23:00 NY, v ktorej leží roll; test to vyžaduje.
-  Čakajúca limitka na POC ostáva na surovom rade.
+  Čakajúcu limitku na POC emulátor na prvom bare nového kontraktu zruší (bod 5).
 - Predvolené `ivb` a `silverbullet` dajú v okne testu emulátora `on` = `off`; test to vyžaduje. Užšie pásmo IB
   (`maxContractionRatio` 0,8: priemer IB beží cez dni) a okno Silver Bullet 19:45 až 22:00 NY cez roll dajú
   `on` ≠ `off` a test to vyžaduje. Test stavu s oknom večer porovná úrovne, range, štruktúru a `mss_level`; extrém

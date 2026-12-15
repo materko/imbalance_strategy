@@ -237,7 +237,7 @@ class AsiaSweepEngine:
         profil dňa a naked POC × skok, stav ako na rade `back_adjust`.
 
         - Profily sa z prenásobených barov rozložia do riadkov znova a naked POC sa z nich vezme znova.
-        - Príznaky setupu a počty sa nenásobia. Čakajúci order ostáva na surovom rade.
+        - Príznaky setupu a počty sa nenásobia. Čakajúci order ostáva na surovom rade. Emulátor ho na prvom bare nového kontraktu zruší (U5.2 bod 5).
         """
         self.history.roll(jump)
         if self.range_hi is not None:

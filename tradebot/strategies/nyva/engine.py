@@ -216,7 +216,7 @@ class NyVaEngine:
         VAH, VAL bežiaceho dňa a VWAP obchodného dňa × skok, stav ako na rade `back_adjust`.
 
         - Tvar profilu (`shape`) a objem sa nenásobia. `prev_close` nikto nečíta.
-        - Čakajúca limitka retestu (`pending`) ostáva na surovom rade ako order u brokera.
+        - Čakajúca limitka retestu (`pending`) ostáva na surovom rade ako order u brokera. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5).
         """
         self.history.roll(jump)
         self.bars = [(h * jump, lo * jump, v) for h, lo, v in self.bars]

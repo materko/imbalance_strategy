@@ -338,7 +338,7 @@ class SilverBulletEngine:
         oknom, okno barov swingov, štruktúra, sweepy a setup × skok, stav ako na rade `back_adjust`.
 
         - Indexy, časy a príznak MSS sa nenásobia. Úroveň sweepu (`_Sweep.level`) po vzniku nikto nečíta.
-        - Čakajúca limitka (`_pending`) ostáva na surovom rade ako order u brokera.
+        - Čakajúca limitka (`_pending`) ostáva na surovom rade ako order u brokera. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5).
         """
         self.history.roll(jump)
         for lv in self.levels:

@@ -413,6 +413,7 @@ def emulation_of(result: dict[str, Any]) -> EmulationResult:
         daily_closes=[(int(d), float(c)) for d, c in result.get("daily") or []],
         rejected=int(result.get("rejected") or 0), limit_as_market=int(result.get("limit_as_market") or 0),
         roll_windows=int(result.get("roll_windows") or 0), rejected_windows=int(result.get("rejected_windows") or 0),
+        roll_cancelled=int(result.get("roll_cancelled") or 0),
     )
 
 

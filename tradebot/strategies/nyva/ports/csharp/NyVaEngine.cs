@@ -269,7 +269,7 @@ namespace TradeBot.Strategies.NyVaNet
 
         /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, bary rangu (high, low),
         /// POC, VAH, VAL a VWAP obchodneho dna krat skok. Tvar profilu je pomer. Cakajuca limitka retestu ostava
-        /// na surovom rade. Python `NyVaEngine.roll`.</summary>
+        /// na surovom rade; emulator ju na prvom bare noveho kontraktu zrusi (U5.2 bod 5). Python `NyVaEngine.roll`.</summary>
         public void Roll(double jump)
         {
             History.Roll(jump);

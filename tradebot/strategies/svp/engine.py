@@ -303,7 +303,7 @@ class SvpEngine:
 
         - Profily sa z prenásobených barov rozložia do riadkov znova.
         - Strana, dotyky a čakanie na vstup sú porovnania, nenásobia sa.
-        - Čakajúca limitka na POC ostáva na surovom rade ako order u brokera.
+        - Čakajúca limitka na POC ostáva na surovom rade ako order u brokera. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5).
         """
         self.history.roll(jump)
         if self.legs is not None:

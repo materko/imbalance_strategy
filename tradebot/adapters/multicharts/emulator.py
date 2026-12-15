@@ -107,6 +107,8 @@ class EmulationResult:
     #: v koľkých oknách rolovania broker zamietol aspoň jeden vstup — počet „signálov“ nezávislý od toho, či stratégia
     #: posiela nové `order_id` každý bar (sigma: stovky id na jeden signál; 40_C2 C2-10)
     rejected_windows: int = 0
+    #: back-adjust (U5.2): vstupy zadané na starom kontrakte, ktoré broker zrušil na prvom bare nového kontraktu
+    roll_cancelled: int = 0
 
 
 # --------------------------------------------------------------------------- #
@@ -343,7 +345,8 @@ def emulate(
     `roll_adjust` = `off` (predvolené) | `on` (SMERNICA V2 U5.2): pri `on` a stratégii s `StrategySpec.roll_adjusted`
     dostane engine na prvom bare nového kontraktu `MarketContext.roll_jump` (`rolls.RollJumps`, aj v predhistórii
     grafu), predhistória indikátorov ide z `rolls.scale_to` a `skip_roll` „auto“ nedá okná. Ordery a fill ostávajú
-    na surovom rade. Inak je `roll_jump` vždy 1.0.
+    na surovom rade; čakajúci vstup zo starého kontraktu broker na prvom bare nového zruší (`roll_cancelled`, U5.2
+    bod 5). Inak je `roll_jump` vždy 1.0.
     """
     out_log = log or (lambda _s: None)
     src = bars if bars is not None and bars.m1 is m1 else BarCache(m1)
@@ -418,6 +421,8 @@ def emulate(
     ambiguous = 0
     rejected: set[str] = set()
     rejected_win: set[int] = set()
+    #: vstupy zrušené na prvom bare nového kontraktu pri back-adjuste
+    roll_cancelled = 0
     as_market: set[str] = set()
     #: ordery, ktoré broker už dostal (prvá minúta baru) — limitka za trhom sa posudzuje len pri prvom odoslaní
     sent: set[str] = set()
@@ -443,6 +448,17 @@ def emulate(
             break
         subs = by_bar.get(bar.time) or [bar]
         exit_ms = _exit_minute(bar, by_bar.get(bar.time), step, to_ms)
+        roll_kw = _jump(jumps, bar)
+        if roll_kw and roll_kw["roll_jump"] != 1.0 and open_trade is None:
+            # back-adjust: vstup zadaný na starom kontrakte broker pri rolle zruší - na novom by sa vyplnil za cenu
+            # starého (U5.2 bod 5, nález H1); runner ho odmietne ako vstup v okne skip-roll. Aj vstupy, ktoré
+            # broker pri `entry_delay` ešte nedostal (C# `entry_delay` nemá).
+            stare = {o.order_id for o in pending_entries} | {o.order_id for q in delayed for o in q}
+            for order_id in stare:
+                runner.reject(order_id)
+            roll_cancelled += len(stare)
+            pending_entries = [o for o in pending_entries if o.order_id not in stare]
+            delayed = [[o for o in q if o.order_id not in stare] for q in delayed]
         poslane = [o.order_id for o in pending_entries]
 
         # -- broker: vyplnenie orderov zadaných na predchádzajúcom bare -------------
@@ -568,7 +584,7 @@ def emulate(
         position = open_trade.qty * open_trade.sign if open_trade is not None else 0.0
         out = runner.on_bar(bar, position_size=position, closed_trades=len(trades),
                             closed_trade_pnls=[_net_pnl(t, inst, fee) for t in trades[reported:]],
-                            filled_order_id=filled_id, **_jump(jumps, bar))
+                            filled_order_id=filled_id, **roll_kw)
         reported = len(trades)
         registry.extend(out.drawings)
         if observe is not None:
@@ -620,13 +636,14 @@ def emulate(
     out_log(f"hotovo: {len(trades)} obchodov, nerozhodnutelnych minut {ambiguous}"
             + (f", zamietnutych vstupov pri rolovani {len(rejected)} orderov v {len(rejected_win)} oknach" if rejected else "")
             + (f", limitiek za trhom vyplnenych ako market {len(as_market)}" if as_market else "")
+            + (f", zrusenych vstupov na prvom bare noveho kontraktu {roll_cancelled}" if roll_cancelled else "")
             + (f" (fill v2 {fill.instrument})" if fill is not None else ""))
     result = EmulationResult(
         trades=trades, bars=len(chart), first_ms=chart[0].time if chart else None,
         last_ms=chart[-1].time if chart else None, first_close=first_close, last_close=last_close,
         ambiguous=ambiguous, daily_closes=[(d * 86_400_000, c) for d, c in sorted(daily.items())],
         rejected=len(rejected), limit_as_market=len(as_market), roll_windows=len(blocked),
-        rejected_windows=len(rejected_win),
+        rejected_windows=len(rejected_win), roll_cancelled=roll_cancelled,
     )
     return result, runner
 
@@ -702,6 +719,7 @@ def summarize(rows: list[dict[str, Any]], wallet: float, result: EmulationResult
         # počet signálov približuje `rejected_roll_windows` (okná rolovania so zamietnutím)
         "rejected_orders": result.rejected, "rejected_roll_windows": result.rejected_windows,
         "limit_as_market": result.limit_as_market, "roll_windows": result.roll_windows,
+        **({"roll_cancelled": result.roll_cancelled} if result.roll_cancelled else {}),   # pri off bez kľúča
         "engine": "multicharts-emulator",
     }
     series = {

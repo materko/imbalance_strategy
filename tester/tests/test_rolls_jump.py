@@ -5,7 +5,8 @@
   ≥ 1 deň má okná aj pri back-adjuste;
 - filter špičky, trendu a volatility a potvrdenie sviečkou: stav po rolle × faktor = stav na rade `back_adjust`;
 - predhistória (`seed`) z `scale_to` = predhistória z radu `back_adjust`;
-- Python a C# dávajú ten istý skok, tú istú predhistóriu (`scale_to`) a tie isté obchody emulátora.
+- Python a C# dávajú ten istý skok, tú istú predhistóriu (`scale_to`) a tie isté obchody emulátora;
+- čakajúci vstup zo starého kontraktu emulátor na prvom bare nového zruší (nález H1 bodu 5).
 """
 
 from __future__ import annotations
@@ -485,3 +486,61 @@ def test_potvrdenie_zahodi_cakajuci_signal_pri_rolle():
         e.on_bar(Bar(60_000, *plain, 1), None, MarketContext(in_trade_window=True, roll_jump=jump))
         assert (e._wait is not None) is waits
         assert ("e0" in e._dropped) is (not waits)
+
+
+def _emu_s_limitkou_pred_rollom(m1, monkeypatch, roll_adjust: str, entry_delay: int = 0):
+    """Runner ORB (`_emu_python`) bez vlastných vstupov a so short limitkou 3 % nad trhom, ktorú posiela 6 h pred rollom
+    22. 4. (skok 1,05): surový rad na rolle stúpne o 5 % a limitka zo starého kontraktu by sa vyplnila na novom."""
+    from tradebot.adapters.multicharts.emulator import emulate
+    from tradebot.adapters.multicharts.runner import LiveOrder, MCRunner
+    from tradebot.core import load_profile
+    from tradebot.core.risk import TradePlan
+    from tradebot.core.types import INSTRUMENTS, Direction
+    from tradebot.strategies import get_spec
+    import tradebot.core.rolls as rolls
+
+    monkeypatch.setattr(rolls, "load_rolls", lambda _inst: EMU_ROLLS)
+    roll = _ms("2026-04-22")
+    original = MCRunner.on_bar
+    order: dict = {}
+
+    def spy(self, bar, **kw):
+        out = original(self, bar, **kw)
+        out.entries = []                                   # vlastné vstupy ORB von: pozícia ostane prázdna
+        if roll - 6 * 3_600_000 <= bar.time < roll:
+            if not order:
+                p = bar.close
+                order["plan"] = TradePlan(direction=Direction.SHORT, entry=round(p * 1.03, 2),
+                                          stop_loss=round(p * 1.10, 2), take_profit=round(p * 0.90, 2), qty=1.0,
+                                          sl_distance=round(p * 0.07, 2))
+            out.entries = [LiveOrder("roll-test", 0, Direction.SHORT, order["plan"])]
+        return out
+
+    monkeypatch.setattr(MCRunner, "on_bar", spy)
+    cfg, _ = load_profile("nas100_dukascopy_3m", strategy="orb", engine="multicharts")
+    cfg = type(cfg).from_dict({**cfg.to_dict(), **EMU_SETS})
+    short = m1[m1["date"] < pd.Timestamp("2026-04-24", tz="UTC")]
+    log: list[str] = []
+    res, _r = emulate(cfg, INSTRUMENTS["nas100_dukascopy"], short, 3, from_ms=_ms("2026-04-21"), to_ms=_ms("2026-04-24"),
+                      spec=replace(get_spec("orb"), roll_adjusted=True), blocked=[], roll_adjust=roll_adjust,
+                      log=log.append, entry_delay=entry_delay)
+    return res, log, roll
+
+
+def test_back_adjust_zrusi_vstup_zo_stareho_kontraktu_na_prvom_bare_noveho(_m1, monkeypatch):
+    """Nález H1 (U5.2 bod 5): ležiaci vstup zo starého kontraktu broker na prvom bare nového zruší (runner ho
+    odmietne); bez back-adjustu ostáva dnešné správanie — limitka sa vyplní na rolle za cenu starého kontraktu."""
+    on, log, roll = _emu_s_limitkou_pred_rollom(_m1, monkeypatch, "on")
+    assert not [t for t in on.trades if t.order_id == "roll-test"]
+    assert on.roll_cancelled == 1
+    assert any("zrusenych vstupov na prvom bare noveho kontraktu" in s for s in log)
+    off, _log, _roll = _emu_s_limitkou_pred_rollom(_m1, monkeypatch, "off")
+    hit = [t for t in off.trades if t.order_id == "roll-test"]
+    assert len(hit) == 1 and roll <= hit[0].open_ms < roll + 3 * 60_000 and off.roll_cancelled == 0
+
+
+@pytest.mark.parametrize("delay", [1, 2])
+def test_back_adjust_zrusi_aj_vstup_vo_fronte_entry_delay(_m1, monkeypatch, delay):
+    """Vstup, ktorý broker pri `entry_delay` ešte nedostal, zruší emulátor na prvom bare nového kontraktu tiež."""
+    on, _log, _roll = _emu_s_limitkou_pred_rollom(_m1, monkeypatch, "on", entry_delay=delay)
+    assert not [t for t in on.trades if t.order_id == "roll-test"] and on.roll_cancelled == 1
