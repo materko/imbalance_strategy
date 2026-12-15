@@ -133,7 +133,10 @@ class Mag7Engine:
 
         - Pri predvolenej seanse do 16:00 NY roll (19:00 alebo 20:00 NY) leží mimo nej a nový deň otvorenie, VWAP aj
           čiaru nastaví znova. Násobia sa pre `sessEndH`, pri ktorom roll leží v seanse.
-        - VWAP sa na každom bare seansy prepočíta zo súčtu. Sila je pomer pohybov akcií, nenásobí sa.
+        - VWAP zo sviečok grafu sa na každom bare seansy prepočíta zo súčtu. VWAP z 1m dát feedera (`vwapData`
+          ten istý nástroj ako graf) feeder počíta zo surového radu a roll ho nenásobí: pri seanse cez roll zmieša dva
+          kontrakty (známe obmedzenie, pri predvolenej seanse do 16:00 nenastane).
+        - Sila je pomer pohybov akcií, nenásobí sa.
         """
         self.history.roll(jump)
         self.ema.roll(jump)

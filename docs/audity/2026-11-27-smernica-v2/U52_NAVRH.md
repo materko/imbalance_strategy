@@ -3,7 +3,8 @@
 - Dátum: 13. 12. 2026.
 - Rola: developer.
 - Cieľ: SMERNICA V2 U5.2, bod 2 sekcie „Rolovanie“.
-- Stav: hotový je primitív, body 1 a 2 sekcie „Poradie“ a bod 3 (stratégie s C# portom, sekcia „Bod 3“), všetko s kontrolou A a C.
+- Stav: hotový je primitív, body 1 a 2 sekcie „Poradie“, bod 3 (stratégie s C# portom, sekcia „Bod 3“) a bod 4
+  (stratégie len v Pythone), všetko s kontrolou A a C.
 - Rozhodnutie o zapojení a o vypnutí `--skip-roll auto` robí používateľ.
 
 ## Čo je hotové
@@ -252,13 +253,17 @@ Test: `tester/tests/test_rolls_strategies.py`.
   reakcia, profil M15, ktorého hranica padne na roll). Rozpracovaný bar TF swingov overí
   `test_agregator_swingov_roll_prenasobi_rozpracovany_bar`.
 - `svp` v okne testu emulátora dá `on` = `off` aj so seansou 17:00 až 23:00 NY, v ktorej leží roll; test to vyžaduje.
-- `ivb` a `silverbullet` obchodujú v RTH a v okne testu emulátora dajú `on` = `off`; test to vyžaduje. `mag7` potrebuje
+  Čakajúca limitka na POC ostáva na surovom rade.
+- Predvolené `ivb` a `silverbullet` dajú v okne testu emulátora `on` = `off`; test to vyžaduje. Užšie pásmo IB
+  (`maxContractionRatio` 0,8: priemer IB beží cez dni) a okno Silver Bullet 19:45 až 22:00 NY cez roll dajú
+  `on` ≠ `off` a test to vyžaduje; okno večer beží aj v teste stavu. `mag7` potrebuje
   v emulátore snímku akcií (htf), test emulátora preto nemá. Test stavu beží so seansou NY do 23:00, aby roll ležal
   v nej; čiaru sily bez snímky overí `test_mag7_roll_prenasobi_ciaru_sily`.
 - Sweep a setup `silverbullet` žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY). Okno sa dá posunúť,
   `roll` ich preto násobí a overí to `test_silverbullet_roll_prenasobi_sweep_a_setup`.
+- Známe obmedzenie `mag7`: VWAP z 1m dát feedera (`vwapData` ten istý nástroj ako graf) feeder počíta zo surového
+  radu a roll ho nenásobí. Pri `sessEndH` za rollom zmieša dva kontrakty; pri predvolenej seanse do 16:00 nenastane.
 - Jadro `tradebot.core.ma` má `roll` pre SMA, EMA a RMA (`test_klzave_priemery_roll_prenasobi_okno_sucet_a_hodnotu`).
-  Čakajúca limitka na POC ostáva na surovom rade.
 
 | stratégia | čo sa násobí | čo sa nenásobí |
 |---|---|---|

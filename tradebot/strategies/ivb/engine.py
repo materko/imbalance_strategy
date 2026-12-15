@@ -103,7 +103,8 @@ class IvbEngine:
 
     def roll(self, jump: float) -> None:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, IB dňa a rozsahy IB predošlých
-        dní × skok, stav ako na rade `back_adjust`. Objemy RTH sa nenásobia."""
+        dní × skok, stav ako na rade `back_adjust`. Objemy RTH sa nenásobia. IB dňa sa po predvolenom IB 9:30 až 10:00 NY
+        do nového dňa nečíta; násobí sa pre `sessionStart` a `sessionEnd`, pri ktorých roll leží v IB."""
         self.history.roll(jump)
         self.ib_high *= jump
         self.ib_low *= jump

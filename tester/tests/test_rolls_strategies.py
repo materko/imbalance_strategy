@@ -836,10 +836,10 @@ _LAST_ROLL_MS = roll_points(EMU_ROLLS)[-1][0]
 
 def _np_common(raw, adj) -> int:
     """Zóny s tým istým začiatkom majú tie isté hrany, setup z tej istej zóny tie isté ceny (faktor 1). Zóny narodené
-    po poslednom rolle sú v oboch enginoch tie isté."""
+    na bare posledného rollu a po ňom sú v oboch enginoch tie isté."""
     a = {z.origin_ms: (z.top, z.bottom) for z in raw.zones}
     c = {z.origin_ms: (z.top, z.bottom) for z in adj.zones}
-    assert {t for t in a if t > _LAST_ROLL_MS} == {t for t in c if t > _LAST_ROLL_MS}
+    assert {t for t in a if t >= _LAST_ROLL_MS} == {t for t in c if t >= _LAST_ROLL_MS}
     same = sorted(a.keys() & c.keys())
     assert [x for t in same for x in a[t]] == pytest.approx([x for t in same for x in c[t]], rel=1e-12)
     za, zc = raw._setup_zone, adj._setup_zone
@@ -939,30 +939,38 @@ MAG7_PRICES = {"atr": lambda e: e.history.atr, "ema": lambda e: e.ema.value,
                "vwap": lambda e: e.vwap}
 MAG7_RATIOS = {"vol": lambda e: e._vol}
 SB_SETS = {"fixedQty": True, "qty": 1.0}
+#: okno Silver Bullet večer cez roll (19:45 až 22:00 NY): sweep a setup žijú na bare rollu
+SB_EVENING = {**SB_SETS, "liqFromH": 17, "sbStartH": 19, "sbStartM": 45, "sbEndH": 22, "tpMode": "rr",
+              "weekdaysOnly": False, "maxTradesPerDay": 5}
+#: priemer IB beží cez dni: roll posunie pomer IB k priemeru, pri užšom pásme to zmení obchody
+IVB_TIGHT = {"maxContractionRatio": 0.8, "maxTradesPerDay": 5}
 SB_PRICES = {"atr": lambda e: e.history.atr, "levels": lambda e: [lv.price for lv in e.levels],
              "range": lambda e: [x for x in (e.range_hi, e.range_lo) if x is not None],
              "win": lambda e: [x for b in e._win for x in (b.open, b.high, b.low, b.close)],
              "struct": lambda e: [p for _t, p in (*e.struct_hi, *e.struct_lo)],
              "sweeps": lambda e: [x for _d, s in sorted(e.sweeps.items(), key=lambda kv: kv[0].value)
-                                  for x in (s.level, s.extreme, *(() if s.mss_level is None else (s.mss_level,)))],
+                                  for x in (s.extreme, *(() if s.mss_level is None else (s.mss_level,)))],
              "setup": lambda e: [] if e.setup is None else [e.setup.extreme, e.setup.top, e.setup.bottom]}
 SB_RATIOS = {"levels": lambda e: float(len(e.levels)), "mss": lambda e: [float(s.mss) for s in e.sweeps.values()]}
 LAST_CASES = [("ivb", IVB_SETS, IVB_PRICES, IVB_RATIOS), ("mag7", MAG7_SETS, MAG7_PRICES, MAG7_RATIOS),
-              ("silverbullet", SB_SETS, SB_PRICES, SB_RATIOS)]
+              ("silverbullet", SB_SETS, SB_PRICES, SB_RATIOS), ("silverbullet", SB_EVENING, SB_PRICES, SB_RATIOS)]
 
 
-@pytest.mark.parametrize("strategy,sets,prices,ratios", LAST_CASES, ids=["ivb", "mag7", "silverbullet"])
+@pytest.mark.parametrize("strategy,sets,prices,ratios", LAST_CASES,
+                         ids=["ivb", "mag7", "silverbullet", "silverbullet-vecer"])
 def test_posledna_davka_stav_po_rolle_ako_back_adjust(_m1, strategy, sets, prices, ratios):
     values, po_rolle = _check_state(_m1, strategy, "ZAKLAD_MNQ", 5, sets, prices, ratios)
     # MAG7 bez snímky akcií nevstúpi (sila nie je), test stavu porovná EMA, otvorenie NY a VWAP
     assert values > 100 and (po_rolle >= 1 or strategy == "mag7")
 
 
-@pytest.mark.parametrize("strategy,sets", [("ivb", IVB_SETS), ("silverbullet", SB_SETS)], ids=["ivb", "silverbullet"])
-def test_posledna_davka_emulator_s_roll_adjust(_m1, monkeypatch, strategy, sets):
-    """IVB a Silver Bullet obchodujú v RTH, roll (19:00 alebo 20:00 NY) v okne testu obchody nezmení: `on` = `off`.
-    MAG7 v emulátore potrebuje snímku akcií (htf), test ju nemá."""
-    _check_emulator_py(_m1, monkeypatch, strategy, "ZAKLAD_MNQ", 5, sets, min_trades=3, differs=False)
+@pytest.mark.parametrize("strategy,sets,differs", [("ivb", IVB_SETS, False), ("ivb", IVB_TIGHT, True),
+                                                   ("silverbullet", SB_SETS, False), ("silverbullet", SB_EVENING, True)],
+                         ids=["ivb", "ivb-uzke", "silverbullet", "silverbullet-vecer"])
+def test_posledna_davka_emulator_s_roll_adjust(_m1, monkeypatch, strategy, sets, differs):
+    """Predvolené IVB a Silver Bullet dajú v okne testu `on` = `off`; užšie pásmo IB a okno Silver Bullet cez roll
+    `on` ≠ `off`. MAG7 v emulátore potrebuje snímku akcií (htf), test ju nemá."""
+    _check_emulator_py(_m1, monkeypatch, strategy, "ZAKLAD_MNQ", 5, sets, min_trades=3, differs=differs)
 
 
 def test_mag7_roll_prenasobi_ciaru_sily():
@@ -974,8 +982,8 @@ def test_mag7_roll_prenasobi_ciaru_sily():
 
 
 def test_silverbullet_roll_prenasobi_sweep_a_setup():
-    """Sweep a setup žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY), roll v okne testu do neho nepadne.
-    Okno sa dá posunúť (`sbStartH`, `sbEndH`), `roll` ich preto násobí; MSS a časy nie."""
+    """Sweep a setup žijú len v okne Silver Bullet (predvolene 10:00 až 11:00 NY). Okno sa dá posunúť (`sbStartH`,
+    `sbEndH`), `roll` ich preto násobí; MSS, časy a úroveň sweepu (nikto ju nečíta) nie."""
     from tradebot.strategies.silverbullet.engine import _Setup, _Sweep
 
     e = _engine("silverbullet", "ZAKLAD_MNQ", 5, SB_SETS)
@@ -984,7 +992,7 @@ def test_silverbullet_roll_prenasobi_sweep_a_setup():
     e.roll(1.05)
     s, st = e.sweeps[Direction.LONG], e.setup
     assert [s.level, s.extreme, s.mss_level, st.extreme, st.top, st.bottom] == pytest.approx(
-        [105.0, 102.9, 107.1, 102.9, 106.05, 105.0]) and s.mss and (s.extreme_ms, st.t0) == (7, 7)
+        [100.0, 102.9, 107.1, 102.9, 106.05, 105.0]) and s.mss and (s.extreme_ms, st.t0) == (7, 7)
 
 
 def test_klzave_priemery_roll_prenasobi_okno_sucet_a_hodnotu():

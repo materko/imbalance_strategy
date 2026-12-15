@@ -337,7 +337,7 @@ class SilverBulletEngine:
         """Prvý bar nového kontraktu (`MarketContext.roll_jump`, U5.2): história barov, úrovne likvidity, high a low pred
         oknom, okno barov swingov, štruktúra, sweepy a setup × skok, stav ako na rade `back_adjust`.
 
-        - Indexy, časy a príznak MSS sa nenásobia.
+        - Indexy, časy a príznak MSS sa nenásobia. Úroveň sweepu (`_Sweep.level`) po vzniku nikto nečíta.
         - Čakajúca limitka (`_pending`) ostáva na surovom rade ako order u brokera.
         """
         self.history.roll(jump)
@@ -351,7 +351,6 @@ class SilverBulletEngine:
         self.struct_hi = deque(((t, p * jump) for t, p in self.struct_hi), maxlen=self.struct_hi.maxlen)
         self.struct_lo = deque(((t, p * jump) for t, p in self.struct_lo), maxlen=self.struct_lo.maxlen)
         for s in self.sweeps.values():
-            s.level *= jump
             s.extreme *= jump
             if s.mss_level is not None:
                 s.mss_level *= jump
