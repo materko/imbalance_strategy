@@ -320,3 +320,159 @@ def test_e0_novy_svet_bez_skoreho_konca_pocita_vsetko():
     out = run_job({"kind": "e0new", "scn": asdict(scn), "seed": 7, "schemes": ["K8"], "epochs4": 40}, 0.0)
     assert out["steps"]["k4"]["passed"] is False and not out.get("early_exit")
     assert {"k5", "k6", "k9", "k8"} <= set(out["steps"]) and out["vault"]["status"] == out["steps"]["k8"]["status"]
+
+
+def _e1_small_cal(monkeypatch):
+    """Kalibrácia rodín E1 bez 10⁸ ťahov GARCH (test): analytické rodiny presne, GARCH z malej vzorky."""
+    import numpy as np
+
+    from pathlib import Path
+
+    from tester.calibration import e1, pipeline
+
+    snap = Path(__file__).resolve().parents[1] / "calibration_work" / "confirm_alt" / "inputs" / "vaults.json"
+    if snap.exists():   # prah zo snapshotu potvrdenia (ako beh E1), nie zo živého registra
+        monkeypatch.setenv("CALIBRATION_VAULTS", str(snap))
+        monkeypatch.setattr(pipeline, "_MARKET", {})
+    zc = e1.garch_chains(50, 4_000, np.random.default_rng(1)).astype(float)
+    z_off = float(np.maximum(-1.0, zc).mean())
+    fams = {}
+    for fam, spec in e1.FAMILIES.items():
+        rows = {}
+        for pf in e1.PF_GRID:
+            k = spec["kind"]
+            if k == "ext":
+                rows[f"{pf:.2f}"] = {"p": e1.p_ext(pf)}
+            elif k == "markov":
+                rows[f"{pf:.2f}"] = e1.markov_params(pf, spec["rr"], spec["rho1"], spec["phi"])
+            elif k == "t3":
+                rows[f"{pf:.2f}"] = {"shift": e1.t3_shift(pf)}
+            elif k == "garch":
+                rows[f"{pf:.2f}"] = {"mu": 0.0, "z_off": z_off}
+            else:
+                rows[f"{pf:.2f}"] = {"p": e1.p_binary(pf, spec["rr"])}
+        fams[fam] = rows
+    monkeypatch.setattr(e1, "_FAM_CACHE", {"families": fams})
+    return e1
+
+
+def test_e1_populacny_pf_rodin(monkeypatch):
+    """Analytický populačný PF (binárne, 10 R výhry, skrytý stav, t(3)) sedí s veľkou vzorkou; ρ₁ skrytého stavu."""
+    import numpy as np
+
+    e1 = _e1_small_cal(monkeypatch)
+    rng = np.random.default_rng(5)
+    for fam in ("b15", "b033", "ext", "t3", "mk30"):
+        r, _t = e1.generate(fam, 1.30, 4_000, 100, 36, rng)
+        x = r.ravel()
+        assert abs(x[x > 0].sum() / -x[x < 0].sum() - 1.30) < 0.03, fam
+    r, _t = e1.generate("mk30", 1.00, 3_000, 40, 36, rng)
+    rho = np.mean([np.corrcoef(v[:-1], v[1:])[0, 1] for v in r])
+    assert abs(rho - 0.3) < 0.03
+    assert abs(e1.pf_binary(e1.p_binary(1.42, 1.5), 1.5) - 1.42) < 1e-12 and abs(e1.pf_t3(e1.t3_shift(1.1)) - 1.1) < 1e-9
+
+
+def test_e1_vektorove_t_sedi_s_produkciou(monkeypatch):
+    """`vec_stats` (presná nulová časť) dáva to isté obchodné, mesačné a výsledné t a šikmosť ako `vault.t_stats`."""
+    import numpy as np
+
+    from tester.vault import months_of, r_multiples, t_stats
+
+    e1 = _e1_small_cal(monkeypatch)
+    rng = np.random.default_rng(11)
+    for fam, n, D in (("b15", 150, 24), ("garch", 690, 36), ("b033", 300, 60), ("mk10", 500, 36)):
+        r, t = e1.generate(fam, 1.00, n, 4, D, rng)
+        v = e1.vec_stats(r, t, D)
+        for i in range(4):
+            st = t_stats(r_multiples(e1.rows_of(r[i], t[i])), months_of(e1.RANGES[D]))
+            assert st["months"] == D
+            for a, b in (("t_tr", "t_trades"), ("t_mon", "t_monthly"), ("t", "t"), ("skew", "skew")):
+                assert abs(v[a][i] - st[b]) < 1e-4, (fam, a)
+
+
+def test_e1_zaznam_trezoru_a_prepocet(monkeypatch):
+    """Záznam vzorky = produkčný stav; post hoc prepočet (N, t ≥ t_req, PF ≥ 1,10, roky ≥ 60 %) dá ten istý stav;
+    n_eff vektorovo = `alternatives.n_eff`; úloha je deterministická."""
+    import numpy as np
+
+    from tester.calibration.alternatives import n_eff
+
+    e1 = _e1_small_cal(monkeypatch)
+    job = {"kind": "e1main", "fam": "b15", "pf": 1.42, "n": 690, "D": 36, "chunk": 0, "size": 12}
+    out = e1.run_job(job)
+    assert out == e1.run_job(job)
+    f = {k: i for i, k in enumerate(out["fields"])}
+    for rec in out["rec"]:
+        nmin = 250 if rec[f["skew"]] < -1 else 150
+        again = rec[f["n"]] >= nmin and rec[f["t"]] >= rec[f["t_req"]] - 1e-9 and rec[f["pf"]] >= 1.10 \
+            and rec[f["share"]] >= 0.6
+        assert bool(rec[f["pass"]]) == again
+        assert abs(rec[f["t"]] - min(rec[f["t_tr"]], rec[f["t_mon"]])) < 1e-4
+    x = np.random.default_rng(2).normal(size=500).cumsum() % 3
+    a, b = e1.n_eff_np(x), n_eff(list(x))
+    assert abs(a[0] - b["n_eff"]) < 1e-9 and abs(a[1] - b["rho1"]) < 1e-12
+
+
+def test_e1_plan_seedy_a_presna_nula(monkeypatch, tmp_path):
+    e1 = _e1_small_cal(monkeypatch)
+    e0 = tmp_path / "e0.jsonl"
+    e0.write_text(json.dumps({"kind": "vault_re", "group": "r150", "seed": 2_000_001, "vault": {
+        "pf_true_B": 1.41, "trades": 700, "status": "🟡", "flags": {"t_ok": True}}}), encoding="utf-8")
+    jobs = e1.plan(e0)
+    assert len({j["key"] for j in jobs}) == len(jobs) and e1.plan(e0) == jobs
+    kinds = {k: sum(j["kind"] == k for j in jobs) for k in ("e1main", "e1null", "e1mix")}
+    assert kinds["e1mix"] == 1 and kinds["e1null"] == 29 * e1.NULL_SIZE // e1.NULL_CHUNK
+    assert sum(j["size"] for j in jobs if j["kind"] == "e1main") == 9 * 10 * (8 * 1000 + 2 * 2000) + 2 * 10 * (8 * 1000 + 2 * 2000)
+    assert e1.SEED_ROOT == 3_200_000
+    out = e1.run_job({"kind": "e1null", "fam": "b15", "pf": 1.0, "n": 150, "D": 36, "chunk": 0, "size": 3_000})
+    c = out["counts"]
+    assert c["min"][0] <= c["tr"][0] and all(x >= y for x, y in zip(c["min"], c["min"][1:]))
+    assert sum(out["hist"]["min"]) == 3_000 and 0.0 < c["min"][196] / 3_000 < 0.05
+
+
+def test_e1_garch_kose_a_riedenie(monkeypatch):
+    """Kalibrácia GARCH z košov dáva ten istý PF ako priamo zo vzorky; riedenie 30 % drží n a marginál."""
+    import numpy as np
+
+    from tester.calibration import e1
+
+    monkeypatch.setattr(e1, "CAL_GROUPS", 5)
+    rng_seed = [7, 1]
+    b = e1.garch_binned(20, 3_000, np.random.default_rng(rng_seed))
+    z = e1.garch_chains(20, 3_000, np.random.default_rng(rng_seed)).astype(float)
+    # ten istý prúd: garch_chains ťahá rovnako (krok po kroku), len ukladá
+    z_off = float(np.maximum(-1.0, z).mean())
+    for mu in (-0.05, 0.0, 0.1):
+        v = np.maximum(-1.0, mu + z - z_off) - e1.COST
+        assert abs(e1.garch_pf(b, mu, z_off) - v[v > 0].sum() / -v[v < 0].sum()) < 2e-3
+    e = _e1_small_cal(monkeypatch)
+    r, t = e.generate("garch", 1.0, 400, 30, 36, np.random.default_rng(3))
+    assert r.shape == (30, 400) and r.min() >= -1.0 - e.COST - 1e-12 and np.all(np.diff(t, axis=1) >= 0)
+    assert e.garch_len(400) * e.GARCH_ACCEPT > 400
+
+
+def test_e1_presne_prahy_nuly(monkeypatch):
+    """E1-N: počty pri presných prahoch sú konzistentné s mriežkou a produkčný prah je zo snapshotu."""
+    e1 = _e1_small_cal(monkeypatch)
+    out = e1.run_job({"kind": "e1null", "fam": "b033", "pf": 1.0, "n": 150, "D": 36, "chunk": 0, "size": 2_000})
+    ex, thr = out["exact"], out["thresholds"]
+    assert thr["none"] < thr["bonf64"] < thr["by64"] and abs(thr["by64"] - 3.7678) < 1e-3
+    assert 0 <= ex["none"]["min"] - out["counts"]["min"][196] <= 5   # mriežka 1,96 proti presnému 1,95996
+    # b033 pri N 150: šikmosť < −1 → produkcia (250 obchodov) nikdy neprejde
+    assert out["skew_bad"] > 1_500 and ex["prod"]["prod"] == 0 and ex["none"]["prod"] <= ex["none"]["min_adj"]
+
+
+def test_e1_zhoda_s_e0_a_rodiny_z_premennej(monkeypatch, tmp_path):
+    """Úloha e1mix nesie výsledok E0 a záznamy produkčného trezoru; `families()` číta kalibráciu z prostredia."""
+    import json as _json
+
+    e1 = _e1_small_cal(monkeypatch)
+    job = {"kind": "e1mix", "group": "r150", "seed": 2_000_001, "pf": 1.41, "n": 700, "D": 36, "size": 3,
+           "e0": {"pass": True, "t_ok": True}}
+    out = e1.run_job(job)
+    assert out["e0"] == job["e0"] and len(out["rec"]) == 3 and out == e1.run_job(job)
+    p = tmp_path / "families.json"
+    p.write_text(_json.dumps({"families": {"garch": {"1.00": {"mu": 0.1, "z_off": 0.0}}}}), encoding="utf-8")
+    monkeypatch.setattr(e1, "_FAM_CACHE", None)
+    monkeypatch.setenv("CALIBRATION_E1_FAMILIES", str(p))
+    assert e1.fam_params("garch", 1.0) == {"mu": 0.1, "z_off": 0.0}

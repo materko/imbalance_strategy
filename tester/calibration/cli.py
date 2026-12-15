@@ -57,9 +57,11 @@ SIZES = {
     "confirm_alt": {"groups": 23},
     #: výskumná fáza E0 (08_METODIKA_E0.md): prepočet trezoru na svetoch confirm_alt + 400 nových bez skorého konca
     "e0": {"new": 400},
+    #: výskumná fáza E1 (10_METODIKA_E1.md): vzorky trezoru so známou populačnou výhodou, presná nulová časť, zhoda s E0
+    "e1": {"power": 1000, "null": 2000, "null_precise": 2_000_000, "mix_reps": 5},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -89,6 +91,12 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e0 import plan as e0_plan
 
         return e0_plan(Path(CALIBRATION_WORK) / "e0" / "inputs" / "confirm_alt_runs.jsonl")
+    if stage == "e1":
+        from tradebot.core.paths import CALIBRATION_WORK
+
+        from .e1 import plan as e1_plan
+
+        return e1_plan(Path(CALIBRATION_WORK) / "e1" / "inputs" / "e0_runs.jsonl")
     if stage.startswith("alt"):
         jobs = _alt2_jobs(n, base) if stage == "alt2" else _alt_jobs(n, base)
         for j in jobs:
@@ -281,9 +289,18 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
     from .optaudit import search_job, wf_job
     from .pipeline import run_one
 
+    t = time.perf_counter()
+    if job["kind"].startswith("e1"):          # vzorky trezoru bez sveta (amplitúda sa nepoužíva)
+        from .e1 import run_job as e1_run
+
+        try:
+            out = e1_run(job)
+        except Exception as e:  # noqa: BLE001
+            out = {"error": f"{type(e).__name__}: {e}"}
+        out.update(key=job["key"], job_kind=job["kind"], scenario=None, seconds=round(time.perf_counter() - t, 3))
+        return out
     scn = Scenario(**job["scn"])
     amp = amps[_calib_scn(job["scn"], t2_unified=job.get("t2") == "unified").id]
-    t = time.perf_counter()
     try:
         if job["kind"] in ("vault_re", "e0new"):
             from .e0 import run_job as e0_run
@@ -344,7 +361,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -360,13 +377,13 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name == "e0":   # ten istý snapshot ako potvrdenie, nie živý register
+        if out.name in ("e0", "e1"):   # ten istý snapshot ako potvrdenie, nie živý register
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
                                                  ).items()} if ends else {}
             if not src.exists() or hashlib.sha256(src.read_bytes()).hexdigest() != want.get("vaults.json"):
-                raise SystemExit("e0: snapshot vaults.json potvrdenia chýba alebo nesedí s jeho meta")
+                raise SystemExit(f"{out.name}: snapshot vaults.json potvrdenia chýba alebo nesedí s jeho meta")
             shutil.copyfile(src, dst)
         else:
             shutil.copyfile(_vaults_path(None), dst)
@@ -386,6 +403,36 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
                 raise SystemExit("e0: confirm_alt/runs.jsonl nesedí s meta potvrdenia (počet riadkov alebo odtlačok)")
             shutil.copyfile(src_runs, dst_runs)
         snap[str(dst_runs)] = hashlib.sha256(dst_runs.read_bytes()).hexdigest()
+    if out.name == "e1":            # vstup kontroly zhody = výsledky E0 (kópia, sha) a kalibrácia rodín (raz, sha)
+        src_runs = out.parent / "e0" / "runs.jsonl"
+        dst_runs = out / "inputs" / "e0_runs.jsonl"
+        if not dst_runs.exists():
+            ends = sorted((out.parent / "e0").glob("meta-*-end.json"))
+            meta = json.loads(ends[-1].read_text(encoding="utf-8")) if ends else {}
+            lines = [json.loads(x) for x in src_runs.read_text(encoding="utf-8").splitlines() if x.strip()] \
+                if src_runs.exists() else []
+            if not lines or len(lines) != meta.get("ok", -1) + meta.get("errors", 0) or not meta.get("isolation_ok") \
+                    or any(r.get("code") != meta.get("code_before") for r in lines):
+                raise SystemExit("e1: e0/runs.jsonl chýba alebo nesedí s meta E0 (počet riadkov, izolácia, odtlačok)")
+            vsha = snap[str(dst)]                  # E0 počítal s tým istým snapshotom vaults.json ako E1
+            if any({Path(k).name: v for k, v in (r.get("inputs") or {}).items()}.get("vaults.json") != vsha
+                   for r in lines):
+                raise SystemExit("e1: riadky E0 vznikli s iným snapshotom vaults.json")
+            shutil.copyfile(src_runs, dst_runs)
+        snap[str(dst_runs)] = hashlib.sha256(dst_runs.read_bytes()).hexdigest()
+        fam = out / "inputs" / "families.json"
+        code = _code_fingerprint()
+        if fam.exists() and json.loads(fam.read_text(encoding="utf-8")).get("code") != code \
+                and not (out / "runs.jsonl").exists():
+            fam.unlink()                # zvyšok prerušeného pokusu s iným kódom (bez riadkov) sa prepočíta
+        if not fam.exists():
+            from .e1 import calibrate_families
+
+            tmp = fam.with_suffix(".tmp")
+            tmp.write_text(json.dumps({**calibrate_families(), "code": code}, indent=1), encoding="utf-8")
+            tmp.replace(fam)
+        os.environ["CALIBRATION_E1_FAMILIES"] = str(fam)
+        snap[str(fam)] = hashlib.sha256(fam.read_bytes()).hexdigest()
     if out.name in ("confirm_alt", "e0"):   # amplitúdy výhody = definícia scenárov z ALT2 (nezávislá vzorka)
         cal = out / "calibration.json"
         if not cal.exists():
@@ -418,7 +465,10 @@ def _code_fingerprint() -> str:
 
 #: súbory, ktoré musia byť pred štartom izolovanej stage commitnuté a bez zmien (metodika vopred)
 FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/05_PLAN_POTVRDENIA.md"),
-          "e0": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/08_METODIKA_E0.md")}
+          "e0": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/08_METODIKA_E0.md"),
+          "e1": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/10_METODIKA_E1.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/11_AUDIT_T_REQ.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/12_e1_report.py")}
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
@@ -473,7 +523,7 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     cal_path = out / "calibration.json"
     cal = json.loads(cal_path.read_text(encoding="utf-8")) if cal_path.exists() else {}
     need = {}
-    for j in jobs:
+    for j in (x for x in jobs if "scn" in x):
         sid = _calib_scn(j["scn"], t2_unified=j.get("t2") == "unified").id
         if sid not in cal:
             need[sid] = (j["scn"], j.get("t2") == "unified")
