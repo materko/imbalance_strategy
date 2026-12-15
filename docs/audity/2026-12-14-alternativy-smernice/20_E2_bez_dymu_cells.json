@@ -1,0 +1,1008 @@
+{
+ "h2a": {
+  "sudden_wf": {
+   "truth": "pfB",
+   "n": 396,
+   "prod": 0,
+   "k8diag": 0,
+   "all_n": 1648
+  },
+  "sudden_trans": {
+   "truth": "pfB",
+   "n": 395,
+   "prod": 0,
+   "k8diag": 0,
+   "all_n": 1597
+  },
+  "sudden_inside": {
+   "truth": "pfEnd",
+   "n": 397,
+   "prod": 7,
+   "k8diag": 9,
+   "all_n": 1599
+  },
+  "linear_wf": {
+   "truth": "pfEnd",
+   "n": 398,
+   "prod": 1,
+   "k8diag": 3,
+   "all_n": 1603
+  },
+  "linear_trans": {
+   "truth": "pfEnd",
+   "n": 394,
+   "prod": 3,
+   "k8diag": 9,
+   "all_n": 1596
+  },
+  "linear_inside": {
+   "truth": "pfEnd",
+   "n": 392,
+   "prod": 22,
+   "k8diag": 67,
+   "all_n": 1595
+  },
+  "regime_trans": {
+   "truth": "pfB",
+   "n": 124,
+   "prod": 0,
+   "k8diag": 0,
+   "all_n": 1300
+  },
+  "gap_trans": {
+   "truth": "pfB",
+   "n": 398,
+   "prod": 0,
+   "k8diag": 0,
+   "all_n": 1603
+  },
+  "cost_trans": {
+   "truth": "pfB",
+   "n": 398,
+   "prod": 0,
+   "k8diag": 0,
+   "all_n": 1788
+  }
+ },
+ "cells": {
+  "sudden_wf|1.50": {
+   "n": 199,
+   "prod": 45,
+   "k8diag": 88,
+   "nowf": 121,
+   "novault": 71,
+   "nok4": 45,
+   "edge_n": 199,
+   "edge_prod": 45,
+   "edge_k8diag": 88
+  },
+  "sudden_wf|1.40": {
+   "n": 200,
+   "prod": 28,
+   "k8diag": 55,
+   "nowf": 76,
+   "novault": 64,
+   "nok4": 28,
+   "edge_n": 200,
+   "edge_prod": 28,
+   "edge_k8diag": 55
+  },
+  "sudden_wf|1.30": {
+   "n": 200,
+   "prod": 7,
+   "k8diag": 21,
+   "nowf": 32,
+   "novault": 48,
+   "nok4": 7,
+   "edge_n": 195,
+   "edge_prod": 7,
+   "edge_k8diag": 21
+  },
+  "sudden_wf|1.20": {
+   "n": 197,
+   "prod": 1,
+   "k8diag": 1,
+   "nowf": 1,
+   "novault": 32,
+   "nok4": 1,
+   "edge_n": 167,
+   "edge_prod": 1,
+   "edge_k8diag": 1
+  },
+  "sudden_wf|1.15": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 20,
+   "nok4": 0,
+   "edge_n": 86,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "sudden_wf|1.10": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 20,
+   "nok4": 0
+  },
+  "sudden_wf|1.05": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 10,
+   "nok4": 0
+  },
+  "sudden_wf|1.00": {
+   "n": 396,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 12,
+   "nok4": 0
+  },
+  "sudden_wf|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 13,
+   "nok4": 0
+  },
+  "sudden_wf|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 4,
+   "nok4": 0
+  },
+  "sudden_wf|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 0,
+   "nok4": 0
+  },
+  "sudden_trans|1.50": {
+   "n": 197,
+   "prod": 50,
+   "k8diag": 93,
+   "nowf": 129,
+   "novault": 68,
+   "nok4": 50,
+   "edge_n": 197,
+   "edge_prod": 50,
+   "edge_k8diag": 93
+  },
+  "sudden_trans|1.40": {
+   "n": 200,
+   "prod": 33,
+   "k8diag": 65,
+   "nowf": 79,
+   "novault": 63,
+   "nok4": 33,
+   "edge_n": 199,
+   "edge_prod": 33,
+   "edge_k8diag": 65
+  },
+  "sudden_trans|1.30": {
+   "n": 200,
+   "prod": 10,
+   "k8diag": 23,
+   "nowf": 29,
+   "novault": 78,
+   "nok4": 10,
+   "edge_n": 197,
+   "edge_prod": 10,
+   "edge_k8diag": 23
+  },
+  "sudden_trans|1.20": {
+   "n": 199,
+   "prod": 1,
+   "k8diag": 3,
+   "nowf": 6,
+   "novault": 72,
+   "nok4": 1,
+   "edge_n": 186,
+   "edge_prod": 1,
+   "edge_k8diag": 3
+  },
+  "sudden_trans|1.15": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 3,
+   "nowf": 3,
+   "novault": 57,
+   "nok4": 0,
+   "edge_n": 152,
+   "edge_prod": 0,
+   "edge_k8diag": 2
+  },
+  "sudden_trans|1.10": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 75,
+   "nok4": 0
+  },
+  "sudden_trans|1.05": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 81,
+   "nok4": 0
+  },
+  "sudden_trans|1.00": {
+   "n": 396,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 140,
+   "nok4": 0
+  },
+  "sudden_trans|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 164,
+   "nok4": 0
+  },
+  "sudden_trans|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 150,
+   "nok4": 0
+  },
+  "sudden_trans|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 163,
+   "nok4": 0
+  },
+  "sudden_inside|1.50": {
+   "n": 200,
+   "prod": 45,
+   "k8diag": 100,
+   "nowf": 129,
+   "novault": 66,
+   "nok4": 45,
+   "edge_n": 200,
+   "edge_prod": 45,
+   "edge_k8diag": 100
+  },
+  "sudden_inside|1.40": {
+   "n": 200,
+   "prod": 32,
+   "k8diag": 73,
+   "nowf": 92,
+   "novault": 62,
+   "nok4": 32,
+   "edge_n": 200,
+   "edge_prod": 32,
+   "edge_k8diag": 73
+  },
+  "sudden_inside|1.30": {
+   "n": 200,
+   "prod": 29,
+   "k8diag": 60,
+   "nowf": 78,
+   "novault": 73,
+   "nok4": 29,
+   "edge_n": 200,
+   "edge_prod": 29,
+   "edge_k8diag": 60
+  },
+  "sudden_inside|1.20": {
+   "n": 196,
+   "prod": 19,
+   "k8diag": 29,
+   "nowf": 38,
+   "novault": 76,
+   "nok4": 19,
+   "edge_n": 189,
+   "edge_prod": 19,
+   "edge_k8diag": 29
+  },
+  "sudden_inside|1.15": {
+   "n": 200,
+   "prod": 7,
+   "k8diag": 24,
+   "nowf": 29,
+   "novault": 71,
+   "nok4": 7,
+   "edge_n": 156,
+   "edge_prod": 7,
+   "edge_k8diag": 24
+  },
+  "sudden_inside|1.10": {
+   "n": 200,
+   "prod": 7,
+   "k8diag": 13,
+   "nowf": 18,
+   "novault": 65,
+   "nok4": 7,
+   "edge_n": 1,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "sudden_inside|1.05": {
+   "n": 200,
+   "prod": 2,
+   "k8diag": 6,
+   "nowf": 7,
+   "novault": 90,
+   "nok4": 2
+  },
+  "sudden_inside|1.00": {
+   "n": 397,
+   "prod": 7,
+   "k8diag": 9,
+   "nowf": 10,
+   "novault": 140,
+   "nok4": 7
+  },
+  "sudden_inside|0.95": {
+   "n": 400,
+   "prod": 1,
+   "k8diag": 2,
+   "nowf": 2,
+   "novault": 136,
+   "nok4": 1
+  },
+  "sudden_inside|0.90": {
+   "n": 400,
+   "prod": 2,
+   "k8diag": 4,
+   "nowf": 6,
+   "novault": 128,
+   "nok4": 2
+  },
+  "sudden_inside|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 145,
+   "nok4": 0
+  },
+  "linear_wf|1.50": {
+   "n": 197,
+   "prod": 51,
+   "k8diag": 99,
+   "nowf": 127,
+   "novault": 76,
+   "nok4": 51,
+   "edge_n": 197,
+   "edge_prod": 51,
+   "edge_k8diag": 99
+  },
+  "linear_wf|1.40": {
+   "n": 200,
+   "prod": 34,
+   "k8diag": 73,
+   "nowf": 93,
+   "novault": 67,
+   "nok4": 34,
+   "edge_n": 199,
+   "edge_prod": 34,
+   "edge_k8diag": 73
+  },
+  "linear_wf|1.30": {
+   "n": 200,
+   "prod": 20,
+   "k8diag": 50,
+   "nowf": 60,
+   "novault": 74,
+   "nok4": 20,
+   "edge_n": 198,
+   "edge_prod": 20,
+   "edge_k8diag": 50
+  },
+  "linear_wf|1.20": {
+   "n": 199,
+   "prod": 8,
+   "k8diag": 17,
+   "nowf": 24,
+   "novault": 59,
+   "nok4": 8,
+   "edge_n": 186,
+   "edge_prod": 8,
+   "edge_k8diag": 17
+  },
+  "linear_wf|1.15": {
+   "n": 200,
+   "prod": 12,
+   "k8diag": 19,
+   "nowf": 23,
+   "novault": 70,
+   "nok4": 12,
+   "edge_n": 158,
+   "edge_prod": 11,
+   "edge_k8diag": 17
+  },
+  "linear_wf|1.10": {
+   "n": 200,
+   "prod": 4,
+   "k8diag": 5,
+   "nowf": 8,
+   "novault": 66,
+   "nok4": 4
+  },
+  "linear_wf|1.05": {
+   "n": 200,
+   "prod": 1,
+   "k8diag": 1,
+   "nowf": 2,
+   "novault": 64,
+   "nok4": 1
+  },
+  "linear_wf|1.00": {
+   "n": 398,
+   "prod": 1,
+   "k8diag": 3,
+   "nowf": 4,
+   "novault": 136,
+   "nok4": 1
+  },
+  "linear_wf|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 132,
+   "nok4": 0
+  },
+  "linear_wf|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 111,
+   "nok4": 0
+  },
+  "linear_wf|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 119,
+   "nok4": 0
+  },
+  "linear_trans|1.50": {
+   "n": 200,
+   "prod": 46,
+   "k8diag": 98,
+   "nowf": 125,
+   "novault": 75,
+   "nok4": 46,
+   "edge_n": 199,
+   "edge_prod": 46,
+   "edge_k8diag": 98
+  },
+  "linear_trans|1.40": {
+   "n": 200,
+   "prod": 29,
+   "k8diag": 67,
+   "nowf": 89,
+   "novault": 63,
+   "nok4": 29,
+   "edge_n": 200,
+   "edge_prod": 29,
+   "edge_k8diag": 67
+  },
+  "linear_trans|1.30": {
+   "n": 200,
+   "prod": 29,
+   "k8diag": 57,
+   "nowf": 72,
+   "novault": 79,
+   "nok4": 29,
+   "edge_n": 199,
+   "edge_prod": 29,
+   "edge_k8diag": 57
+  },
+  "linear_trans|1.20": {
+   "n": 197,
+   "prod": 13,
+   "k8diag": 33,
+   "nowf": 41,
+   "novault": 70,
+   "nok4": 13,
+   "edge_n": 184,
+   "edge_prod": 13,
+   "edge_k8diag": 33
+  },
+  "linear_trans|1.15": {
+   "n": 200,
+   "prod": 9,
+   "k8diag": 26,
+   "nowf": 30,
+   "novault": 60,
+   "nok4": 9,
+   "edge_n": 146,
+   "edge_prod": 9,
+   "edge_k8diag": 25
+  },
+  "linear_trans|1.10": {
+   "n": 200,
+   "prod": 10,
+   "k8diag": 20,
+   "nowf": 23,
+   "novault": 77,
+   "nok4": 10,
+   "edge_n": 1,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "linear_trans|1.05": {
+   "n": 200,
+   "prod": 8,
+   "k8diag": 15,
+   "nowf": 16,
+   "novault": 75,
+   "nok4": 8
+  },
+  "linear_trans|1.00": {
+   "n": 394,
+   "prod": 3,
+   "k8diag": 9,
+   "nowf": 9,
+   "novault": 169,
+   "nok4": 3
+  },
+  "linear_trans|0.95": {
+   "n": 400,
+   "prod": 2,
+   "k8diag": 4,
+   "nowf": 5,
+   "novault": 141,
+   "nok4": 2
+  },
+  "linear_trans|0.90": {
+   "n": 400,
+   "prod": 4,
+   "k8diag": 5,
+   "nowf": 5,
+   "novault": 139,
+   "nok4": 4
+  },
+  "linear_trans|0.80": {
+   "n": 398,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 141,
+   "nok4": 0
+  },
+  "linear_inside|1.50": {
+   "n": 198,
+   "prod": 53,
+   "k8diag": 98,
+   "nowf": 126,
+   "novault": 78,
+   "nok4": 53,
+   "edge_n": 197,
+   "edge_prod": 53,
+   "edge_k8diag": 98
+  },
+  "linear_inside|1.40": {
+   "n": 200,
+   "prod": 40,
+   "k8diag": 90,
+   "nowf": 113,
+   "novault": 64,
+   "nok4": 40,
+   "edge_n": 200,
+   "edge_prod": 40,
+   "edge_k8diag": 90
+  },
+  "linear_inside|1.30": {
+   "n": 200,
+   "prod": 35,
+   "k8diag": 74,
+   "nowf": 98,
+   "novault": 67,
+   "nok4": 35,
+   "edge_n": 200,
+   "edge_prod": 35,
+   "edge_k8diag": 74
+  },
+  "linear_inside|1.20": {
+   "n": 199,
+   "prod": 30,
+   "k8diag": 59,
+   "nowf": 80,
+   "novault": 71,
+   "nok4": 30,
+   "edge_n": 192,
+   "edge_prod": 29,
+   "edge_k8diag": 58
+  },
+  "linear_inside|1.15": {
+   "n": 200,
+   "prod": 32,
+   "k8diag": 67,
+   "nowf": 80,
+   "novault": 76,
+   "nok4": 32,
+   "edge_n": 162,
+   "edge_prod": 30,
+   "edge_k8diag": 62
+  },
+  "linear_inside|1.10": {
+   "n": 200,
+   "prod": 31,
+   "k8diag": 52,
+   "nowf": 71,
+   "novault": 75,
+   "nok4": 31
+  },
+  "linear_inside|1.05": {
+   "n": 200,
+   "prod": 24,
+   "k8diag": 50,
+   "nowf": 64,
+   "novault": 86,
+   "nok4": 24
+  },
+  "linear_inside|1.00": {
+   "n": 392,
+   "prod": 22,
+   "k8diag": 67,
+   "nowf": 91,
+   "novault": 121,
+   "nok4": 22
+  },
+  "linear_inside|0.95": {
+   "n": 400,
+   "prod": 24,
+   "k8diag": 49,
+   "nowf": 59,
+   "novault": 141,
+   "nok4": 24
+  },
+  "linear_inside|0.90": {
+   "n": 400,
+   "prod": 27,
+   "k8diag": 57,
+   "nowf": 71,
+   "novault": 162,
+   "nok4": 27
+  },
+  "linear_inside|0.80": {
+   "n": 400,
+   "prod": 20,
+   "k8diag": 27,
+   "nowf": 31,
+   "novault": 158,
+   "nok4": 20
+  },
+  "regime_trans|1.50": {
+   "n": 198,
+   "prod": 47,
+   "k8diag": 95,
+   "nowf": 120,
+   "novault": 77,
+   "nok4": 47,
+   "edge_n": 198,
+   "edge_prod": 47,
+   "edge_k8diag": 95
+  },
+  "regime_trans|1.40": {
+   "n": 200,
+   "prod": 26,
+   "k8diag": 61,
+   "nowf": 76,
+   "novault": 59,
+   "nok4": 26,
+   "edge_n": 200,
+   "edge_prod": 26,
+   "edge_k8diag": 61
+  },
+  "regime_trans|1.30": {
+   "n": 200,
+   "prod": 11,
+   "k8diag": 20,
+   "nowf": 22,
+   "novault": 81,
+   "nok4": 11,
+   "edge_n": 200,
+   "edge_prod": 11,
+   "edge_k8diag": 20
+  },
+  "regime_trans|1.20": {
+   "n": 198,
+   "prod": 1,
+   "k8diag": 3,
+   "nowf": 3,
+   "novault": 73,
+   "nok4": 1,
+   "edge_n": 164,
+   "edge_prod": 1,
+   "edge_k8diag": 3
+  },
+  "regime_trans|1.15": {
+   "n": 200,
+   "prod": 1,
+   "k8diag": 1,
+   "nowf": 2,
+   "novault": 76,
+   "nok4": 1,
+   "edge_n": 79,
+   "edge_prod": 1,
+   "edge_k8diag": 1
+  },
+  "regime_trans|1.10": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 78,
+   "nok4": 0,
+   "edge_n": 12,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "regime_trans|1.05": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 70,
+   "nok4": 0,
+   "edge_n": 1,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "regime_trans|1.00": {
+   "n": 199,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 66,
+   "nok4": 0
+  },
+  "regime_trans|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 148,
+   "nok4": 0
+  },
+  "regime_trans|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 149,
+   "nok4": 0
+  },
+  "regime_trans|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 157,
+   "nok4": 0
+  },
+  "gap_trans|1.50": {
+   "n": 197,
+   "prod": 14,
+   "k8diag": 21,
+   "nowf": 30,
+   "novault": 85,
+   "nok4": 14,
+   "edge_n": 196,
+   "edge_prod": 14,
+   "edge_k8diag": 21
+  },
+  "gap_trans|1.40": {
+   "n": 200,
+   "prod": 4,
+   "k8diag": 9,
+   "nowf": 9,
+   "novault": 72,
+   "nok4": 4,
+   "edge_n": 199,
+   "edge_prod": 4,
+   "edge_k8diag": 9
+  },
+  "gap_trans|1.30": {
+   "n": 200,
+   "prod": 1,
+   "k8diag": 1,
+   "nowf": 2,
+   "novault": 74,
+   "nok4": 1,
+   "edge_n": 192,
+   "edge_prod": 1,
+   "edge_k8diag": 1
+  },
+  "gap_trans|1.20": {
+   "n": 199,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 67,
+   "nok4": 0,
+   "edge_n": 122,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "gap_trans|1.15": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 1,
+   "nowf": 1,
+   "novault": 75,
+   "nok4": 0
+  },
+  "gap_trans|1.10": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 80,
+   "nok4": 0
+  },
+  "gap_trans|1.05": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 80,
+   "nok4": 0
+  },
+  "gap_trans|1.00": {
+   "n": 398,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 134,
+   "nok4": 0
+  },
+  "gap_trans|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 148,
+   "nok4": 0
+  },
+  "gap_trans|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 163,
+   "nok4": 0
+  },
+  "gap_trans|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 150,
+   "nok4": 0
+  },
+  "cost_trans|1.50": {
+   "n": 197,
+   "prod": 41,
+   "k8diag": 104,
+   "nowf": 134,
+   "novault": 60,
+   "nok4": 41,
+   "edge_n": 197,
+   "edge_prod": 41,
+   "edge_k8diag": 104
+  },
+  "cost_trans|1.40": {
+   "n": 200,
+   "prod": 21,
+   "k8diag": 43,
+   "nowf": 54,
+   "novault": 79,
+   "nok4": 21,
+   "edge_n": 197,
+   "edge_prod": 21,
+   "edge_k8diag": 43
+  },
+  "cost_trans|1.30": {
+   "n": 200,
+   "prod": 4,
+   "k8diag": 14,
+   "nowf": 15,
+   "novault": 65,
+   "nok4": 4,
+   "edge_n": 192,
+   "edge_prod": 4,
+   "edge_k8diag": 14
+  },
+  "cost_trans|1.20": {
+   "n": 200,
+   "prod": 4,
+   "k8diag": 6,
+   "nowf": 6,
+   "novault": 61,
+   "nok4": 4,
+   "edge_n": 139,
+   "edge_prod": 4,
+   "edge_k8diag": 6
+  },
+  "cost_trans|1.15": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 1,
+   "nowf": 1,
+   "novault": 68,
+   "nok4": 0,
+   "edge_n": 67,
+   "edge_prod": 0,
+   "edge_k8diag": 1
+  },
+  "cost_trans|1.10": {
+   "n": 200,
+   "prod": 1,
+   "k8diag": 1,
+   "nowf": 1,
+   "novault": 66,
+   "nok4": 1,
+   "edge_n": 2,
+   "edge_prod": 0,
+   "edge_k8diag": 0
+  },
+  "cost_trans|1.05": {
+   "n": 200,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 81,
+   "nok4": 0
+  },
+  "cost_trans|1.00": {
+   "n": 398,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 156,
+   "nok4": 0
+  },
+  "cost_trans|0.95": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 153,
+   "nok4": 0
+  },
+  "cost_trans|0.90": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 150,
+   "nok4": 0
+  },
+  "cost_trans|0.80": {
+   "n": 400,
+   "prod": 0,
+   "k8diag": 0,
+   "nowf": 0,
+   "novault": 140,
+   "nok4": 0
+  }
+ }
+}
