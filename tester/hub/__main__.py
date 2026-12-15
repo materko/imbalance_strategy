@@ -396,7 +396,7 @@ def cmd_token(args: argparse.Namespace) -> int:
             for t in st.token_names():
                 print(f"{t['name']:<20}{t['token_hint']:<8}{'registrovany' if t['registered'] else ''}")
         return 0
-    client = _client(_cfg_or_die())
+    client = _admin_client(args)
     if args.action == "add":
         print(client.add_token(args.name))
     elif args.action == "rm":
