@@ -292,6 +292,8 @@ Stratégia s čistým PF nad 1 sa nepovažuje za nulovú len preto, že jej výh
 
 ### E3 — Mapa sily podľa počtu obchodov (bod 5)
 
+> **Doplnené 15. 12. 2026:** požiadavky používateľa na E3 (N aj 150, nižšia frekvencia, dĺžka držania, overnight, obchody v oknách WF a trezore, n_eff, nedostatok vzorky oproti absencii výhody) sú v [14_DLHODOBY_PLAN.md](14_DLHODOBY_PLAN.md) a majú prednosť pred týmto návrhom.
+
 **Princíp:**
 - Celá cesta, stabilná výhoda, MNQ, `prod · K8 · diag` aj produkcia párovo.
 - Žiadna univerzálna povinnosť 1 000 obchodov: výsledok je mapa, nie pravidlo.
