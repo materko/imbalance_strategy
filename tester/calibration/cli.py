@@ -67,9 +67,11 @@ SIZES = {
     "e1h": {"null": 2_000_000, "power": 20_000, "boot": 5_000},
     #: výskumná fáza E1R (29_METODIKA_E1R.md): FWER a FDR rodiny hypotéz trezoru; plán v e1r.plan()
     "e1r": {"fwer": 40_000, "alt": 10_000, "validate": 200_000},
+    #: výskumná fáza E3-A a E3-B (37_METODIKA_E3AB.md): sila a ochrana podľa N, PF a trhu s rozdielnou históriou
+    "e3": {"power": 100, "null": 400},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -113,6 +115,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e2rt import plan as e2rt_plan
 
         return e2rt_plan()
+    if stage == "e3":
+        from .e3 import plan as e3_plan
+
+        return e3_plan()
     if stage == "e1h":
         from .e1h import plan as e1h_plan
 
@@ -335,6 +341,10 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
             from .e2 import run_job as e2_run
 
             out = e2_run(job, amp)
+        elif job["kind"] == "e3":
+            from .e3 import run_job as e3_run
+
+            out = e3_run(job, amp)
         elif job["kind"] in ("vault_re", "e0new"):
             from .e0 import run_job as e0_run
 
@@ -394,7 +404,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -410,7 +420,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r"):   # ten istý snapshot ako potvrdenie, nie živý register
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3"):   # ten istý snapshot ako potvrdenie
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -513,6 +523,8 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(inp)
         os.environ["CALIBRATION_E1R_INPUTS"] = str(inp)
         snap[str(inp)] = hashlib.sha256(inp.read_bytes()).hexdigest()
+    if out.name == "e3" and (out / "calibration.json").exists():   # kalibrácia E3 (počíta ju beh, potom sa stráži)
+        snap[str(out / "calibration.json")] = hashlib.sha256((out / "calibration.json").read_bytes()).hexdigest()
     if out.name in ("confirm_alt", "e0", "e2", "e2rt"):   # amplitúdy výhody = definícia scenárov z ALT2
         cal = out / "calibration.json"
         if not cal.exists():
@@ -589,7 +601,10 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
                   "docs/audity/2026-12-14-alternativy-smernice/27_e1h_report.py"),
           "e1r": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/29_METODIKA_E1R.md",
                   "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
-                  "docs/audity/2026-12-14-alternativy-smernice/30_e1r_report.py")}
+                  "docs/audity/2026-12-14-alternativy-smernice/30_e1r_report.py"),
+          "e3": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/37_METODIKA_E3AB.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                 "docs/audity/2026-12-14-alternativy-smernice/38_e3_report.py")}
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
@@ -613,6 +628,12 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
             raise SystemExit(f"{stage}: --limit nie je povolený (skúšobné riadky by vstúpili do plánu)")
         if not _frozen_ok(stage):
             raise SystemExit(f"{stage}: metodika alebo tester/calibration nie sú commitnuté a čisté")
+        if stage not in ("confirm_alt", "e0", "e1", "e2"):     # predštartová kontrola kolízií seedov (40_AUDIT_SEEDOV)
+            from .seedcheck import preflight
+
+            probs = preflight(stage, build_jobs(stage))
+            if probs:
+                raise SystemExit(f"{stage}: kolízia seedov — " + "; ".join(probs))
     snap = _input_snapshot(out)
     code0 = _code_fingerprint()
     if stage in ISOLATED_STAGES and code0 == "?":
@@ -625,7 +646,9 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     meta = {"stage": stage, "commit": _commit(), "python": sys.version.split()[0], "numpy": numpy.__version__,
             "optuna": optuna.__version__, "machine": platform.node(), "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
             "register_hash_before": reg0, "sizes": SIZES[stage], "inputs": snap, "code_before": code0}
-    (out / f"meta-{int(time.time())}.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    meta_start = out / f"meta-{int(time.time())}.json"
+    if stage != "e3":              # e3: štartová meta až po kalibrácii (zlyhanie kalibrácie nenechá meta bez konca)
+        meta_start.write_text(json.dumps(meta, indent=1), encoding="utf-8")
     adaptive = stage == "confirm_alt"     # plán je funkcia hotových výsledkov (náročné nuly do 80 po kroku 4)
     isolated_stage = stage in ISOLATED_STAGES
 
@@ -656,6 +679,15 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 cal[sid] = c
                 cal_path.write_text(json.dumps(cal, indent=1, ensure_ascii=False), encoding="utf-8")
     amps = {k: v["amp"] for k, v in cal.items()}
+    if stage == "e3":              # kalibrácia PF optima musí sedieť na L aj v B (37 § 2) — inak sa beh nespustí
+        bad = [f"{v['scenario']['id']} L {v['verify_L']['pf']:.3f} B {v['verify_B']['pf']:.3f}" for v in cal.values()
+               if (v.get("scenario") or {}).get("pf") and any(abs(v[x]["pf"] - v["scenario"]["pf"]) > 0.02
+                                                             for x in ("verify_L", "verify_B"))]
+        if bad:
+            raise SystemExit("e3: kalibrácia PF optima mimo tolerancie 0,02: " + "; ".join(bad[:8]))
+        snap = _input_snapshot(out)          # od teraz aj sha calibration.json
+        meta["inputs"] = snap                # štartová aj koncová meta (jedna dvojica na spustenie)
+        meta_start.write_text(json.dumps(meta, indent=1), encoding="utf-8")
     n_ok = n_err = 0
     rnd = 0
     interrupted = True
