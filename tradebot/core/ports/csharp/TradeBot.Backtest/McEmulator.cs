@@ -55,6 +55,9 @@ namespace TradeBot.Backtest
         public int RejectedWindows;
         /// <summary>Back-adjust (U5.2): vstupy zo stareho kontraktu zrusene na prvom bare noveho (Python `roll_cancelled`).</summary>
         public int RollCancelled;
+        /// <summary>Signaly, ktorych vstup `EntrySizingEngine` vynechal, lebo strata na stope by prekrocila riziko
+        /// (Python `skipped_risk`), a vynechane vstupne ordery (Python `skipped_risk_orders`).</summary>
+        public int SkippedRisk, SkippedRiskOrders;
         public string Log = "";
         /// <summary>Close posledneho baru kazdeho dna UTC (zaciatok dna v ms) - krivka trhu v suhrne behu.</summary>
         public SortedDictionary<long, double> Daily = new SortedDictionary<long, double>();
@@ -594,6 +597,9 @@ namespace TradeBot.Backtest
                 runner.ForgetOrders();
                 log.Add("predhistoria grafu: " + pre.Length + " barov pred oknom (bez obchodov)");
             }
+            // vynechane vstupy nad riziko z predhistorie sa nepocitaju (Python `emulate`)
+            EntrySizingEngine sizing = EntrySizingEngine.Of(engine);
+            int skipped0 = sizing != null ? sizing.SkippedRisk : 0, skippedOrders0 = sizing != null ? sizing.SkippedRiskOrders : 0;
             string filledId = null;
 
             List<EmuTrade> trades = res.Trades;
@@ -810,10 +816,12 @@ namespace TradeBot.Backtest
             res.LimitAsMarket = asMarketIds.Count;
             res.RollWindows = blocked.Length;
             res.RejectedWindows = rejectedWin.Count;
+            if (sizing != null) { res.SkippedRisk = sizing.SkippedRisk - skipped0; res.SkippedRiskOrders = sizing.SkippedRiskOrders - skippedOrders0; }
             log.Add("hotovo: " + trades.Count + " obchodov, nerozhodnutelnych minut " + res.Ambiguous
                     + (res.Rejected > 0 ? ", zamietnutych vstupov pri rolovani " + res.Rejected + " orderov v " + res.RejectedWindows + " oknach" : "")
                     + (res.LimitAsMarket > 0 ? ", limitiek za trhom vyplnenych ako market " + res.LimitAsMarket : "")
                     + (res.RollCancelled > 0 ? ", zrusenych vstupov na prvom bare noveho kontraktu " + res.RollCancelled : "")
+                    + (res.SkippedRisk > 0 ? ", vynechanych signalov nad riziko " + res.SkippedRisk + " (" + res.SkippedRiskOrders + " orderov)" : "")
                     + (fill != null ? " (fill v2 " + fill.Instrument + ")" : ""));
             res.Log = string.Join("\n", log.ToArray());
             return res;

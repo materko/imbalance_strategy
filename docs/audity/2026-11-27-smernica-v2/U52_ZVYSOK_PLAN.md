@@ -109,6 +109,13 @@ Kroky:
    pre trh, kde je; (c) stratégiu bez stopu v rozumnej vzdialenosti označiť ako netestovateľnú podľa §17.
 4. Implementácia až po rozhodnutí; zmena sizingu ide do Python aj C# s paritou.
 
+Krok 1 hotový 16. 12. 2026 (`tester/tests/test_skipped_risk.py`):
+- `skipped_risk` je počet signálov: prvý bar súvislého radu barov, na ktorých `EntrySizingEngine` vstup vynechal.
+  `skipped_risk_orders` je počet vynechaných orderov (sigma posiela nový order každý bar).
+- Oba počty idú do súhrnu len nad 0, z Python aj C# emulátora a cez most (`EngineHost.Stats`). Predhistória grafu
+  sa nepočíta.
+- Freqtrade behy počty nenesú. Tabuľku kroku 2 treba robiť z behov emulátora.
+
 ## 7. Stav stratégie po zrušení vstupu pri rolle (svp, nyva, `EntryOrderEngine`)
 
 Stav: emulátor na prvom bare nového kontraktu vstup zo starého kontraktu zruší (U5.2 bod 5, H1). `svp`, `nyva`

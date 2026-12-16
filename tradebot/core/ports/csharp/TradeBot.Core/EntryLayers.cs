@@ -751,6 +751,11 @@ namespace TradeBot.Core
         private readonly bool _skipOverRisk;
         private readonly double _risk;
         private HashSet<string> _dropped = new HashSet<string>();
+        /// <summary>Vstupne ordery vynechane stropom straty (strata na stope > riziko) - Python `skipped_risk_orders`.</summary>
+        public int SkippedRiskOrders;
+        /// <summary>Signaly vynechane stropom straty: bar s vynechanym vstupom, pred ktorym bar bez neho - Python `skipped_risk`.</summary>
+        public int SkippedRisk;
+        private bool _skippedPrevBar;
 
         public EntrySizingEngine(IEngine inner, Dictionary<string, object> cfg) : base(inner)
         {
@@ -765,6 +770,17 @@ namespace TradeBot.Core
         public static bool CapsRisk(Dictionary<string, object> cfg)
         {
             return Flag(cfg, "skipOverRisk", false) || !(Flag(cfg, "fixedQty", false) || Flag(cfg, "legacyPineSizing", false));
+        }
+
+        /// <summary>Obal velkosti v retazci `engine`, alebo null - emulator a hostitel z neho beru pocty vynechanych vstupov.</summary>
+        public static EntrySizingEngine Of(IEngine engine)
+        {
+            for (EngineLayer l = engine as EngineLayer; l != null; l = l.Inner as EngineLayer)
+            {
+                EntrySizingEngine s = l as EntrySizingEngine;
+                if (s != null) return s;
+            }
+            return null;
         }
 
         /// <summary>Riziko na obchod v $ - prve z poli `riskDollar`, `maxLossDollar`, ktore config ma.</summary>
@@ -792,6 +808,7 @@ namespace TradeBot.Core
             EngineOutput o = Inner.OnBar(bar, htf, EntryDraw.WithIds(ctx, new List<string>(), _dropped));
             _dropped = new HashSet<string>();
             List<OrderIntent> orders = new List<OrderIntent>();
+            bool skipped = false;
             foreach (OrderIntent i in o.Orders)
             {
                 if (i.Action == OrderAction.Entry && i.Plan != null)
@@ -802,6 +819,9 @@ namespace TradeBot.Core
                         // obchod nebude - kresba jeho boxov prec, vnutorne obaly sa to dozvedia na dalsom bare
                         o.Drawings = EntryDraw.Without(o.Drawings, EntryDraw.TradeDrawings(o.Drawings, bar.Time));
                         _dropped.Add(i.OrderId);
+                        SkippedRiskOrders++;
+                        if (!skipped && !_skippedPrevBar) SkippedRisk++;
+                        skipped = true;
                         continue;
                     }
                     orders.Add(plan == i.Plan ? i : EntryDraw.WithPlan(i, plan, i.OrderType));
@@ -810,6 +830,7 @@ namespace TradeBot.Core
                 orders.Add(i);
             }
             o.Orders = orders;
+            _skippedPrevBar = skipped;
             return o;
         }
     }

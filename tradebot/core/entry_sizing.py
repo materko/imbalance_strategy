@@ -13,6 +13,10 @@ tak rovnaká pri SL 30 aj 50 tickov. Dve veci sa tým ale nedajú vyjadriť a ti
   odhad (audit N-LIVE-20: podlaha 1 kontrakt ho prebíjala aj naživo); pri pevnom počte len so
   `skipOverRisk`, inak sa obchoduje `qty` a strata riziko prekročiť smie.
 
+Obal počíta vynechané vstupy: `skipped_risk_orders` = vstupné ordery, `skipped_risk` = signály (bar s vynechaným
+vstupom, pred ktorým bar bez neho — sigma pošle nové `order_id` každý bar mimo pásma). Emulátor ich dá do súhrnu
+behu; C# zrkadlo `SkippedRisk`, `SkippedRiskOrders`.
+
 Polia sú v `SizingFields`, predkovi `StrategyConfig`, takže ich má každá stratégia; kto ich deklaruje
 sám (Pine vstup `fixedQty`), má vlastný default. Obal je generický, nasadzujú ho adaptéry ako vonkajší
 (nad typ orderu — riziko sa počíta z konečnej ceny vstupu); C# zrkadlo je `EntrySizingEngine`
@@ -125,6 +129,11 @@ class EntrySizingEngine:
         self.engine = engine
         self.cfg = cfg
         self._dropped: set[str] = set()
+        #: vstupy vynechané stropom straty (strata na stope > riziko) — emulátor ich dá do súhrnu: ordery a signály
+        #: (prvý bar súvislého radu barov s vynechaným vstupom, ako `rejected` a `rejected_windows`)
+        self.skipped_risk_orders = 0
+        self.skipped_risk = 0
+        self._skipped_prev_bar = False
 
     def __getattr__(self, name: str) -> Any:   # inst, required_history, warmup, final_drawings…
         if name == "engine" or name.startswith("__"):
@@ -150,6 +159,7 @@ class EntrySizingEngine:
         out = self.engine.on_bar(bar, htf, with_ids(ctx, frozenset(), self._dropped))
         self._dropped = set()
         orders = []
+        skipped = False
         for o in out.orders:
             if o.action is OrderAction.ENTRY and o.plan is not None:
                 plan = self._size(o.plan)
@@ -158,11 +168,16 @@ class EntrySizingEngine:
                     objs = trade_drawings(out.drawings, bar.time)
                     out.drawings = [d for d in out.drawings if not any(d is x for x in objs)]
                     self._dropped.add(o.order_id)
+                    self.skipped_risk_orders += 1
+                    if not skipped and not self._skipped_prev_bar:
+                        self.skipped_risk += 1
+                    skipped = True
                     continue
                 if plan is not o.plan:
                     o = replace(o, plan=plan)
             orders.append(o)
         out.orders = orders
+        self._skipped_prev_bar = skipped
         return out
 
 

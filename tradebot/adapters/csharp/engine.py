@@ -236,6 +236,16 @@ class CSharpEngine:
     def stats(self) -> dict[str, float]:
         return self._transport.stats()
 
+    @property
+    def skipped_risk(self) -> int:
+        """Signály, ktorých vstup C# obal veľkosti vynechal nad riziko (`EngineHost.Stats`) — emulátor ich dá do súhrnu."""
+        return int(self.stats().get("skipped_risk", 0))
+
+    @property
+    def skipped_risk_orders(self) -> int:
+        """Vstupné ordery, ktoré C# obal veľkosti vynechal nad riziko (`EngineHost.Stats`)."""
+        return int(self.stats().get("skipped_risk_orders", 0))
+
     def close(self) -> None:
         self._transport.close()
 

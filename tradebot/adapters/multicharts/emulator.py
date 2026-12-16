@@ -109,6 +109,11 @@ class EmulationResult:
     rejected_windows: int = 0
     #: back-adjust (U5.2): vstupy zadané na starom kontrakte, ktoré broker zrušil na prvom bare nového kontraktu
     roll_cancelled: int = 0
+    #: signály, ktorých vstup `EntrySizingEngine` vynechal, lebo strata na stope by prekročila riziko (§17): prvý bar
+    #: súvislého radu barov s vynechaným vstupom; `skipped_risk_orders` = vynechané vstupné ordery (sigma: nové id
+    #: každý bar), ako `rejected_windows` a `rejected`
+    skipped_risk: int = 0
+    skipped_risk_orders: int = 0
 
 
 # --------------------------------------------------------------------------- #
@@ -305,6 +310,16 @@ def _exit_minute(bar: Bar, detail: list[Bar] | None, step: int, to_ms: int | Non
     return max(bar.time, end - MIN_MS)
 
 
+def _skipped(engine: Any) -> tuple[int, int]:
+    """(signály, ordery) vynechané stropom straty doteraz — Python `EntrySizingEngine` aj C# engine cez most."""
+    return int(getattr(engine, "skipped_risk", 0) or 0), int(getattr(engine, "skipped_risk_orders", 0) or 0)
+
+
+def skipped_risk_keys(signals: int, orders: int) -> dict[str, int]:
+    """Kľúče súhrnu behu s vynechanými vstupmi nad riziko; pri 0 žiadne, aby sa súhrn bez nich nezmenil."""
+    return {"skipped_risk": signals, "skipped_risk_orders": orders} if signals or orders else {}
+
+
 def emulate(
     cfg: StrategyConfig,
     inst: InstrumentSpec,
@@ -442,6 +457,8 @@ def emulate(
     daily: dict[int, float] = {}
     out_log(f"emulacia MultiCharts: {len(chart)} barov {chart_tf}m, {len(detail)} 1m, {len(htf_bars)} HTF")
 
+    #: vynechané vstupy nad riziko z predhistórie sa nerátajú (Python obal aj C# engine cez most, C# `SkippedRisk`)
+    skipped0 = _skipped(runner.engine)
     exit_ms: int | None = None
     for i, bar in enumerate(chart):
         if should_stop is not None and should_stop():
@@ -634,17 +651,20 @@ def emulate(
             _swap(open_trade, fill)
         trades.append(open_trade)
 
+    skipped_risk, skipped_orders = (a - b for a, b in zip(_skipped(runner.engine), skipped0))
     out_log(f"hotovo: {len(trades)} obchodov, nerozhodnutelnych minut {ambiguous}"
             + (f", zamietnutych vstupov pri rolovani {len(rejected)} orderov v {len(rejected_win)} oknach" if rejected else "")
             + (f", limitiek za trhom vyplnenych ako market {len(as_market)}" if as_market else "")
             + (f", zrusenych vstupov na prvom bare noveho kontraktu {roll_cancelled}" if roll_cancelled else "")
+            + (f", vynechanych signalov nad riziko {skipped_risk} ({skipped_orders} orderov)" if skipped_risk else "")
             + (f" (fill v2 {fill.instrument})" if fill is not None else ""))
     result = EmulationResult(
         trades=trades, bars=len(chart), first_ms=chart[0].time if chart else None,
         last_ms=chart[-1].time if chart else None, first_close=first_close, last_close=last_close,
         ambiguous=ambiguous, daily_closes=[(d * 86_400_000, c) for d, c in sorted(daily.items())],
         rejected=len(rejected), limit_as_market=len(as_market), roll_windows=len(blocked),
-        rejected_windows=len(rejected_win), roll_cancelled=roll_cancelled,
+        rejected_windows=len(rejected_win), roll_cancelled=roll_cancelled, skipped_risk=skipped_risk,
+        skipped_risk_orders=skipped_orders,
     )
     return result, runner
 
@@ -721,6 +741,7 @@ def summarize(rows: list[dict[str, Any]], wallet: float, result: EmulationResult
         "rejected_orders": result.rejected, "rejected_roll_windows": result.rejected_windows,
         "limit_as_market": result.limit_as_market, "roll_windows": result.roll_windows,
         **({"roll_cancelled": result.roll_cancelled} if result.roll_cancelled else {}),   # pri off bez kľúča
+        **skipped_risk_keys(result.skipped_risk, result.skipped_risk_orders),   # pri 0 bez kľúčov
         "engine": "multicharts-emulator",
     }
     series = {

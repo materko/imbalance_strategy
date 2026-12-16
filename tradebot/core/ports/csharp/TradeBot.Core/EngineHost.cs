@@ -166,6 +166,10 @@ namespace TradeBot.Core
             Dictionary<string, double> stats = Engine.Stats();
             if (stats != null)
                 foreach (KeyValuePair<string, double> kv in stats) w.Key(kv.Key).Value(kv.Value);
+            // vynechane vstupy nad riziko (obal velkosti) - Python emulator cez most ich da do suhrnu ako nativny
+            EntrySizingEngine sizing = EntrySizingEngine.Of(Engine);
+            if (sizing != null)
+                w.Key("skipped_risk").Value(sizing.SkippedRisk).Key("skipped_risk_orders").Value(sizing.SkippedRiskOrders);
             w.EndObject();
             return w.ToString();
         }

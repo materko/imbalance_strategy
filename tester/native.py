@@ -28,7 +28,8 @@ from dataclasses import fields
 from datetime import datetime, timezone
 from typing import Any, Callable, Iterable
 
-from tradebot.adapters.multicharts.emulator import EmulationResult, EmuTrade, rows_from_trades, summarize
+from tradebot.adapters.multicharts.emulator import (EmulationResult, EmuTrade, rows_from_trades, skipped_risk_keys,
+                                                    summarize)
 from tradebot.core.money import summary_money
 from tradebot.core.types import Direction, InstrumentSpec
 from tradebot.strategies import get_spec
@@ -400,7 +401,8 @@ def summary_of(result: dict[str, Any], inst: InstrumentSpec, fee: float, wallet:
     """Peňažný súhrn behu z obchodov C# — `rows_from_trades` + `summary_money`, ako história emulátora."""
     if "error" in result:
         return None
-    return summary_money(rows_from_trades(_trades(result), inst, fee), wallet)
+    return {**summary_money(rows_from_trades(_trades(result), inst, fee), wallet),
+            **skipped_risk_keys(int(result.get("skipped_risk") or 0), int(result.get("skipped_risk_orders") or 0))}
 
 
 def emulation_of(result: dict[str, Any]) -> EmulationResult:
@@ -413,7 +415,8 @@ def emulation_of(result: dict[str, Any]) -> EmulationResult:
         daily_closes=[(int(d), float(c)) for d, c in result.get("daily") or []],
         rejected=int(result.get("rejected") or 0), limit_as_market=int(result.get("limit_as_market") or 0),
         roll_windows=int(result.get("roll_windows") or 0), rejected_windows=int(result.get("rejected_windows") or 0),
-        roll_cancelled=int(result.get("roll_cancelled") or 0),
+        roll_cancelled=int(result.get("roll_cancelled") or 0), skipped_risk=int(result.get("skipped_risk") or 0),
+        skipped_risk_orders=int(result.get("skipped_risk_orders") or 0),
     )
 
 
