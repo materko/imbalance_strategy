@@ -123,6 +123,10 @@ Krok 2 hotový 16. 12. 2026 ([2026-12-16-riziko-testu-vynechane-vstupy.md](../..
   a M6E. `noanet` (stop 1 %) obchoduje na ES len v rokoch 2015–2016 a na 6E nemá obchod.
 - Rozhodnutie kroku 3 mení §18 bod 1 pri (a) aj (b). Mikro kontrakty MES a M6E v repozitári nie sú.
 
+**Rozhodnuté 16. 12. 2026: (c), značka pri 0 obchodoch alebo ≥ 50 % vynechaných signálov.** Kroky 3 a 4 hotové:
+SMERNICA §20. Súhrn behu nesie `risk_untestable` = `§17` (`emulator.skipped_risk_keys`, aj `native.summary_of`
+a Python hyperopt; test `test_risk_untestable_pravidlo_s20`). Sizing sa nemení.
+
 ## 7. Stav stratégie po zrušení vstupu pri rolle (svp, nyva, `EntryOrderEngine`)
 
 Stav: emulátor na prvom bare nového kontraktu vstup zo starého kontraktu zruší (U5.2 bod 5, H1). `svp`, `nyva`
@@ -223,7 +227,7 @@ Kroky:
 | bod | otázka | stav |
 |---|---|---|
 | 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
-| 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | čaká na meranie |
+| 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | rozhodnuté 16. 12.: (c) netestovateľná, SMERNICA §20 |
 | 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | rozhodnuté 16. 12.: (b) prepočet skokom |
 | 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite), ponechanie čaká na potvrdenie |
 | 1 | zmazať `tester/agent_state.json.corrupt-20261215-220941` | rozhodnuté 16. 12.: zmazať po oprave |

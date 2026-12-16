@@ -253,7 +253,8 @@ def _py_task(task: tuple[str, str, str, int, float, str | None, str, str, str]) 
         fill, _ = fill_resolve(fill_mode, inst_key)
         res, _r = emulate(cfg, inst, _M1_CACHE[path], tf, from_ms=None if od < 0 else od, to_ms=None if do < 0 else do,
                           fee=fee, fill=fill, skip_roll=skip_roll, roll_adjust=roll_adjust)
-        return {"rows": rows_from_trades(res.trades, inst, fee)}
+        return {"rows": rows_from_trades(res.trades, inst, fee), "skipped_risk": res.skipped_risk,
+                "skipped_risk_orders": res.skipped_risk_orders}
     except Exception as exc:  # noqa: BLE001 - jeden beh nesmie zhodiť dávku
         return {"error": f"{type(exc).__name__}: {exc}"}
 
@@ -325,9 +326,12 @@ def _rows(runner: Any, res: dict[str, Any]) -> list[dict[str, Any]] | None:
 def run_summary(runner: Any, res: dict[str, Any], wallet: float) -> dict[str, Any] | None:
     if "rows" not in res:
         return summary_of(res, runner.inst, runner.fee, wallet)
+    from tradebot.adapters.multicharts.emulator import skipped_risk_keys
     from tradebot.core.money import summary_money
 
-    return summary_money(res["rows"], wallet)
+    rows = res["rows"]
+    return {**summary_money(rows, wallet),
+            **skipped_risk_keys(int(res.get("skipped_risk") or 0), int(res.get("skipped_risk_orders") or 0), len(rows))}
 
 
 def merge_monthly(series: Iterable[list[dict[str, Any]] | None]) -> list[dict[str, Any]] | None:

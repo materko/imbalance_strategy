@@ -401,8 +401,10 @@ def summary_of(result: dict[str, Any], inst: InstrumentSpec, fee: float, wallet:
     """Peňažný súhrn behu z obchodov C# — `rows_from_trades` + `summary_money`, ako história emulátora."""
     if "error" in result:
         return None
-    return {**summary_money(rows_from_trades(_trades(result), inst, fee), wallet),
-            **skipped_risk_keys(int(result.get("skipped_risk") or 0), int(result.get("skipped_risk_orders") or 0))}
+    rows = rows_from_trades(_trades(result), inst, fee)
+    return {**summary_money(rows, wallet),
+            **skipped_risk_keys(int(result.get("skipped_risk") or 0), int(result.get("skipped_risk_orders") or 0),
+                                len(rows))}
 
 
 def emulation_of(result: dict[str, Any]) -> EmulationResult:

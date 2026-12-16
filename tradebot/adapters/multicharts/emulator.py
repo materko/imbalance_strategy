@@ -329,9 +329,22 @@ def _skipped(engine: Any) -> tuple[int, int]:
     return int(getattr(engine, "skipped_risk", 0) or 0), int(getattr(engine, "skipped_risk_orders", 0) or 0)
 
 
-def skipped_risk_keys(signals: int, orders: int) -> dict[str, int]:
-    """Kľúče súhrnu behu s vynechanými vstupmi nad riziko; pri 0 žiadne, aby sa súhrn bez nich nezmenil."""
-    return {"skipped_risk": signals, "skipped_risk_orders": orders} if signals or orders else {}
+def skipped_risk_keys(signals: int, orders: int, trades: int | None = None) -> dict[str, Any]:
+    """Kľúče súhrnu behu s vynechanými vstupmi nad riziko; pri 0 žiadne, aby sa súhrn bez nich nezmenil.
+
+    - `risk_untestable` = `"§17"` (SMERNICA §20), keď riziko testu vynechalo aspoň 1 signál a beh nemá obchod alebo
+      vynechané signály sú aspoň `UNTESTABLE_SHARE` zo signálov a obchodov spolu.
+    """
+    if not (signals or orders):
+        return {}
+    out: dict[str, Any] = {"skipped_risk": signals, "skipped_risk_orders": orders}
+    if trades is not None and signals and (trades == 0 or signals / (signals + trades) >= UNTESTABLE_SHARE):
+        out["risk_untestable"] = "§17"
+    return out
+
+
+#: SMERNICA §20 (rozhodnutie používateľa 16. 12. 2026): podiel vynechaných signálov, od ktorého je beh netestovateľný
+UNTESTABLE_SHARE = 0.5
 
 
 def emulate(
@@ -771,7 +784,7 @@ def summarize(rows: list[dict[str, Any]], wallet: float, result: EmulationResult
         "rejected_orders": result.rejected, "rejected_roll_windows": result.rejected_windows,
         "limit_as_market": result.limit_as_market, "roll_windows": result.roll_windows,
         **({"roll_cancelled": result.roll_cancelled} if result.roll_cancelled else {}),   # pri off bez kľúča
-        **skipped_risk_keys(result.skipped_risk, result.skipped_risk_orders),   # pri 0 bez kľúčov
+        **skipped_risk_keys(result.skipped_risk, result.skipped_risk_orders, len(rows)),   # pri 0 bez kľúčov
         **({"roll_held": result.roll_held} if result.roll_held else {}),   # pri off bez kľúča
         "engine": "multicharts-emulator",
     }

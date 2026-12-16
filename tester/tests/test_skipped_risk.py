@@ -154,3 +154,26 @@ def test_skipped_risk_v_suhrne(_m1):
     assert (s["skipped_risk"], s["skipped_risk_orders"]) == (5, 9)
     s0 = summary_of({**raw, "skipped_risk": 0, "skipped_risk_orders": 0}, inst, 0.0, 10_000.0)
     assert "skipped_risk" not in s0 and "skipped_risk_orders" not in s0
+
+
+def test_risk_untestable_pravidlo_s20(_m1):
+    """SMERNICA §20: `risk_untestable` = `§17` pri behu bez obchodu alebo s ≥ 50 % vynechaných signálov."""
+    from tester.native import summary_of
+    from tradebot.adapters.multicharts.emulator import rows_from_trades, skipped_risk_keys, summarize
+    from tradebot.core.types import INSTRUMENTS
+
+    assert skipped_risk_keys(3, 7, 0)["risk_untestable"] == "§17"
+    assert skipped_risk_keys(3, 7, 3)["risk_untestable"] == "§17"        # 3 / 6 = 50 %
+    assert "risk_untestable" not in skipped_risk_keys(3, 7, 4)          # 3 / 7 < 50 %
+    assert "risk_untestable" not in skipped_risk_keys(3, 7)
+    assert "risk_untestable" not in skipped_risk_keys(0, 2, 0)          # ordery bez signálu
+    assert skipped_risk_keys(0, 0, 0) == {}
+    res0, _r = _python(_m1, _cfg(1.0))                 # riziko 1 USD: všetko vynechané, 0 obchodov
+    assert not res0.trades and res0.skipped_risk > 0
+    assert summarize([], 10_000.0, res0)[0]["risk_untestable"] == "§17"
+    res, _r = _python(_m1, _cfg(100.0))                # obchody aj vynechané signály (7 obchodov, 6 signálov)
+    assert res.trades and 0 < res.skipped_risk / (res.skipped_risk + len(res.trades)) < 0.5
+    rows = rows_from_trades(res.trades, INSTRUMENTS["nas100_dukascopy"], 0.0)
+    assert "risk_untestable" not in summarize(rows, 10_000.0, res)[0]
+    raw = {"bars": 1, "first_ms": 0, "last_ms": 0, "trades": [], "skipped_risk": 5, "skipped_risk_orders": 9}
+    assert summary_of(raw, INSTRUMENTS["nas100_dukascopy"], 0.0, 10_000.0)["risk_untestable"] == "§17"

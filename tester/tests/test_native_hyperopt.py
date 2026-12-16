@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades
+from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades, skipped_risk_keys
 from tradebot.core import load_profile
 from tradebot.core.money import summary_money
 from tradebot.core.types import INSTRUMENTS
@@ -58,7 +58,8 @@ def test_batch_on_threads_matches_single_runs_and_python(runner):
         cfg_p = type(cfg).from_dict({**cfg.to_dict(), **overrides(plan, p)})
         a, b = (int(pd.Timestamp(x, tz="UTC").timestamp() * 1000) for x in WINDOW.split("-"))
         py, _ = emulate(cfg_p, INST, m1, 3, from_ms=a, to_ms=b, fee=FEE)
-        want = summary_money(rows_from_trades(py.trades, INST, FEE), 10000)
+        rows = rows_from_trades(py.trades, INST, FEE)
+        want = {**summary_money(rows, 10000), **skipped_risk_keys(py.skipped_risk, py.skipped_risk_orders, len(rows))}
         assert summary_of(res, INST, FEE, 10000) == want, p
 
 

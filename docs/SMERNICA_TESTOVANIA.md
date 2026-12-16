@@ -977,3 +977,25 @@ Podklady: `docs/VYSKUM.md` a kontrola A → B → C v `docs/audity/2026-12-13-vy
 2. Rozptyl jadrom trvá pri 500 000 udalostiach a horizonte 1440 asi 0,015 s. Tabuľka režimov trvá pri 100 000
    udalostiach asi 1,9 s na variant (kontrola C.5).
 3. Podklad: `docs/audity/2026-12-13-vyskum/03_B_opravy.md`, časť „Uzavretie otvorených bodov“.
+
+## 20. Doplnok zo 16. 12. 2026: stratégia netestovateľná podľa §17 (súhlas používateľa 16. 12. 2026)
+
+Používateľ 16. 12. 2026 zvolil dvoma tlačidlami dve možnosti. Na otázku, čo platí pri stope nad rizikom testu §17,
+zvolil „(c) Not testable“ s textom „A strategy whose stop gives 1 contract above the risk gets the mark
+'netestovateľná podľa §17'. Sizing stays the same, §18 bod 1 stays. The summary shows skipped_risk.“ Na otázku, kedy
+beh značku dostane, zvolil „0 trades or ≥ 50 % skipped“ s textom „Mark a run with 0 trades and skipped signals, and
+also a run where skipped_risk / (skipped_risk + trades) ≥ 50 %.“
+Podklad: `docs/merania/2026-12-16-riziko-testu-vynechane-vstupy.md` (úloha 6 plánu zvyšku U5.2). Dopĺňa §17 a §18
+a nič z nich nemení: sizing ostáva podľa §17 bod 1 a stratégia sa nemení podľa §18 bod 1.
+
+1. **Beh je „netestovateľný podľa §17“, keď riziko testu vynechalo aspoň 1 signál a platí jedno z dvoch:**
+   - beh nemá obchod;
+   - `skipped_risk` / (`skipped_risk` + počet obchodov) ≥ 50 % (`emulator.UNTESTABLE_SHARE`).
+2. Súhrn behu to zapíše ako `risk_untestable` = `§17` vedľa `skipped_risk` a `skipped_risk_orders`
+   (`tradebot.adapters.multicharts.emulator.skipped_risk_keys`). Značka platí pre jeden beh, teda pre jedno okno.
+3. Taký beh je výsledok testu. Chyba kódu to nie je.
+4. Beh pod 50 % značku nemá. Počet vynechaných signálov je v jeho súhrne (`skipped_risk`).
+5. Značku dnes nesie súhrn behu (`run.json`, súhrny hyperoptu a `/api/native`). `tester.overfit status`, automat
+   smernice ani webapp ju nečítajú. Behy Freqtrade počty ani značku nemajú.
+6. Otestovať takú stratégiu sa dá podľa §18 bod 2 (iná hodnota parametra stopu).
+7. Najmenší počet kontraktov nad riziko (možnosť a) ani mikro kontrakt (možnosť b) sa nezavádzajú.
