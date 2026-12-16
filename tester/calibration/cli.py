@@ -63,9 +63,13 @@ SIZES = {
     "e2": {"power": 200, "protect": 400, "ac": 170},     # len popis; plán je v e2.plan() (POWER_N, PROTECT_N, AC_N)
     #: nezávislé doplnenie regime_trans T 1,00 na nových seedoch (22_METODIKA_E2RT.md); plán v e2rt.plan()
     "e2rt": {"worlds": 700},
+    #: výskumná fáza E1H (26_METODIKA_E1H.md): odolné t-štatistiky na vzorkách trezoru; plán v e1h.plan()
+    "e1h": {"null": 2_000_000, "power": 20_000, "boot": 5_000},
+    #: výskumná fáza E1R (29_METODIKA_E1R.md): FWER a FDR rodiny hypotéz trezoru; plán v e1r.plan()
+    "e1r": {"fwer": 40_000, "alt": 10_000, "validate": 20_000},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -109,6 +113,14 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e2rt import plan as e2rt_plan
 
         return e2rt_plan()
+    if stage == "e1h":
+        from .e1h import plan as e1h_plan
+
+        return e1h_plan()
+    if stage == "e1r":
+        from .e1r import plan as e1r_plan
+
+        return e1r_plan()
     if stage.startswith("alt"):
         jobs = _alt2_jobs(n, base) if stage == "alt2" else _alt_jobs(n, base)
         for j in jobs:
@@ -303,7 +315,12 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
 
     t = time.perf_counter()
     if job["kind"].startswith("e1"):          # vzorky trezoru bez sveta (amplitúda sa nepoužíva)
-        from .e1 import run_job as e1_run
+        if job["kind"].startswith("e1h"):     # import len potrebnej fázy (chyba v inej fáze nerozbije túto)
+            from .e1h import run_job as e1_run
+        elif job["kind"].startswith("e1r"):
+            from .e1r import run_job as e1_run
+        else:
+            from .e1 import run_job as e1_run
 
         try:
             out = e1_run(job)
@@ -377,7 +394,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -393,7 +410,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt"):   # ten istý snapshot ako potvrdenie, nie živý register
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r"):   # ten istý snapshot ako potvrdenie, nie živý register
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -449,6 +466,48 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(fam)
         os.environ["CALIBRATION_E1_FAMILIES"] = str(fam)
         snap[str(fam)] = hashlib.sha256(fam.read_bytes()).hexdigest()
+    if out.name == "e1h":           # kalibrácia rodín t3 a garch = presne tá z E1 (sha z koncovej meta E1)
+        fam = out / "inputs" / "families.json"
+        ends = sorted((out.parent / "e1").glob("meta-*-end.json"))
+        want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
+                                             ).items()} if ends else {}
+        if not fam.exists():
+            shutil.copyfile(out.parent / "e1" / "inputs" / "families.json", fam)
+        if hashlib.sha256(fam.read_bytes()).hexdigest() != want.get("families.json"):
+            raise SystemExit("e1h: families.json nesedí s E1 (sha z meta E1)")
+        os.environ["CALIBRATION_E1_FAMILIES"] = str(fam)
+        snap[str(fam)] = hashlib.sha256(fam.read_bytes()).hexdigest()
+    if out.name == "e1r":           # rodiny trhov a marginály E1 — pripravené raz z commitnutých vstupov (sha)
+        inp = out / "inputs" / "e1r_inputs.json"
+        if not inp.exists():
+            from .e1r import prepare
+
+            ends = sorted((out.parent / "e1").glob("meta-*-end.json"))
+            meta_e1 = json.loads(ends[-1].read_text(encoding="utf-8")) if ends else {}
+            src_runs = out.parent / "e1" / "runs.jsonl"
+            lines = sum(1 for _ in src_runs.open(encoding="utf-8")) if src_runs.exists() else -1
+            if not meta_e1.get("isolation_ok") or lines != meta_e1.get("ok", -2) + meta_e1.get("errors", 0):
+                raise SystemExit("e1r: e1/runs.jsonl chýba alebo nesedí s meta E1")
+            tmpd = out / "inputs" / "k_eff"
+            tmpd.mkdir(parents=True, exist_ok=True)
+            head = _commit()
+            for mk in ("MNQ", "6E", "BTC", "MGC", "MYM"):     # rady a vaults.json z commitu, nie z pracovného stromu
+                (tmpd / f"{mk}.json").write_bytes(subprocess.run(
+                    ["git", "show", f"{head}:tester/register/k_eff/{mk}.json"], capture_output=True, check=True).stdout)
+            vaults = json.loads(subprocess.run(["git", "show", f"{head}:tester/register/vaults.json"],
+                                               capture_output=True, check=True).stdout)
+            from tradebot.core.paths import REPO as _root
+
+            ldiag = Path(_root) / "docs/audity/2026-12-14-alternativy-smernice/15_l_diag.json"
+            data = prepare(tmpd, ldiag, src_runs, Path(_root) / "tester" / "register", vaults)
+            data["sources"] = {"commit": head, "e1_runs_lines": lines,
+                               "e1_runs_sha": hashlib.sha256(src_runs.read_bytes()).hexdigest(),
+                               "l_diag_sha": hashlib.sha256(ldiag.read_bytes()).hexdigest()}
+            tmp = inp.with_suffix(".tmp")
+            tmp.write_text(json.dumps(data), encoding="utf-8")
+            tmp.replace(inp)
+        os.environ["CALIBRATION_E1R_INPUTS"] = str(inp)
+        snap[str(inp)] = hashlib.sha256(inp.read_bytes()).hexdigest()
     if out.name in ("confirm_alt", "e0", "e2", "e2rt"):   # amplitúdy výhody = definícia scenárov z ALT2
         cal = out / "calibration.json"
         if not cal.exists():
@@ -519,7 +578,13 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py"),
           "e2rt": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/22_METODIKA_E2RT.md",
                    "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
-                   "docs/audity/2026-12-14-alternativy-smernice/23_e2rt_report.py")}
+                   "docs/audity/2026-12-14-alternativy-smernice/23_e2rt_report.py"),
+          "e1h": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/26_METODIKA_E1H.md",
+                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/27_e1h_report.py"),
+          "e1r": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/29_METODIKA_E1R.md",
+                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/30_e1r_report.py")}
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
