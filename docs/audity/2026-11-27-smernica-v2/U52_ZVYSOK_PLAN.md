@@ -76,6 +76,15 @@ Kroky:
 4. **Rozhodnuté 16. 12. 2026:** k_eff všetkých šiestich trhov sa prepočíta v `on` (dávka na hub, kľúče × L trhu),
    lebo t_req hypotéz v `on` má vychádzať z radov v `on`.
 
+Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 (dávka na hub) ešte nebežal:
+`python -m tester.smernica k-eff-series <TRH> --remote` pre každý trh, potom `python -m tester.register k-eff <TRH>
+--write` a commit.
+- Lokálny stav dávky je v tomto klone len pre ES. Na ostatných trhoch dávka spustí všetky kľúče (okolo 155 na trh),
+  aj tie bez `roll_adjusted`, ktoré dajú ten istý rad ako predtým.
+- `--roll-adjust` dostane len kľúč s `roll_adjusted` na nástroji s rollmi, takže BTC (Freqtrade) beží ako predtým.
+- `k-eff --write` série `off` pri kľúčoch s rollmi odmietne; starý súbor zapíše len `--allow-off`.
+- Na neskôr: zadanie dávky na hub bez `--plan-total`; trezor (`vault_t_req`, `open_vault`) režim k_eff nečíta.
+
 ## 5. Prenos nastavení pri doplnení analytiky a hyperopte cez webapp
 
 Stav:
@@ -133,6 +142,12 @@ Kroky:
    nastavenie).
 2. Pri štarte stratégie zapíš do logu chybu, keď je politika „Merge non back adjusted“ a engine má `roll_adjusted`.
 3. `docs/NINJATRADER.md` doplní kontrolu. Over v NinjaTraderi (import a Run robí človek).
+
+Hotové 16. 12. 2026 (commit 76d4dd7b8), s dvoma odchýlkami od krokov:
+- NinjaScript dáva len politiku master instrumentu. Pri `UseGlobalSettings` stratégia len pripomenie overiť
+  Tools > Options > Market data.
+- C# engine nemá príznak `roll_adjusted`, preto ide varovanie (nie chyba) pre každý engine.
+- Import, preklad a skúška v NinjaTraderi ešte čakajú na človeka.
 
 ## 10. Testy, ktoré padajú aj bez zmien
 

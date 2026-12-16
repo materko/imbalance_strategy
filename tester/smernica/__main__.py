@@ -7,8 +7,8 @@
 - `python -m tester.smernica submit <hypotéza> --header <súbor.md> [--wait]` zadá hypotézu na hub. Kroky potom riadi
   automat v procese hubu (`tester.smernica.driver`) a každý výpočet dá headless agentovi.
 - `python -m tester.smernica tasks` vypíše úlohy automatu na hube (krok, postup, odhad, výsledok).
-- `python -m tester.smernica k-eff-series <TRH> [--remote]` spustí behy pre série k_eff a zapíše ich
-  (`tester.smernica.keff`); k_eff potom zapíše `python -m tester.register k-eff <TRH> --write`.
+- `python -m tester.smernica k-eff-series <TRH> [--remote] [--roll-adjust on|off]` spustí behy pre série k_eff
+  a zapíše ich (`tester.smernica.keff`); k_eff potom zapíše `python -m tester.register k-eff <TRH> --write`.
 """
 
 from __future__ import annotations
@@ -50,6 +50,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--remote", action="store_true", help="behy na hub naraz (headless agenti)")
     p.add_argument("--keys", default="", help="len tieto kľúče (čiarkou), inak všetky z k0")
     p.add_argument("--plan", action="store_true", help="len vypísať behy, nič nespúšťať")
+    p.add_argument("--roll-adjust", choices=("on", "off"), default=None,
+                   help="režim back-adjustu futures (predvolené on, U5.2 bod 6); kľúč v inom režime sa prepočíta")
     a = ap.parse_args(argv)
     if a.cmd in ("submit", "tasks"):
         return _hub_cmd(a)
@@ -58,10 +60,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         keys = [k.strip() for k in a.keys.split(",") if k.strip()] or None
         if a.plan:
-            for x in keff.plan(a.market, keys):
+            for x in keff.plan(a.market, keys, a.roll_adjust):
                 print(x["key"], " ".join(x["argv"]))
             return 0
-        out = keff.build_series(a.market, remote=a.remote, keys=keys)
+        out = keff.build_series(a.market, remote=a.remote, keys=keys, roll_adjust=a.roll_adjust)
         print(f"ďalej: python -m tester.register k-eff {a.market} --write  (a commit vaults.json a {out['path'].name})")
         return 0
     if a.cmd == "plan":

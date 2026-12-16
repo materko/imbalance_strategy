@@ -3,10 +3,14 @@
 - Kľúče trhu sú z počiatočného k (`vaults.json`, `k0.B.keys`); poradie je abecedné, ako pri zhlukovaní.
 - Každý kľúč beží raz: predvolené nastavenie stratégie (Pine defaulty), hlavný pár trhu, predvolený TF stratégie,
   celé L trhu, fill v2 a skip-roll auto (predvolené `cli run`). Beh ide do histórie; s `--remote` na hub naraz.
+- Beh ide v režime `--roll-adjust` dávky (predvolené `on`, U5.2 bod 6); stav pri každom kľúči nesie režim
+  (bez kľúča `off`).
+- Kľúč, ktorý režim mení (`register.roll_capable`) a je hotový v inom režime, sa spustí znova.
 - Beh, ktorý zlyhá alebo nemá obchod, nemá sériu; taký kľúč je v k_eff vlastný zhluk (konzervatívne).
 - Stav je v `SMERNICA_WORK/k_eff/<TRH>.json`; po páde alebo reštarte sa hotové kľúče nespúšťajú znova.
-- Výsledok je `tester/register/k_eff/<TRH>.json` ({kľúč: {RRRR-MM: PnL}}). k_eff zapíše až
-  `python -m tester.register k-eff <TRH> --write`; zápis treba commitnúť pred otvorením trezoru.
+- Výsledok je `tester/register/k_eff/<TRH>.json` ({kľúč: {RRRR-MM: PnL}} a `_roll_adjust` = {kľúč: režim} kľúčov,
+  ktoré režim menia). k_eff zapíše až `python -m tester.register k-eff <TRH> --write`; zmiešané režimy odmietne.
+  Zápis treba commitnúť pred otvorením trezoru.
 """
 
 from __future__ import annotations
@@ -37,7 +41,7 @@ def state_path(market: str, work: Path | None = None) -> Path:
     return Path(work or SMERNICA_WORK) / "k_eff" / f"{market}.json"
 
 
-def _argv(key: str, market: str, remote: bool) -> list[str]:
+def _argv(key: str, market: str, remote: bool, roll_adjust: str | None = None) -> list[str]:
     from .. import register as rg
     from tradebot.strategies import get_spec
 
@@ -47,12 +51,17 @@ def _argv(key: str, market: str, remote: bool) -> list[str]:
         tf = "3m"
     return ["run", "--strategy", key, "--pair", PAIR_OF[market], "--timeframe", tf,
             "--timerange", rg.l_timerange(market), "--note", f"k_eff {market}: predvolené nastavenie {key} na L (§13)",
+            # režim len pre kľúč, ktorý ho mení: Freqtrade (BTC) `--roll-adjust on` odmietne
+            *(["--roll-adjust", roll_adjust] if roll_adjust and rg.roll_capable(key, PAIR_OF[market]) else []),
             *(["--remote", "--queue"] if remote else [])]
 
 
-def plan(market: str, keys: list[str] | None = None) -> list[dict[str, Any]]:
-    """Behy dávky (nič nespúšťa): kľúč a príkaz `cli`."""
-    return [{"key": k, "argv": _argv(k, market, False)} for k in (keys or keys_of(market))]
+def plan(market: str, keys: list[str] | None = None, roll_adjust: str | None = None) -> list[dict[str, Any]]:
+    """Behy dávky (nič nespúšťa): kľúč a príkaz `cli`, ako ich pustí `build_series`."""
+    from tradebot.core.rolls import DEFAULT_ADJUST
+
+    mode = roll_adjust or DEFAULT_ADJUST
+    return [{"key": k, "argv": _argv(k, market, False, mode)} for k in (keys or keys_of(market))]
 
 
 def _default_runner(items: list[tuple[str, list[str]]], remote: bool,
@@ -79,7 +88,9 @@ def _default_runner(items: list[tuple[str, list[str]]], remote: bool,
         except (SystemExit, Exception) as exc:  # noqa: BLE001
             on_done(key, {"error": str(exc)[:300] or exc.__class__.__name__})
             continue
-        on_done(key, {"run": rec.get("id"), "status": rec.get("status"), "error": rec.get("error")})
+        # režim, v ktorom beh naozaj išiel (nastavenia behu nesú `roll_adjust` len pri on)
+        on_done(key, {"run": rec.get("id"), "status": rec.get("status"), "error": rec.get("error"),
+                      "roll_adjust": (rec.get("settings") or settings).get("roll_adjust") or "off"})
 
 
 def _monthly(run_id: str) -> dict[str, float] | None:
@@ -93,11 +104,18 @@ def _monthly(run_id: str) -> dict[str, float] | None:
 def build_series(market: str, *, remote: bool = False, keys: list[str] | None = None, work: Path | None = None,
                  runner: Callable[..., None] = _default_runner,
                  monthly: Callable[[str], dict[str, float] | None] = _monthly,
-                 out: Path | None = None, log: Callable[[str], None] = print) -> dict[str, Any]:
-    """Behy chýbajúcich kľúčov a zápis sérií. Vráti {"series", "path", "missing"}."""
+                 out: Path | None = None, log: Callable[[str], None] = print,
+                 roll_adjust: str | None = None) -> dict[str, Any]:
+    """Behy chýbajúcich kľúčov a zápis sérií. Vráti {"series", "path", "missing", "roll_adjust"}."""
+    from tradebot.core.rolls import ADJUST_MODES, DEFAULT_ADJUST
+
     from .. import register as rg
 
+    mode = roll_adjust or DEFAULT_ADJUST
+    if mode not in ADJUST_MODES:
+        raise rg.RegisterError(f"roll_adjust {mode!r}: {', '.join(ADJUST_MODES)}")
     keys = keys or keys_of(market)
+    capable = {k for k in keys if rg.roll_capable(k, PAIR_OF[market])}
     sp = state_path(market, work)
     try:
         st = json.loads(sp.read_text(encoding="utf-8"))
@@ -106,23 +124,31 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
     if st.get("timerange") != rg.l_timerange(market):
         st = {"market": market, "timerange": rg.l_timerange(market), "keys": {}}
     done = st["keys"]
-    todo = [k for k in keys if k not in done]
-    log(f"k_eff {market}: {len(keys)} kľúčov, hotových {len(keys) - len(todo)}, zostáva {len(todo)}")
+    # kľúč v inom režime sa počíta znova (starý stav bez kľúča = off); kľúč, ktorý režim nemení, nie
+    todo = [k for k in keys if k not in done or (k in capable and (done[k].get("roll_adjust") or "off") != mode)]
+    log(f"k_eff {market} (--roll-adjust {mode}): {len(keys)} kľúčov, hotových {len(keys) - len(todo)}, "
+        f"zostáva {len(todo)}")
 
     def on_done(key: str, res: dict[str, Any]) -> None:
         if res.get("run") and res.get("status") == "done":
             res["monthly"] = monthly(res["run"])
-        done[key] = res
+        # režim behu (runner ho dá z nastavení behu); beh bez výsledku = žiadaný režim kľúča, ktorý ho mení
+        done[key] = {**res, "roll_adjust": res.get("roll_adjust") or (mode if key in capable else "off")}
+        if key in capable and done[key]["roll_adjust"] != mode:
+            log(f"  POZOR {key}: žiadaný --roll-adjust {mode}, beh išiel {done[key]['roll_adjust']} "
+                f"(starý kód webapp alebo agenta?) — k-eff takú sériu odmietne")
         write_json_atomic(sp, st)
         log(f"  {key}: " + (f"{len(res.get('monthly') or {})} mesiacov" if res.get("monthly")
                             else f"bez série ({res.get('error') or res.get('status') or 'bez obchodov'})"))
 
     if todo:
-        runner([(k, _argv(k, market, remote)) for k in todo], remote, on_done)
+        runner([(k, _argv(k, market, remote, mode)) for k in todo], remote, on_done)
     series = {k: (done.get(k) or {}).get("monthly") for k in keys}
+    modes = {k: (done.get(k) or {}).get("roll_adjust") or "off" for k in sorted(capable)}
     path = Path(out) if out else rg.k_eff_series_path(market)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes((json.dumps(series, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+    blob = {**series, rg.K_EFF_ROLL_META: modes}
+    path.write_bytes((json.dumps(blob, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
     missing = sorted(k for k, v in series.items() if not v)
     log(f"série: {path} ({len(keys) - len(missing)} so sériou, {len(missing)} bez série = vlastný zhluk)")
-    return {"series": series, "path": path, "missing": missing}
+    return {"series": series, "path": path, "missing": missing, "roll_adjust": modes}

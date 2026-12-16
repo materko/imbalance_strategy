@@ -1918,11 +1918,25 @@ def k_eff_series_path(market: str) -> Path:
     return Path(K_EFF_DIR) / f"{market}.json"
 
 
-def compute_k_eff(market: str, series: dict[str, dict[str, float] | None],
-                  data: dict[str, Any] | None = None) -> dict[str, Any]:
-    """k_eff trezoru B trhu z mesačného PnL kľúčov na L (§13 bod 1). Kľúče a k sú z počiatočného k (`k0.B`)."""
+#: kľúč súboru sérií k_eff s režimom `--roll-adjust` kľúčov, ktoré režim menia (`smernica.keff`); bez neho `off`
+K_EFF_ROLL_META = "_roll_adjust"
+
+
+def compute_k_eff(market: str, series: dict[str, Any], data: dict[str, Any] | None = None) -> dict[str, Any]:
+    """k_eff trezoru B trhu z mesačného PnL kľúčov na L (§13 bod 1). Kľúče a k sú z počiatočného k (`k0.B`).
+    Série v zmiešaných režimoch `--roll-adjust` odmietne: režim má každý kľúč so sériou, ktorý režim mení
+    (`roll_capable`), z `K_EFF_ROLL_META`, bez záznamu `off`. Výsledok nesie režim (U5.2 bod 6)."""
     from .smernica import rules
 
+    meta = dict(series.get(K_EFF_ROLL_META) or {})
+    modes = {k: meta.get(k) or "off" for k, v in series.items()
+             if k != K_EFF_ROLL_META and v and roll_capable(k, market=market)}
+    regimes = sorted(set(modes.values()))
+    if len(regimes) > 1:
+        mixed = {r: sorted(k for k, v in modes.items() if v == r) for r in regimes}
+        raise RegisterError(f"k_eff {market}: série v zmiešaných režimoch --roll-adjust {mixed} — prepočítaj "
+                            f"`python -m tester.smernica k-eff-series {market}` v jednom režime")
+    raw, series = series, {k: v for k, v in series.items() if k != K_EFF_ROLL_META}
     data = data if data is not None else load_vaults()
     m = (data.get("markets") or {}).get(market) or {}
     k0 = (m.get("k0") or {}).get("B")
@@ -1931,8 +1945,10 @@ def compute_k_eff(market: str, series: dict[str, dict[str, float] | None],
     if any(o.get("vault") == "B" and o.get("result") for o in (m.get("opened") or [])):
         raise RegisterError(f"trezor {market} B už má vyhodnotené otvorenie — k sa po otvorení nemení (§12 bod 6)")
     res = rules.k_eff(int(k0["k"]), list(k0.get("keys") or []), series)
-    blob = json.dumps(series, sort_keys=True, ensure_ascii=False).encode("utf-8")
-    return {**res, "computed": date.today().isoformat(), "series_sha256": hashlib.sha256(blob).hexdigest()}
+    blob = json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")      # aj s režimom kľúčov
+    return {**res, "roll_adjust": regimes[0] if regimes else "off", "roll_keys": len(modes),
+            "computed": date.today().isoformat(),
+            "series_sha256": hashlib.sha256(blob).hexdigest()}
 
 
 def _years(a: date, b: date) -> float:
@@ -2894,6 +2910,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("market")
     p.add_argument("--series", help="JSON {kľúč: {RRRR-MM: PnL}} (predvolene tester/register/k_eff/<TRH>.json)")
     p.add_argument("--write", action="store_true", help="zapísať do vaults.json (commit pred otvorením trezoru)")
+    p.add_argument("--allow-off", action="store_true",
+                   help="zapísať aj série v režime --roll-adjust off (rozhodnutie 16. 12. 2026: k_eff ide v on)")
     p = sub.add_parser("treq", help="t_req pre k")
     p.add_argument("k", type=int)
     p.add_argument("--economic", action="store_true")
@@ -3025,10 +3043,15 @@ def main(argv: list[str] | None = None) -> int:
             data = load_vaults(root)
             r = compute_k_eff(a.market, series, data)
             print(f"{a.market} B: k {r['k']} -> k_eff {r['k_eff']} ({len(r['clusters'])} zhlukov, {len(r['alone'])} "
-                  f"kľúčov bez radu, {r['units']} jednotiek bez kľúča, {r['months']} mesiacov)")
+                  f"kľúčov bez radu, {r['units']} jednotiek bez kľúča, {r['months']} mesiacov, "
+                  f"--roll-adjust {r['roll_adjust']} pri {r['roll_keys']} kľúčoch s rollmi)")
             for c in r["clusters"]:
                 if len(c) > 1:
                     print(f"  zhluk: {', '.join(c)}")
+            if a.write and r["roll_keys"] and r["roll_adjust"] != "on" and not a.allow_off:
+                raise RegisterError(f"série {a.market} sú v režime --roll-adjust off; k_eff ide v on (rozhodnutie "
+                                    f"16. 12. 2026) — prepočítaj `python -m tester.smernica k-eff-series {a.market}`"
+                                    f", inak --allow-off")
             if a.write:
                 data["markets"][a.market].setdefault("k_eff", {})["B"] = r
                 print(f"zapísané do {save_vaults(data, root)} — commitni ho, až potom sa trezor smie otvoriť")
