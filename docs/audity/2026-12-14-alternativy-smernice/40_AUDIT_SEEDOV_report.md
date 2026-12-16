@@ -13,6 +13,7 @@
 | e1r | e1rbatch 2480, e1rseq 510, e1rval 200, e1rglob 16 | 0 | — | 0 | — |
 | e2 | alt 28190 | 28190 | 3 400 000–3 400 199, 3 401 000–3 401 199, 3 402 000–3 402 199, 3 403 000–3 403 199, 3 404 000–3 404 199, 3 405 000–3 405 199 … (+100 blokov) | 28190 | — |
 | e2rt | alt 700 | 700 | 3 580 000–3 580 699 | 700 | — |
+| e3 | alt 18600 | 18600 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov) | 18600 | — |
 | pilot | pipeline 2472, search 378, wf 240 | 46 | 0–39, 10 000–10 005 | 2423 | — |
 | pilot2 | pipeline 2688, search 378, wf 200, plateau 400, stab2 920, t2 40 | 48 | 0–39, 10 000–10 005, 50 000–50 001 | 3280 | — |
 | dym:calw/pilot2 | pipeline 5, search 3, wf 3, plateau 3, stab2 3, t2 1 | 16 | 0–1, 4, 6–8, 10, 13–15, 19 … (+3 blokov) | 18 | — |
@@ -20,7 +21,7 @@
 | dym:e1h_smoke/e1h | e1hnull 65, e1hpow 104, e1hboot 8 | 0 | — | 0 | — |
 | dym:e1r_smoke/e1r | e1rbatch 155, e1rseq 28, e1rval 1, e1rglob 2 | 0 | — | 0 | — |
 | dym:e2b/work/e2 | alt 50 | 50 | 3 403 000–3 403 001, 3 407 000–3 407 001, 3 411 000–3 411 001, 3 418 000–3 418 001, 3 425 000–3 425 001, 3 429 000–3 429 001 … (+19 blokov) | 50 | — |
-| dym:e3_smoke/e3 | alt 19700 | 7 | 4 900 500–4 900 506 | 7 | — |
+| dym:e3_smoke/e3 | alt 18600 | 7 | 4 900 500–4 900 506 | 7 | — |
 | dym:repwork/e1 | e1main 1100, e1null 29, e1mix 60, ? 1 | 60 | 3 500 000–3 500 002, 3 500 004–3 500 021, 3 500 023–3 500 031, 3 600 000–3 600 029 | 0 | — |
 | dym:reviewE0B/snap/confirm_alt | alt 3 | 3 | 2 000 012–2 000 014 | 3 | — |
 | dym:reviewE1H/B/w_full | e1hnull 5200, e1hpow 416, e1hboot 160 | 0 | — | 0 | — |
@@ -32,6 +33,13 @@
 | dym:reviewE1R/B/work/e1r | e1rbatch 2480, e1rseq 510, e1rval 20, e1rglob 16 | 0 | — | 0 | — |
 | dym:reviewE1R/C/work/e1r | e1rbatch 2480, e1rseq 510, e1rval 20, e1rglob 16 | 0 | — | 0 | — |
 | dym:reviewE1R/C/workp/e1r | e1rbatch 1646, e1rseq 334, e1rval 12, e1rglob 8 | 0 | — | 0 | — |
+| dym:reviewE3/B/cmd_first/e3 | alt 2 | 2 | 4 901 100–4 901 101 | 2 | — |
+| dym:reviewE3/B/cw_badcal/e3 | alt 18600 | 18600 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov) | 18600 | — |
+| dym:reviewE3/B/cw_full/e3 | alt 18600 | 18600 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov) | 18600 | — |
+| dym:reviewE3/B/cw_orphan/e3 | alt 18600 | 18600 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov) | 18600 | — |
+| dym:reviewE3/B/cw_partial/e3 | alt 18500 | 18500 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov) | 18500 | — |
+| dym:reviewE3/B/cw_valid/e3 | alt 18600 | 18600 | 4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov) | 18600 | — |
+| dym:reviewE3/C/cw/e3 | alt 18600 | 7 | 4 900 500–4 900 506 | 7 | — |
 | dym:reviewRT/B/cw_badinput/e2rt | alt 700 | 700 | 3 580 000–3 580 699 | 700 | — |
 | dym:reviewRT/B/cw_error/e2rt | alt 699, ? 1 | 700 | 3 580 000–3 580 699 | 699 | — |
 | dym:reviewRT/B/cw_extra/e2rt | alt 3 | 3 | 4 900 001–4 900 003 | 3 | — |
@@ -89,6 +97,11 @@
 | e2rt | dym:reviewRT/B/cw_full/e2rt | 700 (3 580 000–3 580 699) | **700** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 700 |
 | e2rt | dym:reviewRT/B/cw_interrupted/e2rt | 700 (3 580 000–3 580 699) | **700** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 700 |
 | e2rt | dym:reviewRT/B/cw_partial/e2rt | 3 (3 580 000–3 580 002) | **3** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 11 |
+| e3 | dym:reviewE3/B/cw_badcal/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **1486** — stable-binary-pf1.00-n1000-MNQ s 4370002; stable-binary-pf1.00-n1000-MNQ s 4370003; stable-binary-pf1.00-n1000-MNQ s 4370004 | 18600 |
+| e3 | dym:reviewE3/B/cw_full/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **1486** — stable-binary-pf1.00-n1000-MNQ s 4370002; stable-binary-pf1.00-n1000-MNQ s 4370003; stable-binary-pf1.00-n1000-MNQ s 4370004 | 18600 |
+| e3 | dym:reviewE3/B/cw_orphan/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **1486** — stable-binary-pf1.00-n1000-MNQ s 4370002; stable-binary-pf1.00-n1000-MNQ s 4370003; stable-binary-pf1.00-n1000-MNQ s 4370004 | 18600 |
+| e3 | dym:reviewE3/B/cw_partial/e3 | 18500 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov)) | **1486** — stable-binary-pf1.00-n1000-MNQ s 4370002; stable-binary-pf1.00-n1000-MNQ s 4370003; stable-binary-pf1.00-n1000-MNQ s 4370004 | 18500 |
+| e3 | dym:reviewE3/B/cw_valid/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **1486** — stable-binary-pf1.00-n1000-MNQ s 4370002; stable-binary-pf1.00-n1000-MNQ s 4370003; stable-binary-pf1.00-n1000-MNQ s 4370004 | 18600 |
 | pilot | pilot2 | 46 (0–39, 10 000–10 005) | **2403** — degrade-binary-pf1.25-n600-MNQ s 0; degrade-binary-pf1.25-n600-MNQ s 1; degrade-binary-pf1.25-n600-MNQ s 2 | 46 |
 | pilot | dym:calw/pilot2 | 14 (0–1, 4, 6–8, 10, 13–15, 19 … (+2 blokov)) | **11** — null-binary-pf0-n150-MNQ s 0; null-binary-pf0-n150-MNQ s 1; null-binary-pf0-n2000-MNQ s 6 | 34 |
 | pilot2 | dym:calw/pilot2 | 16 (0–1, 4, 6–8, 10, 13–15, 19 … (+3 blokov)) | **18** — null-binary-pf0-n150-MNQ s 0; null-binary-pf0-n150-MNQ s 1; null-binary-pf0-n2000-MNQ s 6 | 36 |
@@ -101,10 +114,21 @@
 | dym:e2b/work/e2 | dym:repwork/e1 | 2 (3 500 000–3 500 001) | **0** | 2 |
 | dym:e2b/work/e2 | dym:reviewE1R/B/cw/e1 | 2 (3 500 000–3 500 001) | **0** | 2 |
 | dym:e2b/work/e2 | dym:smoke_e1 | 2 (3 500 000–3 500 001) | **0** | 2 |
+| dym:e3_smoke/e3 | dym:reviewE3/C/cw/e3 | 7 (4 900 500–4 900 506) | **7** — stable-binary-pf1.00-n1000-MNQ s 4900502; stable-binary-pf1.00-n150-MNQ s 4900500; stable-binary-pf1.30-n1000-MNQ s 4900503 | 7 |
 | dym:repwork/e1 | dym:reviewE1R/B/cw/e1 | 60 (3 500 000–3 500 002, 3 500 004–3 500 021, 3 500 023–3 500 031, 3 600 000–3 600 029) | **0** | 60 |
 | dym:repwork/e1 | dym:smoke_e1 | 60 (3 500 000–3 500 002, 3 500 004–3 500 021, 3 500 023–3 500 031, 3 600 000–3 600 029) | **0** | 60 |
 | dym:reviewE1R/B/cw/e1 | dym:smoke_e1 | 60 (3 500 000–3 500 002, 3 500 004–3 500 021, 3 500 023–3 500 031, 3 600 000–3 600 029) | **0** | 75 |
 | dym:reviewE1R/B/cw/e1 | dym:w/e2 | 1 (3 500 136) | **0** | 8 |
+| dym:reviewE3/B/cw_badcal/e3 | dym:reviewE3/B/cw_full/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_badcal/e3 | dym:reviewE3/B/cw_orphan/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_badcal/e3 | dym:reviewE3/B/cw_partial/e3 | 18500 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov)) | **18500** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18500 |
+| dym:reviewE3/B/cw_badcal/e3 | dym:reviewE3/B/cw_valid/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_full/e3 | dym:reviewE3/B/cw_orphan/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_full/e3 | dym:reviewE3/B/cw_partial/e3 | 18500 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov)) | **18500** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18500 |
+| dym:reviewE3/B/cw_full/e3 | dym:reviewE3/B/cw_valid/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_orphan/e3 | dym:reviewE3/B/cw_partial/e3 | 18500 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov)) | **18500** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18500 |
+| dym:reviewE3/B/cw_orphan/e3 | dym:reviewE3/B/cw_valid/e3 | 18600 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+122 blokov)) | **18600** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18600 |
+| dym:reviewE3/B/cw_partial/e3 | dym:reviewE3/B/cw_valid/e3 | 18500 (4 300 000–4 300 399, 4 301 000–4 301 099, 4 302 000–4 302 099, 4 303 000–4 303 099, 4 304 000–4 304 099, 4 305 000–4 305 099 … (+121 blokov)) | **18500** — stable-binary-pf1.00-n1000-MNQ s 4360002; stable-binary-pf1.00-n1000-MNQ s 4360003; stable-binary-pf1.00-n1000-MNQ s 4360004 | 18500 |
 | dym:reviewRT/B/cw_badinput/e2rt | dym:reviewRT/B/cw_error/e2rt | 700 (3 580 000–3 580 699) | **699** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 700 |
 | dym:reviewRT/B/cw_badinput/e2rt | dym:reviewRT/B/cw_full/e2rt | 700 (3 580 000–3 580 699) | **700** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 700 |
 | dym:reviewRT/B/cw_badinput/e2rt | dym:reviewRT/B/cw_interrupted/e2rt | 700 (3 580 000–3 580 699) | **700** — stable-binary-pf1.50-n1000-MNQ s 3580000; stable-binary-pf1.50-n1000-MNQ s 3580001; stable-binary-pf1.50-n1000-MNQ s 3580002 | 700 |

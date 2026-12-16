@@ -98,6 +98,16 @@
    },
    "roots": []
   },
+  "e3": {
+   "n_seeds": 18600,
+   "min": 4300000,
+   "max": 4427099,
+   "n_worlds": 18600,
+   "kinds": {
+    "alt": 18600
+   },
+   "roots": []
+  },
   "pilot": {
    "n_seeds": 46,
    "min": 0,
@@ -192,7 +202,7 @@
    "max": 4900506,
    "n_worlds": 7,
    "kinds": {
-    "alt": 19700
+    "alt": 18600
    },
    "roots": []
   },
@@ -326,6 +336,76 @@
     "e1rseq": 334,
     "e1rval": 12,
     "e1rglob": 8
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cmd_first/e3": {
+   "n_seeds": 2,
+   "min": 4901100,
+   "max": 4901101,
+   "n_worlds": 2,
+   "kinds": {
+    "alt": 2
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cw_badcal/e3": {
+   "n_seeds": 18600,
+   "min": 4300000,
+   "max": 4427099,
+   "n_worlds": 18600,
+   "kinds": {
+    "alt": 18600
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cw_full/e3": {
+   "n_seeds": 18600,
+   "min": 4300000,
+   "max": 4427099,
+   "n_worlds": 18600,
+   "kinds": {
+    "alt": 18600
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cw_orphan/e3": {
+   "n_seeds": 18600,
+   "min": 4300000,
+   "max": 4427099,
+   "n_worlds": 18600,
+   "kinds": {
+    "alt": 18600
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cw_partial/e3": {
+   "n_seeds": 18500,
+   "min": 4300000,
+   "max": 4426099,
+   "n_worlds": 18500,
+   "kinds": {
+    "alt": 18500
+   },
+   "roots": []
+  },
+  "dym:reviewE3/B/cw_valid/e3": {
+   "n_seeds": 18600,
+   "min": 4300000,
+   "max": 4427099,
+   "n_worlds": 18600,
+   "kinds": {
+    "alt": 18600
+   },
+   "roots": []
+  },
+  "dym:reviewE3/C/cw/e3": {
+   "n_seeds": 7,
+   "min": 4900500,
+   "max": 4900506,
+   "n_worlds": 7,
+   "kinds": {
+    "alt": 18600
    },
    "roots": []
   },
@@ -635,6 +715,31 @@
    "n": 3
   },
   {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_badcal/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
    "a": "pilot",
    "b": "pilot2",
    "n": 46
@@ -695,6 +800,11 @@
    "n": 2
   },
   {
+   "a": "dym:e3_smoke/e3",
+   "b": "dym:reviewE3/C/cw/e3",
+   "n": 7
+  },
+  {
    "a": "dym:repwork/e1",
    "b": "dym:reviewE1R/B/cw/e1",
    "n": 60
@@ -713,6 +823,56 @@
    "a": "dym:reviewE1R/B/cw/e1",
    "b": "dym:w/e2",
    "n": 1
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_partial/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18500
   },
   {
    "a": "dym:reviewRT/B/cw_badinput/e2rt",
@@ -1397,6 +1557,166 @@
    ]
   },
   {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_badcal/e3",
+   "n": 1486,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 1486,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 1486,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 1486,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 1486,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4370006,
+     "span"
+    ]
+   ]
+  },
+  {
    "a": "pilot",
    "b": "pilot2",
    "n": 2403,
@@ -1547,6 +1867,38 @@
    "examples": []
   },
   {
+   "a": "dym:e3_smoke/e3",
+   "b": "dym:reviewE3/C/cw/e3",
+   "n": 7,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4900502,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n150-MNQ",
+     4900500,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.30-n1000-MNQ",
+     4900503,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.30-n3000-MNQ",
+     4900505,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.50-n1000-MNQ",
+     4900504,
+     "span"
+    ]
+   ]
+  },
+  {
    "a": "dym:repwork/e1",
    "b": "dym:reviewE1R/B/cw/e1",
    "n": 0,
@@ -1569,6 +1921,326 @@
    "b": "dym:w/e2",
    "n": 0,
    "examples": []
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
+  },
+  {
+   "a": "dym:reviewE3/B/cw_partial/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18500,
+   "examples": [
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360002,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360003,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360004,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360005,
+     "span"
+    ],
+    [
+     "stable-binary-pf1.00-n1000-MNQ",
+     4360006,
+     "span"
+    ]
+   ]
   },
   {
    "a": "dym:reviewRT/B/cw_badinput/e2rt",
@@ -2073,6 +2745,31 @@
    "n": 11
   },
   {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_badcal/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
    "a": "pilot",
    "b": "pilot2",
    "n": 46
@@ -2133,6 +2830,11 @@
    "n": 2
   },
   {
+   "a": "dym:e3_smoke/e3",
+   "b": "dym:reviewE3/C/cw/e3",
+   "n": 7
+  },
+  {
    "a": "dym:repwork/e1",
    "b": "dym:reviewE1R/B/cw/e1",
    "n": 60
@@ -2151,6 +2853,56 @@
    "a": "dym:reviewE1R/B/cw/e1",
    "b": "dym:w/e2",
    "n": 8
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_full/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_badcal/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_orphan/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_full/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_partial/e3",
+   "n": 18500
+  },
+  {
+   "a": "dym:reviewE3/B/cw_orphan/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18600
+  },
+  {
+   "a": "dym:reviewE3/B/cw_partial/e3",
+   "b": "dym:reviewE3/B/cw_valid/e3",
+   "n": 18500
   },
   {
    "a": "dym:reviewRT/B/cw_badinput/e2rt",
