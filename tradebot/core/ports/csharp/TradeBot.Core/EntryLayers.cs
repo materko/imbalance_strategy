@@ -699,12 +699,14 @@ namespace TradeBot.Core
             if (_pendingId != null)
             {
                 // to iste pravidlo ako adaptery (`entry_fills`): bar, ktory limitku preskoci gapom, ju vyplni tiez (audit N-CORE-5)
-                if (pos != 0.0 || (_pendingLong ? bar.Low <= _pendingPrice : bar.High >= _pendingPrice))
+                // prvy bar noveho kontraktu (`RollJump`): limitku zo stareho kontraktu broker zrusil (emulator, U5.2 bod 5)
+                bool rolled = ctx != null && ctx.RollJump != 1.0;
+                if (pos != 0.0 || (!rolled && (_pendingLong ? bar.Low <= _pendingPrice : bar.High >= _pendingPrice)))
                 {
                     o.Drawings.AddRange(EntryDraw.Moved(_pendingObjs, bar.Time));   // vyplnila sa - kresba zacina na bare vyplnenia
                     _pendingId = null;
                 }
-                else if (_idx - _pendingAt >= _validBars)
+                else if (rolled || _idx - _pendingAt >= _validBars)
                 {
                     orders.Add(new OrderIntent(OrderAction.Cancel, _pendingId, _pendingAt, "limitka nevyplnená"));
                     o.Drawings.AddRange(EntryDraw.Deleted(_pendingObjs));   // obchod nebol - boxy a stitok prec

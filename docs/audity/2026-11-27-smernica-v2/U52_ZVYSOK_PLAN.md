@@ -117,9 +117,22 @@ v [U52_NAVRH.md](U52_NAVRH.md)).
 
 Kroky:
 1. Pri `roll_jump != 1` engine zahodí čakajúci vstup sám, ako `EntryConfirmEngine` (Python predloha aj C# port).
-2. Emulátor potom nemá čo rušiť; `roll_cancelled` ostane ako poistka a test overí, že pri týchto stratégiách je 0.
+2. Pri vstupe, ktorý čaká cez roll, ostáva `roll_cancelled > 0`. Engine svoj čakajúci vstup zahodí na tom istom bare.
+   - Dôvod: emulátor zruší order zo starého kontraktu na začiatku baru rollu, pred plnením. Engine vidí `roll_jump` až
+     potom. Zrušenie v emulátore je preto hlavný mechanizmus a CANCEL enginu len zosúladí jeho stav.
 3. Parita bar po bare (`tester/tests/test_rolls_strategies.py`) pre `svp`, `nyva`, `mtkzone`/`mtkzonenet`.
 4. Meranie dopadu na L (dvojice z bodu 5) cez hub: zmena obchodov len v okne rollu.
+
+Hotové 16. 12. 2026, kroky 1 až 3 (`tester/tests/test_rolls_strategies.py`, „Úloha 7“):
+- `svp`, `nyva` (`NyVaEngine.cs`) a `EntryOrderEngine` (`EntryLayers.cs`) pri `roll_jump != 1` a bez pozície pošlú
+  CANCEL čakajúcej limitky a obchod nezapočítajú.
+- Test vloží skok na bar, ktorý by limitku vyplnil dotykom. Overí zrušenie a pri `nyvaesnet` a `mtkzonenet` aj paritu
+  orderov a stavu s C# bar po bare. `svp` nemá C# port.
+- Emulátor: limitka čaká cez roll pri `nyva` (retest z rangu 18:00–19:00 NY) a pri `EntryOrderEngine` (rad posunutý
+  o 15 h, roll každý deň). `roll_cancelled > 0` a Python a C# dajú tie isté obchody.
+- Krok 4 (meranie na hube) je otvorený.
+- Otvorené: market vstup z posledného baru starého kontraktu `svp` a `nyva` započítajú už pri signáli
+  (`maxTradesPerDay`, `svp` aj kresbu). Emulátor ho na bare rollu zruší, počet ostane.
 
 ## 8. Pozícia držaná cez roll nesie skok surového radu
 

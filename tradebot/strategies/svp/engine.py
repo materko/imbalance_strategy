@@ -303,7 +303,8 @@ class SvpEngine:
 
         - Profily sa z prenásobených barov rozložia do riadkov znova.
         - Strana, dotyky a čakanie na vstup sú porovnania, nenásobia sa.
-        - Čakajúca limitka na POC ostáva na surovom rade ako order u brokera. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5).
+        - Čakajúca limitka na POC sa nenásobí. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5) a `on_bar`
+          ju na tom bare zahodí tiež (CANCEL), obchod sa nezapočíta.
         """
         self.history.roll(jump)
         if self.legs is not None:
@@ -354,8 +355,9 @@ class SvpEngine:
         if self._pending is not None:
             pe = self._pending
             long = pe.long
-            # vyplnená: pozícia je otvorená, alebo cena limitkou prešla a obchod sa v tom istom bare aj zavrel
-            if ctx.position_size != 0.0 or bar.low <= pe.price <= bar.high:
+            # vyplnená: pozícia je otvorená, alebo cena limitkou prešla a obchod sa v tom istom bare aj zavrel; na prvom
+            # bare nového kontraktu limitku zo starého broker zrušil (emulátor, U5.2 bod 5) a dotyk nie je vyplnenie
+            if ctx.position_size != 0.0 or (ctx.roll_jump == 1.0 and bar.low <= pe.price <= bar.high):
                 self._trades_today += 1
                 out.drawings.append(DrawLabel(
                     SVP_ENTRY, bar.time, bar.low if long else bar.high,

@@ -9,6 +9,8 @@ Keď má config `entryOrderType = limit`, obal `EntryOrderEngine` ten vstup zmen
 * stop ostáva tam, kde ho dala stratégia; cieľ sa pri `limitKeepRR` prepočíta tak, aby RR
   ostal rovnaký (inak ostane tam, kde bol), a veľkosť pozície sa prepočíta na rovnaké riziko,
 * kým limitka čaká, ďalšie vstupy stratégie sa zahodia,
+* na prvom bare nového kontraktu (`MarketContext.roll_jump != 1`, SMERNICA V2 U5.2) sa čakajúca limitka bez pozície
+  zruší ako po `limitValidBars`: broker ju pri rolle zrušil (emulátor `roll_cancelled`),
 * keď by limitka bola za stopom alebo tak blízko neho, že stop klesne pod 1/4 pôvodného, vstup sa
   vynechá (inak by z tesného stopu vznikla obrovská pozícia).
 
@@ -120,10 +122,12 @@ class EntryOrderEngine:
             oid, at, price, objs, smer = self._pending
             # to isté pravidlo ako adaptéry (`entry_fills`): bar, ktorý limitku preskočí gapom, ju vyplní
             # tiež — inak by obal limitku po vyplnení zrušil a zmazal kresbu (audit N-CORE-5)
-            if pos != 0.0 or entry_fills(OrderType.LIMIT, smer, price, bar.low, bar.high):
+            # prvý bar nového kontraktu (`roll_jump`): limitku zo starého kontraktu broker zrušil (emulátor, U5.2 bod 5)
+            rolled = ctx is not None and ctx.roll_jump != 1.0
+            if pos != 0.0 or (not rolled and entry_fills(OrderType.LIMIT, smer, price, bar.low, bar.high)):
                 out.drawings += moved(objs, bar.time)    # vyplnila sa — kresba začína na bare vyplnenia
                 self._pending = None
-            elif self._idx - at >= int(self.cfg.limitValidBars):
+            elif rolled or self._idx - at >= int(self.cfg.limitValidBars):
                 orders.append(OrderIntent(OrderAction.CANCEL, oid, at, reason="limitka nevyplnená"))
                 out.drawings += deleted(objs)            # obchod nebol — boxy a štítok preč
                 self._dropped.add(oid)

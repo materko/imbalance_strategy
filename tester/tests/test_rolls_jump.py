@@ -275,14 +275,16 @@ def _emu_csharp(m1, cfg, points) -> dict:
     return json.loads(NativeBacktest.ToJson(r))
 
 
-def _emu_python_profile(m1, strategy: str, profile: str, roll_adjust: str, monkeypatch, sets, tf: int = 3):
-    """Python emulátor stratégie s jej profilom a inštrumentom (`test_rolls_strategies`)."""
+def _emu_python_profile(m1, strategy: str, profile: str, roll_adjust: str, monkeypatch, sets, tf: int = 3,
+                        roll_list=None):
+    """Python emulátor stratégie s jej profilom a inštrumentom (`test_rolls_strategies`); `roll_list` nahradí
+    `EMU_ROLLS`."""
     from tradebot.adapters.multicharts.emulator import emulate
     from tradebot.core import load_profile
     from tradebot.strategies import get_spec
     import tradebot.core.rolls as rolls
 
-    monkeypatch.setattr(rolls, "load_rolls", lambda _inst: EMU_ROLLS)
+    monkeypatch.setattr(rolls, "load_rolls", lambda _inst: roll_list or EMU_ROLLS)
     cfg, inst = load_profile(profile, strategy=strategy, engine="multicharts")
     cfg = type(cfg).from_dict({**cfg.to_dict(), **sets})
     log: list[str] = []

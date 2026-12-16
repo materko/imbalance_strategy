@@ -216,7 +216,8 @@ class NyVaEngine:
         VAH, VAL bežiaceho dňa a VWAP obchodného dňa × skok, stav ako na rade `back_adjust`.
 
         - Tvar profilu (`shape`) a objem sa nenásobia. `prev_close` nikto nečíta.
-        - Čakajúca limitka retestu (`pending`) ostáva na surovom rade ako order u brokera. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5).
+        - Čakajúca limitka retestu (`pending`) sa nenásobí. Emulátor ju na prvom bare nového kontraktu zruší (U5.2 bod 5)
+          a `on_bar` ju na tom bare zahodí tiež (CANCEL), obchod sa nezapočíta.
         """
         self.history.roll(jump)
         self.bars = [(h * jump, lo * jump, v) for h, lo, v in self.bars]
@@ -274,11 +275,14 @@ class NyVaEngine:
             # vyplnenie aj podľa ceny sviečky (pravidlo adaptérov `entry_fills`): limitka vyplnená a zavretá
             # na tej istej sviečke pozíciu nikdy neukáže a obchod by sa do maxTradesPerDay nezarátal
             # (krok 12, druhý model 10. 11. 2026: 86 z 676 dní NY VA ES malo 2–4 obchody pri limite 1)
+            # prvý bar nového kontraktu: limitku zo starého kontraktu broker zrušil (emulátor, U5.2 bod 5), dotyk
+            # surovým barom nie je vyplnenie
+            rolled = ctx.roll_jump != 1.0
             touched = bar.low <= p_entry if p_long else bar.high >= p_entry
-            if pos != 0.0 or touched:
+            if pos != 0.0 or (touched and not rolled):
                 self.pending = None
                 self.trades += 1
-            elif idx - at >= int(cfg.retestBars) or cur >= cfg.entry_end or out.close_session:
+            elif rolled or idx - at >= int(cfg.retestBars) or cur >= cfg.entry_end or out.close_session:
                 out.orders.append(OrderIntent(OrderAction.CANCEL, oid, at, reason="retest nevyplnený"))
                 self.pending = None
 

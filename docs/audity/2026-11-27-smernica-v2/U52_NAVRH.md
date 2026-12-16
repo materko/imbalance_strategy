@@ -68,8 +68,14 @@ Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
 - Známe obmedzenie (kontrola A opravy H1): stratégia o zrušení nevie. `svp` a `nyva` poznajú fill podľa dotyku ceny.
   Keď nový surový bar prejde starú cenu, započítajú obchod, ktorý emulátor nevyplnil (`maxTradesPerDay`); `svp` aj
   nakreslí vstup. `EntryOrderEngine` si drží `_pending` na starej cene do `limitValidBars` a pri dotyku starej ceny
-  vyhlási fill, ktorý emulátor neurobil (presunie kresbu). Oprava (zahodiť čakajúci vstup pri
-  `roll_jump != 1`, ako `EntryConfirmEngine`) je ďalšia práca.
+  vyhlási fill, ktorý emulátor neurobil (presunie kresbu).
+- Oprava obmedzenia (úloha 7 plánu zvyšku, 16. 12. 2026): pri `roll_jump != 1` a bez pozície `svp`, `nyva`
+  a `EntryOrderEngine` čakajúcu limitku zrušia sami (CANCEL), ako `EntryConfirmEngine`. Python aj C#.
+- Order zo starého kontraktu zruší emulátor na začiatku baru rollu, pred plnením (`roll_cancelled`). To je hlavný
+  mechanizmus. Engine vidí `roll_jump` až potom, jeho CANCEL zosúladí len vlastný stav s brokerom.
+- Dotyk surovým barom rollu sa preto nezapočíta. Pri vstupe, ktorý čaká cez roll, ostáva `roll_cancelled > 0`.
+- Test: `tester/tests/test_rolls_strategies.py`, „Úloha 7“.
+- Market vstup zo starého kontraktu `svp` a `nyva` započítajú už pri signáli. Ten ostáva otvorený.
 - Prepínač behu: `--roll-adjust off|on`, predvolene `off`; od bodu 6 (16. 12.) predvolene `on`. Pri `off` je
   `roll_jump` vždy 1,0.
 - Pri `off` sú čísla bajtovo ako dnes. Golden testy a parity sa nemenia.

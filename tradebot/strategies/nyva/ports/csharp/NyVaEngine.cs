@@ -268,8 +268,9 @@ namespace TradeBot.Strategies.NyVaNet
         // ------------------------------------------------------------------ //
 
         /// <summary>Prvy bar noveho kontraktu (`MarketContext.RollJump`, U5.2): historia barov, bary rangu (high, low),
-        /// POC, VAH, VAL a VWAP obchodneho dna krat skok. Tvar profilu je pomer. Cakajuca limitka retestu ostava
-        /// na surovom rade; emulator ju na prvom bare noveho kontraktu zrusi (U5.2 bod 5). Python `NyVaEngine.roll`.</summary>
+        /// POC, VAH, VAL a VWAP obchodneho dna krat skok. Tvar profilu je pomer. Cakajuca limitka retestu sa nenasobi;
+        /// emulator ju na prvom bare noveho kontraktu zrusi (U5.2 bod 5) a OnBar ju na tom bare zahodi tiez (Cancel),
+        /// obchod sa nezapocita. Python `NyVaEngine.roll`.</summary>
         public void Roll(double jump)
         {
             History.Roll(jump);
@@ -343,13 +344,16 @@ namespace TradeBot.Strategies.NyVaNet
             {
                 // vyplnenie aj podla ceny sviecky (pravidlo adapterov entry_fills): limitka vyplnena a zavreta
                 // na tej istej sviecke poziciu neukaze a obchod by sa do maxTradesPerDay nezaratal (krok 12, 10. 11. 2026)
+                // prvy bar noveho kontraktu: limitku zo stareho kontraktu broker zrusil (emulator, U5.2 bod 5), dotyk
+                // surovym barom nie je vyplnenie
+                bool rolled = ctx.RollJump != 1.0;
                 bool touched = _pendingLong ? bar.Low <= _pendingEntry : bar.High >= _pendingEntry;
-                if (pos != 0.0 || touched)
+                if (pos != 0.0 || (touched && !rolled))
                 {
                     _pendingId = null;
                     _trades += 1;
                 }
-                else if (idx - _pendingAt >= cfg.retestBars || cur >= cfg.EntryEnd || o.CloseSession)
+                else if (rolled || idx - _pendingAt >= cfg.retestBars || cur >= cfg.EntryEnd || o.CloseSession)
                 {
                     o.Orders.Add(new OrderIntent(OrderAction.Cancel, _pendingId, _pendingAt, "retest nevyplnený"));
                     _pendingId = null;

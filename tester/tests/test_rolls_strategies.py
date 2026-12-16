@@ -4,6 +4,7 @@
 - Engine stratégie na surovom rade so `roll_jump` má stav × faktor teraz = stav enginu na rade `back_adjust`.
 - Po poslednom rolle (faktor 1) dá engine na oboch radoch tie isté ordery.
 - Emulátor: Python predloha a C# port s `roll_adjust on` dajú tie isté obchody; `on` sa líši od `off`.
+- Čakajúcu limitku zo starého kontraktu `svp`, `nyva` a `EntryOrderEngine` na prvom bare nového kontraktu zrušia.
 """
 
 from __future__ import annotations
@@ -186,11 +187,12 @@ def _check_state(m1, strategy: str, profile: str, tf: int, sets: dict, prices: d
 def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: int, sets: dict, min_trades: int = 3,
                     differs: bool = True, cancels: bool = False):
     """Python predloha a C# port v emulátore s `roll_adjust on`: tie isté obchody; `on` ≠ `off` pri `differs`, inak
-    `on` = `off` (pozorovanie z okna testu)."""
+    `on` = `off` (pozorovanie z okna testu); `differs=None` to nekontroluje."""
     on, cfg, inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off, _c, _i, _l = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
-    assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off)) == differs
+    assert len(on.trades) >= min_trades
+    assert differs is None or (_trades_py(on) != _trades_py(off)) == differs
     raw_on = _emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)
     assert _trades_cs(raw_on) == _trades_py(on)
     assert raw_on["roll_cancelled"] == on.roll_cancelled    # vstupy zo starého kontraktu zruší aj C# (nález H1)
@@ -728,13 +730,15 @@ def test_net_spec_ma_ten_isty_roll_adjusted_ako_predloha():
 # --------------------------------------------------------------------------- #
 
 def _check_emulator_py(m1, monkeypatch, strategy: str, profile: str, tf: int, sets: dict, min_trades: int = 2,
-                       differs: bool = True):
+                       differs: bool = True, cancels: bool | None = None):
     """Python engine v emulátore s `roll_adjust on`: 3 rolly v logu, dosť obchodov; `on` ≠ `off` pri `differs`, inak
-    `on` = `off` (pozorovanie z okna testu, ktoré test drží, aby zmenu obchodov nikto neprehliadol)."""
+    `on` = `off` (pozorovanie z okna testu, ktoré test drží, aby zmenu obchodov nikto neprehliadol). Pri `cancels`
+    skontroluje aj, či emulátor zrušil vstup zo starého kontraktu (`roll_cancelled`)."""
     on, _cfg, _inst, log = _emu_python_profile(m1, strategy, profile, "on", monkeypatch, sets, tf)
     off = _emu_python_profile(m1, strategy, profile, "off", monkeypatch, sets, tf)[0]
     assert any("back-adjust pomerom: 3 rollov" in s for s in log)
     assert len(on.trades) >= min_trades and (_trades_py(on) != _trades_py(off)) == differs
+    assert cancels is None or (on.roll_cancelled > 0) == cancels
 
 
 #: medzera do 3 ATR: bez back-adjustu je medzera v deň rollu (skok 4 až 5 %) mimo pásma, s ním v pásme
@@ -924,7 +928,10 @@ PROFILE_DIFFERS = [False, False, True, True, True]
 @pytest.mark.parametrize("strategy,profile,sets,differs", [(*c[:3], d) for c, d in zip(PROFILE_CASES, PROFILE_DIFFERS)],
                          ids=PROFILE_IDS)
 def test_profil_emulator_s_roll_adjust(_m1, monkeypatch, strategy, profile, sets, differs):
-    _check_emulator_py(_m1, monkeypatch, strategy, profile, 5, sets, min_trades=1, differs=differs)
+    # SVP (úloha 7 plánu zvyšku U5.2): so seansou cez roll čaká limitka na POC zo starého kontraktu, emulátor ju zruší
+    # a engine ju na tom bare zahodí tiež; obchody `on` = `off`. Ranná seansa cez roll nič nečaká.
+    _check_emulator_py(_m1, monkeypatch, strategy, profile, 5, sets, min_trades=1, differs=differs,
+                       cancels=(sets is SVP_NOC) if strategy == "svp" else None)
 
 
 # --------------------------------------------------------------------------- #
@@ -1028,3 +1035,200 @@ def test_nakedpoc_zona_z_tickov_na_bare_rollu_x_skok():
     e.on_bar(Bar(_LAST_ROLL_MS, 111.0, 112.0, 110.0, 111.5, 5.0), None,   # mimo zóny: dotyk by ju zmazal
              MarketContext(in_trade_window=True, roll_jump=1.05))
     assert [(z.top, z.bottom) for z in e.zones] == [pytest.approx((106.05, 105.0))]
+
+
+# --------------------------------------------------------------------------- #
+# Úloha 7 plánu zvyšku U5.2: čakajúci vstup zo starého kontraktu zahodí engine sám (svp, nyva, EntryOrderEngine)
+# --------------------------------------------------------------------------- #
+
+#: skok, ktorý test vloží na bar, kde by čakajúca limitka zo starého kontraktu vyplnila dotykom; malý, aby stav
+#: stratégie ostal v mierke radu (skok je len značka prvého baru nového kontraktu)
+ROLL_MARK = 1.001
+NYVA_RETEST = {**NYVA_SETS, "entryMode": "retest"}
+#: vstupy IBS a pin baru sú market; `EntryOrderEngine` z nich robí limitky (vlastné limitky zón vypnuté)
+MTK_ORDER = {**MTK_SETS, "useLimit": False, "entryOrderType": "limit", "limitOffsetPct": 50, "limitValidBars": 3}
+
+
+def _layered(strategy: str, profile: str, tf: int, sets: dict):
+    """Engine s obalmi vstupov v poradí `MCRunner` (C# `EntryLayers.Wrap` rovnako)."""
+    from tradebot.core.entry_confirm import wrap_entry_confirm
+    from tradebot.core.entry_filter import wrap_entry_filter
+    from tradebot.core.entry_order import wrap_entry_order
+    from tradebot.core.entry_sizing import wrap_entry_sizing
+
+    e = _engine(strategy, profile, tf, sets)
+    cfg = e.cfg
+    return wrap_entry_sizing(wrap_entry_order(wrap_entry_confirm(wrap_entry_filter(e, cfg, tf), cfg), cfg), cfg)
+
+
+def _py_layer(e, name: str):
+    """Obal alebo engine stratégie (`name` = meno triedy) v reťazi Python obalov."""
+    while type(e).__name__ != name:
+        e = e.__dict__["engine"]
+    return e
+
+
+def _cs_layer(e, name: str):
+    while e.GetType().Name != name:
+        e = _cs(e, "Inner")
+    return e
+
+
+def _svp_pend(e):
+    p = _py_layer(e, "SvpEngine")._pending
+    return None if p is None else (p.order_id, p.price, p.long)
+
+
+def _nyva_pend(e):
+    p = _py_layer(e, "NyVaEngine").pending
+    return None if p is None else (p[0], p[3], p[2])
+
+
+def _order_pend(e):
+    p = _py_layer(e, "EntryOrderEngine")._pending
+    return None if p is None else (p[0], p[2], p[4] is Direction.LONG)
+
+
+def _check_roll_drop(m1, strategy: str, profile: str, tf: int, sets: dict, pend, reason: str, count=None,
+                     key: str = None, py_state=None, cs_state=None, n: int = 3) -> int:
+    """Na bar, ktorý by čakajúcu limitku vyplnil dotykom, test vloží `roll_jump` (prvý bar nového kontraktu).
+
+    - Engine limitku na tom bare zruší (CANCEL s dôvodom `reason`, ako pri nevyplnení), nečaká ďalej a obchod
+      nezapočíta (`count`). Emulátor ju zrušil už pred plnením baru, engine tým zosúladí svoj stav.
+    - Pri `key` beží bar po bare aj C# engine (`EngineHost`) s tým istým skokom: tie isté ordery (akcia, id) a ten istý
+      stav (`py_state`, `cs_state`) na každom bare.
+    - Bar bez skoku ide ako doteraz: pri `n` vložených skokoch test skontroluje aj kópiu enginu s `roll_jump` 1, ktorá
+      limitku dotykom vyplní.
+
+    Vráti počet vložených skokov."""
+    import copy
+
+    py = _layered(strategy, profile, tf, sets)
+    host = None
+    if key is not None:
+        from tradebot.adapters.csharp import bridge
+        from tradebot.core import load_profile
+
+        from tester.native import instrument_json
+
+        _c, inst = load_profile(profile, strategy=strategy)
+        host = bridge._load_clr()(key, json.dumps(py.cfg.to_dict()), instrument_json(inst, None, None, None), tf)
+    bars, _f, jumps = _bars(m1, tf)
+    injected = 0
+    for b, jump in zip(bars, jumps):
+        p = pend(py)
+        hit = p is not None and (b.low <= p[1] if p[2] else b.high >= p[1])
+        mark = hit and jump == 1.0 and injected < n
+        if mark:
+            jump, injected = ROLL_MARK, injected + 1
+            before = count(py) if count is not None else None
+            plain = copy.deepcopy(py)
+            o_plain = plain.on_bar(b, None, MarketContext(in_trade_window=True))
+            assert pend(plain) is None, b.time   # vyplnená
+            if count is not None:   # SVP pri vyplnení a zavretí v jednom bare pošle CANCEL tiež, rozhodne počet
+                assert count(plain) == before + 1 or count(plain) <= 1, b.time   # pri novom dni od 1
+            else:
+                assert p[0] not in {x.order_id for x in o_plain.orders}, b.time
+        o = py.on_bar(b, None, MarketContext(in_trade_window=True, roll_jump=jump))
+        if mark:
+            assert (pend(py) or (None,))[0] != p[0], b.time
+            assert [x.reason for x in o.orders if x.order_id == p[0] and x.action.name == "CANCEL"] == [reason], b.time
+            if count is not None:
+                assert count(py) <= before, b.time
+        if host is not None:
+            r = json.loads(host.OnBar(b.time, b.open, b.high, b.low, b.close, b.volume, None, None, 0.0, 0.0, False,
+                                      "", float(jump)))
+            assert len(o.orders) == len(r.get("o", [])), b.time
+            assert [(x.action.value, x.order_id) for x in o.orders] == [(x["a"], x["id"]) for x in r.get("o", [])], \
+                b.time
+            a, c = _flat(py_state(py)), _flat(cs_state(host.Engine))
+            assert len(a) == len(c) and [x is None for x in a] == [x is None for x in c], (b.time, len(a), len(c))
+            assert [x for x in a if x is not None] == \
+                pytest.approx([x for x in c if x is not None], rel=1e-12, abs=1e-9), b.time
+    return injected
+
+
+def test_svp_zahodi_cakajucu_limitku_pri_rolle(_m1):
+    """SVP nemá C# port: kontrola len Python predlohy. Dôvod CANCEL odlíši zrušenie od vyplnenia a zavretia v jednom
+    bare (aj to pošle CANCEL)."""
+    assert _check_roll_drop(_m1, "svp", "ZAKLAD_MNQ", 5, SVP_SETS, _svp_pend, "nevyplnené",
+                            count=lambda e: _py_layer(e, "SvpEngine")._trades_today) >= 1
+
+
+def _nyva_pend_py(e) -> list:
+    inner = _py_layer(e, "NyVaEngine")
+    p = inner.pending
+    return _nyva_py(inner) + [inner.trades, [] if p is None else [p[1], p[3]]]
+
+
+def _nyva_pend_cs(e) -> list:
+    inner = _cs_layer(e, "NyVaEngine")
+    pid = _cs(inner, "_pendingId")
+    return _nyva_cs(inner) + [_cs(inner, "_trades"),
+                              [] if pid is None else [_cs(inner, "_pendingAt"), _cs(inner, "_pendingEntry")]]
+
+
+def test_nyva_zahodi_cakajucu_limitku_pri_rolle_python_a_csharp(_clr, _m1):
+    assert _check_roll_drop(_m1, "nyvaes", "ZAKLAD_ES", 3, NYVA_RETEST, _nyva_pend, "retest nevyplnený",
+                            count=lambda e: _py_layer(e, "NyVaEngine").trades, key="nyvaesnet",
+                            py_state=_nyva_pend_py, cs_state=_nyva_pend_cs) >= 1
+
+
+def _mtk_order_py(e) -> list:
+    lay = _py_layer(e, "EntryOrderEngine")
+    p = lay._pending
+    return _mtk_py(_py_layer(e, "MtkZoneEngine")) + [[] if p is None else [p[1], p[2]]]
+
+
+def _mtk_order_cs(e) -> list:
+    lay = _cs_layer(e, "EntryOrderEngine")
+    pid = _cs(lay, "_pendingId")
+    return _mtk_cs(_cs_layer(e, "MtkZoneEngine")) + [[] if pid is None else [_cs(lay, "_pendingAt"),
+                                                                             _cs(lay, "_pendingPrice")]]
+
+
+def test_entry_order_zahodi_cakajucu_limitku_pri_rolle_python_a_csharp(_clr, _m1):
+    """`EntryOrderEngine` (Python `entry_order.py`, C# `EntryLayers.cs`) nad MTK ZONE."""
+    assert _check_roll_drop(_m1, "mtkzone", "ZAKLAD_MNQ", 3, MTK_ORDER, _order_pend, "limitka nevyplnená",
+                            key="mtkzonenet", py_state=_mtk_order_py, cs_state=_mtk_order_cs) >= 1
+
+
+#: retest z rangu 18:00–19:00 NY so vstupmi do 23:00 NY: limitka čaká cez roll o 00:00 UTC (20:00 NY)
+NYVA_CEZ_ROLL = {**NYVA_RETEST, "rangeStartH": 18, "rangeStartM": 0, "rangeEndH": 19, "rangeEndM": 0, "entryEndH": 23,
+                 "retestBars": 40}
+
+
+@pytest.mark.parametrize("strategy,net,profile,tf,sets,cancels", [
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_RETEST, False),
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, {**NYVA_LATE, "entryMode": "retest"}, False),
+    ("nyvaes", "nyvaesnet", "ZAKLAD_ES", 3, NYVA_CEZ_ROLL, True),
+    ("mtkzone", "mtkzonenet", "ZAKLAD_MNQ", 3, MTK_ORDER, False)],
+    ids=["nyva_retest", "nyva_retest_range_cez_roll", "nyva_retest_limitka_cez_roll", "mtk_limit"])
+def test_cakajuca_limitka_emulator_python_a_csharp(_clr, _m1, monkeypatch, strategy, net, profile, tf, sets, cancels):
+    """Emulátor s limitkami retestu a `EntryOrderEngine`: Python a C# tie isté obchody.
+
+    - `cancels=False`: v okne testu vstup cez roll nečaká, `roll_cancelled` je 0.
+    - `cancels=True`: limitka retestu čaká cez roll. Emulátor ju zruší na začiatku baru rollu, pred plnením
+      (`roll_cancelled > 0`), engine ju na tom bare zahodí tiež."""
+    _check_emulator(_m1, monkeypatch, strategy, net, profile, tf, sets, min_trades=1, differs=None, cancels=cancels)
+
+
+#: roll každý deň okna (skok 1,0005) k rollom `EMU_ROLLS`; rad posunutý o 15 h, aby limitka `EntryOrderEngine`
+#: čakala cez roll o 00:00 UTC (na neposunutom rade v okne testu nečaká žiadna)
+DAILY_ROLLS = [EMU_ROLLS[0]] + sorted(EMU_ROLLS[1:] + [{"date": f"2026-04-{d:02d}", "jump": 1.0005}
+                                                       for d in range(17, 31) if d != 22], key=lambda r: r["date"])
+MTK_ORDER_CEZ_ROLL = {**MTK_ORDER, "limitValidBars": 10}
+
+
+def test_entry_order_limitka_cez_roll_emulator_python_a_csharp(_clr, _m1, monkeypatch):
+    """`EntryOrderEngine` nad MTK ZONE: limitka čaká cez roll, emulátor ju zruší (`roll_cancelled > 0`, Python aj C#)
+    a Python a C# dajú tie isté obchody. Skok v rade na bodoch rollov nie je, porovnanie Python s C# ho nepotrebuje."""
+    import pandas as pd
+
+    m1 = _m1.copy()
+    m1["date"] = m1["date"] + pd.Timedelta(hours=15)
+    on, cfg, inst, _log = _emu_python_profile(m1, "mtkzone", "ZAKLAD_MNQ", "on", monkeypatch, MTK_ORDER_CEZ_ROLL, 3,
+                                              roll_list=DAILY_ROLLS)
+    raw = _emu_csharp_key(m1, "mtkzonenet", cfg, inst, roll_points(DAILY_ROLLS), 3)
+    assert on.roll_cancelled > 0 and raw["roll_cancelled"] == on.roll_cancelled
+    assert len(on.trades) >= 10 and _trades_cs(raw) == _trades_py(on)
