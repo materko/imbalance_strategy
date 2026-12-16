@@ -203,7 +203,7 @@ namespace TradeBot.Backtest
              .Key("limit_as_market").Value(r.LimitAsMarket).Key("roll_windows").Value(r.RollWindows)
              .Key("rejected_windows").Value(r.RejectedWindows)
              .Key("roll_cancelled").Value(r.RollCancelled).Key("skipped_risk").Value(r.SkippedRisk)
-             .Key("skipped_risk_orders").Value(r.SkippedRiskOrders);
+             .Key("skipped_risk_orders").Value(r.SkippedRiskOrders).Key("roll_held").Value(r.RollHeld);
             w.Key("first_ms").Value(r.FirstMs).Key("last_ms").Value(r.LastMs);
             w.Key("first_close").Value(double.IsNaN(r.FirstClose) ? (double?)null : r.FirstClose);
             w.Key("last_close").Value(double.IsNaN(r.LastClose) ? (double?)null : r.LastClose);

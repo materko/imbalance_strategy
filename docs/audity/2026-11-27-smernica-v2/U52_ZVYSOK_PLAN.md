@@ -157,6 +157,16 @@ Kroky:
 Krok 1 je hotový v meraní z 15. 12. (tabuľka „Obchody cez roll“). **Rozhodnuté 16. 12. 2026: (b).** Obchod drží čas
 vstupu aj výstupu; cena výstupu sa vydelí skokmi rollov, ktoré pozícia prešla, takže PnL je v mierke starého kontraktu.
 
+Hotové 16. 12. 2026 (`tester/tests/test_rolls_held.py`):
+- Platí len pri back-adjuste (`--roll-adjust on` a `roll_adjusted`). Režim `off` a stratégie bez príznaku sa nemenia.
+- Na prvom bare nového kontraktu emulátor pred plnením vynásobí SL a TP otvorenej pozície skokom. Runner vynásobí
+  plán pozície a extrém trailingu. Obchod drží súčin skokov (`roll_scale`) a počet rollov (`rolls_crossed`).
+- Výstup, max, min a posledný stop sa zapíšu ako cena radu / `roll_scale`. Poplatok výstupu ide z výstupu v starej
+  mierke. Súhrn nesie `roll_held` len nad 0. Python aj C# s paritou.
+- Doteraz stop v starej mierke stretol na bare rollu ceny nového kontraktu a skok ho vedel zasiahnuť.
+- Obmedzenie: sklz v tickoch sa vydelí skokom (okolo 1 % sklzu). Potomok `TrailingPlan` sa neprenásobí; runner to
+  zapíše do logu a test registra zlyhá pri stratégii s `roll_adjusted`, ktorá ho použije.
+
 ## 9. Politika zlúčenia v NinjaTrader grafe (nízka)
 
 Stav: `TradeBotStrategy.cs` politiku zlúčenia nekontroluje. Pri „Merge non back adjusted“ by engine dostal skok

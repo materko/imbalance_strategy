@@ -59,12 +59,21 @@ Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
 - Obaly vstupov (`entry_*.py`, `EntryLayers.cs`) pole posielajú do vnútorného enginu bez zmeny.
 - Stratégia na bare s `roll_jump != 1.0` vynásobí ním všetky uložené ceny a rozsahy naprieč dňami.
 - Výsledok: stav je vždy v mierke aktuálneho kontraktu. To je ten istý rad ako `back_adjust` / faktor teraz.
-- Ordery, SL, TP a fill ostávajú na surovom rade. Emulátor ich neprepočítava.
+- Ordery, SL, TP a fill ostávajú na surovom rade. Výnimka je pozícia otvorená cez roll (úloha 8 nižšie).
 - Výnimka (bod 5, nález H1): vstup, ktorý čaká z posledného baru starého kontraktu, emulátor na prvom bare nového
   zruší (runner ho odmietne, `roll_cancelled`), Python aj C#. Inak by sa vyplnil na novom kontrakte za cenu starého.
   Order s tým istým `order_id` runner znova nepošle, kým ho engine nezruší (`MCRunner.reject`, ako okno skip-roll).
   Stratégie s `roll_adjusted` majú `order_id` s indexom alebo časom baru, nový order preto zrušenie neblokuje.
-  SL a TP otvorenej pozície ostávajú na surovom rade.
+- Pozícia otvorená cez roll (úloha 8 plánu zvyšku, rozhodnutie (b) 16. 12. 2026): na prvom bare nového kontraktu
+  emulátor pred plnením vynásobí SL a TP skokom. Runner vynásobí plán pozície a extrém trailingu. Python aj C#.
+- Obchod drží časy vstupu a výstupu. Výstup, max, min a posledný stop zapíše v mierke starého kontraktu: cena radu
+  / súčin skokov (`roll_scale`). PnL tak skok nemá, ako naživo (`OldContractCheck`). Súhrn počíta `roll_held`.
+- Poplatok výstupu fill v2 ide z výstupu v mierke starého kontraktu. Pri `off` a bez `roll_adjusted` sa nič nemení.
+- Obmedzenie: delenie skokom delí aj sklz v tickoch. Výstup v mierke starého kontraktu nie je na mriežke ticku.
+  Chyba je asi 1 % sklzu.
+- Runner násobí len obyčajný `TrailingPlan`. Potomka nechá bez zmeny a zapíše to do logu behu. Stratégia
+  s `roll_adjusted` potomka nemá (test registry v `test_rolls_held.py`).
+- Test: `tester/tests/test_rolls_held.py`.
 - Známe obmedzenie (kontrola A opravy H1): stratégia o zrušení nevie. `svp` a `nyva` poznajú fill podľa dotyku ceny.
   Keď nový surový bar prejde starú cenu, započítajú obchod, ktorý emulátor nevyplnil (`maxTradesPerDay`); `svp` aj
   nakreslí vstup. `EntryOrderEngine` si drží `_pending` na starej cene do `limitValidBars` a pri dotyku starej ceny
@@ -147,7 +156,7 @@ Stĺpec „čo sa násobí“ vymenúva stav naprieč dňami. Pred zmenou ho tre
 - Stratégia vynechá niektoré pole stavu. Test zo syntetického radu to odhalí len pre polia, ktoré test pozná.
 - Pomerné hodnoty (`close / open − 1`, Kompas) sa násobiť nesmú. Dvojité násobenie dá chybu opačného znamienka.
 - Zaokrúhlenie úrovne na tick po násobení musí byť v Pythone aj v C# to isté (`PyMath`).
-- Pozícia otvorená cez roll ostáva na surovom rade so skokom. Primitív to nerieši. Dnes to platí tiež.
+- Pozícia otvorená cez roll má pri `off` v PnL skok surového radu. Pri `on` ho emulátor prepočíta (úloha 8).
 - Roll 1/2011 na MGC sa vracia ku kontraktu. MGC pred 2020 SMERNICA nepoužíva.
 - Výsledky sa po zapnutí zmenia. Hypotézy v registri treba posúdiť znova (rozhodnutie používateľa).
 

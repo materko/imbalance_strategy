@@ -33,6 +33,11 @@ namespace TradeBot.Backtest
         public double MinPrice;
         /// <summary>fill v2: naklad strany ako podiel nominalu (NaN = poplatok behu) a peniaze navyse (swap CFD).</summary>
         public double FeeOpen = double.NaN, FeeClose = double.NaN, ExtraCost;
+        /// <summary>Back-adjust (U5.2, uloha 8): sucin skokov rollov, cez ktore pozicia presla (Python `roll_scale`);
+        /// vystup, max/min a posledny stop obchodu su v mierke stareho kontraktu (cena radu / RollScale).</summary>
+        public double RollScale = 1.0;
+        /// <summary>Pocet rollov, cez ktore pozicia presla (Python `rolls_crossed`; RollHeld, StopMoved).</summary>
+        public int RollsCrossed;
 
         public bool IsLong { get { return Direction == Direction.Long; } }
         public bool Closed { get { return !double.IsNaN(Exit); } }
@@ -58,6 +63,8 @@ namespace TradeBot.Backtest
         /// <summary>Signaly, ktorych vstup `EntrySizingEngine` vynechal, lebo strata na stope by prekrocila riziko
         /// (Python `skipped_risk`), a vynechane vstupne ordery (Python `skipped_risk_orders`).</summary>
         public int SkippedRisk, SkippedRiskOrders;
+        /// <summary>Back-adjust (U5.2, uloha 8): obchody drzane cez aspon jeden roll (Python `roll_held`).</summary>
+        public int RollHeld;
         public string Log = "";
         /// <summary>Close posledneho baru kazdeho dna UTC (zaciatok dna v ms) - krivka trhu v suhrne behu.</summary>
         public SortedDictionary<long, double> Daily = new SortedDictionary<long, double>();
@@ -130,6 +137,8 @@ namespace TradeBot.Backtest
         private readonly LiveBook _live = new LiveBook();
         /// <summary>Ordery zamietnute brokerom - dalsi ENTRY s tym istym id sa ignoruje, kym ho engine nezrusi.</summary>
         public readonly HashSet<string> Dead = new HashSet<string>();
+        /// <summary>Hlasenia pre log emulatora (Python `roll_notes`): trailing pozicie, ktory runner pri rolle nenasobi.</summary>
+        public readonly List<string> RollNotes = new List<string>();
         private TradePlan _openPlan;
         private string _openId;
         private double? _openExtreme;
@@ -174,6 +183,7 @@ namespace TradeBot.Backtest
                 _live.Remove(roundTripId);
             }
             _closedTrades = closedTrades;
+            if (rollJump != 1.0 && _openPlan != null) RollOpenPlan(rollJump);
 
             if (positionSize != 0.0 && _openPlan == null)
             {
@@ -252,6 +262,22 @@ namespace TradeBot.Backtest
                 for (int i = start; i < pnls.Count; i++) if (pnls[i] > 0) _winsToday++;
             }
             return limit;
+        }
+
+        /// <summary>Prvy bar noveho kontraktu (back-adjust, uloha 8 U5.2): ceny planu, vzdialenosti trailingu a extrem
+        /// x skok (Python `_roll_open_plan`). Potomok `TrailingPlan` ostava bez zmeny a runner to zapise do RollNotes.</summary>
+        private void RollOpenPlan(double jump)
+        {
+            TradePlan p = _openPlan;
+            TrailingPlan tr = p.Trailing;
+            if (tr != null && tr.GetType() == typeof(TrailingPlan))
+                tr = new TrailingPlan(tr.ActivationPriceDistance * jump, tr.OffsetPriceDistance * jump, tr.ActivationTicks * jump,
+                                      tr.OffsetTicks * jump, tr.LockActivationDistance * jump, tr.LockLevelDistance * jump);
+            else if (tr != null)
+                RollNotes.Add("POZOR: trailing " + tr.GetType().Name + " pozicie " + _openId + " runner pri rolle nenasobi (uloha 8 U5.2)");
+            _openPlan = new TradePlan(p.Direction, p.Entry * jump, p.StopLoss * jump, p.TakeProfit * jump, p.Qty,
+                                      p.SlDistance * jump, tr);
+            if (_openExtreme.HasValue) _openExtreme = _openExtreme.Value * jump;
         }
 
         private double? TrailedStop(Bar bar)
@@ -411,6 +437,13 @@ namespace TradeBot.Backtest
             return gross - (nOpen * fo + nClose * fc) - t.ExtraCost;
         }
 
+        /// <summary>Python `_stop_moved`: posunul sa stop od povodneho? Po rolle je stop v mierke noveho kontraktu.</summary>
+        private static bool StopMoved(double stop, EmuTrade trade)
+        {
+            if (trade.RollsCrossed == 0) return stop != trade.StopInitial;
+            return Math.Abs(stop / trade.RollScale - trade.StopInitial) > 1e-9 * Math.Max(1.0, Math.Abs(trade.StopInitial));
+        }
+
         /// <summary>(cena, dovod, nerozhodnutelne) alebo false. Pri SL aj TP v jednej minute berie SL.</summary>
         private static bool ExitFill(Bar sub, EmuTrade trade, double stop, double tp, out double px, out string reason, out bool amb)
         {
@@ -435,7 +468,7 @@ namespace TradeBot.Backtest
             if (hitSl)
             {
                 px = slPx;
-                reason = stop != trade.StopInitial ? "trailing_stop" : "stop_loss";
+                reason = StopMoved(stop, trade) ? "trailing_stop" : "stop_loss";
                 amb = hitTp;
                 return true;
             }
@@ -635,6 +668,15 @@ namespace TradeBot.Backtest
                     res.RollCancelled += pending.Count;
                     pending = new List<LiveOrder>();
                 }
+                if (rj != 1.0 && open != null)
+                {
+                    // back-adjust: pozicia drzi stary kontrakt; SL a TP sa na tomto bare plnia v mierke noveho radu,
+                    // obchod si pamata sucin skokov a vystup zapise v mierke stareho (uloha 8 U5.2)
+                    activeStop *= rj;
+                    activeTp *= rj;
+                    open.RollScale *= rj;
+                    open.RollsCrossed++;
+                }
                 List<string> poslane = new List<string>();
                 foreach (LiveOrder x in pending) poslane.Add(x.OrderId);
 
@@ -732,17 +774,18 @@ namespace TradeBot.Backtest
                         }
                     }
                     if (open == null) continue;
-                    open.MaxPrice = Math.Max(open.MaxPrice, sub.High);
-                    open.MinPrice = Math.Min(open.MinPrice, sub.Low);
+                    open.MaxPrice = Math.Max(open.MaxPrice, sub.High / open.RollScale);
+                    open.MinPrice = Math.Min(open.MinPrice, sub.Low / open.RollScale);
                     if (open.OpenMs == sub.Time && !filledNow) continue;
                     if (fill != null)
                     {
                         double vpx; bool isSl, vamb;
                         if (!fill.Exit(sub.Time, sub.Open, sub.High, sub.Low, open.IsLong, activeStop, activeTp, out vpx, out isSl, out vamb)) continue;
+                        vpx /= open.RollScale;
                         open.FeeClose = fill.SideFee(vpx, !isSl);
                         if (vamb) res.Ambiguous++;
-                        open.Exit = vpx; open.CloseMs = sub.Time; open.StopLast = activeStop;
-                        open.Reason = isSl ? (activeStop != open.StopInitial ? "trailing_stop" : "stop_loss") : "take_profit";
+                        open.Exit = vpx; open.CloseMs = sub.Time; open.StopLast = activeStop / open.RollScale;
+                        open.Reason = isSl ? (StopMoved(activeStop, open) ? "trailing_stop" : "stop_loss") : "take_profit";
                         ApplySwap(open, fill);
                         trades.Add(open);
                         open = null;
@@ -751,7 +794,8 @@ namespace TradeBot.Backtest
                     double xp; string reason; bool amb;
                     if (!ExitFill(sub, open, activeStop, activeTp, out xp, out reason, out amb)) continue;
                     if (amb) res.Ambiguous++;
-                    open.Exit = xp; open.CloseMs = sub.Time; open.Reason = reason; open.StopLast = activeStop;
+                    open.Exit = xp / open.RollScale; open.CloseMs = sub.Time; open.Reason = reason;
+                    open.StopLast = activeStop / open.RollScale;
                     trades.Add(open);
                     open = null;
                 }
@@ -769,15 +813,17 @@ namespace TradeBot.Backtest
                 for (int t = reported; t < trades.Count; t++) pnls.Add(NetPnl(trades[t], engine.Inst, fee));
                 BarOutput o = runner.OnBar(bar, position, trades.Count, pnls, filledId, rj);
                 reported = trades.Count;
+                if (runner.RollNotes.Count > 0) { log.AddRange(runner.RollNotes); runner.RollNotes.Clear(); }
 
                 if (o.CloseSession && open != null)
                 {
                     // cas vystupu = posledna realna minuta baru (BUG 01, ExitMinute)
-                    open.Exit = bar.Close; open.CloseMs = exitMs; open.Reason = "session_end"; open.StopLast = activeStop;
+                    open.Exit = bar.Close / open.RollScale; open.CloseMs = exitMs; open.Reason = "session_end";
+                    open.StopLast = activeStop / open.RollScale;
                     if (fill != null)
                     {
                         // close baru; okno CFD podla poslednej minuty baru (33_A A10)
-                        open.Exit = fill.Market(bar.Time + step - CandleOps.MinuteMs, bar.Close, !open.IsLong);
+                        open.Exit = fill.Market(bar.Time + step - CandleOps.MinuteMs, bar.Close, !open.IsLong) / open.RollScale;
                         open.FeeClose = fill.SideFee(open.Exit, false);
                         ApplySwap(open, fill);
                     }
@@ -800,11 +846,12 @@ namespace TradeBot.Backtest
             if (open != null)   // koniec dat s otvorenou poziciou -> zavriet na poslednom close
             {
                 // cas = posledna realna minuta posledneho spracovaneho baru, nie za koncom dat (A7)
-                open.Exit = res.LastClose; open.CloseMs = exitMs; open.Reason = "force_exit";
-                open.StopLast = activeStop;
+                open.Exit = res.LastClose / open.RollScale; open.CloseMs = exitMs; open.Reason = "force_exit";
+                open.StopLast = activeStop / open.RollScale;
                 if (fill != null)
                 {
-                    open.Exit = fill.Market(chart[chart.Length - 1].Time + step - CandleOps.MinuteMs, res.LastClose, !open.IsLong);
+                    open.Exit = fill.Market(chart[chart.Length - 1].Time + step - CandleOps.MinuteMs, res.LastClose, !open.IsLong)
+                                / open.RollScale;
                     open.FeeClose = fill.SideFee(open.Exit, false);
                     ApplySwap(open, fill);
                 }
@@ -817,11 +864,13 @@ namespace TradeBot.Backtest
             res.RollWindows = blocked.Length;
             res.RejectedWindows = rejectedWin.Count;
             if (sizing != null) { res.SkippedRisk = sizing.SkippedRisk - skipped0; res.SkippedRiskOrders = sizing.SkippedRiskOrders - skippedOrders0; }
+            foreach (EmuTrade t in trades) if (t.RollsCrossed > 0) res.RollHeld++;
             log.Add("hotovo: " + trades.Count + " obchodov, nerozhodnutelnych minut " + res.Ambiguous
                     + (res.Rejected > 0 ? ", zamietnutych vstupov pri rolovani " + res.Rejected + " orderov v " + res.RejectedWindows + " oknach" : "")
                     + (res.LimitAsMarket > 0 ? ", limitiek za trhom vyplnenych ako market " + res.LimitAsMarket : "")
                     + (res.RollCancelled > 0 ? ", zrusenych vstupov na prvom bare noveho kontraktu " + res.RollCancelled : "")
                     + (res.SkippedRisk > 0 ? ", vynechanych signalov nad riziko " + res.SkippedRisk + " (" + res.SkippedRiskOrders + " orderov)" : "")
+                    + (res.RollHeld > 0 ? ", obchodov drzanych cez roll " + res.RollHeld : "")
                     + (fill != null ? " (fill v2 " + fill.Instrument + ")" : ""));
             res.Log = string.Join("\n", log.ToArray());
             return res;

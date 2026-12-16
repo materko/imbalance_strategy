@@ -15,7 +15,9 @@ Primitív U5.2 (`roll_points`, `adjust_factors`, `back_adjust`; C# `TradeBot.Bac
 - do behu ide len pri `--roll-adjust on` (predvolené od 16. 12. 2026, U5.2 bod 6) a stratégii
   s `StrategySpec.roll_adjusted` (návrh `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`): emulátor pošle `MarketContext.roll_jump` (`RollJumps`)
   a predhistóriu indikátorov seeduje z upraveného radu v mierke prvého baru (`scale_to`); ordery a fill ostávajú
-  na surovom rade, čakajúci vstup zo starého kontraktu emulátor na prvom bare nového zruší (`roll_cancelled`).
+  na surovom rade, čakajúci vstup zo starého kontraktu emulátor na prvom bare nového zruší (`roll_cancelled`);
+- výnimka je pozícia držaná cez roll (úloha 8 U5.2, `roll_held`): SL a TP sa prenásobia skokom a výstup sa zapíše
+  v mierke starého kontraktu (cena / súčin skokov), podrobne `U52_NAVRH.md`.
 """
 
 from __future__ import annotations

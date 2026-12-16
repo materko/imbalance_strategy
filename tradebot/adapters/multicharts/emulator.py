@@ -72,6 +72,11 @@ class EmuTrade:
     fee_open: float | None = None
     fee_close: float | None = None
     extra_cost: float = 0.0
+    #: back-adjust (U5.2, úloha 8): súčin skokov rollov, cez ktoré pozícia prešla (nový ≈ starý × `roll_scale`);
+    #: výstup, max/min a posledný stop obchodu sú v mierke starého kontraktu (cena radu / `roll_scale`)
+    roll_scale: float = 1.0
+    #: počet rollov, cez ktoré pozícia prešla (`roll_held`, `_stop_moved`; súčin skokov môže dať presne 1.0)
+    rolls_crossed: int = 0
 
     @property
     def is_long(self) -> bool:
@@ -114,6 +119,8 @@ class EmulationResult:
     #: každý bar), ako `rejected_windows` a `rejected`
     skipped_risk: int = 0
     skipped_risk_orders: int = 0
+    #: back-adjust (U5.2, úloha 8): obchody držané cez aspoň jeden roll (výstup prepočítaný do mierky starého kontraktu)
+    roll_held: int = 0
 
 
 # --------------------------------------------------------------------------- #
@@ -280,9 +287,16 @@ def _exit_fill(sub: Bar, trade: EmuTrade, stop: float, tp: float) -> tuple[float
     if not (hit_sl or hit_tp):
         return None
     if hit_sl:
-        reason = "trailing_stop" if stop != trade.stop_initial else "stop_loss"
+        reason = "trailing_stop" if _stop_moved(stop, trade) else "stop_loss"
         return float(sl_px), reason, bool(hit_tp)
     return float(tp_px), "take_profit", False
+
+
+def _stop_moved(stop: float, trade: EmuTrade) -> bool:
+    """Posunul sa stop od pôvodného (`trailing_stop`)? Po rolle je stop v mierke nového kontraktu (`roll_scale`)."""
+    if trade.rolls_crossed == 0:
+        return stop != trade.stop_initial
+    return abs(stop / trade.roll_scale - trade.stop_initial) > 1e-9 * max(1.0, abs(trade.stop_initial))
 
 
 def _swap(trade: EmuTrade, fill: FillModel) -> None:
@@ -362,7 +376,8 @@ def emulate(
     dostane engine na prvom bare nového kontraktu `MarketContext.roll_jump` (`rolls.RollJumps`, aj v predhistórii
     grafu), predhistória indikátorov ide z `rolls.scale_to` a `skip_roll` „auto“ nedá okná. Ordery a fill ostávajú
     na surovom rade; čakajúci vstup zo starého kontraktu broker na prvom bare nového zruší (`roll_cancelled`, U5.2
-    bod 5). Inak je `roll_jump` vždy 1.0.
+    bod 5). Otvorenej pozícii emulátor a runner na tom bare prenásobia SL a TP skokom; obchod zapíše výstup v mierke
+    starého kontraktu (cena / `EmuTrade.roll_scale`, `roll_held`, úloha 8 U5.2). Inak je `roll_jump` vždy 1.0.
     """
     out_log = log or (lambda _s: None)
     src = bars if bars is not None and bars.m1 is m1 else BarCache(m1)
@@ -477,6 +492,13 @@ def emulate(
             roll_cancelled += len(stare)
             pending_entries = [o for o in pending_entries if o.order_id not in stare]
             delayed = [[o for o in q if o.order_id not in stare] for q in delayed]
+        if roll_kw and roll_kw["roll_jump"] != 1.0 and open_trade is not None:
+            # back-adjust: pozícia drží starý kontrakt (naživo `OldContractCheck`); SL a TP sa na tomto bare plnia
+            # v mierke nového radu, obchod si pamätá súčin skokov a výstup zapíše v mierke starého (úloha 8 U5.2)
+            active_stop *= roll_kw["roll_jump"]
+            active_tp *= roll_kw["roll_jump"]
+            open_trade.roll_scale *= roll_kw["roll_jump"]
+            open_trade.rolls_crossed += 1
         poslane = [o.order_id for o in pending_entries]
 
         # -- broker: vyplnenie orderov zadaných na predchádzajúcom bare -------------
@@ -558,8 +580,8 @@ def emulate(
                     break
             if open_trade is None:
                 continue
-            open_trade.max_price = max(open_trade.max_price, sub.high)
-            open_trade.min_price = min(open_trade.min_price, sub.low)
+            open_trade.max_price = max(open_trade.max_price, sub.high / open_trade.roll_scale)
+            open_trade.min_price = min(open_trade.min_price, sub.low / open_trade.roll_scale)
             if open_trade.open_ms == sub.time and not filled_now:
                 continue
             if fill is not None:
@@ -568,11 +590,12 @@ def emulate(
                 if h2 is None:
                     continue
                 px, is_sl, amb = h2
-                reason = ("trailing_stop" if active_stop != open_trade.stop_initial else "stop_loss") if is_sl else "take_profit"
+                px /= open_trade.roll_scale
+                reason = ("trailing_stop" if _stop_moved(active_stop, open_trade) else "stop_loss") if is_sl else "take_profit"
                 open_trade.fee_close = fill.side_fee(px, maker=not is_sl)
                 ambiguous += int(amb)
                 open_trade.exit, open_trade.close_ms, open_trade.reason = px, sub.time, reason
-                open_trade.stop_last = active_stop
+                open_trade.stop_last = active_stop / open_trade.roll_scale
                 _swap(open_trade, fill)
                 trades.append(open_trade)
                 open_trade = None
@@ -582,8 +605,8 @@ def emulate(
                 continue
             px, reason, amb = hit
             ambiguous += int(amb)
-            open_trade.exit, open_trade.close_ms, open_trade.reason = px, sub.time, reason
-            open_trade.stop_last = active_stop
+            open_trade.exit, open_trade.close_ms, open_trade.reason = px / open_trade.roll_scale, sub.time, reason
+            open_trade.stop_last = active_stop / open_trade.roll_scale
             trades.append(open_trade)
             open_trade = None
         sent.update(poslane)
@@ -604,18 +627,22 @@ def emulate(
                             closed_trade_pnls=[_net_pnl(t, inst, fee) for t in trades[reported:]],
                             filled_order_id=filled_id, **roll_kw)
         reported = len(trades)
+        for note in runner.roll_notes:
+            out_log(note)
+        runner.roll_notes.clear()
         registry.extend(out.drawings)
         if observe is not None:
             observe(bar, out)
 
         if out.close_session and open_trade is not None:
             # čas výstupu = posledná reálna minúta baru (BUG 01, 13. 12. 2026, `_exit_minute`)
-            open_trade.exit, open_trade.close_ms, open_trade.reason = bar.close, exit_ms, "session_end"
-            open_trade.stop_last = active_stop
+            open_trade.exit, open_trade.close_ms, open_trade.reason = bar.close / open_trade.roll_scale, exit_ms, "session_end"
+            open_trade.stop_last = active_stop / open_trade.roll_scale
             if fill is not None:
                 # výstup v čase na close baru (MarketThisBar) so sklzom marketu; okno CFD podľa poslednej minúty baru
                 # (bar 15:55-16:00 je ešte hlavná seansa), nie podľa nasledujúcej (33_A A10)
-                open_trade.exit = fill.market(bar.time + step - MIN_MS, bar.close, buy=not open_trade.is_long)
+                open_trade.exit = fill.market(bar.time + step - MIN_MS, bar.close,
+                                              buy=not open_trade.is_long) / open_trade.roll_scale
                 open_trade.fee_close = fill.side_fee(open_trade.exit, maker=False)
                 _swap(open_trade, fill)
             trades.append(open_trade)
@@ -643,20 +670,23 @@ def emulate(
 
     if open_trade is not None:  # koniec dát s otvorenou pozíciou -> zavrieť na poslednom close
         # čas = posledná reálna minúta posledného spracovaného baru (cena je jeho close), nie za koncom dát (A7)
-        open_trade.exit, open_trade.close_ms, open_trade.reason = last_close, exit_ms, "force_exit"
-        open_trade.stop_last = active_stop
+        open_trade.exit, open_trade.close_ms, open_trade.reason = last_close / open_trade.roll_scale, exit_ms, "force_exit"
+        open_trade.stop_last = active_stop / open_trade.roll_scale
         if fill is not None:
-            open_trade.exit = fill.market(chart[-1].time + step - MIN_MS, last_close, buy=not open_trade.is_long)
+            open_trade.exit = fill.market(chart[-1].time + step - MIN_MS, last_close,
+                                          buy=not open_trade.is_long) / open_trade.roll_scale
             open_trade.fee_close = fill.side_fee(open_trade.exit, maker=False)
             _swap(open_trade, fill)
         trades.append(open_trade)
 
     skipped_risk, skipped_orders = (a - b for a, b in zip(_skipped(runner.engine), skipped0))
+    roll_held = sum(1 for t in trades if t.rolls_crossed > 0)
     out_log(f"hotovo: {len(trades)} obchodov, nerozhodnutelnych minut {ambiguous}"
             + (f", zamietnutych vstupov pri rolovani {len(rejected)} orderov v {len(rejected_win)} oknach" if rejected else "")
             + (f", limitiek za trhom vyplnenych ako market {len(as_market)}" if as_market else "")
             + (f", zrusenych vstupov na prvom bare noveho kontraktu {roll_cancelled}" if roll_cancelled else "")
             + (f", vynechanych signalov nad riziko {skipped_risk} ({skipped_orders} orderov)" if skipped_risk else "")
+            + (f", obchodov drzanych cez roll {roll_held}" if roll_held else "")
             + (f" (fill v2 {fill.instrument})" if fill is not None else ""))
     result = EmulationResult(
         trades=trades, bars=len(chart), first_ms=chart[0].time if chart else None,
@@ -664,7 +694,7 @@ def emulate(
         ambiguous=ambiguous, daily_closes=[(d * 86_400_000, c) for d, c in sorted(daily.items())],
         rejected=len(rejected), limit_as_market=len(as_market), roll_windows=len(blocked),
         rejected_windows=len(rejected_win), roll_cancelled=roll_cancelled, skipped_risk=skipped_risk,
-        skipped_risk_orders=skipped_orders,
+        skipped_risk_orders=skipped_orders, roll_held=roll_held,
     )
     return result, runner
 
@@ -742,6 +772,7 @@ def summarize(rows: list[dict[str, Any]], wallet: float, result: EmulationResult
         "limit_as_market": result.limit_as_market, "roll_windows": result.roll_windows,
         **({"roll_cancelled": result.roll_cancelled} if result.roll_cancelled else {}),   # pri off bez kľúča
         **skipped_risk_keys(result.skipped_risk, result.skipped_risk_orders),   # pri 0 bez kľúčov
+        **({"roll_held": result.roll_held} if result.roll_held else {}),   # pri off bez kľúča
         "engine": "multicharts-emulator",
     }
     series = {

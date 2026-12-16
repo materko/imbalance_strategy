@@ -22,12 +22,12 @@ na TradingView stálo najviac času (viď docs/audity/GOLDEN_binance_2026-08-24.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from ...core import Bar, DrawCommand, InstrumentSpec, MarketContext
 from ...core.config import StrategyConfig
 from ...core.orders import OrderAction, OrderIntent
-from ...core.risk import TradePlan
+from ...core.risk import TradePlan, TrailingPlan
 from ...core.types import Direction
 from ...strategies import StrategySpec, spec_for_config
 from ...core.entry_confirm import wrap_entry_confirm
@@ -110,6 +110,8 @@ class MCRunner:
         self._live: dict[str, LiveOrder] = {}
         #: ordery zamietnuté brokerom (`reject`): ďalší ENTRY s tým istým id sa ignoruje, kým ho engine nezruší
         self.dead: set[str] = set()
+        #: hlásenia pre log hostiteľa (emulátor ich vypíše a zmaže): trailing pozície, ktorý runner pri rolle nenásobí
+        self.roll_notes: list[str] = []
         #: plán obchodu, ktorý sa práve drží (na SL/TP výstupy)
         self._open_plan: TradePlan | None = None
         self._open_id: str | None = None
@@ -173,6 +175,8 @@ class MCRunner:
         by dostal SL/TP toho druhého (audit N-CORE-2).
 
         `roll_jump` ide do `MarketContext.roll_jump` bez zmeny (emulátor pri `--roll-adjust on`, inak 1.0; U5.2).
+        Plán otvorenej pozície a extrém trailingu runner pri `roll_jump != 1.0` prenásobí skokom, ako engine svoj stav:
+        SL a TP idú ďalej v mierke nového kontraktu (úloha 8 U5.2).
         """
         if self.last_ts is not None and bar.time <= self.last_ts:
             return BarOutput()  # MultiCharts vie zavolať CalcBar na tom istom bare
@@ -190,6 +194,8 @@ class MCRunner:
                 self._live.pop(round_trip_id, None)
         if closed_trades is not None:
             self._closed_trades = closed_trades
+        if roll_jump != 1.0 and self._open_plan is not None:
+            self._roll_open_plan(roll_jump)
 
         # Pozícia sa otvorila -> ktorý order to bol, sa určí ešte PRED enginom, aby
         # dostal FILLED v tom istom bare (Freqtrade runner simuluje fill tiež pred enginom).
@@ -267,6 +273,23 @@ class MCRunner:
                 pnls = pnls[1:]  # SESSION_END sa v Pine do výhier nepočíta
             self._wins_today += sum(1 for p in pnls if p > 0)
         return limit
+
+    def _roll_open_plan(self, jump: float) -> None:
+        """Prvý bar nového kontraktu (back-adjust, úloha 8 U5.2): ceny plánu, vzdialenosti trailingu a extrém × skok.
+        Potomok `TrailingPlan` ostáva bez zmeny a runner to zapíše do `roll_notes` (C# `McRunner` rovnako); stratégie
+        s `roll_adjusted` ho nemajú (`test_rolls_held`)."""
+        plan = self._open_plan
+        trailing = plan.trailing
+        if trailing is not None and type(trailing) is TrailingPlan:
+            trailing = trailing.scaled(jump)
+        elif trailing is not None:
+            self.roll_notes.append(f"POZOR: trailing {type(trailing).__name__} pozicie {self._open_id} runner pri rolle"
+                                   " nenasobi (uloha 8 U5.2)")
+        self._open_plan = replace(plan, entry=plan.entry * jump, stop_loss=plan.stop_loss * jump,
+                                  take_profit=plan.take_profit * jump, sl_distance=plan.sl_distance * jump,
+                                  trailing=trailing)
+        if self._open_extreme is not None:
+            self._open_extreme *= jump
 
     def _trailed_stop(self, bar: Bar) -> float | None:
         """SL na tento bar — posunutý trailingom, ak už je aktivovaný.

@@ -196,6 +196,7 @@ def _check_emulator(m1, monkeypatch, strategy: str, net: str, profile: str, tf: 
     raw_on = _emu_csharp_key(m1, net, cfg, inst, roll_points(EMU_ROLLS), tf)
     assert _trades_cs(raw_on) == _trades_py(on)
     assert raw_on["roll_cancelled"] == on.roll_cancelled    # vstupy zo starého kontraktu zruší aj C# (nález H1)
+    assert raw_on["roll_held"] == on.roll_held              # obchody cez roll vo výstupe starého kontraktu (úloha 8)
     assert (on.roll_cancelled > 0) == cancels               # okno testu, v ktorom vstup cez roll naozaj čaká
     assert _trades_cs(_emu_csharp_key(m1, net, cfg, inst, None, tf)) == _trades_py(off)
 

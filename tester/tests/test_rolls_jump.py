@@ -276,7 +276,7 @@ def _emu_csharp(m1, cfg, points) -> dict:
 
 
 def _emu_python_profile(m1, strategy: str, profile: str, roll_adjust: str, monkeypatch, sets, tf: int = 3,
-                        roll_list=None):
+                        roll_list=None, fill=None):
     """Python emulátor stratégie s jej profilom a inštrumentom (`test_rolls_strategies`); `roll_list` nahradí
     `EMU_ROLLS`."""
     from tradebot.adapters.multicharts.emulator import emulate
@@ -289,11 +289,11 @@ def _emu_python_profile(m1, strategy: str, profile: str, roll_adjust: str, monke
     cfg = type(cfg).from_dict({**cfg.to_dict(), **sets})
     log: list[str] = []
     res, _r = emulate(cfg, inst, m1, tf, from_ms=EMU_FROM, to_ms=EMU_TO, spec=get_spec(strategy), blocked=[],
-                      roll_adjust=roll_adjust, log=log.append)
+                      roll_adjust=roll_adjust, log=log.append, fill=fill)
     return res, cfg, inst, log
 
 
-def _emu_csharp_key(m1, key: str, cfg, inst, points, tf: int = 3) -> dict:
+def _emu_csharp_key(m1, key: str, cfg, inst, points, tf: int = 3, fill=None) -> dict:
     """Natívny C# emulátor stratégie `key` (`test_rolls_strategies`)."""
     from System import Array, Double, Int64
     from TradeBot.Backtest import Candles, NativeBacktest
@@ -304,7 +304,7 @@ def _emu_csharp_key(m1, key: str, cfg, inst, points, tf: int = 3) -> dict:
     c.Time = Array[Int64]((m1["date"].astype("datetime64[ns, UTC]").astype("int64") // 1_000_000).tolist())
     for name in ("open", "high", "low", "close", "volume"):
         setattr(c, name.capitalize(), Array[Double](m1[name].astype(float).tolist()))
-    r = NativeBacktest.Run(key, json.dumps(cfg.to_dict()), instrument_json(inst, None, None, points), c, tf,
+    r = NativeBacktest.Run(key, json.dumps(cfg.to_dict()), instrument_json(inst, fill, None, points), c, tf,
                            EMU_FROM, EMU_TO, 0.0)
     return json.loads(NativeBacktest.ToJson(r))
 
