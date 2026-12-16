@@ -636,6 +636,11 @@ s HTF ≥ 1 deň). Živý kód sa nemení:
   (`OldContractCheck`) a rieši ho operátor;
 - graf so stratégiou (`TradeBotStrategy.cs`) má rovnaké správanie pri politike zlúčenia „Merge back adjusted“ alebo „Do not
   merge“; pri „Merge non back adjusted“ by skok v rade bol;
+- pri štarte (`State.DataLoaded`) preto `TradeBotStrategy.cs` číta `Instrument.MasterInstrument.MergePolicy`; pri
+  `MergeNonBackAdjusted` zapíše varovanie do Output a mimo Strategy Analyzera aj do logu NinjaTradera, pre každý engine
+  (príznak `roll_adjusted` je len v Python `StrategySpec`);
+- pri `UseGlobalSettings` NinjaScript globálnu politiku z *Tools → Options → Market data* nečíta; stratégia do Output
+  napíše pripomienku a politiku over operátor;
 - MT5 obchoduje CFD bez rollov, skok tam nevzniká.
 
 ## Ako pridať ďalšiu stratégiu s C# jadrom

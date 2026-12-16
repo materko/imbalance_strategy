@@ -330,6 +330,20 @@ namespace NinjaTrader.NinjaScript.Strategies
                 Print("TradeBot " + EngineKey + ": TF " + _chartTfMinutes + "m, predhistoria " + _engine.RequiredHistory
                       + " barov (" + (_engine.Warmup != null ? _engine.Warmup.Describe() : "") + "), tick " + Instrument.MasterInstrument.TickSize
                       + ", bod " + Instrument.MasterInstrument.PointValue);
+                // politika zlucenia (U5.2 bod 9): pri "Merge non back adjusted" ma rad skok rollu bez RollJump. NinjaScript
+                // dava len politiku master instrumentu; globalnu z Tools > Options (UseGlobalSettings) necita. Priznak
+                // roll_adjusted je len v Python StrategySpec, preto varovanie pre kazdy engine.
+                MergePolicy policy = Instrument.MasterInstrument.MergePolicy;
+                if (policy == MergePolicy.MergeNonBackAdjusted)
+                {
+                    string merge = "TradeBot " + EngineKey + ": POZOR, " + Instrument.FullName + " ma politiku zlucenia Merge non back adjusted"
+                                   + " - rad ma skok rollu bez RollJump; nastav Do not merge alebo Merge back adjusted (U5.2)";
+                    Print(merge);
+                    if (!IsInStrategyAnalyzer) Log(merge, LogLevel.Warning);   // optimalizacia: DataLoaded v kazdej iteracii
+                }
+                else if (policy == MergePolicy.UseGlobalSettings)
+                    Print("TradeBot " + EngineKey + ": " + Instrument.FullName + " berie politiku zlucenia z Tools > Options > Market data"
+                          + " - over, ze nie je Merge non back adjusted (U5.2)");
                 // control subor: v Strategy Analyzeri sa neovlada nic; nazivo sa precita hned (pred prvym barom
                 // je vymena profilu zadarmo - engine este nic nevidel, historia grafu sa prehra do noveho)
                 if (!IsInStrategyAnalyzer) ControlInit();
