@@ -130,7 +130,9 @@ Hotové 16. 12. 2026, kroky 1 až 3 (`tester/tests/test_rolls_strategies.py`, �
   orderov a stavu s C# bar po bare. `svp` nemá C# port.
 - Emulátor: limitka čaká cez roll pri `nyva` (retest z rangu 18:00–19:00 NY) a pri `EntryOrderEngine` (rad posunutý
   o 15 h, roll každý deň). `roll_cancelled > 0` a Python a C# dajú tie isté obchody.
-- Krok 4 (meranie na hube) je otvorený.
+- Krok 4 hotový 16. 12. 2026 ([2026-12-16-roll-zrusenie-vstupu.md](../../merania/2026-12-16-roll-zrusenie-vstupu.md)):
+  11 dvojíc `on` z bodu 5 dalo tie isté obchody. Nová vetva sa s profilmi `ZAKLAD` nespustí. Meranie nepokrýva
+  `nyva` s `entryMode` `retest` ani profily s `entryOrderType` `limit`.
 - Otvorené: market vstup z posledného baru starého kontraktu `svp` a `nyva` započítajú už pri signáli
   (`maxTradesPerDay`, `svp` aj kresbu). Emulátor ho na bare rollu zruší, počet ostane.
 
@@ -144,6 +146,9 @@ Kroky:
 2. **Rozhodnutie:** (a) emulátor zavrie pozíciu na poslednom bare starého kontraktu (ako postup operátora);
    (b) PnL obchodu sa prepočíta skokom (výstup v mierke starého kontraktu); (c) bez zmeny, len varovanie v súhrne.
 3. Implementácia podľa rozhodnutia v Python aj C# emulátore s paritou; počet takých obchodov do súhrnu.
+
+Krok 1 je hotový v meraní z 15. 12. (tabuľka „Obchody cez roll“). **Rozhodnuté 16. 12. 2026: (b).** Obchod drží čas
+vstupu aj výstupu; cena výstupu sa vydelí skokmi rollov, ktoré pozícia prešla, takže PnL je v mierke starého kontraktu.
 
 ## 9. Politika zlúčenia v NinjaTrader grafe (nízka)
 
@@ -195,7 +200,7 @@ Kroky:
 |---|---|---|
 | 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
 | 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | čaká na meranie |
-| 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | čaká na meranie |
+| 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | rozhodnuté 16. 12.: (b) prepočet skokom |
 | 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite), ponechanie čaká na potvrdenie |
 | 1 | zmazať `tester/agent_state.json.corrupt-20261215-220941` | rozhodnuté 16. 12.: zmazať po oprave |
 | — | spresnenie pravidla režimu z bodu 6 (výsledky registra, podmienka rollov) | potvrdené 16. 12. |
