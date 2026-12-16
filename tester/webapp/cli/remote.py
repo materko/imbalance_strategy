@@ -106,10 +106,9 @@ def _remote_submit(args: argparse.Namespace, params: dict, settings: dict, note:
                                 max_wait_seconds=max_wait, estimate_seconds=odhad, note=note,
                                 version=verzia or None, max_seconds=max_seconds,
                                 plan_total=telo["plan_total"], plan_done=telo["plan_done"])
-            stav = hub_config.load_state()
-            stav.sent[job["id"]] = {"kind": kind, "note": note, "created": job.get("created"),
-                                    "status": job.get("status"), "run_ids": [], "error": None}
-            hub_config.save_state(stav)
+            # pod zámkom a len tento záznam: paralelné CLI ani agent webapp si záznamy neprepíšu
+            hub_config.record_sent(job["id"], {"kind": kind, "note": note, "created": job.get("created"),
+                                               "status": job.get("status"), "run_ids": [], "error": None})
     except NoCapacityError as exc:
         raise SystemExit(f"hub odmietol vypocet: {exc.detail.get('message') if isinstance(exc.detail, dict) else exc.detail}\n"
                          f"  najskorsi start: {fmt_eta(exc.eta_start)}; skus --queue (pripadne --max-wait MIN)")
@@ -152,6 +151,17 @@ def _remote_wait(args: argparse.Namespace, job_id: str, settings: dict, quiet: b
 
     job = client.wait(job_id, on_tick=tick, on_outage=vypadok)
     run_ids = client.collect(job["id"], store.root)
+    # výsledok vyzdvihlo CLI (hub ho agentovi už neponúkne): záznam `sent` inak čaká na karte Hub navždy
+    from datetime import datetime, timezone
+
+    from ...hub import config as hub_config
+
+    try:   # záznam je len pre kartu Hub: beh je už v histórii, chyba zápisu ho nezastaví
+        hub_config.update_sent(job["id"], status=job.get("status"), error=job.get("error"), run_ids=list(run_ids),
+                               agent=job.get("agent"),
+                               collected=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+    except OSError as e:
+        print(f"[remote] stav agenta sa nezapísal ({e}) - beh je v histórii", file=sys.stderr, flush=True)
     if job["status"] != "done":
         return {"id": run_ids[0] if run_ids else job["id"], "status": job["status"],
                 "error": job.get("error") or f"vypocet skoncil ako {job['status']}", "settings": settings}

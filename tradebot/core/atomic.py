@@ -9,7 +9,8 @@ manifest odvodených timeframov):
 * **`file_lock`** stráži „prečítaj – uprav – zapíš" medzi procesmi (webapp a podproces Freqtrade píšu ten
   istý manifest);
 * **`read_json`** pokazený súbor odloží ako `<meno>.corrupt-<čas>` a nahlas to zaloguje, namiesto aby sa
-  ticho tváril ako prázdny (N-HUB-9: pokazený `state.json` = hub bez výpočtov a nikto nevie prečo).
+  ticho tváril ako prázdny (N-HUB-9: pokazený `state.json` = hub bez výpočtov a nikto nevie prečo); pri
+  `PermissionError` (Windows: zapisovač práve robí `os.replace`) chvíľu čaká a číta znova.
 """
 
 from __future__ import annotations
@@ -106,6 +107,10 @@ def file_lock(path: Path | str, *, timeout: float = 10.0, stale: float = 60.0) -
                     continue
             except OSError:
                 continue   # medzitým zmizol - skúsiť znova
+        except PermissionError:
+            if os.name != "nt":
+                break      # POSIX: adresár bez práva zápisu - bez zámku
+            # Windows: zámok druhého procesu sa práve maže (delete pending) - skúsiť znova do limitu
         except OSError:
             break          # adresár len na čítanie a pod. - bez zámku
         if time.monotonic() >= deadline:
@@ -126,13 +131,22 @@ def read_json(path: Path | str, default: Any = None, *, what: str = "") -> Any:
     """JSON zo súboru. Chýbajúci súbor = `default` bez hluku. Súbor, ktorý sa nedá prečítať alebo nie je
     JSON, sa odloží ako `<meno>.corrupt-<čas>` (dá sa ručne obnoviť), zaloguje sa chyba a vráti sa `default`."""
     path = Path(path)
-    try:
-        text = path.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return default
-    except OSError as exc:
-        log.error("%s %s sa nedá prečítať (%s) - pokračujem s prázdnym", what or "súbor", path, exc)
-        return default
+    for wait in (*_REPLACE_WAITS, None):
+        try:
+            text = path.read_text(encoding="utf-8")
+            break
+        except FileNotFoundError:
+            return default
+        except PermissionError as exc:
+            # Windows: zapisovač práve robí `os.replace` (alebo súbor drží antivírus) — chvíľu počkať, inak by
+            # „prečítaj – uprav – zapíš“ zapísal prázdny stav namiesto súčasného
+            if wait is None:
+                log.error("%s %s sa nedá prečítať (%s) - pokračujem s prázdnym", what or "súbor", path, exc)
+                return default
+            time.sleep(wait)
+        except OSError as exc:
+            log.error("%s %s sa nedá prečítať (%s) - pokračujem s prázdnym", what or "súbor", path, exc)
+            return default
     try:
         return json.loads(text)
     except ValueError as exc:

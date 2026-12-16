@@ -76,7 +76,9 @@ na minúty jedno. Hub sám nič nepočíta a nič nevie o stratégiách — nesi
   s výpočtami vo fronte sú po štarte stále tam; agenti sú offline, kým sa neohlásia.
 - **Agent má stav na disku** (`tester/agent_state.json`): čo **poslal** a ešte sa
   nevrátilo, čo **počíta** pre hub (hub výpočet → lokálny beh) a čo spočítal, ale nemal
-  komu odovzdať (`undelivered`). Po reštarte vo všetkom pokračuje.
+  komu odovzdať (`undelivered`). Po reštarte vo všetkom pokračuje. Zápis ide pod zámkom medzi procesmi:
+  CLI pridá a po vyzdvihnutí doplní len svoj záznam `sent`, agent záznamy CLI pri zápise zlúči (16. 12. 2026,
+  súbeh paralelných `cli run --remote`).
 - **Výsledok je adresár behu.** Počítajúci agent beh spočíta do vlastnej histórie
   (`tester/runs/`), po dobehnutí adresár zabalí (u hyperoptu aj päť overovacích behov
   víťaza) a odovzdá hubu. Zadávateľ ho dostane vo svojom heartbeate, rozbalí do svojej

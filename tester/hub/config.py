@@ -36,24 +36,28 @@ Premenné prostredia prebijú súbor (`TRADEBOT_HUB_URL`, `TRADEBOT_HUB_TOKEN`,
 Stav agenta (`tester/agent_state.json`) je oddelený od konfigurácie: čo agent **poslal**
 a ešte sa mu nevrátilo, čo práve **počíta** pre hub (hub job → lokálny beh) a čo spočítal,
 ale **nemal komu odovzdať**. Po reštarte agent v oboch pokračuje: čakajúce výsledky si
-vyzdvihne, bežiace behy ďalej hlási.
+vyzdvihne, bežiace behy ďalej hlási. Zápis ide pod zámkom medzi procesmi: CLI pridá a doplní len svoj záznam
+`sent` (`record_sent`, `update_sent`) a agent pri zápise záznamy CLI zlúči do svojho stavu (`save_state`).
 """
 
 from __future__ import annotations
 
 import json
+import logging
 import os
 import socket
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tradebot.core.atomic import read_json, write_json_atomic
+from tradebot.core.atomic import file_lock, read_json, write_json_atomic
 from tradebot.core.env import getenv
 from tradebot.core.paths import AGENT_CONFIG, AGENT_STATE
 
 __all__ = ["AgentConfig", "AgentState", "ROLES", "ROLE_COMPUTE", "ROLE_LIVE", "load", "save",
-           "load_state", "save_state", "normalize_role"]
+           "load_state", "save_state", "record_sent", "update_sent", "normalize_role"]
+
+log = logging.getLogger(__name__)
 
 #: Interval heartbeatu agenta. 3 s: heartbeat je lacný (malý JSON) a je to zároveň strop
 #: na oneskorenie live telemetrie a pokynov z hubu (`agent_timeout` hubu ostáva 45 s).
@@ -188,12 +192,80 @@ def load_state(path: Path | None = None) -> AgentState:
                       undelivered=dict(data.get("undelivered") or {}))
 
 
+#: zámok stavu agenta: zápis trvá milisekundy; krátky limit a krátka doba „zámok spadnutého procesu“, aby zámok
+#: zabitého CLI nebrzdil heartbeat agenta (ten zapisuje pod `_state_lock`)
+_LOCK = {"timeout": 3.0, "stale": 20.0}
+_UNREADABLE = object()
+
+
+def _disk_state(path: Path) -> dict[str, Any] | None:
+    """Stav z disku pod zámkom: `{}` bez súboru, None = súbor je, ale nedá sa prečítať (pokazený sa odloží)."""
+    if not path.is_file():
+        return {}
+    data = read_json(path, _UNREADABLE, what="stav agenta")
+    return data if isinstance(data, dict) else None
+
+
 def save_state(state: AgentState, path: Path | None = None) -> Path:
+    """Stav agenta na disk pod zámkom medzi procesmi (`file_lock`), atomicky (jedinečný dočasný súbor).
+
+    Záznamy `sent` z disku sa pred zápisom zlúčia do `state` (15. 12. 2026: paralelné `cli run --remote` a agent
+    webapp si stav prepisovali):
+    - záznam, ktorý stav v pamäti nepozná, zapísalo CLI (`record_sent`) a doplní sa;
+    - záznam, ktorý na disku vyzdvihlo CLI (`collected`, `update_sent`) a v pamäti nie, prevezme polia z disku;
+    - inak má prednosť záznam v pamäti. Agent záznamy `sent` nemaže, preto zlúčenie nič zmazané nevráti."""
     path = Path(path or AGENT_STATE)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    with open(tmp, "w", encoding="utf-8", newline="\n") as fh:
-        json.dump(state.to_dict(), fh, ensure_ascii=False, indent=2, default=str)
-        fh.write("\n")
-    os.replace(tmp, path)
+    with file_lock(path, **_LOCK):
+        disk = _disk_state(path)
+        if disk is None:
+            log.warning("stav agenta %s sa nedá prečítať - záznamy CLI sa nezlúčia", path)
+        for job_id, entry in ((disk or {}).get("sent") or {}).items():
+            mine = state.sent.get(job_id)
+            if mine is None:
+                state.sent[job_id] = entry
+            elif isinstance(entry, dict) and entry.get("collected") and not mine.get("collected"):
+                mine.update(entry)
+        write_json_atomic(path, state.to_dict(), indent=2, default=str)
+    return path
+
+
+def _update_disk(path: Path, change) -> None:
+    """Zmena `sent` na disku pod zámkom; `computing` a `undelivered` ostanú, ako ich nechal agent. Súbor, ktorý sa
+    nedá prečítať, sa neprepíše (záznam `sent` je len pre prehľad, stav agenta je dôležitejší)."""
+    with file_lock(path, **_LOCK):
+        disk = _disk_state(path)
+        if disk is None:
+            log.warning("stav agenta %s sa nedá prečítať - záznam výpočtu sa nezapíše", path)
+            return
+        sent = dict(disk.get("sent") or {})
+        if not change(sent):
+            return
+        write_json_atomic(path, {"sent": sent, "computing": dict(disk.get("computing") or {}),
+                                 "undelivered": dict(disk.get("undelivered") or {})}, indent=2, default=str)
+
+
+def record_sent(job_id: str, entry: dict[str, Any], path: Path | None = None) -> Path:
+    """Zápis jedného zadaného výpočtu (`sent`) z CLI pod zámkom (`_update_disk`)."""
+    path = Path(path or AGENT_STATE)
+
+    def change(sent: dict[str, Any]) -> bool:
+        sent[job_id] = entry
+        return True
+
+    _update_disk(path, change)
+    return path
+
+
+def update_sent(job_id: str, path: Path | None = None, **fields: Any) -> Path:
+    """Doplnenie polí záznamu `sent` z CLI (po vyzdvihnutí výsledku: `status`, `run_ids`, `collected`). Záznam,
+    ktorý na disku nie je, sa nezakladá."""
+    path = Path(path or AGENT_STATE)
+
+    def change(sent: dict[str, Any]) -> bool:
+        if not isinstance(sent.get(job_id), dict):
+            return False
+        sent[job_id] = {**sent[job_id], **fields}
+        return True
+
+    _update_disk(path, change)
     return path

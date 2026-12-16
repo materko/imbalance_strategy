@@ -62,6 +62,8 @@ tester/hub_data/
 tester/agent.json
 tester/live/
 tester/agent_state.json
+tester/agent_state.json.*
+tester/.agent_state.json.*.tmp
 tester/hub_pull_request*
 tester/hub_pull_result*
 tester/hub_pull_conflicts/
