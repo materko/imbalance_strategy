@@ -100,6 +100,7 @@ def build(ctx: AppContext) -> APIRouter:
             if (strategy_of(rec) != strategy or rec.get("status") != "done"
                     or s.get("pair") != req.pair or s.get("timeframe") != req.timeframe
                     or s.get("timerange") not in okna or (s.get("engine") or engine) != engine
+                    or (s.get("roll_adjust") or "off") != (vzor.get("roll_adjust") or "off")
                     or s.get("sweep") or s.get("plateau") or not _same_config(norm, rec)):
                 continue
             w = s["timerange"]
@@ -112,6 +113,7 @@ def build(ctx: AppContext) -> APIRouter:
             if (s.get("pair") == req.pair and s.get("timeframe") == req.timeframe
                     and s.get("timerange") in okna and (s.get("strategy") or DEFAULT_STRATEGY) == strategy
                     and (s.get("engine") or engine) == engine and job is not None
+                    and (s.get("roll_adjust") or "off") == (vzor.get("roll_adjust") or "off")
                     and _same_config(norm, {"settings": s, "params": job.params})):
                 vo_fronte[s["timerange"]] = j
         rozsah = next((p for p in available_pairs() if p["pair"] == req.pair), None) or {}

@@ -172,7 +172,7 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
 
 ---
 
-## Kde sme (2026-12-15)
+## Kde sme (2026-12-16)
 
 - **Kalibrácia smernice (13. 12. 2026, pilot):** `tester/calibration/` overuje na syntetických svetoch so známou výhodou
   (3 rodiny generátorov, 7 druhov výhody, PF 1,00 – 2,00, 150 – 2 000 obchodov), či cesta smernice (ladenie, plató, WF,
@@ -305,14 +305,16 @@ Koncept, čo kam patrí, a podrobná mapa: [docs/DIRECTORIES.md](docs/DIRECTORIE
     korelácie.
   - **Rolovanie:** `--skip-roll auto` nechá stratégie, ktoré čítajú predošlú seansu, bez vstupov v deň rolovania
     a 1 seansu po ňom (Python aj C#).
-  - **Back-adjust pomerom (U5.2, 13. 12.):** `cli run --roll-adjust off|on`, predvolene `off`. Pri `on` stratégia
+  - **Back-adjust pomerom (U5.2, 13. 12.):** `cli run --roll-adjust off|on`, od 16. 12. predvolene `on`. Pri `on` stratégia
     s `roll_adjusted` prenásobí stav naprieč dňami na bare s rollom (v C# porte rovnako). Príznak majú `tks`,
     `voltbreak`, `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`, `vwapadx` a `mtkzone` s kópiami (bod 3: stratégie
     s C# portom, `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`). Bod 4 (stratégie len v Pythone, ktoré čítajú
     predošlú seansu, `prior_session`) pridal `gap`, `nocpon`, `tmr`, `svp`, `varev`, `asiasweep`, `nakedpoc`, `ivb`,
     `mag7` a `silverbullet` a ich kópie. Meranie `on` proti `--skip-roll auto` (bod 5, 15. 12.):
     [docs/merania/2026-12-15-roll-adjust-proti-skip-roll.md](docs/merania/2026-12-15-roll-adjust-proti-skip-roll.md);
-    ďalej je rozhodnutie používateľa o predvolenom režime (bod 6).
+    Bod 6 (16. 12.): `on` je predvolený v behu, hľadaní, odolnosti, WF, trezore, roku A aj publikovanom teste; hypotéza
+    drží režim svojho prvého pokusu. NinjaTrader naživo beží na jednom kontrakte a po rolle prehrá predhistóriu
+    nového, takže `roll_jump` ostáva 1.0 ([docs/NINJATRADER.md](docs/NINJATRADER.md)).
   - **`rolls.json`:** nesie skok kontraktov (`bento_import --rolls-only`; ES a MNQ hotové).
 - **Trezor C a prísnosť (zmena smernice 4. 12., §12):** `tester.c_source` overí 1m sviečky NinjaTradera proti
   Databentu (tolerancie v1) a vyrobí diery bez vstupov; `c_from` 2026-11-27 všetkým trhom, C otvorí len kľúč

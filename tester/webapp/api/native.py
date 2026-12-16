@@ -79,11 +79,12 @@ def build(ctx: AppContext) -> APIRouter:
         try:
             if req.fill not in (None, "", "v1", "v2") or req.skip_roll not in (None, "", "auto", "on", "off"):
                 raise ValueError(f"fill {req.fill!r} (v1, v2) / skip_roll {req.skip_roll!r} (auto, on, off)")
-            from tradebot.core.rolls import require_off
+            from tradebot.core.rolls import ADJUST_MODES, DEFAULT_ADJUST
 
-            require_off(req.roll_adjust, "/api/native/backtests")
+            if req.roll_adjust not in (None, "", *ADJUST_MODES):
+                raise ValueError(f"roll_adjust {req.roll_adjust!r} ({', '.join(ADJUST_MODES)})")
             runner = native.NativeRunner(req.strategy, inst, timeframe_minutes(tf), fee, fill=req.fill or "default",
-                                         skip_roll=req.skip_roll or "auto")
+                                         skip_roll=req.skip_roll or "auto", roll_adjust=req.roll_adjust or DEFAULT_ADJUST)
         except (ValueError, FileNotFoundError) as exc:
             raise HTTPException(422, str(exc))
         t0 = time.perf_counter()
@@ -109,6 +110,7 @@ def build(ctx: AppContext) -> APIRouter:
             out.append(row)
         return {"strategy": req.strategy, "pair": req.pair, "timeframe": tf, "fee": fee, "windows": okna,
                 "fill": runner.fill_mode, "skip_roll": req.skip_roll or "auto",
+                "roll_adjust": "on" if runner.adjusted else "off",
                 "runs": len(ulohy), "seconds": round(time.perf_counter() - t0, 3), "results": out}
 
     return router

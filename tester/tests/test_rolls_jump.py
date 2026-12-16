@@ -364,29 +364,50 @@ def test_bez_priznaku_strategia_dostane_1(monkeypatch, _m1):
 
 
 def test_cli_a_json_instrumentu(monkeypatch, capsys):
-    """`--roll-adjust` je predvolene off; do nastavení behu ide efektívny stav (`on` len so `roll_adjusted`, inak
-    varovanie a off); trezor, rok A a publikovaný test `on` odmietnu; body rollov idú do C# na bit (A3, A4)."""
+    """`--roll-adjust` je predvolene on (U5.2 bod 6); do nastavení behu ide efektívny stav (`on` len so
+    `roll_adjusted`, výslovný `on` bez príznaku s varovaním, Freqtrade len off); hypotéza s pokusmi dosadí svoj režim
+    a iný odmietne; body rollov idú do C# na bit (A3, A4)."""
     import struct
 
     from tester.native import instrument_json
     from tester.webapp.cli.parser import build_parser
-    from tester.webapp.cli.run import _prepare, cmd_run
+    from tester.webapp.cli.run import _prepare
     from tradebot.core.types import INSTRUMENTS
     from tradebot.strategies import STRATEGIES
 
     p = build_parser("test")
     base = ["run", "--strategy", "orb", "--pair", "NAS100/USD", "--engine", "multicharts", "--timerange", "20240101-20240201"]
-    assert p.parse_args(base).roll_adjust == "off"
-    _params, s_off = _prepare(p.parse_args(base), check_engine=False)
+    from tester import register as rg
+
+    assert p.parse_args(base).roll_adjust is None
+    _params, s_def = _prepare(p.parse_args(base), check_engine=False)
+    assert "roll_adjust" not in s_def and "nemá roll_adjusted" not in capsys.readouterr().err   # bez príznaku ticho
     _params, s_bez = _prepare(p.parse_args([*base, "--roll-adjust", "on"]), check_engine=False)
-    assert "roll_adjust" not in s_off and "roll_adjust" not in s_bez
+    assert "roll_adjust" not in s_bez
     assert "nemá roll_adjusted" in capsys.readouterr().err
     monkeypatch.setitem(STRATEGIES, "orb", replace(STRATEGIES["orb"], roll_adjusted=True))
-    _params, s_on = _prepare(p.parse_args([*base, "--roll-adjust", "on"]), check_engine=False)
+    assert "roll_adjust" not in _prepare(p.parse_args(base), check_engine=False)[1]     # NAS100 CFD rolly nemá
+    base = ["run", "--strategy", "orb", "--pair", "MNQ/USD", "--engine", "multicharts", "--timerange", "20240101-20240201"]
+    _params, s_on = _prepare(p.parse_args(base), check_engine=False)
     assert s_on["roll_adjust"] == "on"
-    for extra in (["--vault", "B"], ["--year-a"], ["--published"]):
-        with pytest.raises(SystemExit, match="roll-adjust on"):
-            cmd_run(p.parse_args([*base, "--roll-adjust", "on", "--hypothesis", "x", *extra]))
+    _params, s_off = _prepare(p.parse_args([*base, "--roll-adjust", "off"]), check_engine=False)
+    assert "roll_adjust" not in s_off
+    ft = ["run", "--strategy", "orb", "--pair", "BTC/USDT:USDT", "--engine", "freqtrade", "--timerange", "20240101-20240201"]
+    assert "roll_adjust" not in _prepare(p.parse_args(ft), check_engine=False)[1]
+    with pytest.raises(SystemExit, match="len pre emulátor"):
+        _prepare(p.parse_args([*ft, "--roll-adjust", "on"]), check_engine=False)
+    monkeypatch.setattr(rg, "roll_regime", lambda h, *a, **k: "off" if h == "stara" else None)
+    _params, s_h = _prepare(p.parse_args([*base, "--hypothesis", "stara"]), check_engine=False)
+    assert "roll_adjust" not in s_h
+    with pytest.raises(SystemExit, match="režime --roll-adjust off"):
+        _prepare(p.parse_args([*base, "--hypothesis", "stara", "--roll-adjust", "on"]), check_engine=False)
+    assert _prepare(p.parse_args([*base, "--hypothesis", "nova"]), check_engine=False)[1]["roll_adjust"] == "on"
+    monkeypatch.setattr(rg, "roll_regime", lambda h, *a, **k: "on")
+    assert "roll_adjust" not in _prepare(p.parse_args([*ft, "--hypothesis", "h"]), check_engine=False)[1]   # BTC: bez rollov
+    with pytest.raises(SystemExit, match="ide v režime on"):
+        _prepare(p.parse_args([*base[:-4], "--engine", "freqtrade", "--timerange", "20240101-20240201",
+                               "--hypothesis", "h"]), check_engine=False)
+    assert "POZOR" not in capsys.readouterr().err
     inst = INSTRUMENTS["nas100_dukascopy"]
     assert "roll_points" not in json.loads(instrument_json(inst, None, None, []))
     d = json.loads(instrument_json(inst, None, None, [(1_700_000_000_000, 1.0123456789012345)]))

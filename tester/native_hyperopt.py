@@ -234,9 +234,9 @@ def config_json(base: dict[str, Any], cfg_cls: type, plan: Plan, params: dict[st
 _M1_CACHE: dict[str, Any] = {}
 
 
-def _py_task(task: tuple[str, str, str, int, float, str | None, str, str]) -> dict[str, Any]:
+def _py_task(task: tuple[str, str, str, int, float, str | None, str, str, str]) -> dict[str, Any]:
     """Jeden beh Python emulátora v pracovnom procese -> `{"rows": [...]}` (riadky ako `trades.json`) alebo `error`."""
-    strategy, inst_key, cfg_json, tf, fee, fill_mode, skip_roll, window = task
+    strategy, inst_key, cfg_json, tf, fee, fill_mode, skip_roll, window, roll_adjust = task
     try:
         import pandas as pd
 
@@ -252,7 +252,7 @@ def _py_task(task: tuple[str, str, str, int, float, str | None, str, str]) -> di
         od, do = window_ms(window)
         fill, _ = fill_resolve(fill_mode, inst_key)
         res, _r = emulate(cfg, inst, _M1_CACHE[path], tf, from_ms=None if od < 0 else od, to_ms=None if do < 0 else do,
-                          fee=fee, fill=fill, skip_roll=skip_roll)
+                          fee=fee, fill=fill, skip_roll=skip_roll, roll_adjust=roll_adjust)
         return {"rows": rows_from_trades(res.trades, inst, fee)}
     except Exception as exc:  # noqa: BLE001 - jeden beh nesmie zhodiť dávku
         return {"error": f"{type(exc).__name__}: {exc}"}
@@ -263,7 +263,7 @@ class PythonRunner:
     `emulate` ako beh do histórie) v pracovných procesoch. Pomalší než C#, ale tie isté obchody ako obyčajný beh."""
 
     def __init__(self, strategy: str, inst: Any, timeframe: int, fee: float, threads: int = 0, *,
-                 fill: str | None = "default", skip_roll: str | None = "auto") -> None:
+                 fill: str | None = "default", skip_roll: str | None = "auto", roll_adjust: str | None = "off") -> None:
         import os
 
         from .native import _inst_key
@@ -280,14 +280,20 @@ class PythonRunner:
 
         self.fill_mode = fill_resolve(self.fill_arg, self.inst_key)[1]
         self.skip_roll = skip_roll or "auto"
+        from tradebot.core.rolls import adjust_active, resolve as _rolls
+
+        #: back-adjust pomerom (U5.2) ako `NativeRunner`: `adjusted` = efektívny stav, `blocked` = okná pre výpis
+        self.roll_adjust = roll_adjust or "off"
+        self.adjusted = adjust_active(self.roll_adjust, self.spec.roll_adjusted)
+        self.blocked = _rolls(self.skip_roll, strategy, inst, adjusted=self.adjusted)
         if not engines.one_minute_file(inst).exists():
             raise FileNotFoundError(f"chýbajú 1m dáta {engines.one_minute_file(inst)}")
 
     def run_many(self, tasks: list[tuple[str, str]]) -> list[dict[str, Any]]:
         if not tasks:
             return []
-        args = [(self.strategy, self.inst_key, c, self.timeframe, self.fee, self.fill_arg, self.skip_roll, w)
-                for c, w in tasks]
+        args = [(self.strategy, self.inst_key, c, self.timeframe, self.fee, self.fill_arg, self.skip_roll, w,
+                 self.roll_adjust) for c, w in tasks]
         if self.workers <= 1 or len(args) == 1:
             return [_py_task(a) for a in args]
         from concurrent.futures import ProcessPoolExecutor
@@ -297,11 +303,12 @@ class PythonRunner:
 
 
 def make_runner(strategy: str, inst: Any, timeframe: int, fee: float, threads: int = 0, *,
-                fill: str | None = "default", skip_roll: str | None = "auto") -> Any:
+                fill: str | None = "default", skip_roll: str | None = "auto", roll_adjust: str | None = "off") -> Any:
     """C# jadro, keď ho stratégia má (`NativeRunner`), inak Python emulátor (`PythonRunner`)."""
     if csharp_key(strategy) is not None:
-        return NativeRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll)
-    return PythonRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll)
+        return NativeRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll,
+                            roll_adjust=roll_adjust)
+    return PythonRunner(strategy, inst, timeframe, fee, threads, fill=fill, skip_roll=skip_roll, roll_adjust=roll_adjust)
 
 
 def _rows(runner: Any, res: dict[str, Any]) -> list[dict[str, Any]] | None:
@@ -826,6 +833,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="plnenie emulátora: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne, porovnanie)")
     ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
                     help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5)")
+    ap.add_argument("--roll-adjust", choices=("off", "on"), default="on",
+                    help="futures: back-adjust pomerom (SMERNICA V2 U5.2); predvolene on (U5.2 bod 6)")
     ap.add_argument("--wallet", type=float, default=10000)
     ap.add_argument("--out", help="JSON s epochami a overením (default: nič sa neukladá)")
     a = ap.parse_args(argv)
@@ -841,8 +850,10 @@ def main(argv: list[str] | None = None) -> int:
     spec = get_spec(a.strategy)
     tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
     runner = NativeRunner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
-                          skip_roll=a.skip_roll)
-    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania)")
+                          skip_roll=a.skip_roll, roll_adjust=a.roll_adjust)
+    roll = "on" if runner.adjusted else "off"
+    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(runner.blocked)} okien rolovania), "
+          f"roll-adjust {roll}")
     objectives = [o.strip() for o in (a.objectives or "").split(",") if o.strip()]
     from .register import RegisterError, check_windows, default_windows, l_timerange, market_of_instrument
 
@@ -877,7 +888,7 @@ def main(argv: list[str] | None = None) -> int:
                 "mode": "walkforward", "plan": plan.to_dict(), "instrument": a.instrument, "timeframe": tf,
                 "windows": wf_okna, "anchored": a.anchored, "train_windows": max(1, a.train_windows),
                 "sampler": a.sampler, "fee": a.fee, "fill": runner.fill_mode, "skip_roll": a.skip_roll,
-                "seconds": wf.seconds, "folds": wf.folds, "verdict": wf.verdict, "last": wf.last,
+                "roll_adjust": roll, "seconds": wf.seconds, "folds": wf.folds, "verdict": wf.verdict, "last": wf.last,
                 "epochs": [e.to_dict() for e in wf.epochs],
             }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
             print(f"\nulozene: {a.out}")
@@ -935,7 +946,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.out).write_text(json.dumps({
             "mode": "search", "plan": plan.to_dict(), "instrument": a.instrument, "timeframe": tf,
             "timerange": a.timerange, "windows": tuned, "aggregate": a.aggregate, "objectives": list(search.objectives),
-            "select": a.select, "sampler": a.sampler, "fee": a.fee, "fill": runner.fill_mode, "skip_roll": a.skip_roll, "seconds": search.seconds, "best": best,
+            "select": a.select, "sampler": a.sampler, "fee": a.fee, "fill": runner.fill_mode, "skip_roll": a.skip_roll, "roll_adjust": roll, "seconds": search.seconds, "best": best,
             "pareto": search.pareto, "plateau": search.plateau, "pbo": pbo,
             "epochs": [e.to_dict() for e in search.epochs], "verification": records,
         }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")

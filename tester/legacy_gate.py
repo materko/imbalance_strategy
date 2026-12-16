@@ -529,12 +529,13 @@ def robust_payload(job: Job) -> dict[str, Any]:
     """Zadanie merania odolnosti jednej konfigurácie pre hub (`tester.hub.robustjob`) — tie isté argumenty ako
     lokálny `run_job`, okná L trhu."""
     from .hub.robustjob import build_payload
-    from .register import l_windows
+    from .register import l_windows, roll_adjust_for
 
     a = ROBUST_ARGS
     return build_payload(job.profile, job.pair, job.tf, a["fee"], windows=l_windows(str(job.market)),
                          fee_mult=a["fee_mult"], delay=a["delay"], fill=a["fill"], skip_roll=a["skip_roll"],
-                         nulltest=None, strategy=job.key, note=f"krok 10 {job.hypothesis} {job.name}")
+                         nulltest=None, strategy=job.key, note=f"krok 10 {job.hypothesis} {job.name}",
+                         roll_adjust=roll_adjust_for(job.hypothesis, None, key=job.key, pair=job.pair))
 
 
 def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None, m1=None,
@@ -547,7 +548,7 @@ def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None,
     from tradebot.core.types import INSTRUMENTS
 
     from . import engines
-    from .register import check_windows, l_windows
+    from .register import check_windows, l_windows, roll_adjust_for
     from .webapp.market import instrument_for_pair
 
     res: dict[str, Any] = {"job": asdict(job)}
@@ -575,13 +576,25 @@ def run_job(job: Job, ctx: dict[str, Any], *, robustness_fn=None, step1_fn=None,
             if (problem := check_data(got, m1, okna)):
                 res["error"] = problem
                 return res
+            from .robust import expected_roll_mode
+
+            try:
+                chcem = expected_roll_mode(job.profile, job.pair,
+                                           roll_adjust_for(job.hypothesis, None, key=job.key, pair=job.pair), job.key)
+            except (OSError, ValueError):   # profil sa nenačíta: odolnosť nižšie spadne s vlastnou chybou
+                chcem = got["measurement"].get("roll_adjust") or "off"
+            if (got["measurement"].get("roll_adjust") or "off") != chcem:
+                res["error"] = (f"meranie z hubu je v režime --roll-adjust {got['measurement'].get('roll_adjust') or 'off'}, "
+                                f"čaká sa {chcem}")
+                return res
             kw["measurement"] = got["measurement"]
             res["hub"] = got.get("job")
         rep = robustness_fn(job.profile, job.pair, job.tf, a["fee"], ctx["N"], fee_mult=a["fee_mult"], delay=a["delay"],
                             m1=m1, windows=okna, pbo=ctx.get("pbo"), n_eff=ctx["N_eff"],
                             economic=ctx.get("economic", False), fill=a["fill"], skip_roll=a["skip_roll"],
                             register_rows=ctx.get("rows"), nulltest_iterations=None, strategy=job.key,
-                            log=lambda *_: None, **kw)
+                            log=lambda *_: None, roll_adjust=roll_adjust_for(job.hypothesis, None, key=job.key, pair=job.pair),
+                            **kw)
         res["report"] = rep
         res["windows"] = okna
     except Exception as e:  # noqa: BLE001 — chyba jedného profilu nesmie zhodiť dávku

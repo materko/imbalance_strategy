@@ -305,8 +305,12 @@ def check_run(rec: dict[str, Any], opening: dict[str, Any], hypothesis: str, mar
         out.append(f"plnenie behu {s.get('fill') or 'nezapísané'} — trezor chce fill v2 zapísaný v run.json (§3)")
     if s.get("skip_roll") == "off":
         out.append("beh s --skip-roll off — trezor ide s predvoleným rolovaním (auto)")
-    if s.get("roll_adjust") == "on":
-        out.append("beh s --roll-adjust on — trezor ide zatiaľ bez back-adjustu (U5.2)")
+    from .register import RegisterError, check_roll_regime
+
+    try:   # hypotéza drží režim back-adjustu svojich pokusov (U5.2 bod 6)
+        check_roll_regime(hypothesis, s, "trezor", result=rec.get("result"))
+    except RegisterError as e:
+        out.append(str(e))
     if (rec.get("status") or "done") != "done":
         out.append(f"beh nie je hotový ({rec.get('status')})")
     return out
@@ -385,6 +389,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg_id = (run_ev[-1].get("config_id") if run_ev else None) or rg.config_of(
         s_.get("strategy"), s_.get("pair"), s_.get("timeframe"), rec.get("params"))
     rg.append_event(a.hypothesis, "vault_result", {"market": market, "vault": a.vault, **result, "config_id": cfg_id,
+                                                   **rg._roll_field(s_, rec.get("result")),
                                                    "mc": {"dd95_r": mc.get("dd95_r"), "risk_pct": mc.get("risk_pct")}})
     o["result"] = result
     rg.save_vaults(data)

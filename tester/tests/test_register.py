@@ -880,10 +880,67 @@ def test_legacy_all_write_odmietne_prazdny_stav(tmp_path, monkeypatch):
     assert rg.family_root("ibretmgcnet") == "ibret" and rg.family_root("nyvashape") == "nyva"
 
 
-def test_rok_a_s_roll_adjust_on_sa_odmietne(tmp_path):
-    """C1 kontroly C (U5.2): rok A ide zatiaľ bez back-adjustu, ako trezor a publikovaný test."""
-    from tester import register as rg
+def test_hypoteza_drzi_rezim_roll_adjust(reg):
+    """U5.2 bod 6: režim = prvý pokus stratégie s `roll_adjusted` (bez kľúča off); iný režim = nová hypotéza."""
+    from tradebot.core.rolls import DEFAULT_ADJUST
 
-    rec = {"id": "r1", "settings": {"timerange": rg.year_a_timerange(), "roll_adjust": "on"}}
-    with pytest.raises(rg.RegisterError, match="roll-adjust"):
-        rg.record_year_a("hyp-x", rec, [], root=tmp_path)
+    assert DEFAULT_ADJUST == "on"
+    assert rg.roll_regime("orb-test", reg) is None
+    assert rg.roll_adjust_for("orb-test", None, reg) == "on" and rg.roll_adjust_for(None, "off", reg) == "off"
+    rg.append("orb-test", _pokus(0), reg, committed=_ok)                       # orb bez príznaku: režim neurčí
+    assert rg.roll_regime("orb-test", reg) is None
+    rg.append("orb-test", _pokus(1, key="tks"), reg, committed=_ok)            # starý pokus bez kľúča = off
+    assert rg.roll_regime("orb-test", reg) == "off"
+    assert rg.roll_adjust_for("orb-test", None, reg) == "off"
+    with pytest.raises(rg.RegisterError, match="režime --roll-adjust off"):
+        rg.roll_adjust_for("orb-test", "on", reg)
+    # beh, ktorý režim nemení (CFD bez rollov, stratégia bez príznaku), režim hypotézy nekontroluje
+    assert rg.roll_adjust_for("orb-test", "on", reg, key="tks", pair="NAS100/USD") == "on"
+    assert rg.roll_adjust_for("orb-test", None, reg, key="orb", pair="MNQ/USD") == "on"
+    assert rg.roll_adjust_for("orb-test", None, reg, key="tks", pair="MNQ/USD") == "off"
+    with pytest.raises(rg.RegisterError, match="nová hypotéza"):
+        rg.append("orb-test", _pokus(2, key="tks", roll_adjust="on"), reg, committed=_ok)
+    rg.append("orb-test", _pokus(3, roll_adjust="on"), reg, committed=_ok)    # orb: oba režimy sú ten istý beh
+    rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "MNQ/USD"}, "trezor", reg)
+    rg.check_roll_regime("orb-test", {"strategy": "orb", "pair": "MNQ/USD", "roll_adjust": "on"}, "trezor", reg)
+    with pytest.raises(rg.RegisterError, match="trezor: beh má --roll-adjust on"):
+        rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "MNQ/USD", "roll_adjust": "on"}, "trezor", reg)
+    from tester.vault import check_run
+
+    beh = {"settings": {"strategy": "tks", "pair": "MNQ/USD", "roll_adjust": "on", "fill": "v2"},
+           "note": "[orb-test: trezor MNQ B", "status": "done"}
+    assert check_run(beh, {}, "orb-test", "MNQ", "B") == []          # register testu nie je REGISTER_DIR
+    monkeypatch_regime = rg.roll_regime
+    try:
+        rg.roll_regime = lambda h, root=None: monkeypatch_regime(h, reg)
+        assert any("--roll-adjust on" in x for x in check_run(beh, {}, "orb-test", "MNQ", "B"))
+    finally:
+        rg.roll_regime = monkeypatch_regime
+    rec = {"id": "r1", "settings": {"timerange": rg.year_a_timerange(), "strategy": "tks", "pair": "MNQ/USD",
+                                    "roll_adjust": "on"}}
+    with pytest.raises(rg.RegisterError, match="rok A, beh r1"):
+        rg.record_year_a("orb-test", rec, [], root=reg)
+    row = rg.attempt_of_run({"id": "r2", "settings": {"strategy": "tks", "roll_adjust": "on"}}, [])
+    assert row["roll_adjust"] == "on" and "roll_adjust" not in rg.attempt_of_run({"settings": {}}, [])
+    # výsledok behu má prednosť: agent so starším kódom `on` z nastavení nepočítal
+    assert "roll_adjust" not in rg.attempt_of_run({"settings": {"roll_adjust": "on"}, "result": {"trades": 1}}, [])
+
+
+def test_rezim_len_pre_beh_s_rollmi_a_aj_z_udalosti(reg):
+    """U5.2 bod 6, kontrola A: BTC a CFD režim neurčia ani nekontrolujú; výsledok (robust) režim určí ako pokus;
+    kľúč legacy rodiny `a,b` sa delí čiarkou."""
+    assert rg.has_rolls("MNQ/USD") and not rg.has_rolls("NAS100/USD") and not rg.has_rolls("BTC/USDT:USDT")
+    assert rg.has_rolls(None, "MGC") and rg.roll_capable("orb,tks", None, "MNQ") and not rg.roll_capable("orb", "MNQ/USD")
+    rg.append("orb-test", _pokus(0, key="tks", pair="NAS100/USD", market="MNQ"), reg, committed=_ok)   # CFD bez rollov
+    assert rg.roll_regime("orb-test", reg) is None
+    rg.append_event("orb-test", "robust", {"key": "tks", "pair": "MNQ/USD", "pf": 1.2, "partial": True}, reg)
+    assert rg.roll_regime("orb-test", reg) == "off"                      # robust bez kľúča = off
+    with pytest.raises(rg.RegisterError, match="nová hypotéza"):
+        rg.append("orb-test", _pokus(1, key="tks", roll_adjust="on"), reg, committed=_ok)
+    rg.append("orb-test", _pokus(2, key="tks", pair="NAS100/USD", market="MNQ", roll_adjust="on"), reg, committed=_ok)
+    rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "BTC/USDT:USDT", "roll_adjust": "on"}, "8c", reg)
+    # výsledok behu má prednosť pred nastaveniami: on v nastaveniach, výsledok bez kľúča = off = režim hypotézy
+    rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "MNQ/USD", "roll_adjust": "on"}, "trezor", reg,
+                         {"trades": 3})
+    with pytest.raises(rg.RegisterError, match="trezor: beh má --roll-adjust on"):
+        rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "MNQ/USD"}, "trezor", reg, {"roll_adjust": "on"})

@@ -342,7 +342,8 @@ def emulate(
     zo `spec` a `inst`, aby každá cesta k emulátoru dala tie isté obchody ako C#; `[]` alebo `skip_roll="off"` vypne).
     Vstup, ktorý by sa v okne vyplnil, broker **zamietne**: runner order zruší (`MCRunner.reject`), znova sa nepošle
     a po okne sa nevyplní (34_A A1).
-    `roll_adjust` = `off` (predvolené) | `on` (SMERNICA V2 U5.2): pri `on` a stratégii s `StrategySpec.roll_adjusted`
+    `roll_adjust` = `off` (predvolené tejto funkcie; vstupné body CLI, webapp a hubu dosadia `on`, U5.2 bod 6) | `on`
+    (SMERNICA V2 U5.2): pri `on` a stratégii s `StrategySpec.roll_adjusted`
     dostane engine na prvom bare nového kontraktu `MarketContext.roll_jump` (`rolls.RollJumps`, aj v predhistórii
     grafu), predhistória indikátorov ide z `rolls.scale_to` a `skip_roll` „auto“ nedá okná. Ordery a fill ostávajú
     na surovom rade; čakajúci vstup zo starého kontraktu broker na prvom bare nového zruší (`roll_cancelled`, U5.2

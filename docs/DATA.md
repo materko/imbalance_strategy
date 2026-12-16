@@ -339,7 +339,8 @@ Import (`tester.bento_import`) robí:
    spoločnej minúte pred rollom (`python -m tester.bento_import <export> --symbol ES --rolls-only` ho dopočíta bez zmeny
    archívu). Stratégie, ktoré čítajú predošlú seansu (`StrategySpec.prior_session`), emulátor nenechá vstúpiť v deň
    rollu a 1 seansu po ňom (`--skip-roll auto`, `tradebot.core.rolls`). Kontrola prepínania: `python -m tester.rolls_check`.
-   Prepínač `cli run --roll-adjust off|on` (predvolene `off`) zapína back-adjust pomerom (U5.2): stratégia s príznakom
+   Prepínač `cli run --roll-adjust off|on` (od 16. 12. 2026 predvolene `on`, hypotéza drží režim svojho prvého pokusu)
+   zapína back-adjust pomerom (U5.2): stratégia s príznakom
    `roll_adjusted` dostane skok `jump` na bare s rollom a ordery ostávajú na surovom rade; čakajúci vstup zo starého
    kontraktu emulátor na prvom bare nového zruší. Príznak majú `tks`,
    `voltbreak`, `onbiasorb`, `sigma`, `orb15`, `noa`, `nyva`,

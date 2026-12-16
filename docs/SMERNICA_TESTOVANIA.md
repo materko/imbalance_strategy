@@ -180,7 +180,14 @@ Každý trh má vlastné rozdelenie. Rok A je všade spálený (len negatívna k
      (spolu t −2,33), preto má príznak aj s kópiami (`mtkzoneeur`, `mtkzonenet`) — výnimka z pravidla nižšie, schválil
      používateľ 30. 11. 2026.
      Pravidlo: **indikátor na TF grafu alebo intradennom HTF cez viac dní (EMA, ATR, zóny, swingy) príznak nemá;
-     hodnota z uzavretého dňa alebo za N dní áno.** Po U5.2 (back-adjust) sa skip-roll zruší pre všetky.
+     hodnota z uzavretého dňa alebo za N dní áno.**
+     **Od 16. 12. 2026 (U5.2 bod 6, rozhodnutie používateľa) je back-adjust predvolený** (`--roll-adjust on`, emulátor
+     MultiCharts): stratégia s `roll_adjusted` prenásobí stav naprieč dňami na prvom bare nového kontraktu a `skipRoll`
+     auto jej nedá okná, okrem configu s HTF ≥ 1 deň (HTF bary idú zo surového radu). Platí to pre beh, hľadanie,
+     plató, odolnosť, WF, trezor, rok A, publikovaný test aj 8c. **Hypotéza drží svoj režim:** režim jej prvého
+     pokusu alebo výsledku stratégie s `roll_adjusted` na nástroji s rollmi (bez kľúča = `off`) dosadí kód každému
+     ďalšiemu behu; iný režim = nová hypotéza (`tester.register.roll_adjust_for`). Beh bez rollov (BTC, CFD) ani
+     stratégia bez príznaku režim nemení. Meranie: `docs/merania/2026-12-15-roll-adjust-proti-skip-roll.md`.
   4. Kontrola prepínania: indexy a 6E 4× za rok, GC podľa aktívnych mesiacov. Návrat na predošlý kontrakt = chyba
      dát. Dnes sa to stáva len v MGC 1/2011. Detektor je opravený (`tester.rolls_check`: rok kontraktu z dátumu,
      počet rollov za rok, kód 1 pri chybe; `dq_night_rolls.py` ho používa).

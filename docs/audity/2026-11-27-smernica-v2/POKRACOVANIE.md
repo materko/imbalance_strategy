@@ -111,7 +111,8 @@ nech ide po bodoch, nič nepreskakuje a každú prácu dá cez kontrolu A → B 
 5. Do `.nightsearch/gl_hypotheses.json` (mimo gitu) zapíš `{"<kľúč>": "<hypotéza>"}`. Bez riadku automat kľúč neladí.
 
 ## 5. Priebeh jednej hypotézy (smernica, skrátene)
-1. Ladenie len na L trhu (`cli hyperopt` / `cli sweep` / automat). Fill v2 a skip-roll sú predvolené, nemeniť.
+1. Ladenie len na L trhu (`cli hyperopt` / `cli sweep` / automat). Fill v2, skip-roll a `--roll-adjust` sú
+   predvolené, nemeniť (od 16. 12. 2026 back-adjust `on`; hypotéza drží režim svojho prvého pokusu, U5.2 bod 6).
 2. Kandidát: krok 3 a 4 smernice, plató V2 (`cli plateau <id> --v2 --hypothesis …`),
    `python -m tester.walkforward --hypothesis …` a `python -m tester.robust --hypothesis … --strategy <kľúč>`.
    Krok 3 (PF na L pri fill v2) do stavu zapíše **len `tester.robust`** (udalosť `robust`); `cli run --hypothesis`

@@ -624,6 +624,20 @@ Návrh (čaká na súhlas používateľa, správanie naživo sa bez neho nemení
    `skipRoll` nemá zmysel a ostáva vypnutý);
 3. alebo trvalé riešenie U5.2: indikátory naprieč dňami na back-adjustovanom rade, potom sa skip-roll zruší úplne.
 
+**Od 16. 12. 2026 (U5.2 bod 6) platí riešenie 3.** Backtest predvolene beží s `--roll-adjust on`: stratégia
+s `roll_adjusted` prenásobí stav naprieč dňami na prvom bare nového kontraktu a okná `skip_roll` auto nemá (okrem configu
+s HTF ≥ 1 deň). Živý kód sa nemení:
+- inštancia (`TradeBotLiveInstance.cs`) beží na jednom kontrakte nasadenia a berie jeho bary s `MergePolicy.DoNotMerge`;
+- rolovanie = nové nasadenie na nový kontrakt; nový engine prehrá predhistóriu z barov nového kontraktu, takže jeho stav
+  je v mierke nového kontraktu a v rade engine skok nie je;
+- `MarketContext.RollJump` preto ostáva 1.0 (skok navyše by stav prenásobil dvakrát);
+- backtest `on` robí to isté pomerom: stav × skok. Zvyšný rozdiel: predhistória naživo sú ceny nového kontraktu, backtest
+  má ceny starého × skok; čakajúci vstup pri rolle backtest zruší, naživo ostáva na starom kontrakte
+  (`OldContractCheck`) a rieši ho operátor;
+- graf so stratégiou (`TradeBotStrategy.cs`) má rovnaké správanie pri politike zlúčenia „Merge back adjusted“ alebo „Do not
+  merge“; pri „Merge non back adjusted“ by skok v rade bol;
+- MT5 obchoduje CFD bez rollov, skok tam nevzniká.
+
 ## Ako pridať ďalšiu stratégiu s C# jadrom
 
 1. `tradebot/strategies/<kľúč>/ports/csharp/` — config (`*Config.cs`, polia menom zhodné s Python configom),

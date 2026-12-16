@@ -414,6 +414,7 @@ def build(ctx: AppContext) -> APIRouter:
                            fee=s.get("fee"), wallet=s.get("wallet") or 10000,
                            timeframe_detail=s.get("timeframe_detail", "1m"), engine=s.get("engine"),
                            exchange=s.get("exchange"), profile=s.get("profile"), ai=s.get("ai"),
+                           roll_adjust=s.get("roll_adjust") or "off",   # režim vzoru (U5.2 bod 6)
                            note=f"doplnenie okna {okno} pre analytiku (podľa {vzor['id']})",
                            user=req.user)
             settings = {**run_settings(r), "checkup": {"fill": vzor["id"], "strategy": strategy}}

@@ -395,16 +395,14 @@ class HyperoptJobMixin:
             if not warm:
                 _log(f"POZOR: hyperopt {zadanie['continue_from']} nemá uložené epochy - hľadá sa odznova")
         hladanie = wf = None
-        from tradebot.core.rolls import require_off
-
         try:
-            require_off(settings.get("roll_adjust"), "hyperopt")   # back-adjust (U5.2) tu ešte nie je zapojený
             # walk-forward len C# (NativeRunner odmietne stratégiu bez jadra); hľadanie aj Python emulátorom
             runner = (nh.NativeRunner if walk else nh.make_runner)(
                 plan.strategy, INSTRUMENTS[instrument], timeframe_minutes(settings.get("timeframe") or "3m"), fee,
                 int(zadanie.get("jobs") or 0), fill=settings.get("fill") or "default",
-                skip_roll=settings.get("skip_roll") or "auto")
-            _log(f"plnenie fill {runner.fill_mode}, skip-roll {settings.get('skip_roll') or 'auto'}")
+                skip_roll=settings.get("skip_roll") or "auto", roll_adjust=settings.get("roll_adjust") or "off")
+            _log(f"plnenie fill {runner.fill_mode}, skip-roll {settings.get('skip_roll') or 'auto'}, "
+                 f"roll-adjust {settings.get('roll_adjust') or 'off'}")
             spolocne = dict(sampler=sampler, seed=zadanie.get("seed"), wallet=wallet, log=_log,
                             aggregate_how=zadanie.get("aggregate") or "min", select=zadanie.get("select") or "best",
                             should_stop=lambda: job.cancel_requested, on_progress=_priebeh)

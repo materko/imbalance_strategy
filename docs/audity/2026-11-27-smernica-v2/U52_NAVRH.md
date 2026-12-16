@@ -70,7 +70,8 @@ Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
   nakreslí vstup. `EntryOrderEngine` si drží `_pending` na starej cene do `limitValidBars` a pri dotyku starej ceny
   vyhlási fill, ktorý emulátor neurobil (presunie kresbu). Oprava (zahodiť čakajúci vstup pri
   `roll_jump != 1`, ako `EntryConfirmEngine`) je ďalšia práca.
-- Prepínač behu: `--roll-adjust off|on`, predvolene `off`. Pri `off` je `roll_jump` vždy 1,0.
+- Prepínač behu: `--roll-adjust off|on`, predvolene `off`; od bodu 6 (16. 12.) predvolene `on`. Pri `off` je
+  `roll_jump` vždy 1,0.
 - Pri `off` sú čísla bajtovo ako dnes. Golden testy a parity sa nemenia.
 
 ### Predhistória (seed)
@@ -85,6 +86,9 @@ Záver: zapojenie potrebuje zmenu v každej stratégii. Preto variant 3 zadania.
 - NinjaTrader a MT5 dostávajú dáta brokera. Emulátor tam nebeží.
 - Návrh: živé hostiteľské vrstvy posielajú `RollJump = 1.0`. Pri rolle naživo platí dnešný postup operátora.
 - Ak používateľ chce rolovanie naživo, je to samostatná úloha (NT `Rollover`, MT5 bez rollov na CFD).
+- Bod 6 (16. 12.) to overil: NT inštancia beží na jednom kontrakte (`MergePolicy.DoNotMerge`) a po rolle prehrá
+  predhistóriu nového kontraktu, takže v rade engine skok nie je a `RollJump = 1.0` je správne
+  ([docs/NINJATRADER.md](../../NINJATRADER.md), „Rolovanie futures“).
 
 ### Skip-roll
 
@@ -184,10 +188,12 @@ Dátum: 14. 12. 2026.
 - A3: Do nastavení behu a do súhrnu ide efektívny stav (`adjust_active`), nie žiadosť.
 - A3: Pri `on` a stratégii bez `roll_adjusted` dá CLI varovanie a nastavenie zapíše ako off.
 - A3: Emulátor a `NativeRunner` vtedy zapíšu varovanie „POZOR“ do logu behu.
-- A3: Hyperopt, úloha odolnosti na hube a `/api/native/backtests` `on` odmietnu (`rolls.require_off`).
+- A3: Hyperopt, úloha odolnosti na hube a `/api/native/backtests` `on` odmietnu (`rolls.require_off`). Od bodu 6 (16. 12.) `on` berú a `require_off` je preč.
 - A4: Riadky registra z hyperoptu a udalosť publikovaného testu nesú `roll_adjust` pri efektívnom `on`. Pri off ostávajú ako doteraz.
 - A4: Trezor (`--vault`), rok A (`--year-a`) a publikovaný test (`--published`) `on` zatiaľ odmietnu. Je to opatrné predvolené správanie do rozhodnutia používateľa (bod 6).
 - A4: Kontrola behu trezoru (`tester.vault`) a zápis publikovaného výsledku beh s `on` tiež odmietnu.
+- Bod 6 (16. 12.): odmietnutia A4 sú preč. Trezor, rok A, publikovaný test a 8c overia režim hypotézy
+  (`register.check_roll_regime`).
 - A5: Skok dostane bar, ktorý roll obsahuje (`začiatok < čas baru + TF`). Python aj C#.
 - A6: Nové testy pokrývajú cestu `emulate` → `resolve`, `NativeRunner(roll_adjust="on")` a predhistóriu proti `back_adjust`.
 - A7: README a `docs/DATA.md` opisujú prepínač `--roll-adjust`.
@@ -312,4 +318,4 @@ Test: `tester/tests/test_rolls_strategies.py`.
    `silverbullet`. Hotové všetky (15. 12.).
 5. Meranie `--roll-adjust on` proti `--skip-roll auto` na L piatich futures trhov do `docs/merania/`. Hotové (15. 12.):
    [2026-12-15-roll-adjust-proti-skip-roll.md](../../merania/2026-12-15-roll-adjust-proti-skip-roll.md).
-6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll.
+6. Rozhodnutie používateľa o predvolenom režime a o vypnutí skip-roll. Hotové (16. 12.): predvolený `on`, hypotéza drží režim svojho prvého pokusu, živý kód bez zmeny ([U52_BOD6_PLAN.md](U52_BOD6_PLAN.md)).

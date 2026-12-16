@@ -156,7 +156,9 @@ def market_config_key(rec: dict[str, Any]) -> str:
     from ... import analytics as an
 
     s = rec.get("settings") or {}
-    return f"{an.config_key(rec)}|{s.get('pair') or '?'}|{s.get('timeframe') or '?'}"
+    # back-adjust (U5.2) je iný rad: beh s `on` je iná skupina; kľúč behov v off sa nemení
+    ra = ":roll_adjust=on" if s.get("roll_adjust") == "on" else ""
+    return f"{an.config_key(rec)}{ra}|{s.get('pair') or '?'}|{s.get('timeframe') or '?'}"
 
 
 def default_timerange(pairs: list[dict[str, Any]]) -> str:

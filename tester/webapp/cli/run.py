@@ -28,6 +28,7 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
     pre príkazy, ktoré nič nespúšťajú (`checkup --runs`), by inak klon bez dát padol
     skôr, než sa dostane k hotovým behom.
     """
+    from tradebot.core.rolls import DEFAULT_ADJUST
     from tradebot.core.types import INSTRUMENTS
     from tradebot.strategies import STRATEGIES
 
@@ -86,13 +87,28 @@ def _prepare(args: argparse.Namespace, *, check_engine: bool = True) -> tuple[di
     }
     if getattr(args, "skip_roll", "auto") != "auto":
         settings["skip_roll"] = args.skip_roll
-    if getattr(args, "roll_adjust", "off") == "on":
-        if engine != engines.MULTICHARTS:
-            raise SystemExit("--roll-adjust on je len pre emulátor MultiCharts (--engine multicharts)")
-        # do nastavení ide efektívny stav (`adjust_active`): stratégia bez `roll_adjusted` beží ako off
-        if STRATEGIES[args.strategy].roll_adjusted:
+    from ... import register as rg
+
+    roll = explicit = getattr(args, "roll_adjust", None)
+    hyp = getattr(args, "hypothesis", None)
+    # back-adjust mení beh len stratégii s `roll_adjusted` na nástroji s rollmi (U5.2 bod 6)
+    capable = rg.roll_capable(args.strategy, pair)
+    regime = None
+    if hyp and capable:
+        # hypotéza drží režim back-adjustu svojho prvého pokusu (rozhodnutie 16. 12. 2026)
+        try:
+            regime = rg.roll_regime(hyp)
+            roll = rg.roll_adjust_for(hyp, explicit)
+        except rg.RegisterError as e:
+            raise SystemExit(str(e))
+    if engine != engines.MULTICHARTS and (explicit == "on" or regime == "on"):
+        raise SystemExit("--roll-adjust on je len pre emulátor MultiCharts (--engine multicharts)"
+                         + (f"; hypotéza {hyp} ide v režime on" if regime == "on" else ""))
+    if engine == engines.MULTICHARTS and (roll or DEFAULT_ADJUST) == "on":
+        # do nastavení ide efektívny stav: bez príznaku alebo bez rollov beh ide ako off a kľúč sa nezapíše
+        if capable:
             settings["roll_adjust"] = "on"
-        else:
+        elif explicit == "on" and not STRATEGIES[args.strategy].roll_adjusted:
             print(f"POZOR: --roll-adjust on, ale {args.strategy} nemá roll_adjusted (SMERNICA V2 U5.2) - "
                   "beh ide bez back-adjustu a zapíše sa ako off", file=sys.stderr)
     fill = getattr(args, "fill", None)
@@ -177,7 +193,9 @@ def _execute(args: argparse.Namespace, params: dict, settings: dict, note: str,
         return _remote_execute(args, params, settings, note, quiet)
 
     if server_alive(args.url):
-        body = {"params": params, "note": note, "user": user or None, **settings}
+        # off výslovne: webapp by beh bez kľúča pustila s predvoleným on (U5.2 bod 6)
+        body = {"params": params, "note": note, "user": user or None, **settings,
+                "roll_adjust": settings.get("roll_adjust") or "off"}
         try:
             job = api(args.url, "/api/runs", body)
         except urllib.error.HTTPError as exc:
@@ -259,10 +277,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         raise SystemExit("--vault / --year-a / --other-market / --published potrebujú --hypothesis (zapisujú sa do registra)")
     if sum(bool(x) for x in (vault, year_a, other, published)) > 1:
         raise SystemExit("--vault, --year-a, --other-market a --published sa nekombinujú")
-    if (vault or year_a or published) and getattr(args, "roll_adjust", "off") == "on":
-        # opatrne do rozhodnutia používateľa (U5.2): trezor, rok A a publikovaný test idú s dnešným rolovaním, kým sa
-        # back-adjust nezmeria a neschváli (U52_NAVRH.md, bod 5 a 6)
-        raise SystemExit("--roll-adjust on sa s --vault, --year-a ani --published zatiaľ nepúšťa (SMERNICA V2 U5.2)")
     if published:
         # publikovaná hypotéza (§7 T6): okno z hlavičky, nie z prepínača
         try:

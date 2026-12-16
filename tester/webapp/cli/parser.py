@@ -74,10 +74,10 @@ def _run_args(p: argparse.ArgumentParser, *, timerange: bool = True) -> None:
     p.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
                    help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5); auto = pre stratégie, "
                         "ktoré čítajú predošlú seansu")
-    p.add_argument("--roll-adjust", choices=("off", "on"), default="off",
+    p.add_argument("--roll-adjust", choices=("off", "on"), default=None,
                    help="futures: back-adjust pomerom (SMERNICA V2 U5.2) - stratégia s príznakom roll_adjusted prenásobí "
                         "stav naprieč dňami na prvom bare nového kontraktu a skip-roll auto vtedy nedá okná; "
-                        "predvolene off (dnešné čísla)")
+                        "predvolene on (emulátor MultiCharts), s --hypothesis režim jej prvého pokusu (U5.2 bod 6)")
     p.add_argument("--fill", choices=("v1", "v2"), default=None,
                    help="plnenie emulátora MultiCharts: v2 (predvolené, SMERNICA V2 §3: tick, náklad a sklz futures, "
                         "bid + spread CFD) alebo v1 (len výslovne: golden testy proti TradingView, porovnanie)")

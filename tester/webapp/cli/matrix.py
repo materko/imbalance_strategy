@@ -173,6 +173,9 @@ def cmd_checkup(args: argparse.Namespace) -> int:
             if len(hodnoty) > 1:
                 raise SystemExit(f"behy v --runs su z viacerych {popis} ({', '.join(hodnoty)}); "
                                  "analytika strategie sa meria na jednom")
+        rezimy = sorted({(r.get("settings") or {}).get("roll_adjust") or "off" for r in zaznamy})
+        if len(rezimy) > 1:   # back-adjust (U5.2): dva rady v jednej analytike nie
+            raise SystemExit("behy v --runs su v oboch rezimoch --roll-adjust (off, on); analytika sa meria na jednom")
         konfig = an.config_spread(zaznamy)
         if konfig["severity"] != "ok":
             print(f"POZOR: {konfig['note']}", file=sys.stderr)

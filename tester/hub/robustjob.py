@@ -68,7 +68,8 @@ def profile_file(profile: str, strategy: str | None = None) -> tuple[Path, str |
 
 def build_payload(profile: str, pair: str, timeframe: str, fee: float, *, windows, fee_mult: float = 2.0,
                   delay: int = 1, wallet: float = 100_000.0, fill: str | None = None, skip_roll: str = "auto",
-                  nulltest: int | None = None, strategy: str | None = None, note: str = "") -> dict[str, Any]:
+                  nulltest: int | None = None, strategy: str | None = None, note: str = "",
+                  roll_adjust: str = "off") -> dict[str, Any]:
     """Zadanie merania pre hub: obsah profilu a nastavenia `tester.robust.measure`. Kľúč stratégie z `_strategy`
     profilu má prednosť, rovnako ako v `load_profile`."""
     path, strategy = profile_file(profile, strategy)
@@ -78,7 +79,7 @@ def build_payload(profile: str, pair: str, timeframe: str, fee: float, *, window
         "robust": True, "strategy": params.get("_strategy") or strategy, "pair": pair, "timeframe": timeframe,
         "windows": windows, "timerange": f"{windows[0].split('-')[0]}-{windows[-1].split('-')[1]}",
         "fee": float(fee), "fee_mult": float(fee_mult), "delay": int(delay), "wallet": float(wallet),
-        "fill": fill, "skip_roll": skip_roll, "nulltest": int(nulltest) if nulltest else None,
+        "fill": fill, "skip_roll": skip_roll, "roll_adjust": roll_adjust, "nulltest": int(nulltest) if nulltest else None,
         "profile_name": Path(path).name,
     }
     return {"params": params, "settings": settings, "note": note}
@@ -101,9 +102,6 @@ def compute(payload: dict[str, Any], workdir: Path, log_fn: Callable[[str], None
     from ..webapp.market import instrument_for_pair
 
     s = payload["settings"]
-    from tradebot.core.rolls import require_off
-
-    require_off(s.get("roll_adjust"), "odolnosť na hube")
     workdir = Path(workdir)
     workdir.mkdir(parents=True, exist_ok=True)
     prof = workdir / "profile.json"
@@ -113,7 +111,7 @@ def compute(payload: dict[str, Any], workdir: Path, log_fn: Callable[[str], None
     t0 = time.monotonic()
     m = measure(str(prof), s["pair"], s["timeframe"], float(s["fee"]), windows=list(s["windows"]),
                 fee_mult=float(s["fee_mult"]), delay=int(s["delay"]), wallet=float(s["wallet"]), m1=m1, log=log_fn,
-                fill=s.get("fill"), skip_roll=s.get("skip_roll") or "auto",
+                fill=s.get("fill"), skip_roll=s.get("skip_roll") or "auto", roll_adjust=s.get("roll_adjust") or "off",
                 nulltest_iterations=s.get("nulltest") or None, strategy=s.get("strategy"))
     return {"measurement": m, "data": data_stamp(m1, s["windows"]), "seconds": round(time.monotonic() - t0, 1)}
 

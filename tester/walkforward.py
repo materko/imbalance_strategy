@@ -235,6 +235,8 @@ def main(argv: list[str] | None = None) -> int:
                     help="plnenie emulátora: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne, porovnanie)")
     ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto",
                     help="futures: bez vstupov v deň rolovania a 1 seansu po ňom (SMERNICA V2 U5)")
+    ap.add_argument("--roll-adjust", choices=("off", "on"), default=None,
+                    help="futures: back-adjust pomerom (U5.2); predvolene režim hypotézy, bez pokusov on (U5.2 bod 6)")
     ap.add_argument("--wallet", type=float, default=10000)
     ap.add_argument("--jobs", type=int, default=0)
     ap.add_argument("--out", help="JSON s foldmi, bránami a denným OOS PnL")
@@ -262,6 +264,12 @@ def main(argv: list[str] | None = None) -> int:
         ap.error("aspoň jeden --param (zmrazená mriežka z hlavičky)")
     try:
         rg.require_header(a.hypothesis)
+        from tradebot.core.rolls import rolls_path
+
+        # hypotéza drží režim (U5.2 bod 6); nástroj behu bez rollov (CFD) ho nemení ani nekontroluje
+        rolls_wf = rolls_path(INSTRUMENTS[a.instrument]) is not None
+        a.roll_adjust = rg.roll_adjust_for(a.hypothesis, a.roll_adjust, key=a.strategy,
+                                           capable=rolls_wf and rg.roll_capable(a.strategy, None, market))
         mriezka = rg._sections(rg.header_path(a.hypothesis).read_text(encoding="utf-8")).get("Mriežka", "")
         chyba = [n for n in space if n not in mriezka]
         if chyba:
@@ -296,13 +304,16 @@ def main(argv: list[str] | None = None) -> int:
     spec = get_spec(a.strategy)
     tf = timeframe_minutes(a.timeframe or spec.default_timeframe)
     runner = make_runner(a.strategy, INSTRUMENTS[a.instrument], tf, a.fee, a.jobs, fill=a.fill or "default",
-                         skip_roll=a.skip_roll)
+                         skip_roll=a.skip_roll, roll_adjust=a.roll_adjust)
+    # efektívny stav (aj rolly nástroja behu); pri off sa nezapisuje
+    roll = {"roll_adjust": "on"} if runner.adjusted and rolls_wf else {}
     try:
         rg.lock_wf(a.hypothesis)
     except rg.RegisterError as e:
         print(f"chyba: {e}")
         return 2
-    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(getattr(runner, 'blocked', ()))} okien rolovania)")
+    print(f"plnenie fill {runner.fill_mode}, skip-roll {a.skip_roll} ({len(getattr(runner, 'blocked', ()))} okien rolovania), "
+          f"roll-adjust {roll.get('roll_adjust', 'off')}")
     if fixed:   # publikovaná hypotéza: bez reoptimalizácie, len OOS kúsky pevnej konfigurácie (44_C C6)
         print("režim: pevná konfigurácia (publikovaná hypotéza, bez reoptimalizácie)")
         folds = fixed_folds(runner, a.profile, okna, k, wallet=a.wallet)
@@ -317,7 +328,7 @@ def main(argv: list[str] | None = None) -> int:
         rg.append_event(a.hypothesis, "wf_result", {
             "gates": {**{k: v for k, v in g.items() if k != "daily"}, "mode": "walkforward_v2"},
             "verdict": verdict(g), "strategy": a.strategy, "market": market, "tf": f"{tf}m", "windows": okna,
-            "fill": runner.fill_mode, "skip_roll": a.skip_roll, "out": a.out, "fixed": fixed,
+            "fill": runner.fill_mode, "skip_roll": a.skip_roll, **roll, "out": a.out, "fixed": fixed,
             "config_id": wf_config if fixed else None})
     except rg.RegisterError as exc:
         print(f"POZOR: register (wf_result): {exc}")
@@ -325,7 +336,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             rg.append(a.hypothesis, {"source": "wf", "key": a.strategy, "market": market, "tf": f"{tf}m",
                                      "params": e.params, "timerange": None, "pf": e.profit_factor, "trades": e.trades,
-                                     "fold": e.fold, "fill": runner.fill_mode, "skip_roll": a.skip_roll})
+                                     "fold": e.fold, "fill": runner.fill_mode, "skip_roll": a.skip_roll, **roll})
         except rg.RegisterError as exc:
             print(f"POZOR: register: {exc}")
             break
@@ -333,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         Path(a.out).write_text(json.dumps({
             "mode": "walkforward_v2", "hypothesis": a.hypothesis, "strategy": a.strategy, "market": market,
             "windows": okna, "train_chunks": k, "epochs_per_fold": epochs, "folds": wf.folds, "gates": g,
-            "verdict": verdict(g), "fill": runner.fill_mode, "skip_roll": a.skip_roll, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "verdict": verdict(g), "fill": runner.fill_mode, "skip_roll": a.skip_roll, **roll, "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         }, indent=1, ensure_ascii=False, default=str), encoding="utf-8")
         print(f"uložené: {a.out}")
     return 0 if g["passed"] else 1

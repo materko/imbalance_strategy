@@ -165,7 +165,9 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
                 "continue_from": zadanie.get("continue_from"),
                 **{k: settings.get(k) for k in ("strategy", "pair", "timeframe", "timerange",
                                                 "fee", "wallet", "timeframe_detail", "engine",
-                                                "exchange", "profile", "ai")}}
+                                                "exchange", "profile", "ai")},
+                # efektívny režim z `_prepare` (aj režim hypotézy); bez kľúča by webapp dosadila on (U5.2 bod 6)
+                "roll_adjust": settings.get("roll_adjust") or "off"}
         if args.jobs:
             print("  (--jobs sa cez webapp neprenasa, pouzije vsetky jadra)", file=sys.stderr)
         try:

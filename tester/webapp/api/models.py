@@ -21,7 +21,7 @@ class RunRequest(BaseModel):
     timeframe_detail: str | None = "1m"
     fill: str | None = Field(None, description="plnenie emulátora MultiCharts: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne, golden testy)")
     skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
-    roll_adjust: str | None = Field(None, description="futures: back-adjust pomerom (SMERNICA V2 U5.2) - off (predvolené) | on")
+    roll_adjust: str | None = Field(None, description="futures: back-adjust pomerom (SMERNICA V2 U5.2) - on (predvolené, emulátor) | off")
     engine: str | None = Field(None, description="freqtrade | multicharts (emulátor); None = podľa dát")
     exchange: str | None = Field(None, description="burza pre Freqtrade beh; None = fiktívna Tester")
     sweep: dict[str, Any] | None = Field(None, description="značka behu z mriežky: id, hodnoty, kritérium")
@@ -184,7 +184,7 @@ class NativeBacktestRequest(BaseModel):
     wallet: float = 10000
     fill: str | None = Field(None, description="plnenie: v2 (predvolené, SMERNICA V2 §3) | v1 (len výslovne)")
     skip_roll: str | None = Field(None, description="futures: bez vstupov pri rolovaní - auto (predvolené) | on | off")
-    roll_adjust: str | None = Field(None, description="back-adjust pomerom (U5.2): tu len off, on sa odmietne")
+    roll_adjust: str | None = Field(None, description="back-adjust pomerom (U5.2) - on (predvolené, emulátor) | off")
     trades: bool = Field(False, description="vrátiť aj obchody každého behu")
 
 

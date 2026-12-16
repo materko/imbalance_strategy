@@ -85,6 +85,8 @@ Bez obmedzení. Platia len konvencie repozitára:
     rozhodnutie používateľa 29. 11. 2026); `--fill v1` len výslovne pre golden testy proti TradingView a porovnanie;
     trezor a odolnosť sa s v1 nevyhodnotia;
   - futures: `--skip-roll auto` (bez vstupov v deň rolovania + 1 seansu pri stratégiách, ktoré čítajú predošlú seansu);
+    od 16. 12. 2026 predvolene `--roll-adjust on` (back-adjust, U5.2 bod 6): stratégii s `roll_adjusted` auto okná nedá
+    (okrem HTF ≥ 1 deň); hypotéza drží režim svojho prvého pokusu;
   - naživo: denný stop účtu −4 % (00:00 Europe/Prague), súčasné riziko ≤ 1,5 %, SL u brokera ([docs/DAILY_STOP.md](docs/DAILY_STOP.md)).
 - Merania sa zapisujú ako datované dokumenty v `docs/merania/` (`python -m tester.webapp.cli paper`
   ich napíše z behov v histórii; záver dopisuje človek) s číslami **po rokoch** — pre trhy SMERNICE V2 (MNQ, MYM, ES,

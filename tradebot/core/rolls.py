@@ -12,8 +12,8 @@ Primitív U5.2 (`roll_points`, `adjust_factors`, `back_adjust`; C# `TradeBot.Bac
 - nový kontrakt platí od 00:00 UTC dňa `date` (importér priraďuje kontrakt celému UTC dňu);
 - faktor baru = súčin skokov všetkých rollov po ňom, bar po poslednom rolle má faktor presne 1,0;
 - upravený rad = OHLC × faktor, objem a čas sa nemenia, surový rad ostáva nedotknutý;
-- do behu ide len pri `--roll-adjust on` a stratégii s `StrategySpec.roll_adjusted` (návrh
-  `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`): emulátor pošle `MarketContext.roll_jump` (`RollJumps`)
+- do behu ide len pri `--roll-adjust on` (predvolené od 16. 12. 2026, U5.2 bod 6) a stratégii
+  s `StrategySpec.roll_adjusted` (návrh `docs/audity/2026-11-27-smernica-v2/U52_NAVRH.md`): emulátor pošle `MarketContext.roll_jump` (`RollJumps`)
   a predhistóriu indikátorov seeduje z upraveného radu v mierke prvého baru (`scale_to`); ordery a fill ostávajú
   na surovom rade, čakajúci vstup zo starého kontraktu emulátor na prvom bare nového zruší (`roll_cancelled`).
 """
@@ -29,12 +29,15 @@ from zoneinfo import ZoneInfo
 from .atomic import read_json
 
 __all__ = ["rolls_path", "load_rolls", "blocked_ranges", "merge", "resolve", "in_blocked", "MODES",
-           "roll_points", "adjust_factors", "back_adjust", "ADJUST_MODES", "adjust_active", "require_off", "RollJumps",
+           "roll_points", "adjust_factors", "back_adjust", "ADJUST_MODES", "adjust_active", "DEFAULT_ADJUST", "RollJumps",
            "scale_to"]
 
 MODES = ("auto", "on", "off")
-#: `--roll-adjust`: `off` (predvolené, `roll_jump` vždy 1.0) alebo `on` (back-adjust pomerom, U5.2)
+#: `--roll-adjust`: `off` (`roll_jump` vždy 1.0) alebo `on` (back-adjust pomerom, U5.2)
 ADJUST_MODES = ("off", "on")
+#: predvolený režim nového behu (rozhodnutie používateľa 16. 12. 2026, U5.2 bod 6). Hypotéza s pokusmi drží svoj režim
+#: (`tester.register.roll_adjust_for`); uložený beh bez kľúča `roll_adjust` je beh v `off`.
+DEFAULT_ADJUST = "on"
 _NY = ZoneInfo("America/New_York")
 _UTC = ZoneInfo("UTC")
 #: seansa CME Globex (ES, MNQ, MYM, MGC, 6E) v čase New York: obchodný deň D od 18:00 predošlého kalendárneho dňa
@@ -167,20 +170,12 @@ def in_blocked(ranges: Sequence[tuple[int, int]], ms: int) -> bool:
 
 def adjust_active(roll_adjust: str | None, roll_adjusted: bool) -> bool:
     """Beží back-adjust pomerom? Len pri `--roll-adjust on` a stratégii, ktorá `roll_jump` spracúva
-    (`StrategySpec.roll_adjusted`); inak dostane stratégia vždy 1.0."""
+    (`StrategySpec.roll_adjusted`); inak dostane stratégia vždy 1.0. `None` = `off` (uložený beh bez kľúča);
+    predvolený `on` dosadí vstupný bod (`DEFAULT_ADJUST`)."""
     m = roll_adjust or "off"
     if m not in ADJUST_MODES:
         raise ValueError(f"roll_adjust {roll_adjust!r}: {', '.join(ADJUST_MODES)}")
     return m == "on" and bool(roll_adjusted)
-
-
-def require_off(roll_adjust: str | None, where: str) -> None:
-    """Cesta, ktorá back-adjust (U5.2) ešte nemá zapojený, `--roll-adjust on` odmietne (`ValueError`)."""
-    m = roll_adjust or "off"
-    if m not in ADJUST_MODES:
-        raise ValueError(f"roll_adjust {roll_adjust!r}: {', '.join(ADJUST_MODES)}")
-    if m == "on":
-        raise ValueError(f"{where}: --roll-adjust on ešte nie je zapojený (SMERNICA V2 U5.2) — použi off")
 
 
 def resolve(mode: str | None, strategy: str, inst: Any, cfg: Any = None,

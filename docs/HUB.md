@@ -194,8 +194,10 @@ Agent volá `BacktestRunner.submit(..., trusted_hub=True)` — obyčajný beh zn
 `python -m tester.robust … --remote` a `python -m tester.legacy_gate run … --remote [--plan-total N]` pošlú meranie
 odolnosti na hub. Kód je v [`tester/hub/robustjob.py`](../tester/hub/robustjob.py).
 
-- Zadanie nesie obsah profilu (`params`), pár, TF, okná L, fee, 2× náklad, posun vstupu, plnenie a skip-roll
-  (`settings`). Predvolené sú fill v2 a `--skip-roll auto`.
+- Zadanie nesie obsah profilu (`params`), pár, TF, okná L, fee, 2× náklad, posun vstupu, plnenie, skip-roll a
+  `roll_adjust` (`settings`). Predvolené sú fill v2, `--skip-roll auto` a režim back-adjustu hypotézy (bez pokusov
+  `on`, U5.2 bod 6).
+- Zadávateľ meranie z hubu v inom režime back-adjustu, ako čaká, odmietne (`robust.expected_roll_mode`).
 - Hub okná overí sám (`server._robust_check`): len trh §1 a len okná L. Trezor B, rok A, C, `register_info` ani
   pozretie meranie nenesie (422).
 - Hub meranie pridelí len **headless** agentovi, ktorý druh `robust` hlási v `kinds` (`protocol.can_take`). Webapp

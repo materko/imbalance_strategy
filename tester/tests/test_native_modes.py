@@ -237,8 +237,8 @@ def test_hyperopt_api_validates_native_only_options(tmp_path):
     assert r.status_code == 422 and "CMA-ES" in r.text
     r = client.post("/api/hyperopts", json={**base, "engine": "multicharts", "windows": ["2025-01-01"]})
     assert r.status_code == 422 and "YYYYMMDD" in r.text
-    r = client.post("/api/hyperopts", json={**base, "engine": "multicharts", "roll_adjust": "on"})   # U5.2, C2
-    assert r.status_code == 422 and "roll-adjust" in r.text
+    r = client.post("/api/hyperopts", json={**base, "engine": "multicharts", "roll_adjust": "zle"})   # U5.2, C2
+    assert r.status_code == 422 and "roll_adjust" in r.text
     r = client.post("/api/hyperopts/neexistuje/continue", json={"epochs": 10})
     assert r.status_code == 404
 

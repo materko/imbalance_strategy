@@ -1572,6 +1572,11 @@ def append(hypothesis: str, rec: dict[str, Any], root: Path | None = None, *, co
         if cid not in k10:
             raise RegisterError(f"hypotéza {hypothesis} je krok 10: konfigurácia {cid} nie je v „## {KROK10_SECTION}“ "
                                 "hlavičky (iné parametre, TF alebo trh = hľadanie, nepripúšťa sa)")
+    if src != "legacy" and roll_capable(row.get("key"), row.get("pair"), row.get("market")):
+        regime = roll_regime(hypothesis, root)
+        if regime is not None and (row.get("roll_adjust") or "off") != regime:
+            raise RegisterError(f"hypotéza {hypothesis} ide v režime --roll-adjust {regime} — pokus v "
+                                f"{row.get('roll_adjust') or 'off'} = nová hypotéza (U5.2 bod 6)")
     if _is_published(hypothesis, root):
         # publikovaná hypotéza (§7 T6) = parametre zo zdroja, žiadne hľadanie: len ručný beh jednej konfigurácie a WF
         # (legacy ani štúdia nie — N je `published_n` z hlavičky, 44_C C4)
@@ -1632,8 +1637,7 @@ def record_hyperopt(hypothesis: str, rec: dict[str, Any], epochs: Iterable[dict[
                    "timerange": tr, "source": src, "run": run_id, "epoch": ep, "pf": e.get("profit_factor"),
                    "trades": e.get("trades"), "monthly": e.get("monthly") or [],
                    "fill": s.get("fill") or "v2", "skip_roll": s.get("skip_roll") or "auto",
-                   # back-adjust (U5.2): efektívny stav behu; pri off sa nezapisuje (riadok ako doteraz)
-                   **({"roll_adjust": "on"} if s.get("roll_adjust") == "on" else {})}
+                   **_roll_field(s)}
             append(hypothesis, row, root, committed=committed or _committed)
             mam.add((run_id, ep, src))
             n += 1
@@ -1664,7 +1668,96 @@ def attempt_of_run(rec: dict[str, Any], trades: Iterable[dict[str, Any]], source
     return {"key": s.get("strategy"), "pair": s.get("pair"), "market": market_of(s.get("pair")) or s.get("pair"),
             "tf": s.get("timeframe"), "params": rec.get("params") or {}, "timerange": s.get("timerange"),
             "source": source, "run": rec.get("id"), "pf": r.get("profit_factor"), "trades": r.get("trades"),
-            "monthly": monthly_pnl(trades)}
+            "monthly": monthly_pnl(trades), **_roll_field(s, rec.get("result"))}
+
+
+def _roll_field(settings: dict[str, Any], result: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Pole `roll_adjust` riadku či udalosti registra: efektívny stav behu; pri off sa nezapisuje (riadok ako doteraz).
+    S výsledkom behu (`result`) platí jeho `roll_adjust` (zapisuje ho emulátor): agent so starším kódom by `on`
+    z nastavení nepočítal."""
+    src = result if result else settings
+    return {"roll_adjust": "on"} if src.get("roll_adjust") == "on" else {}
+
+
+def _adjusted_key(key: Any) -> bool:
+    """Má stratégia (aj zoznam kľúčov `a,b` legacy rodiny) príznak `roll_adjusted`?"""
+    from tradebot.strategies import STRATEGIES
+
+    for k in str(key or "").split(","):
+        spec = STRATEGIES.get(k.strip())
+        if spec is not None and spec.roll_adjusted:
+            return True
+    return False
+
+
+def has_rolls(pair: Any = None, market: Any = None) -> bool:
+    """Má nástroj páru (bez páru zdroj dát trhu, `MARKET_INSTRUMENT`) `rolls.json`? CFD, krypto a akcie nie."""
+    from tradebot.core.rolls import rolls_path
+    from tradebot.core.types import INSTRUMENTS
+
+    from .webapp.market import instrument_for_pair
+
+    for get in (lambda: INSTRUMENTS[instrument_for_pair(str(pair))] if pair else None,
+                lambda: INSTRUMENTS[MARKET_INSTRUMENT[str(market)]] if market in MARKET_INSTRUMENT else None):
+        try:
+            inst = get()
+        except (KeyError, ValueError):
+            inst = None
+        if inst is not None:
+            return rolls_path(inst) is not None
+    return False
+
+
+def roll_capable(key: Any, pair: Any = None, market: Any = None) -> bool:
+    """Mení `--roll-adjust` beh? Len stratégia s `roll_adjusted` na nástroji s rollmi (U5.2 bod 6)."""
+    return _adjusted_key(key) and has_rolls(pair, market)
+
+
+#: udalosti registra, ktoré nesú výsledok behu s režimom back-adjustu (popri pokusoch)
+_ROLL_EVENTS = ("robust", "wf_result", "year_a", "other_market", "published_result")
+
+
+def roll_regime(hypothesis: str, root: Path | None = None) -> str | None:
+    """Režim back-adjustu hypotézy (U5.2 bod 6, rozhodnutie používateľa 16. 12. 2026): `roll_adjust` prvého pokusu
+    alebo výsledku (`_ROLL_EVENTS`) v poradí registra, ktorý `roll_capable` (bez kľúča = `off`). None = taký ešte nie
+    je. Hypotéza drží svoj režim, aby N, PBO a porovnanie pokusov nemiešali dva rady; pri stratégii bez príznaku
+    alebo na nástroji bez rollov sú oba režimy ten istý beh."""
+    for r in _lines(hypothesis, root):
+        if "event" in r and r["event"] not in _ROLL_EVENTS:
+            continue
+        if roll_capable(r.get("key") or r.get("strategy"), r.get("pair"), r.get("market")):
+            return r.get("roll_adjust") or "off"
+    return None
+
+
+def roll_adjust_for(hypothesis: str | None, requested: str | None, root: Path | None = None, *,
+                    key: Any = None, pair: Any = None, capable: bool | None = None) -> str:
+    """Režim `--roll-adjust` behu: hypotéza s režimom (`roll_regime`) ho dosadí a iný výslovný režim odmietne
+    (RegisterError); inak `requested`, bez neho predvolený `on` (`tradebot.core.rolls.DEFAULT_ADJUST`). Beh, ktorý
+    režim nemení (`capable` False, alebo stratégia `key` bez príznaku, alebo pár `pair` bez rollov), režim hypotézy
+    nekontroluje."""
+    from tradebot.core.rolls import ADJUST_MODES, DEFAULT_ADJUST
+
+    if requested not in (None, "", *ADJUST_MODES):
+        raise RegisterError(f"roll_adjust {requested!r}: {', '.join(ADJUST_MODES)}")
+    if capable is None:
+        capable = not ((key and not _adjusted_key(key)) or (pair and not has_rolls(pair)))
+    regime = roll_regime(hypothesis, root) if hypothesis and capable else None
+    if regime is not None and requested and requested != regime:
+        raise RegisterError(f"hypotéza {hypothesis} ide v režime --roll-adjust {regime} (jej prvý pokus) — "
+                            f"{requested} = nová hypotéza (U5.2 bod 6)")
+    return regime or requested or DEFAULT_ADJUST
+
+
+def check_roll_regime(hypothesis: str, settings: dict[str, Any], what: str, root: Path | None = None,
+                      result: dict[str, Any] | None = None) -> None:
+    """Beh trezoru, roku A, publikovaného testu či 8c musí ísť v režime hypotézy (`roll_regime`); RegisterError inak."""
+    if not roll_capable(settings.get("strategy"), settings.get("pair")):
+        return
+    regime = roll_regime(hypothesis, root)
+    mode = _roll_field(settings, result).get("roll_adjust") or "off"
+    if regime is not None and mode != regime:
+        raise RegisterError(f"{what}: beh má --roll-adjust {mode}, hypotéza {hypothesis} ide v režime {regime}")
 
 
 def vault_timerange(market: str, vault: str, data: dict[str, Any] | None = None) -> str:
@@ -2278,8 +2371,7 @@ def record_published(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict
         raise RegisterError(f"beh {rec.get('id')} nie je na fill v2 ({s.get('fill')}) — publikovaný test ide len s v2")
     if s.get("skip_roll") == "off":
         raise RegisterError(f"beh {rec.get('id')} má skip-roll off — publikovaný test ide s predvoleným rolovaním")
-    if s.get("roll_adjust") == "on":
-        raise RegisterError(f"beh {rec.get('id')} má --roll-adjust on — publikovaný test ide zatiaľ bez neho (U5.2)")
+    check_roll_regime(hypothesis, s, f"publikovaný test, beh {rec.get('id')}", root, rec.get("result"))
     cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
     if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "published_run", root)):
         raise RegisterError(f"beh {rec.get('id')} nie je beh publikovaného testu hypotézy {hypothesis} (published_run) — "
@@ -2296,8 +2388,8 @@ def record_published(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict
         "t": round(ts["t"], 4), "t_trades": round(ts["t_trades"], 4),
         "t_monthly": None if ts.get("t_monthly") is None else round(ts["t_monthly"], 4),
         "t_hac": round(ts["t_hac"], 4), "months": ts.get("months"), "limits": lim, "n": o.get("n"),
-        "fill": s.get("fill"), "skip_roll": s.get("skip_roll"),
-        **({"roll_adjust": "on"} if s.get("roll_adjust") == "on" else {}), "passed": bool(passed),
+        "fill": s.get("fill"), "skip_roll": s.get("skip_roll"), "key": s.get("strategy"), "pair": s.get("pair"),
+        **_roll_field(s, rec.get("result")), "passed": bool(passed),
         "status": "prešiel" if passed else "❌"}, root)
 
 
@@ -2354,8 +2446,7 @@ def record_year_a(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[st
     s = rec.get("settings") or {}
     if s.get("timerange") != year_a_timerange():
         raise RegisterError(f"beh {rec.get('id')} nie je na roku A {year_a_timerange()} ({s.get('timerange')})")
-    if s.get("roll_adjust") == "on":
-        raise RegisterError(f"beh {rec.get('id')} má --roll-adjust on — rok A ide zatiaľ bez neho (U5.2)")
+    check_roll_regime(hypothesis, s, f"rok A, beh {rec.get('id')}", root, rec.get("result"))
     # len beh, ktorý prijatie zapísalo ako `year_a_run` (token otvorenia roka A, 41_C3 C3-19)
     cid = config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"), rec.get("params"))
     if not any(e.get("run") == rec.get("id") and e.get("config_id") == cid for e in events(hypothesis, "year_a_run", root)):
@@ -2364,7 +2455,7 @@ def record_year_a(hypothesis: str, rec: dict[str, Any], trades: Iterable[dict[st
     pf, n = _pf_of(trades)
     return append_event(hypothesis, "year_a", {"run": rec.get("id"), "pf": None if not math.isfinite(pf) else round(pf, 4),
                                                "pf_inf": not math.isfinite(pf), "trades": n, "key": s.get("strategy"),
-                                               "pair": s.get("pair"), "fill": s.get("fill"),
+                                               "pair": s.get("pair"), "fill": s.get("fill"), **_roll_field(s, rec.get("result")),
                                                "config_id": config_of(s.get("strategy"), s.get("pair"), s.get("timeframe"),
                                                                       rec.get("params"))}, root)
 
@@ -2403,6 +2494,7 @@ def record_other_market(hypothesis: str, rec: dict[str, Any], trades: Iterable[d
 
     s = rec.get("settings") or {}
     check_other_market(hypothesis, s.get("pair"), home, root)                    # 53_C H1, 54_A I1, I3
+    check_roll_regime(hypothesis, s, f"8c, beh {rec.get('id')}", root, rec.get("result"))   # U5.2 bod 6
     home = norm_market(home)
     market = market_of(s.get("pair"))
     if market is None and str(s.get("pair") or "").upper().startswith("ETH"):
@@ -2419,7 +2511,8 @@ def record_other_market(hypothesis: str, rec: dict[str, Any], trades: Iterable[d
     return append_event(hypothesis, "other_market", {
         "run": rec.get("id"), "market": market, "pair": s.get("pair"), "timerange": tr, "related": related,
         "pf": None if not math.isfinite(pf) else round(pf, 4), "trades": n, "points": pts, "home": home,
-        "params_id": params_of(s.get("strategy"), s.get("timeframe"), rec.get("params"))}, root)
+        "params_id": params_of(s.get("strategy"), s.get("timeframe"), rec.get("params")), "key": s.get("strategy"),
+        **_roll_field(s, rec.get("result"))}, root)
 
 
 def sign(hypothesis: str, *, by: str, status_row: dict[str, Any], root: Path | None = None) -> dict[str, Any]:

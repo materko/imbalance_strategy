@@ -584,6 +584,7 @@ def record_robust(hypothesis: str, rep: Any, *, fill: str | None = None, cost: f
     h = getattr(rep, "haircut", {}) or {}
     data = {"profile": getattr(rep, "profile", None), "fill": fill or getattr(rep, "fill", None), "cost": cost,
             "skip_roll": getattr(rep, "skip_roll", None),
+            **({"roll_adjust": "on"} if getattr(rep, "roll_adjust", None) == "on" else {}),
             "pf": total.get("pf"), "trades": total.get("trades"), "trades_per_year": total.get("trades_per_year"),
             "pf_fee2": total.get("pf_fee2"), "pf_delay": total.get("pf_delay"), "wr": total.get("wr"),
             "dsr": d.get("dsr"), "dsr_neff": dn.get("dsr"), "dsr_trials": d.get("trials"),

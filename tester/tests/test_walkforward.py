@@ -11,10 +11,11 @@ import pytest
 
 
 class _Runner:
-    def __init__(self, strategy, inst, tf, fee, jobs, fill="default", skip_roll="auto"):
+    def __init__(self, strategy, inst, tf, fee, jobs, fill="default", skip_roll="auto", roll_adjust="off"):
         self.fill_mode = "v2" if fill in ("default", "v2") else "v1"
         self.blocked = [(1, 2)] if skip_roll != "off" else []
-        self.args = dict(strategy=strategy, fill=fill, skip_roll=skip_roll)
+        self.adjusted = roll_adjust == "on"
+        self.args = dict(strategy=strategy, fill=fill, skip_roll=skip_roll, roll_adjust=roll_adjust)
 
 
 def _patch(monkeypatch, tmp_path, folds):
@@ -122,7 +123,7 @@ def _patch_pevny(monkeypatch, sole="cfgA", wf="cfgA"):
     monkeypatch.setattr(rg, "header_path", lambda h: SimpleNamespace(read_text=lambda **k: "## Mriežka\nŽiadna\n"))
     monkeypatch.setattr(rg, "header_krok10", lambda h, root=None: None)          # nie legacy krok 10
     monkeypatch.setattr(rg, "published_n_of", lambda h: 3)
-    monkeypatch.setattr(rg, "attempts", lambda h: [])
+    monkeypatch.setattr(rg, "attempts", lambda h, *a: [])
     monkeypatch.setattr(rg, "_sole_config", lambda rows: sole)
     monkeypatch.setattr(rg, "config_of", lambda *a, **k: wf)
     monkeypatch.setattr(rg, "lock_wf", lambda h: zamky.append(h))

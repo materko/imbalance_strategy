@@ -161,6 +161,8 @@ class Report:
     #: plnenie behov (v2 predvolené, SMERNICA V2 §3; 32_A A7) a skip-roll
     fill: str = "v1"
     skip_roll: str = "auto"
+    #: back-adjust pomerom (U5.2), efektívny stav merania; meranie bez kľúča (starý hub) = off
+    roll_adjust: str = "off"
     #: čísla pre register (`overfit.record_robust(..., extra=…)`): krok 3, kandidát, break-even, náklad, T2, WR, nulltest
     extra: dict[str, Any] = field(default_factory=dict)
 
@@ -203,7 +205,7 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
                sortino_oos: float | None = None, economic: bool = False, fill: str | None = None,
                skip_roll: str = "auto", register_rows: list[dict[str, Any]] | None = None,
                nulltest_iterations: int | None = None, strategy: str | None = None,
-               measurement: dict[str, Any] | None = None) -> Report:
+               measurement: dict[str, Any] | None = None, roll_adjust: str = "off") -> Report:
     """Odolnosť, DSR, haircut a brány SMERNICE V2 na **L trhu po rokoch** (`hyperopt.windows_for`); pre trh mimo
     §1 (CFD) na piatich referenčných oknách. `trials` = surové N, `n_eff` = N_eff (bez neho = N).
 
@@ -228,7 +230,7 @@ def robustness(profile: str, pair: str, timeframe: str, fee: float, trials: int,
     if measurement is None:
         measurement = measure(profile, pair, timeframe, fee, fee_mult=fee_mult, delay=delay, wallet=wallet,
                               windows=windows, m1=m1, log=log, fill=fill, skip_roll=skip_roll,
-                              nulltest_iterations=nulltest_iterations, strategy=strategy)
+                              nulltest_iterations=nulltest_iterations, strategy=strategy, roll_adjust=roll_adjust)
     elif list(measurement.get("windows") or []) != list(windows):
         raise ValueError(f"meranie je z okien {measurement.get('windows')}, nie z {list(windows)}")
     return evaluate(measurement, profile=profile, trials=trials, wallet=wallet, windows=windows, pbo=pbo,
@@ -242,10 +244,32 @@ def window_line(row: dict[str, Any]) -> str:
             f"o sviečku neskôr {row['trades_delay']} obch PF {row['pf_delay']:.2f}")
 
 
+def roll_mode_of(cfg: Any, inst: Any, roll_adjust: str | None) -> str:
+    """Efektívny režim back-adjustu merania: `on` len pri žiadosti `on`, stratégii s `roll_adjusted` a nástroji
+    s rollmi (U5.2 bod 6); inak `off`. Zadávateľ ním overí meranie z hubu."""
+    from tradebot.core.rolls import adjust_active, rolls_path
+    from tradebot.strategies import spec_for_config
+
+    on = adjust_active(roll_adjust, spec_for_config(cfg).roll_adjusted) and rolls_path(inst) is not None
+    return "on" if on else "off"
+
+
+def expected_roll_mode(profile: str, pair: str, roll_adjust: str | None, strategy: str | None = None) -> str:
+    """`roll_mode_of` pre profil a pár (načíta profil ako `measure`)."""
+    from tradebot.core import load_profile
+    from tradebot.core.types import INSTRUMENTS
+
+    from . import engines
+    from .webapp.market import instrument_for_pair
+
+    cfg, _ = load_profile(profile, strategy=strategy, engine=engines.MULTICHARTS)
+    return roll_mode_of(cfg, INSTRUMENTS[instrument_for_pair(pair)], roll_adjust)
+
+
 def measure(profile: str, pair: str, timeframe: str, fee: float, *, windows, fee_mult: float = 2.0,
             delay: int = 1, wallet: float = 100_000.0, m1=None, log=print, fill: str | None = None,
             skip_roll: str = "auto", nulltest_iterations: int | None = None,
-            strategy: str | None = None) -> dict[str, Any]:
+            strategy: str | None = None, roll_adjust: str = "off") -> dict[str, Any]:
     """Časť odolnosti, ktorá potrebuje sviečky: behy emulátora na každom okne (základ, 2× náklad, vstup o `delay`
     sviečok neskôr), tercily ATR, T2 a test proti náhode.
 
@@ -267,27 +291,30 @@ def measure(profile: str, pair: str, timeframe: str, fee: float, *, windows, fee
     windows = list(windows)
     fm, fill_mode = fill_resolve(fill, instrument_for_pair(pair), log=log)
     fm2 = replace(fm, spread=fm.spread * fee_mult, commission=fm.commission * fee_mult) if fm is not None and fm.cfd else None
-    blocked = rolls_resolve(skip_roll, spec_for_config(cfg).key, inst, cfg)
-    log(f"  plnenie fill {fill_mode}, skip-roll {skip_roll} ({len(blocked)} okien rolovania)")
+    spec = spec_for_config(cfg)
+    roll_mode = roll_mode_of(cfg, inst, roll_adjust)
+    adjusted = roll_mode == "on"   # back-adjust (U5.2): okná ako emulátor s `on`
+    blocked = rolls_resolve(skip_roll, spec.key, inst, cfg, adjusted=adjusted)
+    log(f"  plnenie fill {fill_mode}, skip-roll {skip_roll} ({len(blocked)} okien rolovania), roll-adjust {roll_mode}")
     rows: list[dict[str, Any]] = []
     all_base, all_fee2, all_delay = [], [], []
     for w in windows:
         a, b = w.split("-")
         bars = BarCache(m1)        # oba behy okna (bez posunu a s posunom) skladajú tie isté bary raz
-        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked, fill=fm)
+        res, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked, fill=fm, roll_adjust=roll_mode)
         base = rows_from_trades(res.trades, inst, fee)
         if fm is None:
             fee2 = rows_from_trades(res.trades, inst, fee * fee_mult)
         elif fm2 is not None:       # CFD: náklad je spread v cene plnenia -> druhý beh s S × fee_mult
             res2, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, bars=bars, blocked=blocked,
-                              fill=fm2)
+                              fill=fm2, roll_adjust=roll_mode)
             fee2 = rows_from_trades(res2.trades, inst, fee)
         else:                       # futures: náklad strany (cost_ticks / BTC %) × fee_mult
             fee2 = rows_from_trades([replace(t, fee_open=(t.fee_open or 0.0) * fee_mult,
                                              fee_close=(t.fee_close if t.fee_close is not None else t.fee_open or 0.0)
                                              * fee_mult) for t in res.trades], inst, fee)
         res_d, _ = emulate(cfg, inst, m1, tf, from_ms=_ms(a), to_ms=_ms(b), fee=fee, entry_delay=delay, bars=bars,
-                           blocked=blocked, fill=fm)
+                           blocked=blocked, fill=fm, roll_adjust=roll_mode)
         dl = rows_from_trades(res_d.trades, inst, fee)
         # do súčtov cez okná len to, čo skoršie okno ešte nepokrylo (audit M-CORE-2); riadok okna je celý
         seen = windows[:len(rows)]
@@ -301,7 +328,7 @@ def measure(profile: str, pair: str, timeframe: str, fee: float, *, windows, fee
         log(window_line(row))
     out: dict[str, Any] = {
         "version": MEASUREMENT_VERSION, "windows": windows, "fill": fill_mode, "skip_roll": skip_roll,
-        "rows": rows, "base": all_base, "pf_fee2": _pf(all_fee2), "pf_delay": _pf(all_delay),
+        "roll_adjust": roll_mode, "rows": rows, "base": all_base, "pf_fee2": _pf(all_fee2), "pf_delay": _pf(all_delay),
         "trades_delay": len(all_delay), "terciles": _atr_terciles(all_base, m1), "t2": _t2(all_base, m1, inst),
         "nulltest": None,
     }
@@ -325,7 +352,7 @@ def evaluate(m: dict[str, Any], *, profile: str, trials: int, wallet: float = 10
 
     windows = list(m["windows"] if windows is None else windows)
     all_base = m["base"]
-    rep = Report(profile=str(profile), fill=m["fill"], skip_roll=m["skip_roll"])
+    rep = Report(profile=str(profile), fill=m["fill"], skip_roll=m["skip_roll"], roll_adjust=m.get("roll_adjust") or "off")
     rep.windows = [dict(r) for r in m["rows"]]
     years = sum(window_days(w) for w in windows) / 365.25
     rep.total = {"pf": _pf(all_base), "pf_fee2": m["pf_fee2"], "pf_delay": m["pf_delay"],
@@ -490,7 +517,7 @@ def save_to_profile(path: str, rep: Report, trials: int, extra: dict[str, Any]) 
         "passed": g.get("passed"), "missing": g.get("missing"), "failed": g.get("failed"),
         "status": rep.status, "status_reason": rep.status_reason,
         "k": extra.get("k"), "t": extra.get("t"), "t_req": extra.get("t_req"), "year_a_pf": extra.get("year_a_pf"),
-        "fill": rep.fill, "skip_roll": rep.skip_roll,
+        "fill": rep.fill, "skip_roll": rep.skip_roll, "roll_adjust": rep.roll_adjust,
     }
     write_json_atomic(p, data, indent=1)
     return True
@@ -532,6 +559,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--fill", choices=("v1", "v2"), default=None,
                     help="plnenie: v2 (predvolené, SMERNICA V2 §3) alebo v1 (len výslovne; register ho za bránu neberie)")
     ap.add_argument("--skip-roll", choices=("auto", "on", "off"), default="auto")
+    ap.add_argument("--roll-adjust", choices=("off", "on"), default=None,
+                    help="futures: back-adjust pomerom (U5.2); predvolene režim hypotézy, bez pokusov on (U5.2 bod 6)")
     ap.add_argument("--delay", type=int, default=1)
     ap.add_argument("--nulltest", type=int, default=None, metavar="BEHOV",
                     help="test proti náhode s toľkými náhodnými behmi (predvolene tester.nulltest.DEFAULT_ITERATIONS; 0 = nie)")
@@ -553,7 +582,7 @@ def main(argv: list[str] | None = None) -> int:
     from .nulltest import DEFAULT_ITERATIONS
     from .overfit import candidate_ok, pbo_of_register, profile_view, record_robust, status_of_register
     from .register import (RegisterError, attempts, check_windows, header_flags, market_of, n_eff, n_trials,
-                           published_n_of)
+                           published_n_of, roll_adjust_for)
     from .hyperopt import windows_for
 
     try:
@@ -563,6 +592,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.fee_mult < 2.0:
         print(f"chyba: --fee-mult {args.fee_mult:g} by bránu „2× náklad“ zmiernil (smie byť len ≥ 2)")
+        return 2
+    try:   # hypotéza drží režim back-adjustu svojho prvého pokusu (U5.2 bod 6)
+        args.roll_adjust = roll_adjust_for(args.hypothesis, args.roll_adjust, key=args.strategy, pair=args.pair)
+    except RegisterError as exc:
+        print(f"chyba: {exc}")
         return 2
     # bonus za ekonomický dôvod (haircut z ½ N_eff) len z hlavičky commitnutej pred prvým behom, nie z prepínača
     economic = bool(header_flags(args.hypothesis)["economic"])
@@ -626,6 +660,7 @@ def main(argv: list[str] | None = None) -> int:
         for p in args.profile:
             batch.add(p, build_payload(p, args.pair, args.timeframe, args.fee, windows=okna, fee_mult=args.fee_mult,
                                        delay=args.delay, fill=args.fill, skip_roll=args.skip_roll, nulltest=nul or None,
+                                       roll_adjust=args.roll_adjust,
                                        strategy=args.strategy, note=f"robust {args.hypothesis} {p}"))
 
     def f(v: Any, d: int = 2) -> str:
@@ -647,15 +682,22 @@ def main(argv: list[str] | None = None) -> int:
                 chyby += 1
                 continue
             meranie = got["measurement"]
+            chcem = expected_roll_mode(p, args.pair, args.roll_adjust, args.strategy)
+            if (meranie.get("roll_adjust") or "off") != chcem:
+                print(f"  chyba: meranie z hubu je v režime --roll-adjust {meranie.get('roll_adjust') or 'off'}, "
+                      f"čaká sa {chcem} (agent so starším kódom?) — nezapísané")
+                chyby += 1
+                continue
             print(f"  meranie z hubu: agent {got['job'].get('agent')}, {got.get('seconds')} s; plnenie fill "
-                  f"{meranie['fill']}, skip-roll {meranie['skip_roll']}")
+                  f"{meranie['fill']}, skip-roll {meranie['skip_roll']}, roll-adjust {meranie.get('roll_adjust') or 'off'}")
             for row in meranie["rows"]:
                 print(window_line(row))
         rep = robustness(p, args.pair, args.timeframe, args.fee, trials, fee_mult=args.fee_mult,
                          delay=args.delay, m1=m1, windows=windows, pbo=extra.get("pbo"),
                          walk_forward=extra.get("walk_forward"), n_eff=neff, sortino_oos=extra.get("sortino"),
                          economic=economic, fill=args.fill, skip_roll=args.skip_roll, register_rows=rows,
-                         nulltest_iterations=nul or None, strategy=args.strategy, measurement=meranie)
+                         nulltest_iterations=nul or None, strategy=args.strategy, measurement=meranie,
+                         roll_adjust=args.roll_adjust)
         t, d, dn, h, x = rep.total, rep.dsr, rep.dsr_neff, rep.haircut, rep.extra
         if header_flags(args.hypothesis).get("few_trades"):     # výnimka z hlavičky (§16): kandidát s dnom 20/rok
             x["candidate"] = candidate_ok(x.get("step3_pf"), x.get("step3_years"), few_trades=True)
@@ -667,7 +709,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  haircut Harvey–Liu ({h.get('method', '—')}): PF {f(h.get('pf'))} → {f(h.get('pf_live'))} (≥ 1,10)")
         print(f"  krok 3 PF {f(x.get('step3_pf'))} | kandidát {x.get('candidate')} | break-even {f(x.get('breakeven'), 4)} % "
               f"proti nákladu {f(x.get('cost'), 4)} % | T2 {x.get('t2')} | proti náhode {f(x.get('nulltest'), 3)}")
-        print(f"  odolnosť: {rep.verdict} (fill {rep.fill}, skip-roll {rep.skip_roll})")
+        print(f"  odolnosť: {rep.verdict} (fill {rep.fill}, skip-roll {rep.skip_roll}, roll-adjust {rep.roll_adjust})")
         if not args.dry_run:
             cfg_p, _ = load_profile(p, strategy=args.strategy, engine=engines.MULTICHARTS)
             from tradebot.strategies import spec_for_config

@@ -144,7 +144,8 @@ denníka je zámerné obídenie, nie omyl.
 
 `run --vault` najprv zapíše otvorenie (zámok, k + počet kľúčov, obdobie a podmienky z hlavičky) a až potom spustí
 beh na celom trezore s fill v2 a predvoleným rolovaním. Spadnutý beh trezor nevracia, lebo otvorený je už výberom
-nastavenia. `tester.vault` overí, že beh je beh otvorenia (obdobie, značka v poznámke, fill v2, skip-roll nie off),
+nastavenia. `tester.vault` overí, že beh je beh otvorenia (obdobie, značka v poznámke, fill v2, skip-roll nie off,
+`--roll-adjust` v režime hypotézy),
 že otvorenie je commitnuté, a výsledok zapíše raz (druhé vyhodnotenie sa odmietne).
 
 ## Publikovaná hypotéza (§7 T6, od 30. 11. 2026)

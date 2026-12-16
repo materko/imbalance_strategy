@@ -104,11 +104,16 @@ def run_settings(req: RunRequest) -> dict[str, Any]:
         znacky["skip_roll"] = req.skip_roll
     if getattr(req, "roll_adjust", None) not in (None, "", "off", "on"):
         raise HTTPException(422, f"roll_adjust {req.roll_adjust!r}: off, on")
-    if getattr(req, "roll_adjust", None) == "on":
-        if engine != engines.MULTICHARTS:
-            raise HTTPException(422, "roll_adjust on je len pre emulátor MultiCharts")
-        if STRATEGIES[req.strategy].roll_adjusted:   # efektívny stav (`adjust_active`); inak beh ide ako off
-            znacky["roll_adjust"] = "on"
+    if getattr(req, "roll_adjust", None) == "on" and engine != engines.MULTICHARTS:
+        raise HTTPException(422, "roll_adjust on je len pre emulátor MultiCharts")
+    from tradebot.core.rolls import DEFAULT_ADJUST
+
+    from ... import register as rg
+
+    # bez žiadosti predvolený on (U5.2 bod 6); efektívny stav: bez príznaku `roll_adjusted` alebo bez rollov off
+    if (engine == engines.MULTICHARTS and (getattr(req, "roll_adjust", None) or DEFAULT_ADJUST) == "on"
+            and rg.roll_capable(req.strategy, req.pair)):
+        znacky["roll_adjust"] = "on"
     if req.fill not in (None, "", "v1", "v2"):
         raise HTTPException(422, f"fill {req.fill!r}: v1 alebo v2")
     if req.fill == "v2" and engine != engines.MULTICHARTS:
