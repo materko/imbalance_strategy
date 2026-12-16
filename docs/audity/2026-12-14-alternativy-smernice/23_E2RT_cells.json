@@ -1,0 +1,40 @@
+{
+ "run_ok": true,
+ "n_worlds": 700,
+ "n_cand": 700,
+ "n_null": 430,
+ "fp": {
+  "prod": 0,
+  "k8diag": 0,
+  "nowf": 0,
+  "novault": 141,
+  "nok4": 0
+ },
+ "n_null_end": 432,
+ "fp_end": {
+  "prod": 0,
+  "k8diag": 0,
+  "nowf": 0,
+  "novault": 138,
+  "nok4": 0
+ },
+ "verdict": {
+  "prod": "splnené",
+  "k8diag": "splnené"
+ },
+ "wf_gain": {
+  "prod": [
+   0.0,
+   0.0,
+   0.008542096615751608
+  ],
+  "k8diag": [
+   0.0,
+   0.0,
+   0.008542096615751608
+  ]
+ },
+ "fp_seeds": [],
+ "errors": 0,
+ "missing": 0
+}
