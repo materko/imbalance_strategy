@@ -407,7 +407,7 @@ def test_c9_vysledok_ide_cez_proces():
 
 def test_t1_t4b_verdikty():
     def beh(pfs, pnls):
-        def run(profile, key, pair, windows, over):
+        def run(profile, key, pair, windows, over, roll_adjust):
             run.over = over
             return {"pf": pfs[key], "trades": 300, "windows": [{"window": w, "pnl": p} for w, p in zip(windows, pnls[key])]}
         return run
@@ -425,10 +425,49 @@ def test_t1_t4b_verdikty():
     assert {v["status"] for v in lg.t1(beh({"ibsentrynet": 1.10 - E, "ibsentrymymnet": 2.0},
                                            {"ibsentrynet": [1, 1, 1], "ibsentrymymnet": [1, 1, 1]}))["verdicts"]} == {"❌"}
     for pf, st in ((0.99, "❌"), (1.0, "⏳"), (1.03 - E, "⏳"), (1.03, "")):
-        v = lg.t4b(lambda *a, pf=pf: {"pf": pf, "trades": 500, "windows": []})["verdicts"]
+        v = lg.t4b(lambda *a, pf=pf, **k: {"pf": pf, "trades": 500, "windows": []})["verdicts"]
         assert [x["status"] for x in v] == [st] and v[0]["key"] == "orb15es" and v[0]["hypothesis"] == "legacy-orb15"
     for t in (*lg.T1, lg.T4B):                 # okná T1 aj T4b sú celé v L (nikdy trezor ani rok A)
         rg.check_windows(t["windows"], t["market"], "T")
+
+
+def test_t1_t4b_v_rezime_hypotezy(tmp_path, monkeypatch):
+    """U5.2 plán zvyšku, úloha 3: T1/T4b idú v režime `--roll-adjust` legacy rodiny; `on` len so `roll_adjusted`."""
+    from types import SimpleNamespace
+
+    import tradebot.adapters.multicharts.emulator as emu
+
+    seen: dict = {}
+
+    def run(profile, key, pair, windows, over, roll_adjust):
+        seen[key] = roll_adjust
+        return {"pf": 1.2, "trades": 300, "roll_adjust": roll_adjust,
+                "windows": [{"window": w, "pnl": 1} for w in windows]}
+
+    v = lg.t4b(run, root=tmp_path)["verdicts"][0]
+    assert seen["orb15es"] == "on"                                   # nová rodina: predvolené on
+    assert v["reason"].endswith("--roll-adjust on")                  # verdikt nesie režim, z ktorého je PF
+    rg.append("legacy-orb15", {"source": "legacy", "key": "orb15es", "pair": "ES/USD", "n": 10}, tmp_path)
+    lg.t4b(run, root=tmp_path)
+    assert seen["orb15es"] == "off"                                  # rodina s pokusmi off drží off
+    lg.t1(run, root=tmp_path)
+    assert seen["ibsentrynet"] == seen["ibsentrymymnet"] == "on"     # bez príznaku režim nekontroluje
+
+    calls: list = []
+
+    def emulate(cfg, inst, m1, tf, **k):
+        calls.append((k["roll_adjust"], k["blocked"]))
+        return SimpleNamespace(trades=[]), None
+
+    monkeypatch.setattr(emu, "emulate", emulate)
+    t, t1m = lg.T4B, lg.T1[0]
+    on = lg.emulate_windows(t["profile"], t["key"], t["pair"], t["windows"][:1], m1=object(), roll_adjust="on")
+    assert on["roll_adjust"] == "on" and calls[-1] == ("on", [])     # back-adjust: okná rollu auto nedá
+    off = lg.emulate_windows(t["profile"], t["key"], t["pair"], t["windows"][:1], m1=object(), roll_adjust="off")
+    assert off["roll_adjust"] == "off" and calls[-1][0] == "off" and calls[-1][1]   # orb15es číta predošlú seansu
+    bez = lg.emulate_windows(t1m["profile"], t1m["key"], t1m["pair"], t1m["windows"][:1], m1=object(),
+                             roll_adjust="on")
+    assert bez["roll_adjust"] == "off" and calls[-1][0] == "off"     # ibsentrynet bez roll_adjusted
 
 
 # -- kolo 3 (73_B): stav na stránku a do webapp ----------------------------------- #

@@ -741,8 +741,10 @@ def scale_sizes(key: str, params: dict[str, Any], ratio: float) -> tuple[dict[st
 
 
 def emulate_windows(profile: str, key: str, pair: str, windows: Sequence[str], overrides: dict[str, Any] | None = None,
-                    *, m1=None) -> dict[str, Any]:
-    """Profil na oknách (len L, fill v2, skip-roll auto): PF a obchody po oknách a spolu."""
+                    *, m1=None, roll_adjust: str = "off") -> dict[str, Any]:
+    """Profil na oknách (len L, fill v2, skip-roll auto): PF a obchody po oknách a spolu. `roll_adjust` = režim
+    hypotézy (T1, T4b ho dosadia z registra); `on` platí len pre stratégiu s `roll_adjusted` na nástroji s rollmi
+    (`robust.roll_mode_of`) a vtedy `auto` okná rollu nedá (`rolls.resolve(adjusted=)`)."""
     import pandas as pd
 
     from tradebot.adapters.multicharts.emulator import emulate, rows_from_trades
@@ -754,7 +756,7 @@ def emulate_windows(profile: str, key: str, pair: str, windows: Sequence[str], o
 
     from . import engines
     from .register import check_windows, market_of
-    from .robust import _ms, _pf
+    from .robust import _ms, _pf, roll_mode_of
     from .webapp.market import instrument_for_pair
 
     check_windows(windows, market_of(pair), "T1/T4b")                 # len L: nikdy trezor ani rok A
@@ -768,21 +770,29 @@ def emulate_windows(profile: str, key: str, pair: str, windows: Sequence[str], o
     if m1 is None:
         m1 = pd.read_feather(engines.one_minute_file(inst))
     fm, mode = fill_resolve(None, inst_key, log=lambda *_: None)
-    blocked = rolls_resolve("auto", key, inst, cfg)
+    roll = roll_mode_of(cfg, inst, roll_adjust)
+    blocked = rolls_resolve("auto", key, inst, cfg, adjusted=roll == "on")
     vsetky, okna = [], []
     for w in windows:
         a, b = w.split("-")
         res, _ = emulate(cfg, inst, m1, timeframe_minutes(tf), from_ms=_ms(a), to_ms=_ms(b), fee=1.755e-05,
-                         blocked=blocked, fill=fm)
+                         blocked=blocked, fill=fm, roll_adjust=roll)
         rows = rows_from_trades(res.trades, inst, 1.755e-05)
         vsetky += rows
         okna.append({"window": w, "trades": len(rows), "pf": _pf(rows) if rows else None,
                      "pnl": sum(r["profit_abs"] for r in rows)})
-    return {"key": key, "pair": pair, "tf": tf, "fill": mode, "windows": okna, "trades": len(vsetky),
+    return {"key": key, "pair": pair, "tf": tf, "fill": mode, "roll_adjust": roll, "windows": okna, "trades": len(vsetky),
             "pf": _pf(vsetky) if vsetky else None}
 
 
-def t1(run_fn=emulate_windows) -> dict[str, Any]:
+def _t_roll(t: dict[str, Any], root: Path | None) -> str:
+    """Režim `--roll-adjust` testu T1/T4b = režim legacy hypotézy rodiny z registra `root` (U5.2 bod 6)."""
+    from .register import family_root, roll_adjust_for
+
+    return roll_adjust_for(f"legacy-{family_root(t['key'])}", None, root, key=t["key"], pair=t["pair"])
+
+
+def t1(run_fn=emulate_windows, root: Path | None = None) -> dict[str, Any]:
     """T1: PF ≥ 1,10 a ≥ 2 z 3 rokov v pluse na **oboch** trhoch, inak ❌ pre celé IBS EZ MNQ/MYM; prešlo = zrušenie
     „⚠ do T1“ (ďalej krok 10)."""
     from tradebot.core.config import load_profile
@@ -794,7 +804,7 @@ def t1(run_fn=emulate_windows) -> dict[str, Any]:
     for t in T1:
         cfg, _ = load_profile(str(_resolve(t["profile"])), strategy=t["key"], engine=engines.MULTICHARTS)
         over, zmeny = scale_sizes(t["key"], cfg.to_dict(), t["ratio"])
-        r = run_fn(t["profile"], t["key"], t["pair"], t["windows"], over)
+        r = run_fn(t["profile"], t["key"], t["pair"], t["windows"], over, roll_adjust=_t_roll(t, root))
         plus = sum(1 for w in r["windows"] if (w.get("pnl") or 0) > 0)
         ok = r.get("pf") is not None and r["pf"] >= T1_PF_MIN and plus >= T1_YEARS_MIN
         trhy.append({**r, "market": t["market"], "ratio": t["ratio"], "scaled": zmeny, "years_plus": plus, "passed": ok})
@@ -808,12 +818,12 @@ def t1(run_fn=emulate_windows) -> dict[str, Any]:
                           "source": src} for k in T1_KEYS]}
 
 
-def t4b(run_fn=emulate_windows) -> dict[str, Any]:
+def t4b(run_fn=emulate_windows, root: Path | None = None) -> dict[str, Any]:
     """T4b: PF < 1,00 → ❌, 1,00–1,03 → ⏳, ≥ 1,03 → zrušenie „⚠ do T4b“ (T4b vie len zamietnuť)."""
     from .register import family_root
 
     t = T4B
-    r = run_fn(t["profile"], t["key"], t["pair"], t["windows"], None)
+    r = run_fn(t["profile"], t["key"], t["pair"], t["windows"], None, roll_adjust=_t_roll(t, root))
     pf = r.get("pf")
     if pf is None or pf < 1.0:
         st = "❌"
@@ -822,6 +832,8 @@ def t4b(run_fn=emulate_windows) -> dict[str, Any]:
     else:
         st = ""
     why = f"T4b ORB 15/5 ES L 2015-01–2021-09 fill v2: PF {pf if pf is None else round(pf, 3)}, {r['trades']} obch"
+    if r.get("roll_adjust"):
+        why += f", --roll-adjust {r['roll_adjust']}"            # z ktorého radu je PF (U5.2 bod 6)
     return {"test": "T4b", **r, "verdicts": [{"hypothesis": f"legacy-{family_root(t['key'])}", "key": t["key"],
                                               "status": st, "reason": why, "source": _SRC_T.format(t="T4b", c="t4b")}]}
 
@@ -1034,7 +1046,7 @@ def main(argv: list[str] | None = None) -> int:
             publish_webapp(rows, root=root, write=a.write)
         return 0
     if a.cmd in ("t1", "t4b"):
-        res = (t1 if a.cmd == "t1" else t4b)()
+        res = (t1 if a.cmd == "t1" else t4b)(root=root)
         print(json.dumps({k: v for k, v in res.items() if k != "verdicts"}, ensure_ascii=False, indent=1, default=str))
         for vr in res["verdicts"]:
             print(f"verdikt {vr['hypothesis']} {vr['key']}: „{vr['status']}“ {vr['reason']}")

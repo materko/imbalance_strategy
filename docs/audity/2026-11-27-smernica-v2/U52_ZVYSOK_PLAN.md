@@ -60,6 +60,10 @@ Kroky:
    `emulate(..., roll_adjust=…)`.
 3. Výsledok T1/T4b nesie `roll_adjust`. Test: legacy rodina s pokusmi `off` dá `off`, nová dá `on`.
 
+Hotové 16. 12. 2026 (`tester/tests/test_legacy_gate.py::test_t1_t4b_v_rezime_hypotezy`):
+- `t1` a `t4b` berú režim hypotézy `legacy-<rodina>` z registra `root` (CLI `--root`).
+- T1 (`ibsentrynet`, `ibsentrymymnet`) nemá `roll_adjusted`, preto ide vždy `off`. Režim mení len T4b (`orb15es`).
+
 ## 4. k_eff bez miešania režimov
 
 Stav: `tester/smernica/keff.py` drží hotové kľúče v `SMERNICA_WORK/k_eff/<TRH>.json` a výsledok
