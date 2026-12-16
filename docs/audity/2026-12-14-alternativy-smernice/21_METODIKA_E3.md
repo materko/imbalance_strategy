@@ -34,6 +34,13 @@
   20 obchodov za rok.
 - **Dymové a pilotné behy** od 16. 12. 2026 len v rozsahu **4 900 000 – 4 999 999** (§ 7).
 
+- **Doplnenie 16. 12. 2026 (pri registrácii E3-A/B, [37](37_METODIKA_E3AB.md)):** do **E3-C** sa presúvajú
+  - citlivosť na rodinu výsledkov (GARCH, režimy), ktorú svet E2 nepodporuje;
+  - proces s výnimkou 20 obchodov za rok (hľadanie s min. 20, t_req + 0,5);
+  - **kontrolovaný experiment s rôznymi dĺžkami histórie** pri rovnakom generátore a porovnateľných ostatných
+    podmienkach (syntetický kalendár s rovnakým WF, pomerom B/L, frekvenciou a prahom; mení sa len dĺžka).
+  E3-B (6E proti MNQ) je len porovnanie dvoch trhov s rozdielnou históriou.
+
 ## 0. Prečo E3 a čo z E1/E2 preberá
 
 - **E1:** sila trezoru určuje N, nie dĺžka. 80 % pri PF 1,42 potrebuje ≈ 775 obchodov v trezore, pri PF 1,22 ≈ 2 400.
@@ -163,7 +170,8 @@ krokoch 4–6/9, B pri kroku 8):
 ## 7. Seedy a rozsah
 
 - **Seedy:**
-  - E3: 3 800 000 – 3 999 999 (E1R má 3 600 000+, E1H 3 700 000+);
+  - E3: **4 300 000 – 4 499 999** (oprava 16. 12. 2026: blok 3 800 000 – 4 200 099 už použili skalárne seedy
+    confirm_alt a E0; E1R a E1H majú korene SeedSequence 3 600 000 a 3 700 000);
   - dymové a technické behy len 4 900 000 – 4 999 999 (pravidlo zo 16. 12. 2026; poučenie z prekrytia seedov v E2,
     [20](20_DODATOCNE.md) § 1);
   - 10 000 000+ a nové generátory zostávajú zapečatené.

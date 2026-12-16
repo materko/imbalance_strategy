@@ -101,7 +101,8 @@ vopred určení pravidlom (najväčšie zníženie M3 pri splnení 2–4).
 
 ## 7. Preučenie výberu metódy
 
-- **Tri sady seedov z nového podrozsahu 4 100 000 – 4 299 999** (nepoužitý; E3 má 3 800 000+, dymové 4 900 000+):
+- **Tri sady seedov z nového podrozsahu 4 500 000 – 4 699 999** (oprava 16. 12. 2026: 4 000 000 – 4 200 099
+  použil confirm_alt; E3 má 4 300 000 – 4 499 999, dymové 4 900 000+):
   - **vývoj:** kalibrácia prahov podľa pravidla falošného poplachu;
   - **overenie výberu:** vyhodnotenie všetkých kandidátov a výber podľa § 6;
   - **potvrdenie:** jediný beh vybraných filtrov s pevnými prahmi.

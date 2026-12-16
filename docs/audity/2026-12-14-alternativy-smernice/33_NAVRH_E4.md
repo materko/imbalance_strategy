@@ -42,7 +42,8 @@
 - Rozpočet hľadania: produkčný a 4×; počet parametrov mriežky 2 a 4.
 - ≈ 54 buniek × 200 svetov ≈ 11 000 svetov, ≈ 20 h CPU, ≈ 4 h pri 6 procesoch.
   - Bootstrap hľadania je drahý: len 20 svetov na bunku × 50 replikácií.
-- **Seedy:** nový podrozsah 4 300 000 – 4 499 999 (E5 má 4 100 000 – 4 299 999, dymové 4 900 000+).
+- **Seedy:** nový podrozsah 4 700 000 – 4 899 999 (oprava 16. 12. 2026; E3 4 300 000 – 4 499 999, E5 4 500 000 –
+  4 699 999, dymové 4 900 000+).
 
 ## 4. Metriky a pravidlá (návrh)
 
