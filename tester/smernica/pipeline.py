@@ -324,8 +324,9 @@ def step1(hypothesis: str, root: Path | None = None) -> dict[str, Any]:
 
     s = spec_of(hypothesis, root)
     base = _rel(s.base)
-    job = SimpleNamespace(key=s.key, market=s.market, pair=s.pair, profile=str(s.base.resolve()), tf=s.timeframe)
-    res = run_step1(job)
+    job = SimpleNamespace(key=s.key, market=s.market, pair=s.pair, profile=str(s.base.resolve()), tf=s.timeframe,
+                          hypothesis=hypothesis)
+    res = run_step1(job, root=root)
     if res.get("passed") is None:
         raise StepError(f"krok 1 nezmeraný: {json.dumps(res, ensure_ascii=False)[:300]}")
     rg.append_event(hypothesis, "step1", {**res, "profile": base, "smernica": rules.RULES_VERSION}, root)

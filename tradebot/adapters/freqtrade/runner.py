@@ -250,8 +250,9 @@ class EngineRunner:
 
     # ------------------------------------------------------------------ #
 
-    def process(self, bar: Bar, htf=None) -> SignalRow:
-        """Posunie engine o jeden bar a vráti riadok signálov."""
+    def process(self, bar: Bar, htf=None, roll_jump: float = 1.0) -> SignalRow:
+        """Posunie engine o jeden bar a vráti riadok signálov. `roll_jump` = `MarketContext.roll_jump` (parita
+        `tester.compare.csharp_parity --roll-adjust on`; Freqtrade ho neposiela)."""
         # Pine vyhodnocuje `dailyWinLimitReached` na začiatku baru, ešte PRED tým,
         # než sa výhra z tohto baru pripočíta — limit teda platí až od ďalšieho baru.
         # Stratégia bez denného limitu (pole `maxDailyWins`) ho nemá nikdy.
@@ -264,6 +265,7 @@ class EngineRunner:
             position_size=self._position,
             daily_win_limit_reached=daily_limit,
             open_order_ids=self._open_ids,
+            roll_jump=roll_jump,
         )
         out = self.engine.on_bar(bar, htf, ctx)
         self._apply(out.orders)

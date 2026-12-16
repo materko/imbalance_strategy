@@ -10,6 +10,10 @@ Oba enginy bežia v rovnakom `EngineRunner` (ten istý model vyplnenia, ten ist�
 ten istý seeding), takže dostanú bit po bite rovnaké vstupy; na každom bare sa porovnajú
 ordery, kresby, udalosti stavu, koniec seansy aj hodiny. Backtest povie „iný počet obchodov",
 toto povie **na ktorom bare a v čom** sa enginy rozišli.
+
+`--roll-adjust on` (predvolené CLI, SMERNICA V2 U5.2): futures stratégia s `roll_adjusted` dostane predhistóriu
+v mierke kontraktu prvého baru (`rolls.scale_to`) a na prvom bare nového kontraktu `MarketContext.roll_jump`
+(`rolls.RollJumps`), tak ako v emulátore. Stratégia bez príznaku ide vždy bez back-adjustu.
 """
 
 from __future__ import annotations
@@ -21,7 +25,7 @@ from enum import Enum
 from typing import Any
 
 from tradebot.adapters.freqtrade.runner import EngineRunner
-from tradebot.core import load_profile
+from tradebot.core import load_profile, rolls
 from tradebot.core.candles import timeframe_minutes
 from tradebot.core.types import Bar
 from tradebot.core.warmup import seed_engine
@@ -86,16 +90,20 @@ def _capture(runner: EngineRunner) -> list:
 
 def compare(python_key: str, csharp_key: str, profile: str, exchange: str, chart_tf: int,
             date_from: str | None = None, date_to: str | None = None,
-            overrides: dict[str, Any] | None = None, max_mismatches: int = 20) -> dict[str, Any]:
+            overrides: dict[str, Any] | None = None, max_mismatches: int = 20, *,
+            roll_adjust: str = "off") -> dict[str, Any]:
     """Prehrá oba enginy nad sviečkami zo skladu (alebo Dukascopy CSV) a vráti súhrn + prvé rozdiely."""
     return compare_frames(python_key, csharp_key, profile, _load(exchange, f"{chart_tf}m"),
-                          lambda tf: _load(exchange, tf), chart_tf, date_from, date_to, overrides, max_mismatches)
+                          lambda tf: _load(exchange, tf), chart_tf, date_from, date_to, overrides, max_mismatches,
+                          roll_adjust=roll_adjust)
 
 
 def compare_frames(python_key: str, csharp_key: str, profile: str, chart_all, htf_loader, chart_tf: int,
                    date_from: str | None = None, date_to: str | None = None,
-                   overrides: dict[str, Any] | None = None, max_mismatches: int = 20) -> dict[str, Any]:
-    """To isté nad hotovými DataFrame (`date` UTC, OHLCV, `ts` v ms); `htf_loader(tf)` dá informatívny TF."""
+                   overrides: dict[str, Any] | None = None, max_mismatches: int = 20, *,
+                   roll_adjust: str = "off", roll_points: list[tuple[int, float]] | None = None) -> dict[str, Any]:
+    """To isté nad hotovými DataFrame (`date` UTC, OHLCV, `ts` v ms); `htf_loader(tf)` dá informatívny TF.
+    `roll_points` = body rollov (`rolls.roll_points`); bez nich sa načítajú z `rolls.json` nástroja profilu."""
     import pandas as pd
 
     cfgs = {}
@@ -117,9 +125,13 @@ def compare_frames(python_key: str, csharp_key: str, profile: str, chart_all, ht
     runners: dict[str, EngineRunner] = {}
     boxes: dict[str, list] = {}
     seeded: dict[str, dict[str, int]] = {}
+    jumps: dict[str, rolls.RollJumps] = {}
     first_ms = int(chart["ts"].iloc[0])
     for key, (cfg, inst) in cfgs.items():
         spec = get_spec(key)
+        points: list[tuple[int, float]] = []
+        if rolls.adjust_active(roll_adjust, getattr(spec, "roll_adjusted", False)):
+            points = list(roll_points) if roll_points is not None else rolls.roll_points(rolls.load_rolls(inst))
         runner = EngineRunner(cfg, inst, chart_tf, spec=spec)
         if runner.htf is not None:
             htf_df = htf_loader(spec.informative_tfs(cfg)[0]).copy()
@@ -128,19 +140,28 @@ def compare_frames(python_key: str, csharp_key: str, profile: str, chart_all, ht
                 {int(r.ts): _to_bar(r) for r in htf_df.itertuples(index=False)},
                 {int(r.ts): (float(r.vol_sma) if r.vol_sma == r.vol_sma else 0.0) for r in htf_df.itertuples(index=False)},
             )
-        seeded[key] = seed_engine(runner.engine, chart_all, first_ms)
+        seed = chart_all
+        if points:   # predhistória v mierke kontraktu prvého baru, ako `emulator._seed_before`
+            seed = rolls.scale_to(chart_all[chart_all["date"] < pd.Timestamp(first_ms, unit="ms", tz="UTC")],
+                                  points, first_ms)
+            jumps[key] = rolls.RollJumps(points, first_ms, chart_tf * 60_000)
+        seeded[key] = seed_engine(runner.engine, seed, first_ms)
         runners[key] = runner
         boxes[key] = _capture(runner)
 
     mismatches: list[Mismatch] = []
-    counts = {"bars": 0, "orders": 0, "entries": 0, "drawings": 0, "events": 0}
+    counts = {"bars": 0, "orders": 0, "entries": 0, "drawings": 0, "events": 0, "roll_bars": 0}
     py, cs = runners[python_key], runners[csharp_key]
     last: Bar | None = None
     for row in chart.itertuples(index=False):
         bar = _to_bar(row)
         last = bar
-        row_py = py.process(bar, py.htf.window_for(bar.time) if py.htf is not None else None)
-        row_cs = cs.process(bar, cs.htf.window_for(bar.time) if cs.htf is not None else None)
+        j_py = jumps[python_key].at(bar.time) if python_key in jumps else 1.0
+        j_cs = jumps[csharp_key].at(bar.time) if csharp_key in jumps else 1.0
+        counts["roll_bars"] += int(j_py != 1.0)
+        _diff(bar.time, "roll_jump", j_py, j_cs, mismatches)   # príznak roll_adjusted predlohy a C# portu
+        row_py = py.process(bar, py.htf.window_for(bar.time) if py.htf is not None else None, roll_jump=j_py)
+        row_cs = cs.process(bar, cs.htf.window_for(bar.time) if cs.htf is not None else None, roll_jump=j_cs)
         o_py, o_cs = boxes[python_key][0], boxes[csharp_key][0]
         counts["bars"] += 1
         counts["orders"] += len(o_py.orders)
@@ -219,6 +240,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--max", type=int, default=20, help="po koľkých rozdieloch skončiť")
     ap.add_argument("--runs", nargs=2, metavar=("ID_PYTHON", "ID_CSHARP"),
                     help="namiesto prehratia enginov porovnaj dva hotové behy z histórie obchod po obchode")
+    ap.add_argument("--roll-adjust", choices=rolls.ADJUST_MODES, default=rolls.DEFAULT_ADJUST,
+                    help="back-adjust futures ako emulátor (SMERNICA V2 U5.2); stratégia bez príznaku ide vždy off")
     args = ap.parse_args(argv)
 
     if args.runs:
@@ -230,10 +253,10 @@ def main(argv: list[str] | None = None) -> int:
 
     overrides = {k: _value(v) for k, v in (item.split("=", 1) for item in args.set)}
     res = compare(args.python, args.csharp, args.profile, args.exchange, timeframe_minutes(args.timeframe),
-                  args.date_from, args.date_to, overrides, args.max)
+                  args.date_from, args.date_to, overrides, args.max, roll_adjust=args.roll_adjust)
     c = res["counts"]
     print(f"{c['bars']} barov, {c['entries']} vstupov, {c['orders']} orderov, {c['events']} udalostí, "
-          f"{c['drawings']} kresieb; seeding {res['seeded']}; predhistória {res['required_history']}")
+          f"{c['drawings']} kresieb, {c['roll_bars']} barov rollu; seeding {res['seeded']}; predhistória {res['required_history']}")
     if not res["mismatches"]:
         print("ZHODA: C# jadro dáva na každom bare presne to isté ako Python engine")
         return 0

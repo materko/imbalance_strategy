@@ -42,6 +42,13 @@ Kroky:
 5. Testy: rez na bare rollu pre jednu stratégiu s C# portom (`tksnet`) a jednu len v Pythone (`gap`) na MNQ okne
    s rollom; parita `on` pre `tks`/`tksnet`.
 
+Hotové 16. 12. 2026 (`tester/tests/test_step1_roll.py`):
+- CLI `lookahead` a `csharp_parity` majú `--roll-adjust` s predvolením `on`. Knižničné funkcie majú predvolené `off`
+  ako `emulate`.
+- `run_step1` berie režim hypotézy z registra `root`. Automat (`smernica.pipeline.step1`) mu posiela hypotézu aj `root`.
+- Parita ide cez `EngineRunner.process(roll_jump=)`. `roll_cancelled` (broker emulátora) overuje len utnutie dát.
+- Utnutie na bare rollu robí len stratégia s `roll_adjusted` (`adjust_active`), ako `emulate`.
+
 ## 3. `legacy_gate.emulate_windows` (T1, T4b) v režime hypotézy
 
 Stav: `tester/legacy_gate.py:767` počíta okná `rolls_resolve("auto", …)` bez `adjusted` a `emulate` bez

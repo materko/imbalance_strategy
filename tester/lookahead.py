@@ -7,6 +7,9 @@ Utína sa na baroch, kde vznikol nový vstup (1b), a na náhodných baroch, ktor
 sviečky vyššieho TF (1c). Výstup enginu na všetkých baroch po utnutie musí byť **presne rovnaký**;
 prvý rozdiel znamená, že engine, feeder alebo skladanie TF videli dáta za utnutím.
 
+Futures s `--roll-adjust on` (predvolené CLI, SMERNICA V2 U5.2): beh ide s back-adjustom ako každý iný beh
+a medzi utnutia patrí aj prvý bar nového kontraktu (bar s `roll_jump`) každého rollu v okne.
+
 Čo test nevidí: dáta, ktoré sa neutínajú spolu s grafom — vlastné súbory stratégie (Mag7 symboly,
 kalendár SPRÁVY) a Freqtrade cesta (informatívny DataFrame). Tie treba prejsť čítaním kódu
 (audit `docs/audity/AUDIT_lookahead_2026-11-09.md`).
@@ -14,6 +17,7 @@ kalendár SPRÁVY) a Freqtrade cesta (informatívny DataFrame). Tie treba prejs�
     PY -m tester.lookahead                          # všetky stratégie v registry
     PY -m tester.lookahead --strategy tks --strategy sigma --from 20251103 --to 20260302
     PY -m tester.lookahead --strategy tks --profile tester/profiles/SMERNICE_CS_TKS_1.json
+    PY -m tester.lookahead --strategy tks --roll-adjust off       # surový rad futures
 
 Profil: výber webapp (`tester/webapp_vyber.json`), inak prvý vlastný profil stratégie
 v `tester/profiles/`, inak predvolený profil stratégie. Návratový kód 1 = aspoň jeden rozdiel alebo chyba.
@@ -71,6 +75,10 @@ class CutReport:
     bars: int = 0
     #: bary, na ktorých sa objavil nový vstup (iná sada vstupov než na predošlom bare)
     signal_bars: int = 0
+    #: prvé bary nového kontraktu v okne (`roll_adjust` on); každý je medzi utnutiami
+    roll_bars: int = 0
+    #: režim, v ktorom beh naozaj išiel: `on` len pri stratégii s `roll_adjusted` (ako `emulate`)
+    roll_adjust: str = "off"
     cuts: list[str] = field(default_factory=list)
     #: prvý rozdiel pri každom utnutí, ktoré nesedelo
     diffs: list[dict[str, str]] = field(default_factory=list)
@@ -81,9 +89,14 @@ class CutReport:
 
 
 def cut_test(cfg, inst, m1, chart_tf: int, from_ms: int, to_ms: int, *, spec=None,
-             signal_cuts: int = 6, random_cuts: int = 4, seed: int = 0) -> CutReport:
-    """Plný beh + behy utnuté na konci vybraných barov; porovná výstup enginu bar po bare."""
+             signal_cuts: int = 6, random_cuts: int = 4, seed: int = 0, roll_adjust: str = "off") -> CutReport:
+    """Plný beh + behy utnuté na konci vybraných barov; porovná výstup enginu bar po bare. `roll_adjust` ako
+    `emulate`; pri `on` sa utína aj na prvom bare nového kontraktu každého rollu v okne."""
+    import bisect
+
     from tradebot.adapters.multicharts.emulator import BarCache, emulate
+    from tradebot.core.rolls import adjust_active, load_rolls, roll_points
+    from tradebot.strategies import spec_for_config
 
     step = chart_tf * MIN_MS
     # zdieľa sa len to, čo má rovnaký výrez (predhistória pred oknom); utnutý beh má vlastný koniec okna
@@ -92,12 +105,13 @@ def cut_test(cfg, inst, m1, chart_tf: int, from_ms: int, to_ms: int, *, spec=Non
     def run(end_ms: int) -> dict[int, tuple]:
         log: dict[int, tuple] = {}
         emulate(cfg, inst, m1, chart_tf, from_ms=from_ms, to_ms=end_ms, spec=spec, bars=bars,
-                observe=lambda bar, out: log.__setitem__(bar.time, _record(out)))
+                roll_adjust=roll_adjust, observe=lambda bar, out: log.__setitem__(bar.time, _record(out)))
         return log
 
+    adjusted = adjust_active(roll_adjust, getattr(spec or spec_for_config(cfg), "roll_adjusted", False))
     full = run(to_ms)
     times = sorted(full)
-    rep = CutReport(bars=len(times))
+    rep = CutReport(bars=len(times), roll_adjust="on" if adjusted else "off")
     if not times:
         return rep
     sig = [t for i, t in enumerate(times) if full[t][0] and (i == 0 or full[t][0] != full[times[i - 1]][0])]
@@ -106,6 +120,14 @@ def cut_test(cfg, inst, m1, chart_tf: int, from_ms: int, to_ms: int, *, spec=Non
     if sig and signal_cuts > 0:
         n = min(signal_cuts, len(sig))
         cuts |= {sig[round(i * (len(sig) - 1) / max(1, n - 1))] for i in range(n)}
+    if adjusted:
+        # bar, ktorý dostane `roll_jump` (`rolls.RollJumps`): prvý bar, ktorý končí po začiatku nového kontraktu;
+        # roll pred prvým barom okna dostane bar predhistórie
+        for start, _jump in roll_points(load_rolls(inst)):
+            i = bisect.bisect_right(times, start - step)
+            if i < len(times) and (i > 0 or start >= times[0]):
+                cuts.add(times[i])
+                rep.roll_bars += 1
     pool = times[len(times) // 10:]
     cuts |= set(random.Random(seed).sample(pool, min(random_cuts, len(pool) // 2)))
     for cut in sorted(cuts):
@@ -150,8 +172,10 @@ def pick_profile(key: str) -> Path:
 
 
 def check_strategy(key: str, from_day: str = DEFAULT_FROM, to_day: str = DEFAULT_TO,
-                   profile: str | Path | None = None, signal_cuts: int = 6, random_cuts: int = 4) -> dict[str, Any]:
-    """Test utnutia jednej stratégie s jej profilom; výsledok ako slovník (aj pri chybe)."""
+                   profile: str | Path | None = None, signal_cuts: int = 6, random_cuts: int = 4,
+                   roll_adjust: str = "off") -> dict[str, Any]:
+    """Test utnutia jednej stratégie s jej profilom; výsledok ako slovník (aj pri chybe). `roll_adjust` ako
+    `emulate`: CLI dosadí `on`, krok 1 smernice režim hypotézy."""
     import pandas as pd
 
     from tradebot.core.config import load_profile
@@ -160,7 +184,7 @@ def check_strategy(key: str, from_day: str = DEFAULT_FROM, to_day: str = DEFAULT
     from . import engines
 
     t0 = time.time()
-    res: dict[str, Any] = {"strategy": key}
+    res: dict[str, Any] = {"strategy": key, "roll_adjust": roll_adjust}
     try:
         prof = Path(profile) if profile else pick_profile(key)
         res["profile"] = prof.name
@@ -176,7 +200,7 @@ def check_strategy(key: str, from_day: str = DEFAULT_FROM, to_day: str = DEFAULT
         res.update(timeframe=f"{tf}m", pair=inst.symbol)
         m1 = pd.read_feather(engines.one_minute_file(inst))
         rep = cut_test(cfg, inst, m1, tf, _ms(from_day), _ms(to_day), spec=spec, signal_cuts=signal_cuts,
-                       random_cuts=random_cuts, seed=zlib.crc32(key.encode()))
+                       random_cuts=random_cuts, seed=zlib.crc32(key.encode()), roll_adjust=roll_adjust)
         res.update(asdict(rep))
         res["status"] = "OK" if rep.ok else "LOOKAHEAD"
     except Exception as exc:  # noqa: BLE001 - chyba jednej stratégie nesmie zhodiť celý prechod
@@ -190,6 +214,8 @@ def check_strategy(key: str, from_day: str = DEFAULT_FROM, to_day: str = DEFAULT
 def _line(r: dict[str, Any]) -> str:
     s = (f"{r['strategy']:16s} {r['status']:9s} {r.get('pair', ''):10s} {r.get('timeframe', ''):4s} "
          f"signálov {r.get('signal_bars', 0):3d}, utnutí {len(r.get('cuts', [])):2d}, {r['seconds']} s")
+    if r.get("roll_bars"):
+        s += f", rollov {r['roll_bars']}"
     if r["status"] == "ERROR":
         s += f"  {r['error'][:160]}"
     for d in r.get("diffs", []):
@@ -200,6 +226,7 @@ def _line(r: dict[str, Any]) -> str:
 def main(argv: list[str] | None = None) -> int:
     from concurrent.futures import ProcessPoolExecutor, as_completed
 
+    from tradebot.core.rolls import ADJUST_MODES, DEFAULT_ADJUST
     from tradebot.strategies import STRATEGIES
 
     ap = argparse.ArgumentParser(prog="python -m tester.lookahead", description=__doc__.splitlines()[0])
@@ -210,6 +237,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--signal-cuts", type=int, default=6, help="utnutí na baroch s novým vstupom")
     ap.add_argument("--random-cuts", type=int, default=4, help="utnutí na náhodných baroch")
     ap.add_argument("--workers", type=int, default=4, help="paralelných procesov")
+    ap.add_argument("--roll-adjust", choices=ADJUST_MODES, default=DEFAULT_ADJUST,
+                    help="back-adjust futures ako beh (SMERNICA V2 U5.2); stratégia bez príznaku ide vždy off")
     ap.add_argument("--json", help="zapíš výsledky do JSON")
     args = ap.parse_args(argv)
     keys = args.strategy or sorted(STRATEGIES)
@@ -218,7 +247,7 @@ def main(argv: list[str] | None = None) -> int:
 
     results: list[dict[str, Any]] = []
     kw = dict(from_day=args.from_day, to_day=args.to_day, profile=args.profile,
-              signal_cuts=args.signal_cuts, random_cuts=args.random_cuts)
+              signal_cuts=args.signal_cuts, random_cuts=args.random_cuts, roll_adjust=args.roll_adjust)
     if args.workers <= 1 or len(keys) == 1:
         for k in keys:
             results.append(check_strategy(k, **kw))

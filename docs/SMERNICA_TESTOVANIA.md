@@ -298,7 +298,8 @@ M = namerané na živých filloch bez duplikátov Demo/Server3, O = voľba alebo
 ### Krok 1 — Naživo = história (zachované, povinné)
 1a 6 rôznych štartov, 1b dáta utnuté po vstupe (50–60 obchodov), 1c utnutie uprostred HTF, 1d výsledok obchodu zo
 sviečky. **0 rozdielov**. Pri C# verzii k tomu parita bar po bare (`tester.compare.csharp_parity`), tiež **0 rozdielov**.
-Rozdiel → oprava kódu a nové východisko.
+Rozdiel → oprava kódu a nové východisko. Futures: utnutie aj parita idú v režime `--roll-adjust` hypotézy (U5.2) a pri
+`on` sa utína aj na prvom bare nového kontraktu každého rollu v okne.
 
 ### Krok 2 — Hlavička a register
 Commit podľa §2. Hlavička obsahuje aj **zoznam štúdií a výskumov**, z ktorých hypotéza vychádza (§1). Bez toho automat hypotézu nepustí.

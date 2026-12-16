@@ -469,16 +469,21 @@ def _exchange_of(pair: str) -> str | None:
     return next((ex for ex, k in _PAIRS.items() if k == inst and INSTRUMENTS[k].symbol == pair), None)
 
 
-def run_step1(job: Job, *, lookahead=None, parity=None) -> dict[str, Any]:
+def run_step1(job: Job, *, lookahead=None, parity=None, root: Path | None = None) -> dict[str, Any]:
     """Krok 1 na okne vnútri L: utnutie dát (1b, 1c) a pri C# stratégii parita bar po bare s predlohou.
-    `passed` True / False, None = nezmerané (chyba behu)."""
+    `passed` True / False, None = nezmerané (chyba behu). Obe idú v režime `--roll-adjust` hypotézy `job.hypothesis`
+    z registra `root` (U5.2 bod 6)."""
     from tradebot.core.candles import timeframe_minutes
 
+    from .register import roll_adjust_for
+
     a, b = step1_window(str(job.market))
-    out: dict[str, Any] = {"window": f"{a}-{b}", "key": job.key}
+    mode = roll_adjust_for(getattr(job, "hypothesis", None), None, root, key=job.key, pair=job.pair)
+    out: dict[str, Any] = {"window": f"{a}-{b}", "key": job.key, "roll_adjust": mode}
     if lookahead is None:
         from .lookahead import check_strategy as lookahead
-    la = lookahead(job.key, a, b, profile=job.profile)
+    la = lookahead(job.key, a, b, profile=job.profile, roll_adjust=mode)
+    out["roll_adjust"] = la.get("roll_adjust") or mode      # režim, v ktorom beh naozaj išiel (bez príznaku off)
     out["lookahead"] = {k: la.get(k) for k in ("status", "signal_bars", "bars", "error")}
     out["lookahead"]["cuts"] = len(la.get("cuts") or [])
     out["lookahead"]["diffs"] = (la.get("diffs") or [])[:3]
@@ -502,7 +507,7 @@ def run_step1(job: Job, *, lookahead=None, parity=None) -> dict[str, Any]:
             # inak by parita siahla deň do trezoru alebo roku A
             last = date(int(b[:4]), int(b[4:6]), int(b[6:])) - timedelta(days=1)
             res = parity(pk[0], pk[1], _plain_profile(job.profile), ex, timeframe_minutes(job.tf),
-                         f"{a[:4]}-{a[4:6]}-{a[6:]}", last.isoformat())
+                         f"{a[:4]}-{a[4:6]}-{a[6:]}", last.isoformat(), roll_adjust=mode)
             mm = list(res.get("mismatches") or [])
             out["parity"] = {"python": pk[0], "csharp": pk[1], "counts": res.get("counts"),
                              "mismatches": [str(m)[:300] for m in mm[:3]], "ok": not mm}

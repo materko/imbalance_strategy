@@ -226,21 +226,25 @@ def test_krok_1_len_vnutri_l_a_parita():
     assert lg._parity_keys("crt") is None
     calls = {}
 
-    def la(key, a, b, profile):
-        calls["la"] = (a, b)
+    def la(key, a, b, profile, roll_adjust):
+        calls["la"] = (a, b, roll_adjust)
         return {"status": "OK", "cuts": [1, 2], "diffs": []}
 
-    def par(py, cs, profile, ex, tf, a, b):
-        calls["par"] = (py, cs, ex, tf, a, b)
+    def par(py, cs, profile, ex, tf, a, b, roll_adjust):
+        calls["par"] = (py, cs, ex, tf, a, b, roll_adjust)
         return {"mismatches": [], "counts": {"entries": 5}}
 
-    r = lg.run_step1(_job(), lookahead=la, parity=par)
+    job = _job()
+    r = lg.run_step1(job, lookahead=la, parity=par)
     assert r["passed"] is True and calls["par"][:4] == ("noa", "noanet", "mnq", 5)
     assert rg.zones(f"{calls['la'][0]}-{calls['la'][1]}", "MNQ") == ["L"]
+    # utnutie aj parita idú v režime hypotézy (U5.2 bod 6)
+    mode = rg.roll_adjust_for(job.hypothesis, None, key=job.key, pair=job.pair)
+    assert calls["la"][2] == calls["par"][6] == r["roll_adjust"] == mode
     assert lg.run_step1(_job(), lookahead=lambda *a, **k: {"status": "LOOKAHEAD"}, parity=par)["passed"] is False
-    assert lg.run_step1(_job(), lookahead=la, parity=lambda *a: {"mismatches": [1]})["passed"] is False
+    assert lg.run_step1(_job(), lookahead=la, parity=lambda *a, **k: {"mismatches": [1]})["passed"] is False
 
-    def boom(*a):
+    def boom(*a, **k):
         raise SystemExit("v zadanom okne nie sú žiadne bary")
 
     assert lg.run_step1(_job(), lookahead=la, parity=boom)["passed"] is None     # nezmerané, nie prešlo
@@ -297,7 +301,7 @@ def test_c1_parita_konci_poslednym_dnom_l():
     for m in ("MGC", "ES", "6E", "MNQ"):
         seen = {}
 
-        def par(py, cs, profile, ex, tf, a, b):
+        def par(py, cs, profile, ex, tf, a, b, **k):
             seen["to"] = b
             return {"mismatches": []}
 

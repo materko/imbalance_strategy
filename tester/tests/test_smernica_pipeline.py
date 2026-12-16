@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from tester import register as rg
+from tester.legacy_gate import run_step1 as _REAL_STEP1
 from tester.smernica import pipeline as pp
 from tester.smernica.rules import RULES_VERSION
 
@@ -89,7 +90,12 @@ class FakeTester:
 
 
 def _pipeline(reg: Path, tmp_path: Path, tester: FakeTester, monkeypatch, stop_after: str = "krok6") -> pp.Pipeline:
-    monkeypatch.setattr("tester.legacy_gate.run_step1", lambda job: {"passed": True, "window": "x"})
+    # skutočný krok 1 s falošným utnutím a paritou: job automatu musí mať všetky polia
+    def step1(job, **k):
+        return _REAL_STEP1(job, lookahead=lambda *a, **kw: {"status": "OK"}, parity=lambda *a, **kw: {"mismatches": []},
+                    **k)
+
+    monkeypatch.setattr("tester.legacy_gate.run_step1", step1)
     p = pp.Pipeline(HYP, executor=tester, committer=None, root=reg, work=tmp_path / "work", store=tester.store)
     # kroky po krok6 potrebujú stav registra s bránami — tu sa zastaví ⏳, aby test ostal pri automate
     monkeypatch.setattr(p, "krok9", lambda: ("stop", "test: koniec po kroku 6"))
