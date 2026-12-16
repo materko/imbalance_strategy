@@ -217,8 +217,8 @@ Kroky:
   `test_rel_nezavisi_od_pracovneho_adresara` to overí z podadresára repozitára aj mimo neho.
 - `tester/tests/conftest.py` má autouse fixture, ktorá nastaví cwd na koreň repozitára;
   `tradebot/tests/test_config.py` berie archívny profil cez `REPO`.
-- Premisa rozhodnutia v kroku 2 (profil chýba) neplatila. Prepnutie testov a návodu testera netreba;
-  ponechanie profilu čaká na potvrdenie používateľa.
+- Premisa rozhodnutia v kroku 2 (profil chýba) neplatila. Prepnutie testov a návodu testera netreba.
+  **Potvrdené 16. 12. 2026:** profil ostáva, testy a návod testera sa nemenia.
 - Ostáva: autouse chdir skryje ďalšie chyby závislé od cwd; relatívne cesty od cwd majú ešte
   `register.check_hyperopt`, prepisy cez premenné prostredia v `paths.py`; `delivered.py` len overiť (volajúci dávajú absolútne cesty).
 
@@ -229,6 +229,15 @@ Kroky:
 | 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
 | 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | rozhodnuté 16. 12.: (c) netestovateľná, SMERNICA §20 |
 | 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | rozhodnuté 16. 12.: (b) prepočet skokom |
-| 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite), ponechanie čaká na potvrdenie |
+| 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite); potvrdené 16. 12.: profil ostáva |
 | 1 | zmazať `tester/agent_state.json.corrupt-20261215-220941` | rozhodnuté 16. 12.: zmazať po oprave |
 | — | spresnenie pravidla režimu z bodu 6 (výsledky registra, podmienka rollov) | potvrdené 16. 12. |
+| — | beh `test_native_hyperopt.py` kontrolou A úlohy 6 (NAS100 2025-01 až 2025-04 v trezore B MNQ) | rozhodnuté 16. 12.: nie je spálenie |
+
+## Beh testu na okne trezoru B (16. 12. 2026)
+
+- Agent kontroly A úlohy 6 spustil raz `tester/tests/test_native_hyperopt.py`. Test číta NAS100 20250101-20250401.
+  To okno je v trezore B MNQ (NAS100 má ten istý trezor).
+- Do `tester/register/vaults.json` ani do registra sa nič nezapísalo. Žiadne hľadanie ani hypotéza výsledok nepoužili.
+- **Rozhodnuté 16. 12. 2026:** nie je to spálenie trezoru.
+- Na neskôr: okná testov `test_native_hyperopt.py` a `test_native_modes.py` presunúť z trezoru B do L.
