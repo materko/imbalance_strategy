@@ -11,3 +11,12 @@ def _webapp_bez_vyberu(monkeypatch):
 
     monkeypatch.setattr(vyber, "WEBAPP_SELECTION", vyber.WEBAPP_SELECTION.with_name("_neexistuje_vyber.json"))
     monkeypatch.setattr(vyber, "_cache", None)
+
+
+@pytest.fixture(autouse=True)
+def _cwd_koren_repozitara(monkeypatch):
+    """Testy berú relatívne cesty (`docs/profily_archiv/…`, `tradebot/strategies/…`) od koreňa repozitára ako
+    príkazy testera; `pytest` spustený z `tester/tests/` by ich inak hľadal tam (16. 12. 2026: 17 zlyhaní)."""
+    from tradebot.core.paths import REPO
+
+    monkeypatch.chdir(REPO)

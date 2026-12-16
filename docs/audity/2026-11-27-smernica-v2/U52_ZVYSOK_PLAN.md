@@ -164,6 +164,18 @@ Kroky:
    prepnú na existujúci profil pre NAS100 CFD. Najprv zisti, ktorý profil pre `nas100_dukascopy` existuje a čo testy
    od profilu čakajú (TF, prahy v bodoch); bez vhodného profilu sa to vráti používateľovi.
 
+**Hotové 16. 12. 2026.** Príčina bola iná, ako opisuje stav vyššie:
+- Zlyhania prišli z behu `pytest` v pracovnom adresári `tester/tests`, nezávisle od poradia testov.
+- Profil `nas100_dukas_3m.json` je v gite od commitu `93e11dab1`; testy ho nenašli, lebo cesta bola relatívna k cwd.
+- `smernica/pipeline._rel` relatívnu cestu teraz spája s koreňom repozitára, test
+  `test_rel_nezavisi_od_pracovneho_adresara` to overí z podadresára repozitára aj mimo neho.
+- `tester/tests/conftest.py` má autouse fixture, ktorá nastaví cwd na koreň repozitára;
+  `tradebot/tests/test_config.py` berie archívny profil cez `REPO`.
+- Premisa rozhodnutia v kroku 2 (profil chýba) neplatila. Prepnutie testov a návodu testera netreba;
+  ponechanie profilu čaká na potvrdenie používateľa.
+- Ostáva: autouse chdir skryje ďalšie chyby závislé od cwd; relatívne cesty od cwd majú ešte
+  `register.check_hyperopt`, prepisy cez premenné prostredia v `paths.py`; `delivered.py` len overiť (volajúci dávajú absolútne cesty).
+
 ## Rozhodnutia používateľa (zhrnutie)
 
 | bod | otázka | stav |
@@ -171,6 +183,6 @@ Kroky:
 | 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
 | 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | čaká na meranie |
 | 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | čaká na meranie |
-| 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy |
+| 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite), ponechanie čaká na potvrdenie |
 | 1 | zmazať `tester/agent_state.json.corrupt-20261215-220941` | rozhodnuté 16. 12.: zmazať po oprave |
 | — | spresnenie pravidla režimu z bodu 6 (výsledky registra, podmienka rollov) | potvrdené 16. 12. |

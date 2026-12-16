@@ -7,7 +7,6 @@ docs/ARCHITECTURE_port.md §3b/§3c — hlavne MNQ hodnota `tickDollarValue` na 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -20,6 +19,7 @@ from tradebot.core import (
     list_profiles,
     load_profile,
 )
+from tradebot.core.paths import REPO
 from tradebot.strategies.ibs.config import CONFIG_DIR, SIZE_FIELDS, TradeDirection
 
 
@@ -255,7 +255,7 @@ def test_single_market_matches_webapp_market_and_copy_suffix():
 
 def test_archived_profiles_still_load_by_path():
     """Staré docs sa na ne odkazujú; cesta k súboru musí fungovať všade, kde názov."""
-    path = Path("docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json")
+    path = REPO / "docs/profily_archiv/ibs/btcusdt_3m_binance_ny_sl_risk1.json"
     cfg, inst = load_profile(path)
     assert cfg.rrRatio == 5.0 and inst.symbol == "BTC/USDT:USDT"
 

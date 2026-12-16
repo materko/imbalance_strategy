@@ -103,6 +103,14 @@ def _pipeline(reg: Path, tmp_path: Path, tester: FakeTester, monkeypatch, stop_a
     return p
 
 
+def test_rel_nezavisi_od_pracovneho_adresara(tmp_path: Path, monkeypatch):
+    """Hub nemusí bežať z koreňa: relatívna cesta profilu je voči koreňu repozitára (úloha 10 plánu zvyšku U5.2)."""
+    rel = "tradebot/strategies/vwapdrift/configs/ZAKLAD_MNQ.json"
+    for cwd in (Path(pp.REPO) / "tester" / "tests", tmp_path):      # podadresár repozitára chybu ukáže, tmp nie
+        monkeypatch.chdir(cwd)
+        assert pp._rel(rel) == rel and pp._rel(Path(pp.REPO) / rel) == rel, cwd
+
+
 def test_zadanie_z_hlavicky():
     s = pp.spec_of(HYP)
     assert (s.key, s.market, s.pair, s.timeframe) == ("vwapdrift", "MNQ", "MNQ/USD", "5m")

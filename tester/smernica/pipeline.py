@@ -307,8 +307,11 @@ def git_committer(message: str, *, push: bool = True) -> None:
 
 
 def _rel(path: Path | str) -> str:
-    """Cesta profilu v repozitári (`tradebot/strategies/…`) bez ohľadu na stroj; mimo repozitára celá cesta."""
+    """Cesta profilu v repozitári (`tradebot/strategies/…`) bez ohľadu na stroj; mimo repozitára celá cesta.
+    Relatívna cesta je voči koreňu repozitára (hub nemusí bežať z koreňa)."""
     p = Path(str(path))
+    if not p.is_absolute():
+        p = Path(REPO) / p
     try:
         return p.resolve().relative_to(Path(REPO).resolve()).as_posix()
     except (ValueError, OSError):
