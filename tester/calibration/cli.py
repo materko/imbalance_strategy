@@ -66,7 +66,7 @@ SIZES = {
     #: výskumná fáza E1H (26_METODIKA_E1H.md): odolné t-štatistiky na vzorkách trezoru; plán v e1h.plan()
     "e1h": {"null": 2_000_000, "power": 20_000, "boot": 5_000},
     #: výskumná fáza E1R (29_METODIKA_E1R.md): FWER a FDR rodiny hypotéz trezoru; plán v e1r.plan()
-    "e1r": {"fwer": 40_000, "alt": 10_000, "validate": 20_000},
+    "e1r": {"fwer": 40_000, "alt": 10_000, "validate": 200_000},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
 ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r")
@@ -491,13 +491,18 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmpd = out / "inputs" / "k_eff"
             tmpd.mkdir(parents=True, exist_ok=True)
             head = _commit()
-            for mk in ("MNQ", "6E", "BTC", "MGC", "MYM"):     # rady a vaults.json z commitu, nie z pracovného stromu
-                (tmpd / f"{mk}.json").write_bytes(subprocess.run(
-                    ["git", "show", f"{head}:tester/register/k_eff/{mk}.json"], capture_output=True, check=True).stdout)
-            vaults = json.loads(subprocess.run(["git", "show", f"{head}:tester/register/vaults.json"],
-                                               capture_output=True, check=True).stdout)
             from tradebot.core.paths import REPO as _root
 
+            dirty = subprocess.run(["git", "status", "--porcelain", "--", "tester/register"], cwd=_root,
+                                   capture_output=True, text=True, check=True).stdout.strip()
+            if dirty:                     # hypotézy registra sa čítajú zo stromu — musí byť ten istý ako commit
+                raise SystemExit("e1r: tester/register sa líši od commitu — pripravte vstupy vo worktree")
+            for mk in ("MNQ", "6E", "BTC", "MGC", "MYM"):     # rady a vaults.json z commitu, nie z pracovného stromu
+                (tmpd / f"{mk}.json").write_bytes(subprocess.run(
+                    ["git", "show", f"{head}:tester/register/k_eff/{mk}.json"], cwd=_root, capture_output=True,
+                    check=True).stdout)
+            vaults = json.loads(subprocess.run(["git", "show", f"{head}:tester/register/vaults.json"], cwd=_root,
+                                               capture_output=True, check=True).stdout)
             ldiag = Path(_root) / "docs/audity/2026-12-14-alternativy-smernice/15_l_diag.json"
             data = prepare(tmpd, ldiag, src_runs, Path(_root) / "tester" / "register", vaults)
             data["sources"] = {"commit": head, "e1_runs_lines": lines,
