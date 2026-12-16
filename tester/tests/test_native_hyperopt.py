@@ -21,7 +21,7 @@ from tester.native_hyperopt import (UNUSABLE, NativeRunner, config_json, loss_of
                                     uses_test_risk, verify)
 
 INST = INSTRUMENTS["nas100_dukascopy"]
-WINDOW = "20250101-20250401"
+WINDOW = "20210601-20210901"              # L MNQ (NAS100 = MNQ); trezor B a rok A test nečíta
 FEE = 0.0001
 
 
@@ -69,8 +69,8 @@ def test_search_and_verification(runner):
     assert len(found.epochs) == 16 and found.best is not None and found.best.is_best
     assert found.best.loss == min(e.loss for e in found.epochs if e.usable)
     assert 0 < found.distinct <= 16
-    records = verify(runner, plan, None, found.best.params, WINDOW, windows=("20240904-20250904",))
-    assert [r["settings"]["timerange"] for r in records] == ["20240904-20250904", WINDOW]
+    records = verify(runner, plan, None, found.best.params, WINDOW, windows=("20211001-20220101",))
+    assert [r["settings"]["timerange"] for r in records] == ["20211001-20220101", WINDOW]
     tuned = next(r for r in records if r["tuned"])
     assert -found.best.loss == pytest.approx(tuned["result"]["break_even_pct"])
 
@@ -135,7 +135,7 @@ def test_hub_estimate_knows_native_epochs_are_fast():
     """Hub plánuje podľa odhadu: natívna epocha (C#) nesmie dostať čas Freqtrade epochy ani jeho históriu."""
     from tester.hub import protocol as P
 
-    zaklad = {"timerange": "20240904-20250904", "timeframe_detail": "1m",
+    zaklad = {"timerange": "20210505-20220505", "timeframe_detail": "1m",
               "hyperopt": {"knobs": {"rrRatio": "1:3:0.5"}, "epochs": 400, "verify": False}}
     native = {**zaklad, "engine": "multicharts"}
     freqtrade = {**zaklad, "engine": "freqtrade"}

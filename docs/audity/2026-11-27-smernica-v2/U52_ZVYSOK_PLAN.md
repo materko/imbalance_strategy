@@ -236,8 +236,19 @@ Kroky:
 
 ## Beh testu na okne trezoru B (16. 12. 2026)
 
-- Agent kontroly A úlohy 6 spustil raz `tester/tests/test_native_hyperopt.py`. Test číta NAS100 20250101-20250401.
+- Agent kontroly A úlohy 6 spustil raz `tester/tests/test_native_hyperopt.py`. Test vtedy čítal NAS100 20250101-20250401.
   To okno je v trezore B MNQ (NAS100 má ten istý trezor).
 - Do `tester/register/vaults.json` ani do registra sa nič nezapísalo. Žiadne hľadanie ani hypotéza výsledok nepoužili.
 - **Rozhodnuté 16. 12. 2026:** nie je to spálenie trezoru.
-- Na neskôr: okná testov `test_native_hyperopt.py` a `test_native_modes.py` presunúť z trezoru B do L.
+- Hotové 16. 12. 2026: okná testov `test_native_hyperopt.py` a `test_native_modes.py` sú v L MNQ (2021 a 2022, pred 1. 10. 2022).
+  V trezore B ostali len dva reťazce, ktoré kód odmietne pred čítaním dát: okno trezoru v `/api/native/backtests`
+  a zlý formát dátumu v `/api/hyperopts`.
+- Ďalšie testy čítajú dáta MNQ alebo NAS100 v trezore B alebo v roku A (kontrola A, 16. 12. 2026):
+  `test_webapp_multicharts.py:129`, `test_csharp_backtest.py` (`CASES`, `BUG01_CASES`), `test_fill_v2.py` (riadky 170,
+  211, 216, 323), `test_lookahead.py:31` (rok A), `test_csharp_eod.py:194`. ES v roku A čítajú `test_robust.py` a
+  `test_hub_robust.py`. Okná ES, MGC, MYM a 6E v `test_fill_v2.py:211-222` proti ich L nikto neskontroloval.
+- V relácii 16. 12. bežali `test_fill_v2.py`, `test_webapp_multicharts.py`, `test_lookahead.py` a `test_hub_robust.py`.
+  Testy nezapísali nič do `vaults.json` ani do `*.jsonl` registra. Zmenu `tester/register/k_eff/*.json` robí dávka
+  k_eff (úloha 4), testy nie. **Rozhodnuté 16. 12. 2026:** ani tieto behy nie sú spálenie trezoru.
+- Na neskôr: okná týchto testov presunúť do L ich trhu; `verify()` bez okien má brať okná L trhu.
+- `verify()` bez okien berie `REFERENCE_WINDOWS`, ktoré pre MNQ siahajú do trezoru B a roku A.

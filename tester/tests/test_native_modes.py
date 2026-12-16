@@ -21,7 +21,7 @@ from tester.native_hyperopt import (UNUSABLE, config_json, loss_of, run_search, 
 
 INST = INSTRUMENTS["nas100_dukascopy"]
 FEE = 0.0001
-W1, W2, W3 = "20250101-20250301", "20250301-20250501", "20250501-20250701"
+W1, W2, W3 = "20210601-20210801", "20210801-20211001", "20211001-20211201"   # L MNQ (NAS100 = MNQ)
 
 
 @pytest.fixture(scope="module")
@@ -290,7 +290,7 @@ def test_hub_estimate_counts_windows_and_folds():
     from tester.hub import protocol as P
 
     z = {"knobs": {"rrRatio": "1:3:0.5"}, "epochs": 100, "verify": False}
-    jedno = {"timerange": "20240904-20250904", "engine": "multicharts", "hyperopt": z}
+    jedno = {"timerange": "20210505-20220505", "engine": "multicharts", "hyperopt": z}
     styri = {**jedno, "hyperopt": {**z, "windows": ["a", "b", "c", "d"]}}
     wf = {**jedno, "hyperopt": {**z, "mode": "walkforward"}}
     t1 = P.estimate_seconds(jedno, [], cores=8) - P.STARTUP_SECONDS
