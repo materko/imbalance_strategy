@@ -92,7 +92,8 @@ Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 ho
   | MGC | 159 → 50 | bez zmeny (§12 bod 6) | 21 v rade | rad len v `smernica_work/k_eff/MGC.series.json` |
 
 - MYM k_eff stúpne z 46 na 62: 19 kľúčov (`sigma*`, `tmr*`, `wpr*`) má v `on` 1 až 15 obchodov so značkou §17 a rad
-  v 1 mesiaci, takže každý je vlastný zhluk. Pravidlo berie von len kľúče s 0 obchodmi.
+  v 1 mesiaci, takže každý je vlastný zhluk. Pravidlo berie von len kľúče s 0 obchodmi. **Rozhodnuté 16. 12. 2026**
+  (tlačidlo „Nechať, ako je“): tieto kľúče ostávajú v k.
 - BTC: 24 kľúčov nemá rad. 23 kľúčov (`sigma*`, `tks*`, `ivb*`) Freqtrade odmietne: stratégia chce 6912 sviečok
   na štart a burza `tester` dá pre 5m najviac 4999. `pp_test` nie je v registry. Kľúč bez radu je vlastný zhluk
   (konzervatívne). `fibomgcnet` a `structure` prekročili strop 10 min na hube a lokálne dobehli.
@@ -248,6 +249,7 @@ Kroky:
 |---|---|---|
 | 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on`; hotové 16. 12. |
 | 4 | kľúč s 0 obchodmi a značkou §17 v k_eff | rozhodnuté 16. 12.: vypadne z k aj z k_eff (§20 bod 8) |
+| 4 | kľúč s obchodmi, značkou §17 a radom pod 6 mesiacov | rozhodnuté 16. 12.: ostáva v k (MYM k_eff 62) |
 | 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | rozhodnuté 16. 12.: (c) netestovateľná, SMERNICA §20 |
 | 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | rozhodnuté 16. 12.: (b) prepočet skokom |
 | 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite); potvrdené 16. 12.: profil ostáva |
