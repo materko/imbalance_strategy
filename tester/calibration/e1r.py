@@ -110,6 +110,7 @@ def prepare(src_keff: Path, l_diag: Path, e1_runs: Path, register_dir: Path, vau
     spoločná matica cez trhy a marginály E1."""
     from datetime import date
 
+    from ..register import K_EFF_ROLL_META, K_EFF_UNTESTABLE_META
     from ..register import MARKETS as REG_MARKETS
     from ..smernica.rules import k_eff as k_eff_rule
 
@@ -124,9 +125,16 @@ def prepare(src_keff: Path, l_diag: Path, e1_runs: Path, register_dir: Path, vau
     l_months: dict[str, list[str]] = {}
     for mk in MARKETS:
         series = json.loads((src_keff / f"{mk}.json").read_text(encoding="utf-8"))
+        # meta kľúče súboru sérií nie sú stratégie; netestovateľné podľa §17 z k vypadnú (SMERNICA §20 bod 8)
+        series.pop(K_EFF_ROLL_META, None)
+        untestable = set(series.pop(K_EFF_UNTESTABLE_META, None) or [])
+        for x in untestable:
+            series.pop(x, None)
         keys = sorted(series)
         vm = vaults["markets"][mk]
-        k0 = int(((vm.get("k0") or {}).get("B") or {}).get("k") or len(keys))
+        k0b = (vm.get("k0") or {}).get("B") or {}
+        # odpočíta len kľúče z k0, ako `register.compute_k_eff`
+        k0 = int(k0b.get("k") or len(keys) + len(untestable)) - len(untestable & set(k0b.get("keys") or untestable))
         units = max(0, k0 - len(keys))      # jednotky k bez kľúča (štúdie) sú vlastné zhluky od začiatku
         ke_calc = k_eff_rule(len(keys) + units, keys, series)["k_eff"]
         ke_comm = ((vm.get("k_eff") or {}).get("B") or {}).get("k_eff")
@@ -146,7 +154,7 @@ def prepare(src_keff: Path, l_diag: Path, e1_runs: Path, register_dir: Path, vau
         by_key: dict[str, list[dict[str, Any]]] = {}
         for h in _register_hyps(register_dir, mk):
             by_key.setdefault(h["key"], []).append(h)
-        late = sorted(k for k in by_key if k not in series)
+        late = sorted(k for k in by_key if k not in series and k not in untestable)   # §17 kľúč nie je neskorý
         seq = []
         for i, k in enumerate(keys):
             hs = sorted(by_key.get(k) or [{"hyp": k, "time": "0000"}], key=lambda h: (h["time"], h["hyp"]))

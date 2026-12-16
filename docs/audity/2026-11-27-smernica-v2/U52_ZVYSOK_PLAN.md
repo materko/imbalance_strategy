@@ -76,9 +76,29 @@ Kroky:
 4. **Rozhodnuté 16. 12. 2026:** k_eff všetkých šiestich trhov sa prepočíta v `on` (dávka na hub, kľúče × L trhu),
    lebo t_req hypotéz v `on` má vychádzať z radov v `on`.
 
-Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 (dávka na hub) ešte nebežal:
-`python -m tester.smernica k-eff-series <TRH> --remote` pre každý trh, potom `python -m tester.register k-eff <TRH>
---write` a commit.
+Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 hotový 16. 12. 2026:
+- Dávka išla na hub na commite `7139032ca` (768 behov), chýbajúce kľúče BTC išli znova lokálne.
+- **Rozhodnuté 16. 12. 2026** (tlačidlo „Leave them out of k“): kľúč bez obchodu so značkou §17 vypadne z k aj
+  z k_eff (SMERNICA §20 bod 8). `k_of` trezoru B ich odpočíta po `k-eff --write`.
+- Výsledok vo `vaults.json` (k → k_eff, kľúče §17 mimo k):
+
+  | trh | predtým (`off`) | teraz | kľúče §17 | režim |
+  |---|---|---|---|---|
+  | MNQ | 164 → 61 | 143 → 53 | 21 | on |
+  | MYM | 156 → 46 | 154 → 62 | 2 | on |
+  | ES | 11 → 11 | 11 → 11 | 0 | on |
+  | 6E | 154 → 68 | 113 → 52 | 41 | on |
+  | BTC | nebolo | 157 → 59 | 0 | off (Freqtrade) |
+  | MGC | 159 → 50 | bez zmeny (§12 bod 6) | 21 v rade | rad len v `smernica_work/k_eff/MGC.series.json` |
+
+- MYM k_eff stúpne z 46 na 62: 19 kľúčov (`sigma*`, `tmr*`, `wpr*`) má v `on` 1 až 15 obchodov so značkou §17 a rad
+  v 1 mesiaci, takže každý je vlastný zhluk. Pravidlo berie von len kľúče s 0 obchodmi.
+- BTC: 24 kľúčov nemá rad. 23 kľúčov (`sigma*`, `tks*`, `ivb*`) Freqtrade odmietne: stratégia chce 6912 sviečok
+  na štart a burza `tester` dá pre 5m najviac 4999. `pp_test` nie je v registry. Kľúč bez radu je vlastný zhluk
+  (konzervatívne). `fibomgcnet` a `structure` prekročili strop 10 min na hube a lokálne dobehli.
+- Kľúč s chybou ide znova najviac 2-krát; „neznáma stratégia“ znova nejde.
+- Pri trhu s vyhodnoteným trezorom B ide rad do pracovného adresára a register sa nemení.
+- `e1r.prepare` vynechá meta kľúče súboru radov a kľúče §17.
 - Lokálny stav dávky je v tomto klone len pre ES. Na ostatných trhoch dávka spustí všetky kľúče (okolo 155 na trh),
   aj tie bez `roll_adjusted`, ktoré dajú ten istý rad ako predtým.
 - `--roll-adjust` dostane len kľúč s `roll_adjusted` na nástroji s rollmi, takže BTC (Freqtrade) beží ako predtým.
@@ -226,7 +246,8 @@ Kroky:
 
 | bod | otázka | stav |
 |---|---|---|
-| 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
+| 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on`; hotové 16. 12. |
+| 4 | kľúč s 0 obchodmi a značkou §17 v k_eff | rozhodnuté 16. 12.: vypadne z k aj z k_eff (§20 bod 8) |
 | 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | rozhodnuté 16. 12.: (c) netestovateľná, SMERNICA §20 |
 | 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | rozhodnuté 16. 12.: (b) prepočet skokom |
 | 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy; premisa neplatila (profil je v gite); potvrdené 16. 12.: profil ostáva |

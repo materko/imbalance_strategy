@@ -64,7 +64,10 @@ def main(argv: Sequence[str] | None = None) -> int:
                 print(x["key"], " ".join(x["argv"]))
             return 0
         out = keff.build_series(a.market, remote=a.remote, keys=keys, roll_adjust=a.roll_adjust)
-        print(f"ďalej: python -m tester.register k-eff {a.market} --write  (a commit vaults.json a {out['path'].name})")
+        if out["path"].parent == keff.state_path(a.market).parent:
+            print(f"k_eff {a.market} je zamrznuté (§12 bod 6): register sa nemení, rada je len na porovnanie")
+        else:
+            print(f"ďalej: python -m tester.register k-eff {a.market} --write  (a commit vaults.json a {out['path'].name})")
         return 0
     if a.cmd == "plan":
         s = spec_of(a.hypothesis)

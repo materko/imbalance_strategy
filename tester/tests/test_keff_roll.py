@@ -5,6 +5,8 @@
 - Stav nesie režim, v ktorom beh naozaj išiel; súbor sérií nesie režim kľúčov, ktoré režim menia.
 - `compute_k_eff` zmiešané režimy odmietne a výsledok nesie režim; súbor bez režimu je `off`.
 - `k-eff --write` série `off` pri kľúčoch s rollmi nezapíše bez `--allow-off`.
+- Kľúč bez obchodu so značkou §17 vypadne z k aj z k_eff (SMERNICA §20 bod 8); kľúč s chybou ide znova najviac 2-krát.
+- Trh s vyhodnoteným trezorom B (§12 bod 6) rady do registra nezapíše.
 """
 
 from __future__ import annotations
@@ -116,3 +118,110 @@ def test_k_eff_zapis_off_len_s_allow_off(tmp_path: Path, capsys):
     f.write_text(json.dumps({CAP: RAD, CAP2: RAD, PLAIN: RAD, rg.K_EFF_ROLL_META: {CAP: "on", CAP2: "on"}}),
                  encoding="utf-8")
     assert rg.main(base) == 0 and rg.load_vaults(tmp_path)["markets"]["ES"]["k_eff"]["B"]["roll_adjust"] == "on"
+
+
+def test_k_eff_bez_klucov_netestovatelnych_podla_s17():
+    """SMERNICA §20 bod 8: kľúč s 0 obchodmi a `risk_untestable` §17 vypadne z k aj zo zhlukov."""
+    data = {"markets": {"ES": {"k0": {"B": {"k": 4, "keys": [CAP, CAP2, PLAIN]}}}}}
+    series = {CAP: RAD, CAP2: None, PLAIN: RAD, rg.K_EFF_ROLL_META: {CAP: "on"}}
+    r = rg.compute_k_eff("ES", dict(series), data)
+    assert r["k"] == 4 and CAP2 in r["alone"] and r["untestable_s17"] == []
+    r2 = rg.compute_k_eff("ES", {**series, rg.K_EFF_UNTESTABLE_META: [CAP2]}, data)
+    assert r2["k"] == 3 and CAP2 not in r2["alone"] and r2["untestable_s17"] == [CAP2]
+    assert r2["k_eff"] == r["k_eff"] - 1 and r2["units"] == r["units"]
+
+
+def _runner_s(results: dict, calls: list):
+    def runner(items, remote, on_done):
+        for key, _argv in items:
+            calls.append(key)
+            on_done(key, results[key])
+    return runner
+
+
+def test_seria_zapise_netestovatelne_a_pusti_kluc_s_chybou(tmp_path: Path):
+    calls: list = []
+    results = {CAP: {"run": "r1", "status": "done", "trades": 0, "risk_untestable": "§17"},
+               CAP2: {"error": "freqtrade skončil, ale nevytvoril výsledkový zip"},
+               PLAIN: {"run": "r3", "status": "done", "trades": 5}}
+    kw = dict(keys=[CAP, CAP2, PLAIN], work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None,
+              monthly={"r3": RAD}.get, outcome=lambda run: {})
+    out = keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert out["untestable"] == [CAP] and out["missing"] == [CAP2]
+    disk = json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))
+    assert disk[rg.K_EFF_UNTESTABLE_META] == [CAP]
+    calls.clear()
+    keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == [CAP2]                                   # len kľúč s chybou ide znova
+    calls.clear()
+    keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == []                                       # po MAX_ATTEMPTS pokusoch už nie
+
+
+def test_opakovanie_kluca_s_chybou():
+    assert keff._retry({"status": "failed"}) and keff._retry({"error": "timeout"})
+    assert not keff._retry({"error": "timeout", "attempts": keff.MAX_ATTEMPTS})
+    assert not keff._retry({"error": "neznáma stratégia 'va80'; známe: …"})
+    assert not keff._retry({"run": "r", "status": "done"})
+
+
+def test_vysledok_behu_a_kluc_s_obchodmi_ostava_v_k():
+    rec = {"result": {"trades": 0, "risk_untestable": "§17", "skipped_risk": 4}}
+    assert keff._outcome_of(rec) == {"trades": 0, "risk_untestable": "§17"}
+    assert keff._untestable({"status": "done", **keff._outcome_of(rec)})
+    assert not keff._untestable({"status": "done", "trades": 3, "risk_untestable": "§17"})   # obchoduje = test
+    assert not keff._untestable({"status": "done", "trades": 0, "risk_untestable": None})
+    assert not keff._untestable({"status": "failed", "trades": 0, "risk_untestable": "§17"})
+
+
+def test_s17_mimo_k0_nic_nemeni_a_k_of_odpocita():
+    data = {"markets": {"ES": {"k0": {"B": {"k": 4, "keys": [CAP, PLAIN]}}}}}
+    series = {CAP: RAD, PLAIN: RAD}
+    r = rg.compute_k_eff("ES", {**series, rg.K_EFF_UNTESTABLE_META: ["inykluc"]}, data)
+    r0 = rg.compute_k_eff("ES", dict(series), data)
+    assert r["k"] == 4 and r["untestable_s17"] == [] and r["k_eff"] == r0["k_eff"] and r["clusters"] == r0["clusters"]
+    assert rg.k_of("ES", "B", data) == 4
+    data["markets"]["ES"]["k_eff"] = {"B": rg.compute_k_eff("ES", {**series, rg.K_EFF_UNTESTABLE_META: [CAP]}, data)}
+    assert data["markets"]["ES"]["k_eff"]["B"]["k"] == 3 and rg.k_of("ES", "B", data) == 3
+    assert rg.k_of("ES", "C", data) is None
+
+
+def test_stary_stav_doplni_obchody_zo_suhrnu(tmp_path: Path):
+    sp = keff.state_path("ES", tmp_path)
+    sp.parent.mkdir(parents=True)
+    old = {"run": "r1", "status": "done", "monthly": None, "roll_adjust": "on"}
+    sp.write_text(json.dumps({"market": "ES", "timerange": rg.l_timerange("ES"), "keys": {CAP: old}}),
+                  encoding="utf-8")
+    out = keff.build_series("ES", runner=_runner_s({}, []), keys=[CAP], work=tmp_path, out=tmp_path / "ES.json",
+                            log=lambda m: None, outcome=lambda run: {"trades": 0, "risk_untestable": "§17"})
+    assert out["untestable"] == [CAP]
+    assert json.loads(sp.read_text(encoding="utf-8"))["keys"][CAP]["trades"] == 0
+
+
+def test_zamrznuty_trezor_nezapise_register(tmp_path: Path, monkeypatch):
+    monkeypatch.setattr(rg, "vault_b_evaluated", lambda market, data=None: True)
+    monkeypatch.setattr(rg, "k_eff_series_path", lambda market: tmp_path / "register" / f"{market}.json")
+    out = keff.build_series("ES", runner=_runner_s({CAP: {"run": "r1", "status": "done", "trades": 3}}, []),
+                            keys=[CAP], work=tmp_path, log=lambda m: None, monthly={"r1": RAD}.get,
+                            outcome=lambda run: {})
+    assert out["path"] == keff.state_path("ES", tmp_path).with_name("ES.series.json") and out["path"].exists()
+    assert not (tmp_path / "register" / "ES.json").exists()
+
+
+def test_trezor_b_vyhodnoteny():
+    assert rg.vault_b_evaluated("X", {"markets": {"X": {"opened": [{"vault": "B", "result": {"t": 1}}]}}}) is True
+    assert not rg.vault_b_evaluated("X", {"markets": {"X": {"opened": [{"vault": "B"}, {"vault": "C", "result": {"t": 1}}]}}})
+    assert not rg.vault_b_evaluated("X", {"markets": {}})
+
+
+def test_chybajuci_zaznam_behu_necha_kluc_v_k(tmp_path: Path):
+    sp = keff.state_path("ES", tmp_path)
+    sp.parent.mkdir(parents=True)
+    old = {"run": "r1", "status": "done", "monthly": None, "roll_adjust": "on"}
+    sp.write_text(json.dumps({"market": "ES", "timerange": rg.l_timerange("ES"), "keys": {CAP: old}}),
+                  encoding="utf-8")
+    logs: list = []
+    out = keff.build_series("ES", runner=_runner_s({}, []), keys=[CAP], work=tmp_path, out=tmp_path / "ES.json",
+                            log=logs.append, outcome=lambda run: None)
+    assert out["untestable"] == [] and out["missing"] == [CAP] and any("nie je v histórii" in x for x in logs)
+    assert "trades" not in json.loads(sp.read_text(encoding="utf-8"))["keys"][CAP]

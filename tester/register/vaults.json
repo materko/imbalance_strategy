@@ -188,12 +188,6 @@
       "k_eff": {
         "B": {
           "alone": [
-            "dailyopen",
-            "dailyopenbtc",
-            "fpc",
-            "fvgpolarity",
-            "fvgpolaritymgc",
-            "gap",
             "ibs",
             "ibsentry",
             "ibsentryes",
@@ -206,13 +200,7 @@
             "ibsentryneteod",
             "ibsfvg",
             "ibsnet",
-            "ibszones",
-            "mag7",
-            "orb",
-            "orbnet",
-            "voltbreak",
-            "voltbreaknet",
-            "vwapdrift"
+            "ibszones"
           ],
           "clusters": [
             [
@@ -229,9 +217,7 @@
               "divergence"
             ],
             [
-              "fibo"
-            ],
-            [
+              "fibo",
               "fibomgc",
               "fibomgcnet"
             ],
@@ -240,6 +226,9 @@
               "flashorbbtc",
               "flashorbes",
               "flashorbmgc"
+            ],
+            [
+              "gap"
             ],
             [
               "ivb",
@@ -284,7 +273,10 @@
               "mtkorbnet",
               "orb15",
               "orb15es",
-              "orb15mgc"
+              "orb15mgc",
+              "vwaporb",
+              "vwaporbnet",
+              "vwaporbneteod"
             ],
             [
               "mtkzone",
@@ -293,30 +285,6 @@
             ],
             [
               "nb"
-            ],
-            [
-              "noa",
-              "noabtc",
-              "noabtcnet",
-              "noaes",
-              "noaesnet",
-              "noamgc",
-              "noamgcnet",
-              "noamym",
-              "noamymnet",
-              "noanet",
-              "noaneteod",
-              "sigma",
-              "sigmaes",
-              "sigmamgc",
-              "sigmamgcnet",
-              "sigmamym",
-              "sigmamymnet",
-              "sigmanet"
-            ],
-            [
-              "nocpon",
-              "nocponmym"
             ],
             [
               "nqprec",
@@ -330,6 +298,10 @@
             [
               "onbiasorb",
               "onbiasorbbtc"
+            ],
+            [
+              "orb",
+              "orbnet"
             ],
             [
               "percoco"
@@ -393,13 +365,6 @@
               "tksneteod"
             ],
             [
-              "tmr",
-              "tmrbtc",
-              "tmres",
-              "tmrmgc",
-              "tmrmym"
-            ],
-            [
               "trendlines"
             ],
             [
@@ -412,30 +377,61 @@
             ],
             [
               "vwapop"
-            ],
-            [
-              "vwaporb",
-              "vwaporbnet",
-              "vwaporbneteod"
-            ],
-            [
-              "wpr",
-              "wpres",
-              "wpreur",
-              "wprmgc",
-              "wprmym",
-              "wprmymnet",
-              "wprnet"
             ]
           ],
-          "computed": "2026-12-05",
-          "k": 154,
-          "k_eff": 68,
+          "computed": "2026-12-16",
+          "k": 113,
+          "k_eff": 52,
           "months": 69,
           "rho": 0.5,
-          "rules": "V2-13",
-          "series_sha256": "ffb9d92dedf7510c6139b5289a5b35f7c52f103af1079f2cfd2d2f3e80de1616",
-          "units": 1
+          "roll_adjust": "on",
+          "roll_keys": 39,
+          "rules": "V2-16",
+          "series_sha256": "c9c8ea985bba5189659c14705f22f8750f755864fd9fc3cdeedb3fb4304ca09d",
+          "units": 1,
+          "untestable_s17": [
+            "dailyopen",
+            "dailyopenbtc",
+            "fpc",
+            "fvgpolarity",
+            "fvgpolaritymgc",
+            "mag7",
+            "noa",
+            "noabtc",
+            "noabtcnet",
+            "noaes",
+            "noaesnet",
+            "noamgc",
+            "noamgcnet",
+            "noamym",
+            "noamymnet",
+            "noanet",
+            "noaneteod",
+            "nocpon",
+            "nocponmym",
+            "sigma",
+            "sigmaes",
+            "sigmamgc",
+            "sigmamgcnet",
+            "sigmamym",
+            "sigmamymnet",
+            "sigmanet",
+            "tmr",
+            "tmrbtc",
+            "tmres",
+            "tmrmgc",
+            "tmrmym",
+            "voltbreak",
+            "voltbreaknet",
+            "vwapdrift",
+            "wpr",
+            "wpres",
+            "wpreur",
+            "wprmgc",
+            "wprmym",
+            "wprmymnet",
+            "wprnet"
+          ]
         }
       }
     },
@@ -627,6 +623,244 @@
           ]
         }
       },
+      "k_eff": {
+        "B": {
+          "alone": [
+            "divergence",
+            "ivb",
+            "ivbes",
+            "ivbmgc",
+            "pp_test",
+            "sigma",
+            "sigmaes",
+            "sigmamgc",
+            "sigmamgcnet",
+            "sigmamym",
+            "sigmamymnet",
+            "sigmanet",
+            "tks",
+            "tksbtc",
+            "tksbtcnet",
+            "tkses",
+            "tksesnet",
+            "tkseur",
+            "tkseurnet",
+            "tksmgc",
+            "tksmgcnet",
+            "tksmym",
+            "tksmymnet",
+            "tksnet",
+            "tksneteod"
+          ],
+          "clusters": [
+            [
+              "asiasweep",
+              "asiasweepeur",
+              "vwapdrift"
+            ],
+            [
+              "breakout"
+            ],
+            [
+              "crt",
+              "flashorb",
+              "flashorbbtc",
+              "flashorbes",
+              "flashorbmgc",
+              "sweepfvg"
+            ],
+            [
+              "dailyopen",
+              "dailyopenbtc"
+            ],
+            [
+              "demo_breakout",
+              "fvgpolarity",
+              "fvgpolaritymgc",
+              "m2",
+              "m2eur",
+              "m2mgc",
+              "m2mnq",
+              "trendlines"
+            ],
+            [
+              "fibo",
+              "fibomgc",
+              "fibomgcnet",
+              "ibsentry",
+              "ibsentryes",
+              "ibsentryesnet",
+              "ibsentryeur",
+              "ibsentrymgc",
+              "ibsentrymym",
+              "ibsentrymymnet",
+              "ibsentrynet",
+              "ibsentryneteod",
+              "ibszones",
+              "liquidity",
+              "nyvaes",
+              "nyvaesnet"
+            ],
+            [
+              "fpc",
+              "mtkzone",
+              "mtkzoneeur",
+              "mtkzonenet",
+              "sdzone",
+              "vwapadx",
+              "vwapadxnet",
+              "vwapadxneteod"
+            ],
+            [
+              "gap"
+            ],
+            [
+              "ibs",
+              "ibsfvg",
+              "ibsnet",
+              "voltbreak",
+              "voltbreaknet"
+            ],
+            [
+              "jss"
+            ],
+            [
+              "lliq",
+              "lliqes",
+              "lliqeur",
+              "lliqmgc",
+              "lliqmym",
+              "onbiasorb",
+              "onbiasorbbtc"
+            ],
+            [
+              "mag7"
+            ],
+            [
+              "mtkemas",
+              "mtkemasbtc",
+              "mtkemasbtcnet",
+              "mtkemasmgc",
+              "mtkemasmgcnet",
+              "mtkemasmym",
+              "mtkemasmymnet",
+              "mtkemasnet"
+            ],
+            [
+              "mtkemases",
+              "mtkemasesnet"
+            ],
+            [
+              "mtkorb",
+              "mtkorbnet",
+              "orb15",
+              "orb15es",
+              "orb15mgc"
+            ],
+            [
+              "nb",
+              "wpr",
+              "wpres",
+              "wpreur",
+              "wprmgc",
+              "wprmym",
+              "wprmymnet",
+              "wprnet"
+            ],
+            [
+              "noa",
+              "noabtc",
+              "noabtcnet",
+              "noaes",
+              "noaesnet",
+              "noamgc",
+              "noamgcnet",
+              "noamym",
+              "noamymnet",
+              "noanet",
+              "noaneteod"
+            ],
+            [
+              "nocpon",
+              "nocponmym",
+              "scalp3ma"
+            ],
+            [
+              "nqprec",
+              "nqpreces",
+              "nqprecmgc"
+            ],
+            [
+              "orb",
+              "orbnet"
+            ],
+            [
+              "percoco"
+            ],
+            [
+              "range",
+              "rangebtc"
+            ],
+            [
+              "scalp3mamgc"
+            ],
+            [
+              "sdeur",
+              "sdeurnet",
+              "spravy",
+              "spravyeur",
+              "spravyeurnet",
+              "spravynet"
+            ],
+            [
+              "silverbullet",
+              "silverbulletbtc",
+              "silverbulleteur"
+            ],
+            [
+              "structure"
+            ],
+            [
+              "svp"
+            ],
+            [
+              "sweepengulf",
+              "sweepengulfbtc",
+              "sweepengulfeur",
+              "sweepengulfmym"
+            ],
+            [
+              "tmr",
+              "tmrbtc",
+              "tmres",
+              "tmrmgc",
+              "tmrmym"
+            ],
+            [
+              "varev"
+            ],
+            [
+              "vwapop"
+            ],
+            [
+              "vwaporb",
+              "vwaporbnet",
+              "vwaporbneteod"
+            ]
+          ],
+          "computed": "2026-12-16",
+          "k": 157,
+          "k_eff": 59,
+          "months": 38,
+          "rho": 0.5,
+          "roll_adjust": "off",
+          "roll_keys": 0,
+          "rules": "V2-16",
+          "series_sha256": "e1c6e054f0a96589c0b36f2e085cc6a4abaa5e130c66237bb8f35543eea0d396",
+          "units": 2,
+          "untestable_s17": []
+        }
+      },
       "peeks": [
         {
           "date": "2026-12-14",
@@ -690,14 +924,17 @@
               "nyvaesnet"
             ]
           ],
-          "computed": "2026-12-05",
+          "computed": "2026-12-16",
           "k": 11,
           "k_eff": 11,
           "months": 129,
           "rho": 0.5,
-          "rules": "V2-13",
-          "series_sha256": "2c01dfc152e399ef69ce3eab2ab8422ce8cf7c9e50fbf87e009678b6b08e1e31",
-          "units": 8
+          "roll_adjust": "on",
+          "roll_keys": 1,
+          "rules": "V2-16",
+          "series_sha256": "4cdac1e6afe9f6d2d5b1b5199699d0ad3bb4e1235168a9a9298d9a0d670534b6",
+          "units": 8,
+          "untestable_s17": []
         }
       }
     },
@@ -1404,14 +1641,11 @@
           "alone": [
             "bsprofile",
             "eodmom",
-            "gap",
             "ibret",
             "ibretnet",
             "intraday",
-            "orbgap",
             "va80",
-            "va80net",
-            "vwapdrift"
+            "va80net"
           ],
           "clusters": [
             [
@@ -1419,7 +1653,20 @@
               "asiasweepeur"
             ],
             [
-              "breakout"
+              "breakout",
+              "tks",
+              "tksbtc",
+              "tksbtcnet",
+              "tkses",
+              "tksesnet",
+              "tkseur",
+              "tkseurnet",
+              "tksmgc",
+              "tksmgcnet",
+              "tksmym",
+              "tksmymnet",
+              "tksnet",
+              "tksneteod"
             ],
             [
               "crt"
@@ -1427,21 +1674,14 @@
             [
               "dailyopen",
               "dailyopenbtc",
-              "wpr",
-              "wpres",
-              "wpreur",
-              "wprmgc",
-              "wprmym",
-              "wprmymnet",
-              "wprnet"
+              "voltbreak",
+              "voltbreaknet"
             ],
             [
               "divergence"
             ],
             [
-              "fibo"
-            ],
-            [
+              "fibo",
               "fibomgc",
               "fibomgcnet"
             ],
@@ -1452,9 +1692,7 @@
               "flashorbmgc"
             ],
             [
-              "fpc",
-              "range",
-              "rangebtc"
+              "fpc"
             ],
             [
               "fvgpolarity"
@@ -1465,6 +1703,9 @@
               "m2eur",
               "m2mgc",
               "m2mnq"
+            ],
+            [
+              "gap"
             ],
             [
               "ibs",
@@ -1502,19 +1743,7 @@
               "lliqmym"
             ],
             [
-              "mag7",
-              "tks",
-              "tksbtc",
-              "tksbtcnet",
-              "tkses",
-              "tksesnet",
-              "tkseur",
-              "tkseurnet",
-              "tksmgc",
-              "tksmgcnet",
-              "tksmym",
-              "tksmymnet",
-              "tksnet"
+              "mag7"
             ],
             [
               "mtkemas",
@@ -1526,23 +1755,27 @@
             ],
             [
               "mtkemases",
-              "mtkemasesnet"
-            ],
-            [
+              "mtkemasesnet",
               "mtkemasmym",
               "mtkemasmymnet"
             ],
             [
               "mtkorb",
               "mtkorbnet",
+              "orb",
               "orb15",
               "orb15es",
-              "orb15mgc"
+              "orb15mgc",
+              "orbnet",
+              "vwaporb",
+              "vwaporbnet",
+              "vwaporbneteod"
             ],
             [
               "mtkzone",
               "mtkzoneeur",
-              "mtkzonenet"
+              "mtkzonenet",
+              "scalp3ma"
             ],
             [
               "nb"
@@ -1558,18 +1791,7 @@
               "noamym",
               "noamymnet",
               "noanet",
-              "noaneteod",
-              "sigma",
-              "sigmaes",
-              "sigmamgc",
-              "sigmamgcnet",
-              "sigmamym",
-              "sigmamymnet",
-              "sigmanet"
-            ],
-            [
-              "nocpon",
-              "nocponmym"
+              "noaneteod"
             ],
             [
               "nqprec",
@@ -1578,22 +1800,19 @@
             ],
             [
               "nyvaes",
-              "nyvaesnet"
+              "nyvaesnet",
+              "orbgap"
             ],
             [
               "onbiasorb",
               "onbiasorbbtc"
             ],
             [
-              "orb",
-              "orbnet"
-            ],
-            [
               "percoco"
             ],
             [
-              "scalp3ma",
-              "vwapop"
+              "range",
+              "rangebtc"
             ],
             [
               "scalp3mamgc"
@@ -1632,44 +1851,56 @@
               "sweepfvg"
             ],
             [
-              "tksneteod"
-            ],
-            [
-              "tmr",
-              "tmrbtc",
-              "tmres",
-              "tmrmgc",
-              "tmrmym"
-            ],
-            [
               "trendlines"
             ],
             [
               "varev"
             ],
             [
-              "voltbreak",
-              "voltbreaknet"
-            ],
-            [
               "vwapadx",
               "vwapadxnet",
-              "vwapadxneteod",
-              "vwaporb",
-              "vwaporbnet"
+              "vwapadxneteod"
             ],
             [
-              "vwaporbneteod"
+              "vwapdrift"
+            ],
+            [
+              "vwapop"
             ]
           ],
-          "computed": "2026-12-05",
-          "k": 164,
-          "k_eff": 61,
+          "computed": "2026-12-16",
+          "k": 143,
+          "k_eff": 53,
           "months": 41,
           "rho": 0.5,
-          "rules": "V2-13",
-          "series_sha256": "7df4c3c960292e5287d6956030360124e1ae45dd1ef717d23e4fad5aef33bdfc",
-          "units": 3
+          "roll_adjust": "on",
+          "roll_keys": 53,
+          "rules": "V2-16",
+          "series_sha256": "9503d1c120445a209cb1ab78111269df007e52a10f69b9fc4796e3d52c1919c7",
+          "units": 3,
+          "untestable_s17": [
+            "nocpon",
+            "nocponmym",
+            "sigma",
+            "sigmaes",
+            "sigmamgc",
+            "sigmamgcnet",
+            "sigmamym",
+            "sigmamymnet",
+            "sigmanet",
+            "tmr",
+            "tmrbtc",
+            "tmres",
+            "tmrmgc",
+            "tmrmym",
+            "wpr",
+            "wpres",
+            "wpreur",
+            "wprmgc",
+            "wprmym",
+            "wprmymnet",
+            "wprnet"
+          ]
         }
       },
       "peeks": [
@@ -1942,7 +2173,26 @@
         "B": {
           "alone": [
             "ibretmym",
-            "ibretmymnet"
+            "ibretmymnet",
+            "sigma",
+            "sigmaes",
+            "sigmamgc",
+            "sigmamgcnet",
+            "sigmamym",
+            "sigmamymnet",
+            "sigmanet",
+            "tmr",
+            "tmrbtc",
+            "tmres",
+            "tmrmgc",
+            "tmrmym",
+            "wpr",
+            "wpres",
+            "wpreur",
+            "wprmgc",
+            "wprmym",
+            "wprmymnet",
+            "wprnet"
           ],
           "clusters": [
             [
@@ -1980,6 +2230,9 @@
               "m2eur",
               "m2mgc",
               "m2mnq",
+              "mtkzone",
+              "mtkzoneeur",
+              "mtkzonenet",
               "range",
               "rangebtc",
               "scalp3ma",
@@ -2027,28 +2280,7 @@
               "lliqmym"
             ],
             [
-              "mag7",
-              "sigma",
-              "sigmaes",
-              "sigmamgc",
-              "sigmamgcnet",
-              "sigmamym",
-              "sigmamymnet",
-              "sigmanet",
-              "tks",
-              "tksbtc",
-              "tksbtcnet",
-              "tkses",
-              "tksesnet",
-              "tkseur",
-              "tkseurnet",
-              "tksmgc",
-              "tksmgcnet",
-              "tksmym",
-              "tksmymnet",
-              "tksnet",
-              "tksneteod",
-              "varev"
+              "mag7"
             ],
             [
               "mtkemas",
@@ -2067,22 +2299,6 @@
             [
               "mtkorb",
               "mtkorbnet",
-              "noaneteod",
-              "orb",
-              "orb15",
-              "orb15es",
-              "orb15mgc",
-              "orbnet"
-            ],
-            [
-              "mtkzone",
-              "mtkzoneeur",
-              "mtkzonenet"
-            ],
-            [
-              "nb"
-            ],
-            [
               "noa",
               "noabtc",
               "noabtcnet",
@@ -2093,12 +2309,18 @@
               "noamym",
               "noamymnet",
               "noanet",
-              "onbiasorb",
-              "onbiasorbbtc"
+              "noaneteod",
+              "orb",
+              "orb15",
+              "orb15es",
+              "orb15mgc",
+              "orbnet",
+              "vwaporb",
+              "vwaporbnet",
+              "vwaporbneteod"
             ],
             [
-              "nocpon",
-              "nocponmym"
+              "nb"
             ],
             [
               "nqprec",
@@ -2108,6 +2330,10 @@
             [
               "nyvaes",
               "nyvaesnet"
+            ],
+            [
+              "onbiasorb",
+              "onbiasorbbtc"
             ],
             [
               "percoco"
@@ -2149,11 +2375,22 @@
               "sweepfvg"
             ],
             [
-              "tmr",
-              "tmrbtc",
-              "tmres",
-              "tmrmgc",
-              "tmrmym"
+              "tks",
+              "tksbtc",
+              "tksbtcnet",
+              "tkses",
+              "tksesnet",
+              "tkseur",
+              "tkseurnet",
+              "tksmgc",
+              "tksmgcnet",
+              "tksmym",
+              "tksmymnet",
+              "tksnet",
+              "tksneteod"
+            ],
+            [
+              "varev"
             ],
             [
               "voltbreak",
@@ -2169,30 +2406,22 @@
             ],
             [
               "vwapop"
-            ],
-            [
-              "vwaporb",
-              "vwaporbnet",
-              "vwaporbneteod"
-            ],
-            [
-              "wpr",
-              "wpres",
-              "wpreur",
-              "wprmgc",
-              "wprmym",
-              "wprmymnet",
-              "wprnet"
             ]
           ],
-          "computed": "2026-12-05",
-          "k": 156,
-          "k_eff": 46,
+          "computed": "2026-12-16",
+          "k": 154,
+          "k_eff": 62,
           "months": 40,
           "rho": 0.5,
-          "rules": "V2-13",
-          "series_sha256": "6c0061803c7dacc02a7523064e9424e95ee97f681cecbf01eada9929e931029b",
-          "units": 1
+          "roll_adjust": "on",
+          "roll_keys": 65,
+          "rules": "V2-16",
+          "series_sha256": "4851f1c040d10d7a4177b36f8c1b451988c3aa62bade50c98b0725bb3d7b68b7",
+          "units": 1,
+          "untestable_s17": [
+            "nocpon",
+            "nocponmym"
+          ]
         }
       }
     }

@@ -1867,7 +1867,9 @@ def k_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> i
         return None
     opened = sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
     peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if vault in (x.get("zones") or []))
-    return int(k0["k"]) + opened + peeks
+    # SMERNICA §20 bod 8: kľúč netestovateľný podľa §17 vypadol z k (zapísal ho `k-eff --write`)
+    s17 = len(((m.get("k_eff") or {}).get("B") or {}).get("untestable_s17") or []) if vault == "B" else 0
+    return int(k0["k"]) - s17 + opened + peeks
 
 
 def t_req(k: int, *, economic: bool = False, few_trades: bool = False, skew: bool = False) -> float:
@@ -1920,33 +1922,47 @@ def k_eff_series_path(market: str) -> Path:
 
 #: kľúč súboru sérií k_eff s režimom `--roll-adjust` kľúčov, ktoré režim menia (`smernica.keff`); bez neho `off`
 K_EFF_ROLL_META = "_roll_adjust"
+#: kľúč súboru sérií k_eff so zoznamom kľúčov netestovateľných podľa §17 (0 obchodov, `risk_untestable`); do k
+#: ani do k_eff nejdú (SMERNICA §20 bod 8, rozhodnutie používateľa 16. 12. 2026)
+K_EFF_UNTESTABLE_META = "_untestable_s17"
+K_EFF_META = (K_EFF_ROLL_META, K_EFF_UNTESTABLE_META)
+
+
+def vault_b_evaluated(market: str, data: dict[str, Any] | None = None) -> bool:
+    """Trezor B trhu má vyhodnotené otvorenie: k ani k_eff sa už nemenia (§12 bod 6)."""
+    m = ((data if data is not None else load_vaults()).get("markets") or {}).get(market) or {}
+    return any(o.get("vault") == "B" and o.get("result") for o in (m.get("opened") or []))
 
 
 def compute_k_eff(market: str, series: dict[str, Any], data: dict[str, Any] | None = None) -> dict[str, Any]:
     """k_eff trezoru B trhu z mesačného PnL kľúčov na L (§13 bod 1). Kľúče a k sú z počiatočného k (`k0.B`).
     Série v zmiešaných režimoch `--roll-adjust` odmietne: režim má každý kľúč so sériou, ktorý režim mení
-    (`roll_capable`), z `K_EFF_ROLL_META`, bez záznamu `off`. Výsledok nesie režim (U5.2 bod 6)."""
+    (`roll_capable`), z `K_EFF_ROLL_META`, bez záznamu `off`. Výsledok nesie režim (U5.2 bod 6).
+    Kľúče z `K_EFF_UNTESTABLE_META` (0 obchodov podľa §17) z k aj zo zhlukov vypadnú (SMERNICA §20 bod 8)."""
     from .smernica import rules
 
     meta = dict(series.get(K_EFF_ROLL_META) or {})
     modes = {k: meta.get(k) or "off" for k, v in series.items()
-             if k != K_EFF_ROLL_META and v and roll_capable(k, market=market)}
+             if k not in K_EFF_META and v and roll_capable(k, market=market)}
     regimes = sorted(set(modes.values()))
     if len(regimes) > 1:
         mixed = {r: sorted(k for k, v in modes.items() if v == r) for r in regimes}
         raise RegisterError(f"k_eff {market}: série v zmiešaných režimoch --roll-adjust {mixed} — prepočítaj "
                             f"`python -m tester.smernica k-eff-series {market}` v jednom režime")
-    raw, series = series, {k: v for k, v in series.items() if k != K_EFF_ROLL_META}
+    untestable = set(series.get(K_EFF_UNTESTABLE_META) or [])
+    raw, series = series, {k: v for k, v in series.items() if k not in K_EFF_META}
     data = data if data is not None else load_vaults()
     m = (data.get("markets") or {}).get(market) or {}
     k0 = (m.get("k0") or {}).get("B")
     if not k0:
         raise RegisterError(f"trezor {market} B: počiatočné k nie je spočítané")
-    if any(o.get("vault") == "B" and o.get("result") for o in (m.get("opened") or [])):
+    if vault_b_evaluated(market, data):
         raise RegisterError(f"trezor {market} B už má vyhodnotené otvorenie — k sa po otvorení nemení (§12 bod 6)")
-    res = rules.k_eff(int(k0["k"]), list(k0.get("keys") or []), series)
+    k0_keys = list(k0.get("keys") or [])
+    dropped = sorted(untestable & set(k0_keys))
+    res = rules.k_eff(int(k0["k"]) - len(dropped), [k for k in k0_keys if k not in untestable], series)
     blob = json.dumps(raw, sort_keys=True, ensure_ascii=False).encode("utf-8")      # aj s režimom kľúčov
-    return {**res, "roll_adjust": regimes[0] if regimes else "off", "roll_keys": len(modes),
+    return {**res, "untestable_s17": dropped, "roll_adjust": regimes[0] if regimes else "off", "roll_keys": len(modes),
             "computed": date.today().isoformat(),
             "series_sha256": hashlib.sha256(blob).hexdigest()}
 
@@ -3044,7 +3060,8 @@ def main(argv: list[str] | None = None) -> int:
             r = compute_k_eff(a.market, series, data)
             print(f"{a.market} B: k {r['k']} -> k_eff {r['k_eff']} ({len(r['clusters'])} zhlukov, {len(r['alone'])} "
                   f"kľúčov bez radu, {r['units']} jednotiek bez kľúča, {r['months']} mesiacov, "
-                  f"--roll-adjust {r['roll_adjust']} pri {r['roll_keys']} kľúčoch s rollmi)")
+                  f"--roll-adjust {r['roll_adjust']} pri {r['roll_keys']} kľúčoch s rollmi, "
+                  f"{len(r['untestable_s17'])} kľúčov netestovateľných podľa §17 mimo k)")
             for c in r["clusters"]:
                 if len(c) > 1:
                     print(f"  zhluk: {', '.join(c)}")

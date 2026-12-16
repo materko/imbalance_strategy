@@ -995,7 +995,15 @@ a nič z nich nemení: sizing ostáva podľa §17 bod 1 a stratégia sa nemení 
    (`tradebot.adapters.multicharts.emulator.skipped_risk_keys`). Značka platí pre jeden beh, teda pre jedno okno.
 3. Taký beh je výsledok testu. Chyba kódu to nie je.
 4. Beh pod 50 % značku nemá. Počet vynechaných signálov je v jeho súhrne (`skipped_risk`).
-5. Značku dnes nesie súhrn behu (`run.json`, súhrny hyperoptu a `/api/native`). `tester.overfit status`, automat
-   smernice ani webapp ju nečítajú. Behy Freqtrade počty ani značku nemajú.
+5. Značku dnes nesie súhrn behu (`run.json`, súhrny hyperoptu a `/api/native`). `tester.overfit status` ani webapp
+   ju nečítajú. Automat smernice ju číta len pre rady k_eff (bod 8). Behy Freqtrade počty ani značku nemajú.
 6. Otestovať takú stratégiu sa dá podľa §18 bod 2 (iná hodnota parametra stopu).
 7. Najmenší počet kontraktov nad riziko (možnosť a) ani mikro kontrakt (možnosť b) sa nezavádzajú.
+8. **Kľúč netestovateľný podľa §17 vypadne z k aj z k_eff trezoru B** (súhlas používateľa 16. 12. 2026, tlačidlo
+   „Leave them out of k“ s textom „A key with 0 trades and risk_untestable §17 is not a test, so it drops out of k
+   and k_eff.“):
+   - platí pre kľúč, ktorého beh rady k_eff na celom L nemá obchod a nesie `risk_untestable` = `§17`;
+   - `python -m tester.smernica k-eff-series` zapíše tieto kľúče do rady pod `_untestable_s17`;
+   - `register.compute_k_eff` ich odpočíta od k z k0 a nedá ich do zhlukov; výsledok ich vypíše v `untestable_s17`;
+   - po `k-eff --write` ich odpočíta aj k trezoru B (`register.k_of`), teda aj Bonferroni a sila trezoru;
+   - kľúč bez obchodu bez značky §17 ostáva vlastný zhluk.

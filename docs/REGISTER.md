@@ -43,9 +43,13 @@ Od §13 smernice (5. 12. 2026):
 - **k_eff** trezoru B zhlukuje kľúče podľa mesačného PnL na L pri |ρ| > 0,5 (`register.k_eff_of`). Rady kľúčov sú
   v `tester/register/k_eff/<TRH>.json`. Vyrobí ich `python -m tester.smernica k-eff-series <TRH> [--remote]`:
   jeden beh predvoleného nastavenia každého kľúča z k0 na celom L, po páde pokračuje od nehotového kľúča; kľúč bez
-  obchodu je vlastný zhluk. `python -m tester.register k-eff <TRH> --write` zapíše k_eff do `vaults.json`;
-  zápis treba commitnúť pred otvorením trezoru. Bez k_eff platí k. k_eff všetkých šiestich trhov je vo `vaults.json`
-  z radov `off`; od 16. 12. 2026 sa prepočíta v `on` (U5.2).
+  obchodu je vlastný zhluk. Kľúč bez obchodu so značkou `risk_untestable` §17 vypadne z k aj z k_eff (SMERNICA §20
+  bod 8; v rade je pod `_untestable_s17`). Kľúč s chybou behu ide pri ďalšom spustení znova, najviac
+  dva pokusy spolu; chyba „neznáma stratégia“ znova nejde. Trh s vyhodnoteným
+  trezorom B má k_eff zamrznuté (§12.6): rada ide len do `tester/smernica_work/k_eff/<TRH>.series.json`.
+  `python -m tester.register k-eff <TRH> --write` zapíše k_eff do `vaults.json`;
+  zápis treba commitnúť pred otvorením trezoru. Bez k_eff platí k. k_eff MNQ, MYM, ES a 6E je vo `vaults.json`
+  z radov `on` a BTC z radov `off` (Freqtrade), prepočítané 16. 12. 2026 (U5.2). MGC ostáva z radov `off` (§12 bod 6).
   Rady idú v režime `--roll-adjust` dávky (predvolené `on`); režim dostane len kľúč s `roll_adjusted` na nástroji
   s rollmi. Taký kľúč, hotový v inom režime, sa prepočíta. `k-eff` série v zmiešaných režimoch odmietne, výsledok
   nesie `roll_adjust` a `--write` série `off` pri kľúčoch s rollmi zapíše len s `--allow-off`.
