@@ -1,0 +1,150 @@
+# Zvyšné úlohy po U5.2 (implementačný plán, 16. 12. 2026)
+
+- Zdroj: kontroly A a C bodu 6 a meranie bodu 5 ([U52_BOD6_PLAN.md](U52_BOD6_PLAN.md),
+  [2026-12-15-roll-adjust-proti-skip-roll.md](../../merania/2026-12-15-roll-adjust-proti-skip-roll.md)).
+- Poradie je podľa rizika: najprv chyby, ktoré kazia stav alebo čísla, potom zosúladenie režimov, nakoniec testy.
+- Každá úloha ide cez kontrolu A → B → C a má vlastný commit.
+- Body označené **Rozhodnutie** čakajú na používateľa; bez neho sa robí len meranie.
+
+## 1. Súbeh zápisu `tester/agent_state.json` (chyba, vysoká)
+
+Stav:
+- `tester/hub/config.py:191` `save_state` píše cez pevný dočasný súbor `agent_state.tmp`. Dva procesy si ho prepíšu
+  a `os.replace` na Windows padá s WinError 32.
+- `tester/webapp/cli/remote.py:109-112` robí načítanie, zmenu a zápis bez zámku. Paralelné CLI stratia záznamy `sent`.
+- `tester/hub/agent.py:916` `_save` zapíše celý stav z pamäte agenta a prepíše záznamy, ktoré medzitým pridalo CLI.
+- Výsledok 15. 12.: `tester/agent_state.json.corrupt-20261215-220941`.
+
+Kroky:
+1. `save_state` zapíše cez `tradebot.core.atomic.write_json_atomic`. Pred tým over, že `atomic_path` dáva
+   jedinečné meno dočasného súboru a pri WinError 32 opakuje `os.replace`; ak nie, doplň to tam.
+2. `remote.py`: načítanie, zmena a zápis pod `atomic.file_lock(AGENT_STATE)`.
+3. `agent._save`: pod tým istým `file_lock` načítaj stav z disku a doplň do pamäte záznamy `sent`, ktoré agent
+   nepozná (pridalo ich CLI); potom zapíš. `computing` a `undelivered` patria len agentovi.
+4. Test: 2 procesy (`multiprocessing`) pridajú po 50 záznamov `sent` → 100 záznamov, súbor `.corrupt-*` nevznikne.
+5. Test: agent zapíše stav po zápise CLI a záznam CLI ostane.
+6. **Rozhodnuté 16. 12. 2026:** súbor `.corrupt-20261215-220941` sa zmaže po oprave, keď testy krokov 4 a 5 prejdú.
+
+## 2. Lookahead (krok 1) a C# parita aj v `on`
+
+Stav:
+- `tester/lookahead.py:94` `cut_test` volá `emulate` bez `roll_adjust`, teda `off`.
+- `tester/compare/csharp_parity.py` a `legacy_gate.run_step1` tiež len `off`.
+- Krok 1 tak neoveruje cestu, ktorou dnes beží každý beh: `RollJumps`, seed cez `scale_to`, `roll_cancelled`.
+
+Kroky:
+1. `cut_test(..., roll_adjust=…)` a `lookahead` CLI `--roll-adjust` (predvolene režim hypotézy cez
+   `register.roll_adjust_for`, bez hypotézy `on`).
+2. Utnutie na bare rollu pridaj medzi povinné body rezu (`signal_cuts` + bary rollov v okne): utnutý beh musí dať
+   na bare rollu ten istý výstup ako plný.
+3. `csharp_parity` dostane `--roll-adjust` a pošle ho Python aj C# strane (`NativeRunner(roll_adjust=…)`).
+4. `legacy_gate.run_step1` odovzdá režim hypotézy (`roll_adjust_for(..., key=, pair=)`).
+5. Testy: rez na bare rollu pre jednu stratégiu s C# portom (`tksnet`) a jednu len v Pythone (`gap`) na MNQ okne
+   s rollom; parita `on` pre `tks`/`tksnet`.
+
+## 3. `legacy_gate.emulate_windows` (T1, T4b) v režime hypotézy
+
+Stav: `tester/legacy_gate.py:767` počíta okná `rolls_resolve("auto", …)` bez `adjusted` a `emulate` bez
+`roll_adjust`. T4b kľúč `orb15es` má `roll_adjusted`.
+
+Kroky:
+1. Parameter `roll_adjust`; volajúci (T1, T4b) dosadí `roll_adjust_for(hypotéza, None, key=, pair=)`.
+2. `adjusted = robust.roll_mode_of(cfg, inst, roll_adjust) == "on"`, okná `rolls_resolve(..., adjusted=adjusted)`,
+   `emulate(..., roll_adjust=…)`.
+3. Výsledok T1/T4b nesie `roll_adjust`. Test: legacy rodina s pokusmi `off` dá `off`, nová dá `on`.
+
+## 4. k_eff bez miešania režimov
+
+Stav: `tester/smernica/keff.py` drží hotové kľúče v `SMERNICA_WORK/k_eff/<TRH>.json` a výsledok
+v `tester/register/k_eff/<TRH>.json`. Staré rady sú `off`, nové kľúče dnes pobežia `on`.
+
+Kroky:
+1. Stav aj výsledok nesú `roll_adjust` pri každom kľúči (bez kľúča = `off`).
+2. Pri behu: kľúč v inom režime, ako je predvolený, sa prepočíta; výsledok trhu zapíše jeden režim.
+3. `k_eff` zo zmiešaného výsledku odmietne (chyba, nie priemer).
+4. **Rozhodnuté 16. 12. 2026:** k_eff všetkých šiestich trhov sa prepočíta v `on` (dávka na hub, kľúče × L trhu),
+   lebo t_req hypotéz v `on` má vychádzať z radov v `on`.
+
+## 5. Prenos nastavení pri doplnení analytiky a hyperopte cez webapp
+
+Stav:
+- `tester/webapp/api/analytics.py:412` doplnenie okien prenesie `roll_adjust`, ale nie `fill` ani `skip_roll`.
+  Vzor s `--fill v1` alebo `--skip-roll on` sa doplní v predvolenom režime.
+- `tester/webapp/cli/hyperopt.py:166` telo pre `/api/hyperopts` nenesie `fill` ani `skip_roll`.
+
+Kroky:
+1. Obe miesta prenesú `fill` a `skip_roll` zo vzoru (nastavení `_prepare`).
+2. `analytics_prepare` porovná hotové behy aj podľa `fill` a `skip_roll`, ako dnes podľa `roll_adjust`.
+3. Test: vzor `fill v1` → doplnený beh `fill v1`; CLI hyperopt s `--skip-roll on` → úloha webapp `skip_roll on`.
+
+## 6. Riziko testu §17 dáva 0 obchodov (nocpon, tmr, sigma, noa 6E)
+
+Stav: `TEST_RISK_DOLLAR` = 1000 (§17). `EntrySizingEngine` vstup preskočí, keď 1 kontrakt × stop > riziko. `nocpon`
+a `tmr` (bez stopu, bezpečnostný stop 10 %), `sigma` a `noa` na 6E majú s fill v2 0 obchodov.
+
+Kroky:
+1. Meranie: počítadlo preskočených vstupov (`skipped_risk`) do súhrnu emulátora (Python aj C#, parita).
+2. Tabuľka preskočených vstupov po stratégiách a trhoch L do `docs/merania/`.
+3. **Rozhodnutie** (zmena §17): (a) najmenej 1 kontrakt aj nad rizikom a zapísať prekročenie; (b) mikro kontrakt
+   pre trh, kde je; (c) stratégiu bez stopu v rozumnej vzdialenosti označiť ako netestovateľnú podľa §17.
+4. Implementácia až po rozhodnutí; zmena sizingu ide do Python aj C# s paritou.
+
+## 7. Stav stratégie po zrušení vstupu pri rolle (svp, nyva, `EntryOrderEngine`)
+
+Stav: emulátor na prvom bare nového kontraktu vstup zo starého kontraktu zruší (U5.2 bod 5, H1). `svp`, `nyva`
+a `EntryOrderEngine._pending` ho držia ďalej a môžu vyhlásiť vstup, ktorý broker neurobil (známe obmedzenie
+v [U52_NAVRH.md](U52_NAVRH.md)).
+
+Kroky:
+1. Pri `roll_jump != 1` engine zahodí čakajúci vstup sám, ako `EntryConfirmEngine` (Python predloha aj C# port).
+2. Emulátor potom nemá čo rušiť; `roll_cancelled` ostane ako poistka a test overí, že pri týchto stratégiách je 0.
+3. Parita bar po bare (`tester/tests/test_rolls_strategies.py`) pre `svp`, `nyva`, `mtkzone`/`mtkzonenet`.
+4. Meranie dopadu na L (dvojice z bodu 5) cez hub: zmena obchodov len v okne rollu.
+
+## 8. Pozícia držaná cez roll nesie skok surového radu
+
+Stav: meranie bodu 5 („Obchody cez roll“): pozícia otvorená na starom kontrakte a zavretá na novom má v PnL skok
+kontraktov v každom režime. Naživo ostáva na starom kontrakte (`OldContractCheck`) a skok v PnL nemá.
+
+Kroky:
+1. Meranie: počet a PnL obchodov cez roll po stratégiách (skript z bodu 5 `u52_bod5_cez_roll.py`).
+2. **Rozhodnutie:** (a) emulátor zavrie pozíciu na poslednom bare starého kontraktu (ako postup operátora);
+   (b) PnL obchodu sa prepočíta skokom (výstup v mierke starého kontraktu); (c) bez zmeny, len varovanie v súhrne.
+3. Implementácia podľa rozhodnutia v Python aj C# emulátore s paritou; počet takých obchodov do súhrnu.
+
+## 9. Politika zlúčenia v NinjaTrader grafe (nízka)
+
+Stav: `TradeBotStrategy.cs` politiku zlúčenia nekontroluje. Pri „Merge non back adjusted“ by engine dostal skok
+bez `RollJump`.
+
+Kroky:
+1. Over v dokumentácii NinjaScript, kde je politika zlúčenia grafu dostupná (vlastnosť série barov alebo globálne
+   nastavenie).
+2. Pri štarte stratégie zapíš do logu chybu, keď je politika „Merge non back adjusted“ a engine má `roll_adjusted`.
+3. `docs/NINJATRADER.md` doplní kontrolu. Over v NinjaTraderi (import a Run robí človek).
+
+## 10. Testy, ktoré padajú aj bez zmien
+
+Stav celej sady 16. 12.: 17 zlyhaní, všetky aj na čistom `HEAD`.
+- 11 v `test_hub_smernica.py` a `test_smernica_pipeline.py` padá len po `test_hub_robust.py` (poradie).
+- 6 (`test_dukas_import`, `test_history_slim`, `test_scan_csv`, `test_webapp_multicharts`) chce profil
+  `docs/profily_archiv/ibs/nas100_dukas_3m.json`, ktorý v gite nikdy nebol.
+
+Kroky:
+1. Nájdi stav, ktorý `test_hub_robust.py` nechá (modulová cache, nevrátený monkeypatch, vlákno hubu), a vráť ho
+   vo fixture; over `pytest test_hub_robust.py test_hub_smernica.py test_smernica_pipeline.py`.
+2. **Rozhodnuté 16. 12. 2026:** profil sa neobnoví. Testy (`test_dukas_import`, `test_history_slim`, `test_scan_csv`,
+   `test_webapp_multicharts`) a návod testera (`CLAUDE.md` pravidlo 6, `CLAUDE.archive.md`, `docs/WEBAPP.md`) sa
+   prepnú na existujúci profil pre NAS100 CFD. Najprv zisti, ktorý profil pre `nas100_dukascopy` existuje a čo testy
+   od profilu čakajú (TF, prahy v bodoch); bez vhodného profilu sa to vráti používateľovi.
+
+## Rozhodnutia používateľa (zhrnutie)
+
+| bod | otázka | stav |
+|---|---|---|
+| 4 | k_eff prepočítať v `on`, alebo zmraziť v `off` | rozhodnuté 16. 12.: prepočítať v `on` |
+| 6 | §17 pri stope nad rizikom: (a) 1 kontrakt, (b) mikro, (c) netestovateľná | čaká na meranie |
+| 8 | pozícia cez roll: (a) zavrieť pri rolle, (b) prepočet skokom, (c) len varovanie | čaká na meranie |
+| 10 | profil `nas100_dukas_3m`: obnoviť, alebo testy prepnúť | rozhodnuté 16. 12.: prepnúť testy |
+| 1 | zmazať `tester/agent_state.json.corrupt-20261215-220941` | rozhodnuté 16. 12.: zmazať po oprave |
+| — | spresnenie pravidla režimu z bodu 6 (výsledky registra, podmienka rollov) | potvrdené 16. 12. |

@@ -38,7 +38,7 @@
 ## Rozhodnutia používateľa (16. 12. 2026)
 
 1. **Hypotézy, ktoré už majú pokusy v `off`:** hypotéza drží svoj režim (rozhodnutie používateľa). Spresnenie
-   z kontroly A (výsledky registra a podmienka rollov) je návrh na potvrdenie používateľom:
+   z kontroly A (výsledky registra a podmienka rollov) používateľ potvrdil 16. 12. 2026:
    - Režim hypotézy = `roll_adjust` jej prvého pokusu alebo výsledku (`robust`, `wf_result`, `year_a`, `other_market`,
      `published_result`) stratégie s `roll_adjusted` na nástroji s rollmi (bez kľúča = `off`); bez takého dostane beh
      predvolený `on` (`tester.register.roll_regime`, `roll_adjust_for`). Kľúč legacy rodiny `a,b` sa delí čiarkou.
