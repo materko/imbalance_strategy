@@ -1,4 +1,4 @@
-# 21 — Metodika E3: štatistická sila a ochrana podľa počtu obchodov, frekvencie a TF (NÁVRH, 15. 12. 2026)
+# 21 — Metodika E3: štatistická sila a ochrana podľa počtu obchodov, frekvencie a TF (NÁVRH, 15. 12. 2026, aktualizované 16. 12. 2026)
 
 **Stav:**
 - **Návrh na schválenie. Nespúšťa sa.** Pred spustením treba schválenie, kontrolu A → B → C, commit konečnej
@@ -10,6 +10,28 @@
 - Produkčné prahy, WF, trezor, stratégie, register, hub ani chránené dáta sa nemenia. Trezory sa neotvárajú.
 - Výsledky E3 sú vývojové. Pred akoukoľvek zmenou smernice treba nezávislé potvrdenie na seedoch 10 000 000+
   a na nových mechanizmoch generovania.
+
+## Aktualizácia 16. 12. 2026 (po E2-RT, E1H a doplnení výkladu E2)
+
+- **E2-RT** ([23](23_E2RT.md)): ochrana pri režimovej zmene je preukázaná. E3 preto netreba rozširovať o režimy.
+- **E1H** ([28](28_E1H.md)):
+  - produkčné t je v realistických rodinách prevažne konzervatívne;
+  - liberálne je len pri spoločnom stave dňa a N 3 000 (1,64×) a pri silnej kladnej závislosti;
+  - E3 preto meria **produkčné t a ako sekundárne aj min(EWC, mesačné) s t-referenciou** (najodolnejšie v E1H).
+    Ide len o porovnanie, nie zmenu kroku;
+  - **záporná autokorelácia obchodov** sa dá generovať mechanizmom E1 (skrytý stav s φ < 0, `mkn10`), takže E3-C ju
+    teraz pokrýva (§ 2, E3-C).
+- **Diagnostika L** ([25](25_L_DEDUP.md)):
+  - na 4h test autokorelácie nevie zistiť ani ρ₁ 0,10 (sila 2 %);
+  - E3-C preto pri nízkofrekvenčných profiloch použije **ten istý rozsah závislosti ako pri krátkych TF**, nie
+    „nezávislé“ ako jedinú úroveň.
+- **Výklad E2** ([24](24_INTERPRETACIA_E2.md)): pri hodnotení E3 sa rozlišujú metriky M1–M4. Ochrana H3c je M1 (PF 1,00
+  bez degradácie). Degradácia patrí E5, nie E3.
+- **E1R** (beží po kontrole A → B → C): ak preukáže, že korekcia rodiny pri raste registra nedrží, E3 to nemení. E3
+  hodnotí jednu hypotézu. Preklad H3h však musí uviesť, že sila platí pri produkčnom prahu t_req daného k_eff.
+- **Zachované:** nízkofrekvenčné stratégie a **všetky TF 2m–4h**, vrátane 4h (medián 45 obchodov za rok) a výnimky
+  20 obchodov za rok.
+- **Dymové a pilotné behy** od 16. 12. 2026 len v rozsahu **4 900 000 – 4 999 999** (§ 7).
 
 ## 0. Prečo E3 a čo z E1/E2 preberá
 
@@ -80,10 +102,14 @@ párovo vo variantoch **produkcia**, **K8 · diag**, **bez WF**, **bez trezoru**
   | hodinový | 1h–2h | 150 | 2 h | 11 % |
   | swing | 3h–4h | 45 | 8 h | 54 % |
 
-- Pri každom profile dve úrovne závislosti: nezávislá a `ac_weak` (ρ₁ ≈ 0,05). Pre krátke TF aj `ac_mid`
-  (ρ₁ ≈ 0,10, 1m/5m podľa [20](20_DODATOCNE.md)).
-- **N:** typické pre profil (p50) a p10; PF 1,00 (400) a 1,30, 1,50 (100). Odhad ≈ 4 × 2–3 × 2 × 600 ≈ **11 000**.
-- E3-C sa navrhne podrobne až po E1H. Ak E1H nájde odolnejšie t, E3-C ho meria spolu s produkčným.
+- **Pri každom profile rovnaké úrovne závislosti** (aktualizácia 16. 12.):
+  - nezávislá;
+  - `ac_weak` (ρ₁ ≈ 0,05);
+  - `ac_mid` (ρ₁ ≈ 0,10);
+  - záporná ρ₁ −0,1 (mechanizmus `mkn10` z E1);
+  - aj pri 4h, lebo L tam závislosť nevie vylúčiť ([25](25_L_DEDUP.md) § 4).
+- **N:** typické pre profil (p50) a p10; PF 1,00 (400) a 1,30, 1,50 (100). Odhad ≈ 4 × 4 × 2 × 600 ≈ **19 000**.
+- E1H je hotový. E3-C meria produkčné t aj min(EWC, mesačné) s t-referenciou na tých istých svetoch (párovo).
 
 ## 3. Čo sa zapíše pre každý svet
 
@@ -137,7 +163,8 @@ krokoch 4–6/9, B pri kroku 8):
 
 - **Seedy:**
   - E3: 3 800 000 – 3 999 999 (E1R má 3 600 000+, E1H 3 700 000+);
-  - dymové a pilotné behy len 800 000 – 999 999 (poučenie z prekrytia seedov v E2, [20](20_DODATOCNE.md) § 1);
+  - dymové a technické behy len 4 900 000 – 4 999 999 (pravidlo zo 16. 12. 2026; poučenie z prekrytia seedov v E2,
+    [20](20_DODATOCNE.md) § 1);
   - 10 000 000+ a nové generátory zostávajú zapečatené.
 - **Čas** (svet rastie s N, ≈ 1–15 s):
 
@@ -145,7 +172,7 @@ krokoch 4–6/9, B pri kroku 8):
   |---|---|---|
   | E3-A (jadro + citlivosť rodiny) | 15 100 | ≈ 4–5 h |
   | E3-B | 5 400 | ≈ 2 h |
-  | E3-C | 11 000 | ≈ 4 h, po vývoji generátora a E1H |
+  | E3-C | ≈ 19 000 | ≈ 7 h, po vývoji generátora |
   | spresnenie | ≈ 4 000 | ≈ 1,5 h, len so súhlasom |
 
 - Odporúčanie: schváliť **E3-A + E3-B** spolu (jeden beh cez noc). E3-C samostatne po E1H.
@@ -162,6 +189,7 @@ krokoch 4–6/9, B pri kroku 8):
 
 - Svet je syntetický (jedna stratégia s mriežkou parametrov, binárny výsledok v jadre). Strata výhody výberom
   parametrov (E4) a závislosť medzi hypotézami (E1R) sa tu nemerajú.
-- Zápornú autokoreláciu obchodov generátor nevie ([18](18_E2.md) § 9). E3-C ju nepokrýva.
+- Zápornú autokoreláciu obchodov pokrýva E3-C mechanizmom `mkn10` z E1 (aktualizácia 16. 12.). Svet E2 ju nemá,
+  preto ju E3-A a E3-B nemerajú.
 - TF sa simuluje profilom frekvencie a držania, nie skutočnými sviečkami. Náklad a sklz podľa TF (fill v2) sa
   premietnu len cez náklad na obchod v R.
