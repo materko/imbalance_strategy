@@ -260,7 +260,8 @@ def _es_m1():
     if not path.exists():
         pytest.skip("chýbajú 1m dáta ES")
     m1 = pd.read_feather(path)
-    return inst, m1[(m1["date"] >= "2026-01-15") & (m1["date"] < "2026-03-07")].reset_index(drop=True)
+    # L trhu ES (SMERNICA V2: testy nečítajú trezor B ani rok A)
+    return inst, m1[(m1["date"] >= "2021-01-14") & (m1["date"] < "2021-03-06")].reset_index(drop=True)
 
 
 def test_meranie_z_hubu_je_bit_po_bite_lokalne(tmp_path: Path):
@@ -272,7 +273,7 @@ def test_meranie_z_hubu_je_bit_po_bite_lokalne(tmp_path: Path):
 
     inst, m1 = _es_m1()
     prof = str(profile_path("m2", get_spec("m2").default_profile))
-    okna = ["20260302-20260305", "20260304-20260306"]
+    okna = ["20210301-20210304", "20210303-20210305"]          # L trhu ES
     rows = [{"pf": 1.2, "sr": 0.05, "trades": 100, "p": 0.2}, {"pf": 0.9, "sr": -0.01, "trades": 80, "p": 0.6}]
     kw = dict(m1=m1, windows=okna, log=lambda _s: None, pbo=0.3, n_eff=4, register_rows=rows, nulltest_iterations=None)
     lokal = robustness(prof, inst.symbol, "1m", 1e-5, 7, **kw)
@@ -295,13 +296,13 @@ def test_meranie_z_hubu_je_bit_po_bite_lokalne(tmp_path: Path):
 
 def test_odtlacok_dat_pozna_ine_data():
     _, m1 = _es_m1()
-    okna = ["20260302-20260305"]
+    okna = ["20210301-20210304"]                               # L trhu ES
     from tester.robust import data_stamp
 
     st = data_stamp(m1, okna)
     assert st["rows"] > 0 and robustjob.check_data({"data": st}, m1, okna) is None
     ine = m1.copy()
-    i = ine.index[(ine["date"] >= "2026-03-03")][0]
+    i = ine.index[(ine["date"] >= "2021-03-02")][0]
     ine.loc[i, "close"] = float(ine.loc[i, "close"]) + 0.25
     assert "líšia" in robustjob.check_data({"data": st, "job": {"agent": "srvnas"}}, ine, okna)
 

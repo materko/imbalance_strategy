@@ -44,7 +44,8 @@ def test_posun_0_je_presne_emulator(tmp_path):
         pytest.skip("chýbajú 1m dáta ES")
     m1 = pd.read_feather(path)
     cfg = M2Config(useEmaTrend=False)
-    a, b = 1772409600000, 1772496000000            # 2. 3. 2026 – 3. 3. 2026
+    # L trhu ES (SMERNICA V2: testy nečítajú trezor B ani rok A)
+    a, b = 1614556800000, 1614643200000            # 1. 3. 2021 – 2. 3. 2021 (po – ut)
     r0, _ = emulate(cfg, inst, m1, 1, from_ms=a, to_ms=b)
     r1, _ = emulate(cfg, inst, m1, 1, from_ms=a, to_ms=b, entry_delay=0)
     rd, _ = emulate(cfg, inst, m1, 1, from_ms=a, to_ms=b, entry_delay=1)
@@ -84,14 +85,15 @@ def test_sucty_cez_prekryte_okna_nemaju_obchod_dvakrat():
     if not path.exists():
         pytest.skip("chýbajú 1m dáta ES")
     m1 = pd.read_feather(path)
-    m1 = m1[(m1["date"] >= "2026-01-15") & (m1["date"] < "2026-03-07")].reset_index(drop=True)
+    # L trhu ES (SMERNICA V2: testy nečítajú trezor B ani rok A); okná po – št a st – pi
+    m1 = m1[(m1["date"] >= "2021-01-14") & (m1["date"] < "2021-03-06")].reset_index(drop=True)
     prof = profile_path("m2", get_spec("m2").default_profile)
     kw = dict(m1=m1, log=lambda _s: None)
-    prekryte = robustness(str(prof), inst.symbol, "1m", 1e-5, 1, windows=("20260302-20260305", "20260304-20260306"), **kw)
-    susedne = robustness(str(prof), inst.symbol, "1m", 1e-5, 1, windows=("20260302-20260305", "20260305-20260306"), **kw)
+    prekryte = robustness(str(prof), inst.symbol, "1m", 1e-5, 1, windows=("20210301-20210304", "20210303-20210305"), **kw)
+    susedne = robustness(str(prof), inst.symbol, "1m", 1e-5, 1, windows=("20210301-20210304", "20210304-20210305"), **kw)
     spolu = sum(w["trades"] for w in prekryte.windows)
     assert prekryte.windows[0]["trades"] > 0 and spolu > prekryte.total["trades"] > 0
-    # 4. 3. patrí prvému oknu; z druhého ide do súčtu len 5. 3. — približne to, čo dá okno od 5. 3.
+    # 3. 3. patrí prvému oknu; z druhého ide do súčtu len 4. 3. — približne to, čo dá okno od 4. 3.
     # (beh s iným začiatkom má inú predhistóriu, preto nie na obchod presne)
     assert abs(prekryte.total["trades"] - susedne.total["trades"]) <= max(3, susedne.total["trades"] // 10)
 

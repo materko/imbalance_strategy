@@ -24,28 +24,40 @@ def _ms(day: str) -> int:
 
 #: (stratégia, profil, inštrument, od, do, --set) — každá C# stratégia, HTF + seeding (IBS), EOD obal,
 #: trailing a denný limit výhier. Krátke okná: celé roky prechádza CLI `tester.compare.csharp_backtest`.
+#: Okná ležia v L trhu inštrumentu (BTC, MNQ pre NAS100 aj MNQ, ES, MGC, 6E) — SMERNICA V2: testy nečítajú
+#: trezor B ani rok A (`tester.register`).
 CASES = [
-    ("ibsnet", None, "btcusdt_binance", "2026-06-01", "2026-08-01", {}),
-    ("ibsnet", None, "btcusdt_binance", "2026-02-01", "2026-04-01",
+    ("ibsnet", None, "btcusdt_binance", "2021-06-01", "2021-08-01", {}),
+    ("ibsnet", None, "btcusdt_binance", "2021-02-01", "2021-04-01",
      {"enableTrailing": True, "rrRatio": 3, "trailActivationR": 1, "trailOffsetR": 0.5, "maxDailyWins": 1}),
-    ("ibsentrynet", None, "btcusdt_binance", "2026-06-01", "2026-08-01", {}),
-    ("ibsnet", "multicharts_mnq_3m", "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("orbnet", None, "nas100_dukascopy", "2025-01-01", "2025-03-01", {}),
+    ("ibsentrynet", None, "btcusdt_binance", "2021-06-01", "2021-08-01", {}),
+    ("ibsnet", "multicharts_mnq_3m", "mnq_databento", "2021-01-01", "2021-03-01", {}),
+    ("orbnet", None, "nas100_dukascopy", "2022-01-01", "2022-03-01", {}),
     ("vwaporbnet", None, "mnq_databento", "2021-01-01", "2022-01-01", {}),   # ZAKLAD_MNQ: riedke obchody
     ("vwaporbneteod", None, "mnq_databento", "2021-01-01", "2022-01-01", {}),   # ZAKLAD_MNQ: riedke obchody
-    ("vwapadxnet", None, "mnq_databento", "2025-01-01", "2025-02-01", {}),
-    ("noanet", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("tksnet", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("tksneteod", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
+    ("vwapadxnet", None, "mnq_databento", "2021-01-01", "2021-02-01", {}),
+    ("noanet", None, "mnq_databento", "2021-01-01", "2021-03-01", {}),
+    ("tksnet", None, "mnq_databento", "2021-01-01", "2021-03-01", {}),
+    ("tksneteod", None, "mnq_databento", "2021-01-01", "2021-03-01", {}),
     # audit N-CS-6: každá C# stratégia aj EOD kópia, nie len pôvodná sada
-    ("ibsentryneteod", "multicharts_mnq_3m", "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("noaneteod", None, "mnq_databento", "2025-01-01", "2025-03-01", {}),
-    ("vwapadxneteod", None, "mnq_databento", "2025-01-01", "2025-02-01", {}),
+    ("ibsentryneteod", "multicharts_mnq_3m", "mnq_databento", "2021-01-01", "2021-03-01", {}),
+    ("noaneteod", None, "mnq_databento", "2021-01-01", "2021-03-01", {}),
+    ("vwapadxneteod", None, "mnq_databento", "2021-01-01", "2021-02-01", {}),
     ("ibsentryesnet", None, "es_databento", "2025-01-01", "2025-03-01", {}),
     ("nyvaesnet", None, "es_databento", "2025-01-01", "2025-03-01", {}),
     ("fibomgcnet", None, "mgc_databento", "2025-01-01", "2025-03-01", {}),
-    ("sdeurnet", None, "6e_databento", "2025-01-01", "2025-03-01", {}),
+    ("sdeurnet", None, "6e_databento", "2021-01-01", "2021-03-01", {}),
 ]
+
+
+def test_okna_su_v_l_trhu():
+    """SMERNICA V2: okno každého prípadu leží v L trhu svojho inštrumentu (nie v trezore B ani v roku A)."""
+    from tester import register as rg
+
+    for strategy, _p, inst_key, od, do, _s in CASES + [(s, p, "mnq_databento", *BUG01_WINDOW, {})
+                                                       for s, p in BUG01_CASES]:
+        tr = f"{od.replace('-', '')}-{do.replace('-', '')}"
+        assert rg.zones(tr, rg.market_of_instrument(inst_key)) == ["L"], (strategy, inst_key, tr)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -125,16 +137,17 @@ def test_register_enginov_sa_po_nacitani_assembly_obnovi():
 #: BUG 01 (13. 12. 2026): výstup `session_end` mal čas otvorenia baru, takže pri vstupe z 1m detailu vnútri toho
 #: istého baru bol výstup pred vstupom (41 obchodov legacy NOA). Python aj C# musia mať close_ms ≥ open_ms a výstup
 #: na close baru čas poslednej reálnej minúty baru (`emulator._exit_minute` = `McEmulator.ExitMinute`), zhodne.
+BUG01_WINDOW = ("2021-01-01", "2021-03-01")         # v L MNQ (SMERNICA V2)
 BUG01_CASES = [("noanet", None), ("noaneteod", None), ("ibsentryneteod", "multicharts_mnq_3m"), ("orb15net", None)]
 
 
 @pytest.mark.parametrize("strategy,profile", BUG01_CASES, ids=[c[0] for c in BUG01_CASES])
 def test_ziadny_vystup_pred_vstupom(strategy, profile):
-    inst = INSTRUMENTS["mnq_databento"]
+    inst = INSTRUMENTS["mnq_databento"]   # okno v L MNQ (SMERNICA V2: test nečíta trezor B ani rok A)
     if not engines.one_minute_file(inst).exists():
         pytest.skip(f"chýbajú 1m dáta {engines.one_minute_file(inst)}")
     tf = timeframe_minutes(get_spec(strategy).default_timeframe)
-    args = (strategy, profile, inst, tf, _ms("2025-01-01"), _ms("2025-03-01"), 0.0005, {})
+    args = (strategy, profile, inst, tf, _ms(BUG01_WINDOW[0]), _ms(BUG01_WINDOW[1]), 0.0005, {})
     py, cs = run_python(*args), run_csharp(*args)["trades"]
     for side, trades in (("python", py), ("csharp", cs)):
         assert trades, f"{side}: okno bez obchodov"

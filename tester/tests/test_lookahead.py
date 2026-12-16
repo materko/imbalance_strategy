@@ -27,7 +27,8 @@ def _tks():
     return TksConfig()
 
 
-A, B = 1770595200000, 1771804800000          # 9. 2. 2026 – 23. 2. 2026
+# L trhu MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+A, B = 1612137600000, 1613347200000          # 1. 2. 2021 – 15. 2. 2021 (po – po)
 
 
 def test_poctiva_strategia_nema_rozdiel(mnq):

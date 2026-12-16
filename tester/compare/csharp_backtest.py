@@ -1,9 +1,9 @@
 """Natívny C# backtest (`tradebot/core/ports/csharp/TradeBot.Backtest`) proti Python emulátoru MultiCharts — obchod po obchode.
 
     python -m tester.compare.csharp_backtest --strategy orbnet --instrument nas100_dukascopy \
-        --timeframe 3m --from 2025-01-01 --to 2025-04-01
+        --timeframe 3m --from 2022-01-01 --to 2022-04-01
     python -m tester.compare.csharp_backtest --strategy ibsnet --profile golden_binance_btcusdt_3m \
-        --instrument btcusdt_binance --from 2026-06-01 --to 2026-08-01 --set maxDailyWins=2
+        --instrument btcusdt_binance --from 2021-06-01 --to 2021-08-01 --set maxDailyWins=2
 
 Obe strany dostanú ten istý profil a ten istý 1m súbor (`tester.engines.one_minute_file`).
 Python ide cestou webapp (`emulate` s C# enginom cez most), C# číta feather sám, skladá TF,

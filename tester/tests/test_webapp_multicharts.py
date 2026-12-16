@@ -126,7 +126,8 @@ def test_emulator_v_podprocese_da_to_iste_co_v_procese_webapp(tmp_path: Path, mo
     monkeypatch.setattr("tester.webapp.command.TMP_PROFILES", tmp_path / "profiles")
     monkeypatch.setattr("tester.webapp.runner.TMP_PROFILES", tmp_path / "profiles")
     params = runner_mod.default_params("docs/profily_archiv/ibs/nas100_dukas_3m.json")[0]
-    settings = {"strategy": "ibs", "pair": "NAS100/USD", "timeframe": "3m", "timerange": "20250106-20250301",
+    # okno v L trhu MNQ, podkladu NAS100 (SMERNICA V2: testy nečítajú trezor B ani rok A)
+    settings = {"strategy": "ibs", "pair": "NAS100/USD", "timeframe": "3m", "timerange": "20220103-20220301",
                 "fee": 0.0001, "wallet": 10000.0, "timeframe_detail": "1m", "profile": "nas100_dukas_3m"}
     vysledky = []
     for izolovane in (False, True):

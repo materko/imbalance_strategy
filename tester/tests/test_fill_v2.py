@@ -167,17 +167,22 @@ def test_emulator_v2_je_horsi_nez_v1_a_v1_sa_nemeni():
     if not engines.one_minute_file(inst).exists():
         pytest.skip("chýbajú 1m dáta MNQ")
     tf = timeframe_minutes(get_spec("noanet").default_timeframe)
-    a, b = int(datetime(2025, 1, 1, tzinfo=timezone.utc).timestamp() * 1000), int(datetime(2025, 3, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    # okno v L trhu MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+    a, b = int(datetime(2022, 1, 1, tzinfo=timezone.utc).timestamp() * 1000), int(datetime(2022, 3, 1, tzinfo=timezone.utc).timestamp() * 1000)
     v1 = run_python("noanet", None, inst, tf, a, b, 0.0, {})
     v1b = run_python("noanet", None, inst, tf, a, b, 0.0, {})
     v2 = run_python("noanet", None, inst, tf, a, b, 0.0, {}, fill=model_for("mnq_databento"))
     assert v1 == v1b and v1 and v2
     assert all("fee_open" not in t for t in v1) and all(t["fee_open"] > 0 for t in v2)
 
-    def pnl(rows):
-        return sum((t["exit"] - t["entry"]) * t["dir"] * t["qty"] for t in rows)
+    # PnL na 1 kontrakt: v2 dáva iné qty ako v1 (v okne 2022 3 proti 1), takže súčet s qty by pri ziskovom okne
+    # rástol s veľkosťou pozície a nie s fill modelom; obchody sú tie isté (order_id), líši sa len cena
+    assert [t["order_id"] for t in v1] == [t["order_id"] for t in v2]
 
-    assert pnl(v2) <= pnl(v1) + 1e-9
+    def pnl(t):
+        return (t["exit"] - t["entry"]) * t["dir"]
+
+    assert all(pnl(b) <= pnl(a) + 1e-9 for a, b in zip(v1, v2))     # obchod po obchode: v2 nikdy lepšia cena
 
 
 #: Poistný stop v % stratégií, ktoré stop nemajú (sigma, wpr: 0 = 10 % od vstupu; noa: 1 %). Pri riziku testu 1000 $
@@ -196,10 +201,18 @@ def _poistny_stop(sp) -> dict:
 
 def _v2_cases() -> list[tuple]:
     """Všetky C# stratégie (`[TradeBotEngine]`) na svojom trhu (bez trhu = MNQ) plus CFD US100, US500, XAU, US30 a EURUSD
-    (33_A A4). Okno obsahuje rolovanie (marec 2025), TF ≥ 1 h dlhšie, aby okno nebolo prázdne."""
+    (33_A A4). Okno obsahuje rolovanie (marec posledného roka L trhu), TF ≥ 1 h dlhšie, aby okno nebolo prázdne.
+    Každé okno leží v L trhu nástroja (SMERNICA V2: testy nečítajú trezor B ani rok A)."""
     from tradebot.core.candles import timeframe_minutes
     from tradebot.strategies import STRATEGIES
+    from tester import register as rg
     from tester.native import csharp_key
+
+    def okno_l(inst_key: str, dlhe: bool) -> tuple[str, str]:
+        """Január až marec (TF ≥ 1 h apríl až marec) posledného roka, ktorého 1. apríl je ešte v L trhu."""
+        koniec = rg.l_timerange(rg.market_of_instrument(inst_key)).split("-")[1]
+        y = int(koniec[:4]) if koniec[4:] >= "0401" else int(koniec[:4]) - 1
+        return (f"{y - 1}-04-01" if dlhe else f"{y}-01-01"), f"{y}-04-01"
 
     trh = {None: "mnq_databento", "MNQ": "mnq_databento", "ES": "es_databento", "MGC": "mgc_databento",
            "MYM": "mym_databento", "6E": "6e_databento", "BTC": "btcusdt_binance"}
@@ -208,19 +221,24 @@ def _v2_cases() -> list[tuple]:
         if csharp_key(k) is None or sp.base_key in (k,):
             continue
         dlhe = timeframe_minutes(sp.default_timeframe) >= 60
-        od, do = ("2024-04-01" if dlhe else "2025-01-01"), "2025-04-01"
-        if k.startswith("vwaporb"):          # ZAKLAD_MNQ obchoduje riedko (8 obchodov za 2021)
+        inst_key = trh.get(sp.market, "mnq_databento")
+        od, do = okno_l(inst_key, dlhe)
+        if k.startswith("vwaporb"):          # ZAKLAD_MNQ obchoduje riedko (8 obchodov za 2021); 2021 je L trhu MNQ
             od, do = "2021-01-01", "2022-01-01"
-        out.append((k, None, trh.get(sp.market, "mnq_databento"), od, do, _poistny_stop(sp)))
+        out.append((k, None, inst_key, od, do, _poistny_stop(sp)))
+    # CFD: okno v L trhu podkladu (NAS100 -> MNQ, US500 -> ES, XAU -> MGC, DJ30 -> MYM, EURUSD -> 6E); Dukascopy od 2021
     out += [
-        ("orbnet", None, "nas100_dukascopy", "2025-01-01", "2025-03-01", {}),
+        ("orbnet", None, "nas100_dukascopy", "2022-01-01", "2022-03-01", {}),
         ("ibsentrynet", "multicharts_mnq_3m", "nas100_dukascopy", "2022-01-01", "2022-03-01", {}),
         ("nyvaesnet", None, "us500_dukascopy", "2024-01-01", "2024-04-01", {}),
         ("spravynet", None, "xau_dukascopy", "2024-01-01", "2024-07-01", {}),
-        ("noanet", None, "dj30_dukascopy", "2025-01-01", "2025-03-01", {}),
-        ("sdeurnet", None, "eurusd_dukascopy", "2024-01-01", "2024-04-01", {}),
-        ("spravyeurnet", None, "eurusd_dukascopy", "2024-01-01", "2024-07-01", {}),
+        ("noanet", None, "dj30_dukascopy", "2022-01-01", "2022-03-01", {}),
+        ("sdeurnet", None, "eurusd_dukascopy", "2021-01-01", "2021-04-01", {}),
+        ("spravyeurnet", None, "eurusd_dukascopy", "2021-01-01", "2021-07-01", {}),
     ]
+    for c in out:                            # žiadne okno nesiaha na trezor B ani rok A svojho trhu
+        tr = f"{c[3].replace('-', '')}-{c[4].replace('-', '')}"
+        assert rg.zones(tr, rg.market_of_instrument(c[2])) == ["L"], (c[0], c[2], tr)
     return out
 
 
@@ -320,8 +338,9 @@ def test_rolovanie_parita_python_csharp(strategy):
         pytest.skip("chýbajú 1m dáta MNQ")
     blocked = resolve("on", strategy, inst)
     tf = timeframe_minutes(get_spec(strategy).default_timeframe)
-    a = int(datetime(2023, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
-    b = int(datetime(2024, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    # okno v L trhu MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+    a = int(datetime(2021, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
+    b = int(datetime(2022, 1, 1, tzinfo=timezone.utc).timestamp() * 1000)
     meta: dict = {}
     bez = run_python(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=[])
     py = run_python(strategy, None, inst, tf, a, b, 0.0005, {}, blocked=blocked, meta=meta)

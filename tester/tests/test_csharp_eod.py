@@ -173,7 +173,7 @@ _FIRST = {"ibsentrynet": "IBS_Entry_Zone", "vwaporbnet": "VWAP_ORB", "vwapadxnet
 
 @pytest.mark.parametrize("base_key", sorted(_FIRST))
 def test_profil_smernice_na_mnq(base_key):
-    """Prvé nastavenie zo smernice na MNQ (štvrťrok mimo odloženého roka): EOD zavrie všetko, inak nič nemení."""
+    """Prvé nastavenie zo smernice na MNQ (štvrťrok v L MNQ): EOD zavrie všetko, inak nič nemení."""
     path = PROFILES_DIR / f"SMERNICE_CS_EOD_{_FIRST[base_key]}_1.json"
     assert path.is_file(), path
     import json
@@ -191,5 +191,6 @@ def test_profil_smernice_na_mnq(base_key):
     with tempfile.TemporaryDirectory() as d:
         prof = Path(d) / path.name
         prof.write_text(json.dumps(data), encoding="utf-8")
-        stats = _check(base_key, str(prof), None, chart, lambda t: _load("mnq", t), tf, "2024-09-04", "2024-12-04")
+        # štvrťrok v L MNQ (SMERNICA V2: test nečíta trezor B ani rok A)
+        stats = _check(base_key, str(prof), None, chart, lambda t: _load("mnq", t), tf, "2021-09-04", "2021-12-04")
     assert stats["entries"] > 10, stats

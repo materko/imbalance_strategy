@@ -118,6 +118,8 @@ Kroky:
 2. `analytics_prepare` porovná hotové behy aj podľa `fill` a `skip_roll`, ako dnes podľa `roll_adjust`.
 3. Test: vzor `fill v1` → doplnený beh `fill v1`; CLI hyperopt s `--skip-roll on` → úloha webapp `skip_roll on`.
 
+Hotové 16. 12. 2026 (commit 4794a2454).
+
 ## 6. Riziko testu §17 dáva 0 obchodov (nocpon, tmr, sigma, noa 6E)
 
 Stav: `TEST_RISK_DOLLAR` = 1000 (§17). `EntrySizingEngine` vstup preskočí, keď 1 kontrakt × stop > riziko. `nocpon`
@@ -273,5 +275,19 @@ Kroky:
 - V relácii 16. 12. bežali `test_fill_v2.py`, `test_webapp_multicharts.py`, `test_lookahead.py` a `test_hub_robust.py`.
   Testy nezapísali nič do `vaults.json` ani do `*.jsonl` registra. Zmenu `tester/register/k_eff/*.json` robí dávka
   k_eff (úloha 4), testy nie. **Rozhodnuté 16. 12. 2026:** ani tieto behy nie sú spálenie trezoru.
-- Na neskôr: okná týchto testov presunúť do L ich trhu; `verify()` bez okien má brať okná L trhu.
-- `verify()` bez okien berie `REFERENCE_WINDOWS`, ktoré pre MNQ siahajú do trezoru B a roku A.
+- Hotové 17. 12. 2026: okná týchto testov sú v L trhu inštrumentu.
+  - `test_csharp_backtest.py` (aj BTC v roku 2026), `test_csharp_eod.py`, `test_fill_v2.py`, `test_webapp_multicharts.py`,
+    `test_lookahead.py`, `test_robust.py` a `test_hub_robust.py`: okná MNQ, NAS100, MYM, DJ30, BTC a 6E idú do 2021
+    a 2022, okná ES na reálnych dátach z roku 2026 do marca 2021. Okná ES a MGC z roku 2025 boli v L a ostali.
+  - `test_csharp_backtest.py::test_okna_su_v_l_trhu` a stráž v `test_fill_v2.py` (`rg.zones(...) == ["L"]`) okno
+    mimo L odmietnu. Kontrola A zmerala aj predhistóriu: žiadny prípad nečíta pred začiatkom L.
+  - `test_fill_v2.py`: v2 dáva v okne 2022 3 kontrakty a v1 1 (riziko testu §17), takže súčet PnL s qty nič
+    nemeria. Test porovná PnL na 1 kontrakt obchod po obchode pri tých istých `order_id`.
+  - `native_hyperopt.verify()` nemá predvolené okná; volajúci dá okná L trhu.
+- Ďalšie testy čítajú dáta v trezore B alebo v roku A (kontrola A, 17. 12. 2026):
+  - testy parity `tester/tests/test_csharp_parity*.py` (BTC 2026, 6E, ES, MGC, MNQ, MYM a ďalšie stratégie);
+  - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
+    `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
+    `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhoduje používateľ.**
+  - `test_webapp.py` (riadky 105, 490, 1403) má okná v roku A; či čítajú dáta, nikto neskontroloval.
+  - Testy načítajú celý 1m súbor a okno vystrihnú až potom (`csharp_backtest.run_python`, `scan_zones._load`).

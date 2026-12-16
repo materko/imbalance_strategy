@@ -751,9 +751,12 @@ def plateau_choice(scored: Sequence[tuple[Epoch, float, list[tuple[dict[str, Any
 
 
 def verify(runner: NativeRunner, plan: Plan, profile: str | None, params: dict[str, Any],
-           tuned: "str | Iterable[str]", wallet: float = 10000,
-           windows: tuple[str, ...] = REFERENCE_WINDOWS) -> list[dict[str, Any]]:
-    """Parametre na referenčných oknách (jedna dávka) — záznamy v tvare, aký čaká `hyperopt.verdict`."""
+           tuned: "str | Iterable[str]", wallet: float = 10000, *,
+           windows: tuple[str, ...]) -> list[dict[str, Any]]:
+    """Parametre na oknách `windows` (jedna dávka) — záznamy v tvare, aký čaká `hyperopt.verdict`.
+
+    - Okná dá volajúci: L trhu po rokoch (`default_windows`); predvolené okná nie sú, lebo `REFERENCE_WINDOWS`
+      pre MNQ siahajú do trezoru B a roku A (SMERNICA V2)."""
     spec = runner.spec
     cfg, _ = load_profile(profile or spec.default_profile, strategy=spec.key, engine=engines.MULTICHARTS)
     cj = config_json(cfg.to_dict(), type(cfg), plan, params, uses_test_risk(runner))
