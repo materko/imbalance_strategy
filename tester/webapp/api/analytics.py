@@ -12,7 +12,7 @@ from tradebot.strategies import STRATEGIES
 
 from ..runner import profile_titles
 from ..store import strategy_of
-from .common import clean_user, null_note, market_config_key
+from .common import clean_user, null_note, market_config_key, run_fill
 from .context import AppContext
 from .models import RunRequest, FillWindowsRequest
 from .settings import run_settings
@@ -415,6 +415,7 @@ def build(ctx: AppContext) -> APIRouter:
                            timeframe_detail=s.get("timeframe_detail", "1m"), engine=s.get("engine"),
                            exchange=s.get("exchange"), profile=s.get("profile"), ai=s.get("ai"),
                            roll_adjust=s.get("roll_adjust") or "off",   # režim vzoru (U5.2 bod 6)
+                           fill=run_fill(s), skip_roll=s.get("skip_roll"),   # plnenie a rolovanie vzoru (U5.2 úloha 5)
                            note=f"doplnenie okna {okno} pre analytiku (podľa {vzor['id']})",
                            user=req.user)
             settings = {**run_settings(r), "checkup": {"fill": vzor["id"], "strategy": strategy}}

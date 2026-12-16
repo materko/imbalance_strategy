@@ -149,6 +149,12 @@ def clean_user(name: str | None) -> str:
     return name[:80] if name else current_user()
 
 
+def run_fill(settings: dict[str, Any]) -> str | None:
+    """Plnenie, ktorým beh naozaj bežal: beh emulátora MultiCharts bez kľúča `fill` je spred 30. 11. 2026 a bežal
+    v1; Freqtrade plnenie nemá (None)."""
+    return settings.get("fill") or ("v1" if settings.get("engine") == "multicharts" else None)
+
+
 def market_config_key(rec: dict[str, Any]) -> str:
     """Konfigurácia = parametre + trh + TF: analytika (náhoda, charakter, dĺžka
     v baroch) je párová a limity v baroch znamenajú na inom TF inú stratégiu,
@@ -158,6 +164,9 @@ def market_config_key(rec: dict[str, Any]) -> str:
     s = rec.get("settings") or {}
     # back-adjust (U5.2) je iný rad: beh s `on` je iná skupina; kľúč behov v off sa nemení
     ra = ":roll_adjust=on" if s.get("roll_adjust") == "on" else ""
+    # plnenie v1 a výslovné rolovanie sú iný beh (U5.2 úloha 5); kľúč behu v predvolenom režime sa nemení
+    ra += ":fill=v1" if run_fill(s) == "v1" else ""
+    ra += f":skip_roll={s['skip_roll']}" if s.get("skip_roll") in ("on", "off") else ""
     return f"{an.config_key(rec)}{ra}|{s.get('pair') or '?'}|{s.get('timeframe') or '?'}"
 
 

@@ -167,7 +167,9 @@ def cmd_hyperopt(args: argparse.Namespace) -> int:
                                                 "fee", "wallet", "timeframe_detail", "engine",
                                                 "exchange", "profile", "ai")},
                 # efektívny režim z `_prepare` (aj režim hypotézy); bez kľúča by webapp dosadila on (U5.2 bod 6)
-                "roll_adjust": settings.get("roll_adjust") or "off"}
+                "roll_adjust": settings.get("roll_adjust") or "off",
+                # plnenie a rolovanie z `_prepare`, inak by webapp dosadila predvolené (U5.2 úloha 5)
+                "fill": settings.get("fill"), "skip_roll": settings.get("skip_roll")}
         if args.jobs:
             print("  (--jobs sa cez webapp neprenasa, pouzije vsetky jadra)", file=sys.stderr)
         try:
