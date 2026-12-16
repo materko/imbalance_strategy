@@ -27,8 +27,9 @@
     „nezávislé“ ako jedinú úroveň.
 - **Výklad E2** ([24](24_INTERPRETACIA_E2.md)): pri hodnotení E3 sa rozlišujú metriky M1–M4. Ochrana H3c je M1 (PF 1,00
   bez degradácie). Degradácia patrí E5, nie E3.
-- **E1R** (beží po kontrole A → B → C): ak preukáže, že korekcia rodiny pri raste registra nedrží, E3 to nemení. E3
-  hodnotí jednu hypotézu. Preklad H3h však musí uviesť, že sila platí pri produkčnom prahu t_req daného k_eff.
+- **E1R** ([31](31_E1R.md)): korekcia rodiny drží s veľkou rezervou a k_eff je platné. E3 hodnotí jednu hypotézu pri
+  produkčnom prahu t_req. Preklad H3h uvedie, že skutočný prah na trezore rastie s otvoreniami (m = k_eff +
+  otvorenia + pozretia), takže sila v E3 je horná hranica pre neskoré otvorenia.
 - **Zachované:** nízkofrekvenčné stratégie a **všetky TF 2m–4h**, vrátane 4h (medián 45 obchodov za rok) a výnimky
   20 obchodov za rok.
 - **Dymové a pilotné behy** od 16. 12. 2026 len v rozsahu **4 900 000 – 4 999 999** (§ 7).
