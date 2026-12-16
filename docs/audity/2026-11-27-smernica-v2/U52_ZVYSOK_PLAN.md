@@ -116,6 +116,13 @@ Krok 1 hotový 16. 12. 2026 (`tester/tests/test_skipped_risk.py`):
   sa nepočíta.
 - Freqtrade behy počty nenesú. Tabuľku kroku 2 treba robiť z behov emulátora.
 
+Krok 2 hotový 16. 12. 2026 ([2026-12-16-riziko-testu-vynechane-vstupy.md](../../merania/2026-12-16-riziko-testu-vynechane-vstupy.md)):
+- 674 behov emulátora (119 stratégií, `ZAKLAD_<trh>`, 6 trhov, L). 199 dvojíc vynechá aspoň 1 vstup, 30 dvojíc
+  vynechá ≥ 50 % signálov, 19 dvojíc má 0 obchodov. BTC nevynechá nič (najmenší počet 0,001).
+- `nocpon`, `tmr`, `sigmanet` a `wprnet` majú bezpečnostný stop 10 %, ktorý je nad 1000 USD skoro všade, aj na MES
+  a M6E. `noanet` (stop 1 %) obchoduje na ES len v rokoch 2015–2016 a na 6E nemá obchod.
+- Rozhodnutie kroku 3 mení §18 bod 1 pri (a) aj (b). Mikro kontrakty MES a M6E v repozitári nie sú.
+
 ## 7. Stav stratégie po zrušení vstupu pri rolle (svp, nyva, `EntryOrderEngine`)
 
 Stav: emulátor na prvom bare nového kontraktu vstup zo starého kontraktu zruší (U5.2 bod 5, H1). `svp`, `nyva`
