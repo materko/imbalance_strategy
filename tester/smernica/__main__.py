@@ -52,6 +52,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     p.add_argument("--plan", action="store_true", help="len vypísať behy, nič nespúšťať")
     p.add_argument("--roll-adjust", choices=("on", "off"), default=None,
                    help="režim back-adjustu futures (predvolené on, U5.2 bod 6); kľúč v inom režime sa prepočíta")
+    p.add_argument("--retry-errors", action="store_true",
+                   help="kľúče zastavené s chybou pustiť ešte raz (po oprave príčiny); neznáma stratégia nie")
     a = ap.parse_args(argv)
     if a.cmd in ("submit", "tasks"):
         return _hub_cmd(a)
@@ -63,7 +65,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             for x in keff.plan(a.market, keys, a.roll_adjust):
                 print(x["key"], " ".join(x["argv"]))
             return 0
-        out = keff.build_series(a.market, remote=a.remote, keys=keys, roll_adjust=a.roll_adjust)
+        out = keff.build_series(a.market, remote=a.remote, keys=keys, roll_adjust=a.roll_adjust,
+                                retry_errors=a.retry_errors)
         if out["path"].parent == keff.state_path(a.market).parent:
             print(f"k_eff {a.market} je zamrznuté (§12 bod 6): register sa nemení, rada je len na porovnanie")
         else:

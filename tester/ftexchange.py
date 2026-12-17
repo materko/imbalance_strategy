@@ -211,7 +211,9 @@ def _freqtrade_class():
 
         _ft_has: dict = {
             **Exchange._ft_has,
-            "ohlcv_candle_limit": 1000,
+            # Sieť burza nemá, limit len stráži `startup_candle_count` (Freqtrade: najviac 5 × limit − 1).
+            # Pri 1000 Freqtrade odmietol stratégie s predhistóriou nad 4999 barov (sigma, tks, ivb na 5m: 6912).
+            "ohlcv_candle_limit": 20000,
             "ohlcv_has_history": True,
             "trades_has_history": False,
             "needs_trading_fees": False,

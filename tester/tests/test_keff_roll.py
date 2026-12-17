@@ -225,3 +225,30 @@ def test_chybajuci_zaznam_behu_necha_kluc_v_k(tmp_path: Path):
                             log=logs.append, outcome=lambda run: None)
     assert out["untestable"] == [] and out["missing"] == [CAP] and any("nie je v histórii" in x for x in logs)
     assert "trades" not in json.loads(sp.read_text(encoding="utf-8"))["keys"][CAP]
+
+
+def test_retry_errors_pusti_zastaveny_kluc_znova(tmp_path: Path):
+    calls: list = []
+    results = {CAP: {"error": "requires 6912 candles to start"}}
+    kw = dict(keys=[CAP], work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None, outcome=lambda run: {})
+    for _ in range(3):
+        keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == [CAP, CAP]                                   # po MAX_ATTEMPTS zastavený
+    results[CAP] = {"run": "r1", "status": "done", "trades": 4}
+    keff.build_series("ES", runner=_runner_s(results, calls), monthly={"r1": RAD}.get, retry_errors=True, **kw)
+    assert calls == [CAP, CAP, CAP]
+    st = json.loads(keff.state_path("ES", tmp_path).read_text(encoding="utf-8"))
+    assert st["keys"][CAP]["status"] == "done" and "attempts" not in st["keys"][CAP]
+
+
+def test_retry_errors_neznama_strategia_nejde_a_dalsia_chyba_zastavi(tmp_path: Path):
+    calls: list = []
+    results = {CAP: {"error": "neznáma stratégia 'x'"}, PLAIN: {"error": "timeout"}}
+    kw = dict(keys=[CAP, PLAIN], work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None, outcome=lambda run: {})
+    for _ in range(3):
+        keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == [CAP, PLAIN, PLAIN]
+    calls.clear()
+    keff.build_series("ES", runner=_runner_s(results, calls), retry_errors=True, **kw)
+    keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == [PLAIN]                    # jeden nový pokus; neznáma stratégia znova nejde

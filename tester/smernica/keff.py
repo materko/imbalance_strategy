@@ -9,7 +9,8 @@
 - Beh, ktorý zlyhá alebo nemá obchod, nemá sériu; taký kľúč je v k_eff vlastný zhluk (konzervatívne).
 - Beh bez obchodu so značkou `risk_untestable` §17 nie je test: kľúč ide do `_untestable_s17` a vypadne z k (§20 bod 8).
 - Stav je v `SMERNICA_WORK/k_eff/<TRH>.json`; po páde alebo reštarte sa hotové kľúče nespúšťajú znova.
-- Kľúč s chybou ide znova najviac `MAX_ATTEMPTS`-krát; chyba „neznáma stratégia“ znova nejde.
+- Kľúč s chybou ide znova najviac `MAX_ATTEMPTS`-krát; chyba „neznáma stratégia“ znova nejde. `--retry-errors`
+  dá kľúču s chybou jeden nový pokus (po oprave príčiny).
 - Výsledok je `tester/register/k_eff/<TRH>.json` ({kľúč: {RRRR-MM: PnL}}, `_roll_adjust` = {kľúč: režim} kľúčov,
   ktoré režim menia, a `_untestable_s17`). k_eff zapíše až `python -m tester.register k-eff <TRH> --write`;
   zmiešané režimy odmietne. Zápis treba commitnúť pred otvorením trezoru.
@@ -140,7 +141,8 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
                  monthly: Callable[[str], dict[str, float] | None] = _monthly,
                  out: Path | None = None, log: Callable[[str], None] = print,
                  roll_adjust: str | None = None,
-                 outcome: Callable[[str], dict[str, Any]] = _outcome) -> dict[str, Any]:
+                 outcome: Callable[[str], dict[str, Any] | None] = _outcome,
+                 retry_errors: bool = False) -> dict[str, Any]:
     """Behy chýbajúcich kľúčov a zápis sérií. Vráti {"series", "path", "missing", "roll_adjust", "untestable"}.
 
     - Kľúč s chybou alebo bez hotového behu sa pustí znova; hotový kľúč v inom režime tiež.
@@ -163,6 +165,10 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
     if st.get("timerange") != rg.l_timerange(market):
         st = {"market": market, "timerange": rg.l_timerange(market), "keys": {}}
     done = st["keys"]
+    if retry_errors:                     # po oprave príčiny: kľúč s chybou dostane jeden nový pokus
+        for k in keys:
+            if k in done and (done[k].get("error") or done[k].get("status") != "done"):
+                done[k].pop("attempts", None)
     # kľúč v inom režime sa počíta znova (starý stav bez kľúča = off); kľúč, ktorý režim nemení, nie;
     # kľúč s chybou alebo bez hotového behu tiež znova (REGISTER.md: dávka pokračuje od nehotového kľúča)
     todo = [k for k in keys if k not in done or _retry(done[k])
