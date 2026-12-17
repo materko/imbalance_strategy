@@ -285,7 +285,14 @@ Kroky:
     nemeria. Test porovná PnL na 1 kontrakt obchod po obchode pri tých istých `order_id`.
   - `native_hyperopt.verify()` nemá predvolené okná; volajúci dá okná L trhu.
 - Ďalšie testy čítajú dáta v trezore B alebo v roku A (kontrola A, 17. 12. 2026):
-  - testy parity `tester/tests/test_csharp_parity*.py` (BTC 2026, 6E, ES, MGC, MNQ, MYM a ďalšie stratégie);
+  - testy parity `tester/tests/test_csharp_parity*.py`: **hotové 17. 12. 2026**, okná všetkých 21 súborov sú v L trhu
+    aj s predhistóriou (kontrola A ich zmerala). `test_csharp_parity.py::test_golden_okno_binance` porovnáva len
+    Python s C#, takže ide do 24. 8. – 4. 9. 2022.
+  - Presun odkryl chybu `PyMath.FormatG` v C# jadre: pri G17 presne v polovici medzi 6 platnými ciframi zaokrúhlil
+    na párne, Python podľa presnej binárnej hodnoty (sigma: „14550.9“ proti „14550.8“). `BreakTie` rozhodne podľa
+    presnej hodnoty, presne pre |x| od 1e-12 po 1e28 (`tester/tests/test_pymath_formatg.py`).
+  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku; testy parity nemajú stráž
+    `rg.zones`; načítanie dát drží v pamäti celý súbor vrátane trezoru B a roku A (`scan_zones._load`).
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
     `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
     `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhodnuté 17. 12. 2026** (tlačidlo „Nové exporty

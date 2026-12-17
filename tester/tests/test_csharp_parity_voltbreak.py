@@ -81,7 +81,8 @@ def test_voltbreak_presle_profily_mnq(path, tmp_path):
     tfs = json.loads(path.read_text(encoding="utf-8"))["_timeframe"]
     tf = int(tfs[:-1]) * (60 if tfs.endswith("h") else 1)
     try:
-        res = csharp_parity.compare("voltbreak", "voltbreaknet", str(_plain(path, tmp_path)), "mnq", tf, "2026-03-01", "2026-06-01")
+        # okno v L MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("voltbreak", "voltbreaknet", str(_plain(path, tmp_path)), "mnq", tf, "2022-03-01", "2022-06-01")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

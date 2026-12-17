@@ -101,7 +101,8 @@ def test_synteticke_bary_cez_zmenu_casu(frames, name, tf, tmp_path):
 @pytest.mark.parametrize("profile", [PROFILE, RISK])
 def test_na_mgc(profile, tmp_path):
     try:
-        res = csharp_parity.compare("spravy", "spravynet", str(_plain(profile, tmp_path)), "mgc", 5, "2025-09-01", "2026-06-01")
+        # okno v L MGC (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("spravy", "spravynet", str(_plain(profile, tmp_path)), "mgc", 5, "2023-09-01", "2024-06-01")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]
@@ -122,7 +123,8 @@ def test_eur_posledny_rok(tmp_path):
     profile = tmp_path / "p.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     try:
-        res = csharp_parity.compare("spravyeur", "spravyeurnet", str(profile), "6e", 5, "2025-09-04", "2026-09-04")
+        # rok v L 6E (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("spravyeur", "spravyeurnet", str(profile), "6e", 5, "2020-09-04", "2021-09-04")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

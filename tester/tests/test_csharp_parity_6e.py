@@ -82,9 +82,10 @@ def test_synteticke_bary_cez_zmenu_casu(frames, name, tmp_path):
 
 @pytest.mark.parametrize("name", sorted(VARIANTS))
 def test_na_6e(name, tmp_path):
+    # okno v L trhu 6E (SMERNICA V2: testy nečítajú trezor B ani rok A)
     try:
         res = csharp_parity.compare("sdeur", "sdeurnet", str(_plain(PROFILE, tmp_path)), "6e", 5,
-                                    "2026-01-01", "2026-05-01", VARIANTS[name])
+                                    "2021-01-01", "2021-05-01", VARIANTS[name])
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

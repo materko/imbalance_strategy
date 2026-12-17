@@ -65,6 +65,10 @@ def test_synteticke_bary(frames, name):
 MARKETS = {"mnq": ("mtkemas", "mtkemasnet"), "mgc": ("mtkemasmgc", "mtkemasmgcnet"), "es": ("mtkemases", "mtkemasesnet"),
            "mym": ("mtkemasmym", "mtkemasmymnet"), "btc": ("mtkemasbtc", "mtkemasbtcnet")}
 _TF = {"30m": 30, "1h": 60, "2h": 120, "4h": 240, "1d": 1440}
+#: okno trhu v L (SMERNICA V2: testy nečítajú trezor B ani rok A); začiatok je tak neskoro, aby aj predhistória
+#: 4h profilov (171 dní) ostala v L — pri MGC a ES leží trezor B pred L
+WINDOWS = {"mnq": ("2019-11-01", "2022-09-30"), "mym": ("2019-11-01", "2022-09-30"), "btc": ("2020-03-01", "2022-09-30"),
+           "es": ("2020-09-04", "2025-09-03"), "mgc": ("2023-07-01", "2025-09-03")}
 
 
 def _profiles():
@@ -78,14 +82,14 @@ def _profiles():
 
 @pytest.mark.parametrize("market,base,net,path", _profiles())
 def test_profily_studie_na_trhu(market, base, net, path, tmp_path):
-    """Každý profil zo štúdie dá v C# na svojom trhu (2021-10 – 2026-09) presne to isté ako Python kópia."""
+    """Každý profil zo štúdie dá v C# na svojom trhu (okno `WINDOWS` v L trhu) presne to isté ako Python kópia."""
     data = json.loads(path.read_text(encoding="utf-8"))
     data.pop("_strategy", None)
     tf = _TF[data["_timeframe"]]
     profile = tmp_path / "p.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     try:
-        res = csharp_parity.compare(base, net, str(profile), market, tf, "2021-10-01", "2026-09-04")
+        res = csharp_parity.compare(base, net, str(profile), market, tf, *WINDOWS[market])
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

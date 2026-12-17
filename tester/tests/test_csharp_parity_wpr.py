@@ -78,7 +78,8 @@ def test_wpr_synteticke_bary(frames, name, tmp_path):
 def test_wpr_presle_profily_mnq(path, tmp_path):
     tf = int(json.loads(path.read_text(encoding="utf-8"))["_timeframe"].rstrip("m"))
     try:
-        res = csharp_parity.compare("wpr", "wprnet", str(_plain(path, tmp_path)), "mnq", tf, "2026-03-01", "2026-04-15")
+        # okno v L MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("wpr", "wprnet", str(_plain(path, tmp_path)), "mnq", tf, "2022-03-01", "2022-04-15")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

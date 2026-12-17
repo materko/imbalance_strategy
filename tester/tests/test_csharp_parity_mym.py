@@ -17,12 +17,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tester.compare import csharp_parity  # noqa: E402
 from tradebot.strategies import STRATEGIES  # noqa: E402
 
-#: Python kópia -> C# kľúč, testované okno (posledný rok, IBS EZ kvôli rýchlosti štvrťrok)
+#: Python kópia -> C# kľúč, testované okno (rok, IBS EZ kvôli rýchlosti štvrťrok); okná sú v L trhu MYM
+#: (SMERNICA V2: testy nečítajú trezor B ani rok A)
 PAIRS = {
-    "ibsentrymym": ("ibsentrymymnet", "2026-03-01", "2026-06-01"),
-    "noamym": ("noamymnet", "2025-09-04", "2026-09-04"),
-    "wprmym": ("wprmymnet", "2025-09-04", "2026-09-04"),
-    "sigmamym": ("sigmamymnet", "2025-09-04", "2026-09-04"),
+    "ibsentrymym": ("ibsentrymymnet", "2022-03-01", "2022-06-01"),
+    "noamym": ("noamymnet", "2021-09-04", "2022-09-03"),
+    "wprmym": ("wprmymnet", "2021-09-04", "2022-09-03"),
+    "sigmamym": ("sigmamymnet", "2021-09-04", "2022-09-03"),
 }
 
 

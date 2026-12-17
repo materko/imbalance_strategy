@@ -44,6 +44,7 @@ namespace TradeBot.Core
             int e = 0;
             while (a >= Pow10(e + 1)) e++;
             while (a < Pow10(e)) e--;
+            a = BreakTie(Math.Abs(x), a, e);
             decimal r = RoundSig(a, e);
             if (r >= Pow10(e + 1)) { e++; r = RoundSig(a, e); }
             string text;
@@ -67,6 +68,41 @@ namespace TradeBot.Core
             if (e >= 0) for (int i = 0; i < e; i++) p *= 10m;
             else for (int i = 0; i < -e; i++) p /= 10m;
             return p;
+        }
+
+        /// <summary>G17 je uz zaokruhlene: ked `a` padne presne do polovice medzi 6 platnymi ciframi, presna
+        /// binarna hodnota `x` moze byt nad alebo pod polovicou. Python zaokruhluje podla presnej hodnoty, takze
+        /// `a` sa posunie o kusok na tu stranu, kde `x` naozaj je; presna polovica ostane (na parne, ako Python).
+        /// Porovnanie ide v decimal bez zaokruhlenia: x = m * 2^p, polovica = T / 10^K. Pri preteceni ostane `a`
+        /// (stare spravanie); presne to je pre |x| zhruba od 1e-12 po 1e28, teda pre vsetky ceny a PnL.</summary>
+        private static decimal BreakTie(double x, decimal a, int e)
+        {
+            int k = 6 - e;                                  // polovica ma 7 platnych cifier: T = a * 10^k je cele
+            if (k > 27 || k < -27) return a;
+            decimal t = a * Pow10(k);
+            if (t != Math.Floor(t) || Math.Floor(t / 10m) * 10m + 5m != t) return a;   // nie je polovica
+            long bits = BitConverter.DoubleToInt64Bits(x);
+            int be = (int)((bits >> 52) & 0x7FF);
+            long m = bits & 0xFFFFFFFFFFFFFL;
+            int p;
+            if (be == 0) p = -1074; else { m |= 1L << 52; p = be - 1075; }
+            while (m != 0 && (m & 1) == 0 && p < 0) { m >>= 1; p++; }
+            int cmp;
+            try
+            {
+                // x proti T / 10^k  <=>  m * 5^k * 2^(p+k) proti T; zaporne mocniny idu na druhu stranu
+                // (10^k = 5^k * 2^k: spolocne 2^k sa skrati, cisla ostanu mensie)
+                decimal lhs = m, rhs = t;
+                int q = p + k;
+                for (int i = 0; i < Math.Abs(k); i++) { if (k > 0) lhs *= 5m; else rhs *= 5m; }
+                for (int i = 0; i < Math.Abs(q); i++) { if (q > 0) lhs *= 2m; else rhs *= 2m; }
+                cmp = lhs.CompareTo(rhs);
+            }
+            catch (OverflowException) { return a; }
+            if (cmp == 0) return a;
+            decimal nudge = Pow10(-(k + 1));
+            if (nudge == 0m) return a;
+            return cmp > 0 ? a + nudge : a - nudge;
         }
 
         /// <summary>`a` zaokruhlene na 6 platnych cifier (na parne), `e` = rad najvyssej cifry.</summary>

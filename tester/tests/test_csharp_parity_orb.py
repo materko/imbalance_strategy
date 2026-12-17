@@ -102,7 +102,8 @@ def test_stdio_transport_dava_to_iste(frames, monkeypatch):
 
 def test_okno_nas100():
     try:
-        res = csharp_parity.compare("orb", "orbnet", PROFILE, "nas100", 3, "2025-09-04", "2026-09-04")
+        # v L trhu MNQ, Dukascopy od 2021 (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("orb", "orbnet", PROFILE, "nas100", 3, "2021-09-04", "2022-09-03")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

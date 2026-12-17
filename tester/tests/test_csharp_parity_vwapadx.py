@@ -73,14 +73,15 @@ def _passed_profiles() -> list[Path]:
 
 @pytest.mark.parametrize("path", _passed_profiles(), ids=lambda p: p.stem)
 def test_presle_profily_smernice_na_mnq(path, tmp_path):
-    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (posledný rok) presne to isté."""
+    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (rok v L) presne to isté."""
     data = json.loads(path.read_text(encoding="utf-8"))
     data.pop("_strategy", None)     # ten istý profil pre predlohu aj C# port
     profile = tmp_path / path.name
     profile.write_text(json.dumps(data), encoding="utf-8")
     tf = int(str(data.get("_timeframe", "3m")).rstrip("m"))
     try:
-        res = csharp_parity.compare("vwapadx", "vwapadxnet", str(profile), "mnq", tf, "2025-09-04", "2026-09-04")
+        # rok v L MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("vwapadx", "vwapadxnet", str(profile), "mnq", tf, "2021-09-04", "2022-09-04")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

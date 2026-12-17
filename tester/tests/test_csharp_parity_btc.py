@@ -17,9 +17,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tester.compare import csharp_parity  # noqa: E402
 from tradebot.strategies import STRATEGIES  # noqa: E402
 
-#: Python kópia -> C# kľúč, testované okno (posledný rok, IBS EZ kvôli rýchlosti štvrťrok)
+#: Python kópia -> C# kľúč, testované okno (rok v L trhu BTC; SMERNICA V2: testy nečítajú trezor B ani rok A)
 PAIRS = {
-    "noabtc": ("noabtcnet", "2025-09-04", "2026-09-04"),
+    "noabtc": ("noabtcnet", "2021-09-04", "2022-09-04"),
 }
 
 

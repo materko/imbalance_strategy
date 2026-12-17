@@ -88,8 +88,9 @@ def test_nyva_synteticke_bary_cez_zmenu_casu(frames, name, tmp_path):
 
 @pytest.mark.parametrize("path", sorted(NYVA_DIR.glob("PRESIEL_SMERNICAMI_NY_VA_BREAKOUT_ES_*.json")), ids=lambda p: p.stem)
 def test_nyva_presle_profily_na_es(path, tmp_path):
+    # okno v L trhu ES (SMERNICA V2: testy nečítajú trezor B ani rok A)
     try:
-        res = csharp_parity.compare("nyvaes", "nyvaesnet", str(_plain(path, tmp_path)), "es", 3, "2025-09-04", "2026-09-04")
+        res = csharp_parity.compare("nyvaes", "nyvaesnet", str(_plain(path, tmp_path)), "es", 3, "2024-09-04", "2025-09-03")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]
@@ -97,9 +98,10 @@ def test_nyva_presle_profily_na_es(path, tmp_path):
 
 @pytest.mark.parametrize("path", sorted(IBS_DIR.glob("PRESIEL_SMERNICAMI_IBS_EZ_ES_*.json")), ids=lambda p: p.stem)
 def test_ibs_ez_es_presly_profil_na_es(path, tmp_path):
+    # okno v L trhu ES (SMERNICA V2: testy nečítajú trezor B ani rok A)
     try:
         res = csharp_parity.compare("ibsentryes", "ibsentryesnet", str(_plain(path, tmp_path)), "es", 3,
-                                    "2026-03-01", "2026-06-01")
+                                    "2025-03-01", "2025-06-01")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

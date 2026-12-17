@@ -76,14 +76,15 @@ def _passed_profiles() -> list[Path]:
 
 @pytest.mark.parametrize("path", _passed_profiles(), ids=lambda p: p.stem)
 def test_presle_profily_smernice_na_mnq(path, tmp_path):
-    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (posledný rok) presne to isté."""
+    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (rok v L) presne to isté."""
     data = json.loads(path.read_text(encoding="utf-8"))
     data.pop("_strategy", None)     # ten istý profil pre predlohu aj C# port
     profile = tmp_path / path.name
     profile.write_text(json.dumps(data), encoding="utf-8")
     tf = int(str(data.get("_timeframe", "3m")).rstrip("m"))
     try:
-        res = csharp_parity.compare("tks", "tksnet", str(profile), "mnq", tf, "2025-09-04", "2026-09-04")
+        # rok v L MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("tks", "tksnet", str(profile), "mnq", tf, "2021-09-04", "2022-09-04")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]
@@ -93,6 +94,10 @@ def test_presle_profily_smernice_na_mnq(path, tmp_path):
 #: TKS na ďalších trhoch (17. 11. 2026): vlastné kľúče C# nad tým istým `TksEngine`; kód trhu pre sklad sviečok.
 MARKETS = {"es": ("tkses", "tksesnet"), "mgc": ("tksmgc", "tksmgcnet"), "mym": ("tksmym", "tksmymnet"),
            "btc": ("tksbtc", "tksbtcnet"), "6e": ("tkseur", "tkseurnet")}
+
+#: Rok v L každého trhu (SMERNICA V2: testy nečítajú trezor B ani rok A).
+L_YEAR = {"es": ("2023-09-04", "2024-09-04"), "mgc": ("2023-09-04", "2024-09-04"), "mym": ("2021-09-04", "2022-09-04"),
+          "btc": ("2021-09-04", "2022-09-04"), "6e": ("2020-09-04", "2021-09-04")}
 
 
 @pytest.mark.parametrize("market", sorted(MARKETS))
@@ -107,7 +112,7 @@ def test_trhy_posledny_rok(market, tmp_path):
     profile = tmp_path / "p.json"
     profile.write_text(json.dumps(data), encoding="utf-8")
     try:
-        res = csharp_parity.compare(base, net, str(profile), market, 3, "2025-09-04", "2026-09-04")
+        res = csharp_parity.compare(base, net, str(profile), market, 3, *L_YEAR[market])
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

@@ -101,9 +101,10 @@ def test_stdio_transport_dava_to_iste(frames, monkeypatch):
 
 
 def test_golden_okno_binance():
+    # okno v L trhu BTC (SMERNICA V2: testy nečítajú trezor B ani rok A); porovnáva len C# s Pythonom
     try:
         res = csharp_parity.compare("ibs", "ibsnet", "golden_binance_btcusdt_3m", "binance", 3,
-                                    "2026-08-24", "2026-09-04")
+                                    "2022-08-24", "2022-09-04")
     except SystemExit as exc:  # chýbajúce feather dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

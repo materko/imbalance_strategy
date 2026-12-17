@@ -72,14 +72,15 @@ def _passed_profiles() -> list[Path]:
 
 @pytest.mark.parametrize("path", _passed_profiles(), ids=lambda p: p.stem)
 def test_presle_profily_smernice_na_mnq(path, tmp_path):
-    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (posledný rok) presne to isté."""
+    """Nastavenia, ktoré prešli smernicou, musia v C# dať na MNQ (rok v L) presne to isté."""
     data = json.loads(path.read_text(encoding="utf-8"))
     data.pop("_strategy", None)     # ten istý profil pre predlohu aj C# port
     profile = tmp_path / path.name
     profile.write_text(json.dumps(data), encoding="utf-8")
     tf = int(str(data.get("_timeframe", "5m")).rstrip("m"))
     try:
-        res = csharp_parity.compare("noa", "noanet", str(profile), "mnq", tf, "2025-09-04", "2026-09-04")
+        # v L trhu MNQ (SMERNICA V2: testy nečítajú trezor B ani rok A)
+        res = csharp_parity.compare("noa", "noanet", str(profile), "mnq", tf, "2021-09-04", "2022-09-03")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]
@@ -88,6 +89,8 @@ def test_presle_profily_smernice_na_mnq(path, tmp_path):
 
 #: NOA na ES a MGC (11. 11. 2026): vlastné kľúče C# (`noaesnet`, `noamgcnet`) nad tým istým `NoaEngine`.
 MARKETS = {"es": ("noaes", "noaesnet"), "mgc": ("noamgc", "noamgcnet")}
+#: Posledný rok pred rokom A — v L trhu ES aj MGC (SMERNICA V2: testy nečítajú trezor B ani rok A).
+L_YEAR = ("2024-09-04", "2025-09-03")
 
 
 @pytest.mark.parametrize("market", sorted(MARKETS))
@@ -102,7 +105,7 @@ def test_es_mgc_posledny_rok(market, path, tmp_path):
     profile.write_text(json.dumps(data), encoding="utf-8")
     tf = int(str(data.get("_timeframe", "5m")).rstrip("m"))
     try:
-        res = csharp_parity.compare(base, net, str(profile), market, tf, "2025-09-04", "2026-09-04")
+        res = csharp_parity.compare(base, net, str(profile), market, tf, *L_YEAR)
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]

@@ -81,8 +81,9 @@ def test_fibo_synteticke_bary(frames, name, tmp_path):
 
 @pytest.mark.parametrize("path", sorted(CONFIG_DIR.glob("PRESIEL_SMERNICAMI_Fibo_1_0_MGC_*.json")), ids=lambda p: p.stem)
 def test_fibo_presle_profily_na_mgc(path, tmp_path):
+    # okno v L trhu MGC aj s predhistóriou (profil 8 až 409 dní, od 2024-01) — SMERNICA V2: testy nečítajú trezor B ani rok A
     try:
-        res = csharp_parity.compare("fibomgc", "fibomgcnet", str(_plain(path, tmp_path)), "mgc", 3, "2026-03-01", "2026-06-01")
+        res = csharp_parity.compare("fibomgc", "fibomgcnet", str(_plain(path, tmp_path)), "mgc", 3, "2025-03-01", "2025-06-01")
     except (SystemExit, FileNotFoundError, KeyError) as exc:  # chýbajúce dáta
         pytest.skip(f"dáta nie sú k dispozícii: {exc}")
     assert res["mismatches"] == [], res["mismatches"][:3]
