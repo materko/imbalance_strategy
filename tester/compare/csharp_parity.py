@@ -88,14 +88,76 @@ def _capture(runner: EngineRunner) -> list:
     return box
 
 
+def _market_of(exchange: str, profile: str, python_key: str) -> str | None:
+    """Trh §1 parity: z kľúča burzy, pri Dukascopy CSV z inštrumentu profilu; None = trh mimo §1."""
+    from .. import register as rg
+    from .scan_zones import _PAIRS, is_csv_source
+
+    from tradebot.core.types import INSTRUMENTS
+
+    if is_csv_source(exchange):
+        inst = load_profile(profile, strategy=python_key)[1]
+        inst_key = next((k for k, v in INSTRUMENTS.items() if v is inst or v == inst), None)
+        return rg.market_of_instrument(inst_key) if inst_key else rg.market_of(inst.symbol)
+    inst_key = _PAIRS.get(str(exchange))
+    return rg.market_of_instrument(inst_key) if inst_key else None
+
+
+def _allowed_ms(market: str) -> tuple[int, int]:
+    """Riadky, ktoré parita smie čítať, ako [od, do) v ms; trezor B, rok A ani C sa nenačítajú ani do predhistórie.
+
+    - B za L (MNQ, MYM, BTC, 6E): všetko pred koncom L („mimo“ pred L a L).
+    - B pred L (ES, MGC): len L; „mimo“ pred B by sa s L spojilo cez dieru a predhistória by bola zlá. Okno pri
+      začiatku L dostane kratšiu predhistóriu, ako pri začiatku dát."""
+    from datetime import datetime, timezone
+
+    from .. import register as rg
+
+    def ms(day: str) -> int:
+        return int(datetime.strptime(day.replace("-", ""), "%Y%m%d").replace(tzinfo=timezone.utc).timestamp() * 1000)
+
+    l0, l1 = (ms(x) for x in rg.l_timerange(market).split("-"))
+    return (l0 if ms(rg.MARKETS[market].B[0]) < l0 else 0), l1
+
+
+def _check_window(market: str | None, date_from: str | None, date_to: str | None) -> None:
+    """Parita na trhu §1 smie len v L trhu (trezor B a rok A nečíta nikto okrem ich behu, SMERNICA V2 §1)."""
+    from datetime import date, timedelta
+
+    from .. import register as rg
+
+    if market is None:
+        return
+    if not (date_from and date_to):
+        raise rg.RegisterError(f"parita na {market} potrebuje --from a --to v L ({rg.l_timerange(market)})")
+    end = date.fromisoformat(date_to) + timedelta(days=1)            # `date_to` je vrátane
+    tr = f"{date_from.replace('-', '')}-{end.strftime('%Y%m%d')}"
+    bad = [z for z in rg.zones(tr, market) if z not in ("L", "mimo")]
+    if bad:
+        raise rg.RegisterError(f"parita {tr} na {market} siaha mimo L ({', '.join(bad)}); "
+                               f"L {market} je {rg.l_timerange(market)} (SMERNICA V2 §1)")
+
+
 def compare(python_key: str, csharp_key: str, profile: str, exchange: str, chart_tf: int,
             date_from: str | None = None, date_to: str | None = None,
             overrides: dict[str, Any] | None = None, max_mismatches: int = 20, *,
             roll_adjust: str = "off") -> dict[str, Any]:
-    """Prehrá oba enginy nad sviečkami zo skladu (alebo Dukascopy CSV) a vráti súhrn + prvé rozdiely."""
-    return compare_frames(python_key, csharp_key, profile, _load(exchange, f"{chart_tf}m"),
-                          lambda tf: _load(exchange, tf), chart_tf, date_from, date_to, overrides, max_mismatches,
-                          roll_adjust=roll_adjust)
+    """Prehrá oba enginy nad sviečkami zo skladu (alebo Dukascopy CSV) a vráti súhrn + prvé rozdiely.
+
+    - Trh §1 (MNQ, ES, …): okno musí ležať v L trhu, inak `RegisterError` pred čítaním dát (SMERNICA V2)."""
+    market = _market_of(exchange, profile, python_key)
+    _check_window(market, date_from, date_to)
+    allowed = _allowed_ms(market) if market else None
+
+    def load(tf: str):
+        df = _load(exchange, tf)
+        if allowed is None:
+            return df
+        lo, hi = allowed              # trezor B a rok A nejdú ani do predhistórie, ani do HTF
+        return df[(df["ts"] >= lo) & (df["ts"] < hi)].reset_index(drop=True)
+
+    return compare_frames(python_key, csharp_key, profile, load(f"{chart_tf}m"), load, chart_tf, date_from, date_to,
+                          overrides, max_mismatches, roll_adjust=roll_adjust)
 
 
 def compare_frames(python_key: str, csharp_key: str, profile: str, chart_all, htf_loader, chart_tf: int,
@@ -252,8 +314,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if diffs else 0
 
     overrides = {k: _value(v) for k, v in (item.split("=", 1) for item in args.set)}
-    res = compare(args.python, args.csharp, args.profile, args.exchange, timeframe_minutes(args.timeframe),
-                  args.date_from, args.date_to, overrides, args.max, roll_adjust=args.roll_adjust)
+    from .. import register as rg
+
+    try:
+        res = compare(args.python, args.csharp, args.profile, args.exchange, timeframe_minutes(args.timeframe),
+                      args.date_from, args.date_to, overrides, args.max, roll_adjust=args.roll_adjust)
+    except rg.RegisterError as e:
+        print(f"chyba: {e}", file=sys.stderr)
+        return 2
     c = res["counts"]
     print(f"{c['bars']} barov, {c['entries']} vstupov, {c['orders']} orderov, {c['events']} udalostí, "
           f"{c['drawings']} kresieb, {c['roll_bars']} barov rollu; seeding {res['seeded']}; predhistória {res['required_history']}")

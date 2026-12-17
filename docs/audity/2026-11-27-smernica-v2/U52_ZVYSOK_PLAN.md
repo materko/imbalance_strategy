@@ -291,8 +291,14 @@ Kroky:
   - Presun odkryl chybu `PyMath.FormatG` v C# jadre: pri G17 presne v polovici medzi 6 platnými ciframi zaokrúhlil
     na párne, Python podľa presnej binárnej hodnoty (sigma: „14550.9“ proti „14550.8“). `BreakTie` rozhodne podľa
     presnej hodnoty, presne pre |x| od 1e-12 po 1e28 (`tester/tests/test_pymath_formatg.py`).
-  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku; testy parity nemajú stráž
-    `rg.zones`; načítanie dát drží v pamäti celý súbor vrátane trezoru B a roku A (`scan_zones._load`).
+  - Hotové 17. 12. 2026: `csharp_parity.compare` okno mimo L trhu §1 odmietne pred čítaním dát (aj pri Dukascopy CSV,
+    trh z inštrumentu profilu) a riadky trezoru B, roku A a C zahodí ešte pred predhistóriou a HTF. Pri ES a MGC
+    (trezor B pred L) nechá len L. CLI vypíše `chyba:` (`test_csharp_parity.py::test_parita_odmietne_okno_mimo_l`).
+  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku. Bez stráže sú ešte CLI
+    `csharp_backtest`, `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a
+    priame volania `compare_frames` v testoch.
+- Burza `tester` mala `ohlcv_candle_limit` 1000 a Freqtrade odmietol stratégie s predhistóriou nad 4999 barov
+  (`sigma*`, `tks*`, `ivb*` na 5m). Hotové 17. 12. 2026: limit 20000 a `k-eff-series --retry-errors`.
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
     `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
     `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhodnuté 17. 12. 2026** (tlačidlo „Nové exporty

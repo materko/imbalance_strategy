@@ -1,7 +1,7 @@
 """Dáva C# jadro na inom stroji / runtime (Mono na macOS a Linuxe) to isté čo na Windows?
 
     # 1. na stroji, kde je parita overená (Windows): nahraj volania enginu aj s odpoveďami
-    python -m tester.compare.csharp_replay record --from 2026-08-24 --to 2026-09-04 --out replay.jsonl
+    python -m tester.compare.csharp_replay record --from 2022-08-24 --to 2022-09-04 --out replay.jsonl
     # 2. na druhom stroji (stačí holý Python 3 + Mono, netreba pandas ani Freqtrade): prehraj a porovnaj
     python3 -m tester.compare.csharp_replay verify replay.jsonl
 

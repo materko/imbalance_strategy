@@ -125,3 +125,36 @@ def test_engine_prezije_pickle_pre_hyperopt():
     assert clone.required_history == engine.required_history
     assert clone.warmup.describe() == engine.warmup.describe()
     assert clone.stats()["zones"] == 0
+
+
+def test_parita_odmietne_okno_mimo_l():
+    """SMERNICA V2: parita na trhu §1 nečíta trezor B ani rok A; odmietne to pred čítaním dát."""
+    from tester import register as rg
+    from tester.compare import csharp_parity
+
+    csharp_parity._check_window("MNQ", "2021-09-04", "2022-09-04")           # L MNQ
+    csharp_parity._check_window("BTC", "2022-08-24", "2022-09-04")           # L BTC
+    for exchange, od, do in (("mnq", "2023-01-01", "2023-02-01"),           # trezor B MNQ
+                             ("nas100", "2022-09-01", "2022-10-01"),        # 1. 10. je už trezor B (date_to vrátane)
+                             ("binance", "2026-08-24", "2026-09-04"),       # rok A
+                             ("mgc", "2022-06-01", "2022-07-01"),           # trezor B MGC je pred L
+                             ("es", None, None)):                           # bez okna
+        with pytest.raises(rg.RegisterError):
+            csharp_parity.compare("noa", "noanet", "nevadi", exchange, 5, od, do)
+
+
+def test_parita_trh_z_csv_a_riadky_bez_trezoru():
+    """CSV zdroj berie trh z inštrumentu profilu; parita nenačíta riadky trezoru B ani roku A (ani do predhistórie)."""
+    from datetime import datetime, timezone
+
+    from tester.compare import csharp_parity
+
+    assert csharp_parity._market_of("C:/x/NAS100.csv", "docs/profily_archiv/ibs/nas100_dukas_3m.json", "ibs") == "MNQ"
+    assert csharp_parity._market_of("mgc", "nevadi", "noa") == "MGC"
+
+    def ms(y, m, d):
+        return int(datetime(y, m, d, tzinfo=timezone.utc).timestamp() * 1000)
+
+    assert csharp_parity._allowed_ms("MGC") == (ms(2023, 1, 1), ms(2025, 9, 4))     # B MGC je pred L: len L
+    assert csharp_parity._allowed_ms("ES") == (ms(2015, 1, 1), ms(2025, 9, 4))
+    assert csharp_parity._allowed_ms("MNQ") == (0, ms(2022, 10, 1))                # B za L: aj dáta pred L
