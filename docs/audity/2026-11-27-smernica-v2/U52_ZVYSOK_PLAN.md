@@ -288,6 +288,7 @@ Kroky:
   - testy parity `tester/tests/test_csharp_parity*.py` (BTC 2026, 6E, ES, MGC, MNQ, MYM a ďalšie stratégie);
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
     `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
-    `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhoduje používateľ.**
+    `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhodnuté 17. 12. 2026** (tlačidlo „Nové exporty
+    z TV“): golden okno ide do L BTC. Návod na export: [GOLDEN_L_EXPORT.md](GOLDEN_L_EXPORT.md). Čaká na exporty.
   - `test_webapp.py` (riadky 105, 490, 1403) má okná v roku A; či čítajú dáta, nikto neskontroloval.
   - Testy načítajú celý 1m súbor a okno vystrihnú až potom (`csharp_backtest.run_python`, `scan_zones._load`).
