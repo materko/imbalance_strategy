@@ -627,30 +627,7 @@
         "B": {
           "alone": [
             "divergence",
-            "ivb",
-            "ivbes",
-            "ivbmgc",
-            "pp_test",
-            "sigma",
-            "sigmaes",
-            "sigmamgc",
-            "sigmamgcnet",
-            "sigmamym",
-            "sigmamymnet",
-            "sigmanet",
-            "tks",
-            "tksbtc",
-            "tksbtcnet",
-            "tkses",
-            "tksesnet",
-            "tkseur",
-            "tkseurnet",
-            "tksmgc",
-            "tksmgcnet",
-            "tksmym",
-            "tksmymnet",
-            "tksnet",
-            "tksneteod"
+            "pp_test"
           ],
           "clusters": [
             [
@@ -659,7 +636,10 @@
               "vwapdrift"
             ],
             [
-              "breakout"
+              "breakout",
+              "ivb",
+              "ivbes",
+              "ivbmgc"
             ],
             [
               "crt",
@@ -778,7 +758,14 @@
               "noamym",
               "noamymnet",
               "noanet",
-              "noaneteod"
+              "noaneteod",
+              "sigma",
+              "sigmaes",
+              "sigmamgc",
+              "sigmamgcnet",
+              "sigmamym",
+              "sigmamymnet",
+              "sigmanet"
             ],
             [
               "nocpon",
@@ -830,6 +817,21 @@
               "sweepengulfmym"
             ],
             [
+              "tks",
+              "tksbtc",
+              "tksbtcnet",
+              "tkses",
+              "tksesnet",
+              "tkseur",
+              "tkseurnet",
+              "tksmgc",
+              "tksmgcnet",
+              "tksmym",
+              "tksmymnet",
+              "tksnet",
+              "tksneteod"
+            ],
+            [
               "tmr",
               "tmrbtc",
               "tmres",
@@ -848,15 +850,15 @@
               "vwaporbneteod"
             ]
           ],
-          "computed": "2026-12-16",
+          "computed": "2026-12-17",
           "k": 157,
-          "k_eff": 59,
+          "k_eff": 37,
           "months": 38,
           "rho": 0.5,
           "roll_adjust": "off",
           "roll_keys": 0,
           "rules": "V2-16",
-          "series_sha256": "e1c6e054f0a96589c0b36f2e085cc6a4abaa5e130c66237bb8f35543eea0d396",
+          "series_sha256": "55fbc380ec0938b01ce8cccdda9d3c6011682e26aae48322bc1fc3be07209ea4",
           "units": 2,
           "untestable_s17": []
         }
