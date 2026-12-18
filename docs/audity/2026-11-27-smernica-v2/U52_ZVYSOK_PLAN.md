@@ -107,7 +107,9 @@ Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 ho
   aj tie bez `roll_adjusted`, ktoré dajú ten istý rad ako predtým.
 - `--roll-adjust` dostane len kľúč s `roll_adjusted` na nástroji s rollmi, takže BTC (Freqtrade) beží ako predtým.
 - `k-eff --write` série `off` pri kľúčoch s rollmi odmietne; starý súbor zapíše len `--allow-off`.
-- Na neskôr: zadanie dávky na hub bez `--plan-total`; trezor (`vault_t_req`, `open_vault`) režim k_eff nečíta.
+- Hotové 18. 12. 2026: dávka na hube nesie `--plan-total` (od 10 zadaní), `--keys` nechá súbor sérií úplný.
+- Hotové 18. 12. 2026: trezor B pri inom režime k_eff, než drží hypotéza, počíta m = k s varovaním; otvorenie B
+  uloží m a t_req pre vyhodnotenie.
 
 ## 5. Prenos nastavení pri doplnení analytiky a hyperopte cez webapp
 
@@ -297,14 +299,23 @@ Kroky:
   - Hotové 17. 12. 2026: `csharp_parity.compare` okno mimo L trhu §1 odmietne pred čítaním dát (aj pri Dukascopy CSV,
     trh z inštrumentu profilu) a riadky trezoru B, roku A a C zahodí ešte pred predhistóriou a HTF. Pri ES a MGC
     (trezor B pred L) nechá len L. CLI vypíše `chyba:` (`test_csharp_parity.py::test_parita_odmietne_okno_mimo_l`).
-  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku. Bez stráže sú ešte CLI
-    `csharp_backtest`, `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a
-    priame volania `compare_frames` v testoch.
+  - Hotové 18. 12. 2026: `csharp_backtest` (Python aj C# beh) okno mimo L trhu odmietne, aj zarážku −1 a obrátené
+    okno. Pri ES a MGC dostane C# beh len riadky L (dočasný feather), takže predhistória nesiahne na trezor B
+    (`test_csharp_backtest.py::test_backtest_odmietne_okno_mimo_l`, `…_zarazku_a_obratene_okno`).
+  - Hotové 18. 12. 2026: `FormatG` počíta 6 platných cifier presne v celých číslach a dáva to isté ako Python
+    pre každý double (aj subnormálne, ±0, inf, nan); `test_pymath_formatg.py` porovnáva rozsah 1e-320 až 1e308.
+  - Na neskôr: bez stráže sú ešte
+    `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a priame volania
+    `compare_frames` v testoch. `fill_report.run_case` od 18. 12. 2026 nechá len minúty L
+    (`test_fill_report.py`).
+    Súbor len s L pri ES a MGC je od 18. 12. 2026 jeden pre zdroj a hranice L (`csharp_backtest._l_file`), cache C#
+    (`LoadM1`) ho znova použije.
 - Burza `tester` mala `ohlcv_candle_limit` 1000 a Freqtrade odmietol stratégie s predhistóriou nad 4999 barov
   (`sigma*`, `tks*`, `ivb*` na 5m). Hotové 17. 12. 2026: limit 20000 a `k-eff-series --retry-errors`.
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
     `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
     `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhodnuté 17. 12. 2026** (tlačidlo „Nové exporty
     z TV“): golden okno ide do L BTC. Návod na export: [GOLDEN_L_EXPORT.md](GOLDEN_L_EXPORT.md). Čaká na exporty.
-  - `test_webapp.py` (riadky 105, 490, 1403) má okná v roku A; či čítajú dáta, nikto neskontroloval.
+  - `test_webapp.py` (riadky 105, 395, 490, 1403): skontrolované 18. 12. 2026. Okná sú len v syntetických záznamoch
+    behov a v zostavení príkazu (`build_command`); dáta trhu tieto testy nečítajú.
   - Testy načítajú celý 1m súbor a okno vystrihnú až potom (`csharp_backtest.run_python`, `scan_zones._load`).

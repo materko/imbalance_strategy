@@ -1880,6 +1880,14 @@ def t_req(k: int, *, economic: bool = False, few_trades: bool = False, skew: boo
     return t - (0.3 if economic else 0) + (0.5 if few_trades else 0) + (0.3 if skew else 0)
 
 
+def _k_added(market: str, vault: str, data: dict[str, Any]) -> int:
+    """Kľúče otvorení a výslovných pozretí trezoru (každý +1 k k aj k_eff)."""
+    m = (data.get("markets") or {}).get(market) or {}
+    opened = sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
+    peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if vault in (x.get("zones") or []))
+    return opened + peeks
+
+
 def k_eff_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) -> int | None:
     """§13 bod 1: k trezoru B so zhlukmi kľúčov (`k_eff` vo `vaults.json`) + otvorenia a pozretia po zápise (každý
     kľúč +1). Bez k_eff alebo pre trezor C = `k_of`."""
@@ -1889,19 +1897,62 @@ def k_eff_of(market: str, vault: str = "B", data: dict[str, Any] | None = None) 
     ke = (m.get("k_eff") or {}).get(vault) if vault == "B" else None
     if k is None or not ke:
         return k
-    opened = sum(len(o.get("keys") or [1]) for o in (m.get("opened") or []) if o.get("vault") == vault)
-    peeks = sum(len(x.get("keys") or [1]) for x in (m.get("peeks") or []) if vault in (x.get("zones") or []))
-    return int(ke["k_eff"]) + opened + peeks
+    return int(ke["k_eff"]) + _k_added(market, vault, data)
+
+
+def run_roll_mode(settings: dict[str, Any] | None, result: dict[str, Any] | None = None) -> str | None:
+    """Režim `--roll-adjust` behu (bez kľúča `off`), keď ho beh mení (`roll_capable`); inak None."""
+    settings = settings or {}
+    if not roll_capable(settings.get("strategy"), settings.get("pair")):
+        return None
+    return _roll_field(settings, result).get("roll_adjust") or "off"
+
+
+def k_eff_roll_mismatch(market: str, vault: str, data: dict[str, Any], hypothesis: str | None,
+                        root: Path | None = None, run_mode: str | None = None) -> str | None:
+    """Varovanie, keď k_eff trezoru B je z radov v inom režime `--roll-adjust`, než drží hypotéza; inak None.
+    Režim hypotézy je `roll_regime`; bez neho režim behu trezoru `run_mode` (`run_roll_mode`). Záznam bez
+    `roll_adjust` je `off` (U5.2 bod 6); kontrola odpadne len pri zázname s `roll_keys` 0."""
+    ke = ((((data.get("markets") or {}).get(market) or {}).get("k_eff") or {}).get(vault)) if vault == "B" else None
+    if not ke or (ke.get("roll_keys") is not None and not int(ke["roll_keys"])):
+        return None
+    mode = (roll_regime(hypothesis, root) if hypothesis else None) or run_mode
+    have = ke.get("roll_adjust") or "off"
+    if mode is None or mode == have:
+        return None
+    head = (f"k_eff {market} {vault} je z radov --roll-adjust {have}, hypotéza {hypothesis} ide v režime {mode} — "
+            "prah počíta s m = k bez zhlukov")
+    if vault_b_evaluated(market, data):
+        return head + " (k_eff je po vyhodnotenom otvorení zamrznuté, §12 bod 6)"
+    return head + f"; prepočítaj `python -m tester.smernica k-eff-series {market}` v režime {mode} a `k-eff --write`"
+
+
+def _k_fallback(market: str, vault: str, data: dict[str, Any]) -> int | None:
+    """m pri k_eff v inom režime: k bez zhlukov a bez odpočtu §17 z toho záznamu (k0 + otvorenia + pozretia)."""
+    k = k_of(market, vault, data)
+    ke = (((data.get("markets") or {}).get(market) or {}).get("k_eff") or {}).get(vault) or {}
+    return None if k is None else k + len(ke.get("untestable_s17") or [])
 
 
 def vault_t_req(market: str, vault: str = "B", data: dict[str, Any] | None = None, *, hypothesis: str | None = None,
-                economic: bool = False, few_trades: bool = False, skew: bool = False) -> dict[str, Any]:
+                economic: bool = False, few_trades: bool = False, skew: bool = False,
+                root: Path | None = None, run_mode: str | None = None,
+                opening: dict[str, Any] | None = None) -> dict[str, Any]:
     """§13 bod 2: prah t na trezore postupom BHY. m = k_eff (B) alebo k (C) vrátane otvárajúcej hypotézy; iné
-    hypotézy s výsledkom trezoru dávajú svoje t, ostatné majú p = 1. Úpravy −0,3 / +0,5 / +0,3 ostávajú."""
+    hypotézy s výsledkom trezoru dávajú svoje t, ostatné majú p = 1. Úpravy −0,3 / +0,5 / +0,3 ostávajú.
+    k_eff v inom režime `--roll-adjust`, než drží hypotéza (`k_eff_roll_mismatch`), sa nepoužije: m = k (bez
+    zhlukov a bez odpočtu §17, prah nie je nižší) a výsledok nesie `warning` a `k_fallback`.
+    `opening` = zápis otvorenia trezoru B s `k_m`: m je z otvorenia + otvorenia a pozretia po ňom (k_eff po otvorení
+    nemení); trezor C počíta m vždy z `k_of`."""
     from .smernica import rules
 
     data = data if data is not None else load_vaults()
-    m_count = k_eff_of(market, vault, data)
+    if vault == "B" and opening and opening.get("k_m") is not None:   # C nemá k_eff: m = k_of (aj zoznam C)
+        warning = opening.get("k_warning")
+        m_count = int(opening["k_m"]) + _k_added(market, vault, data) - int(opening.get("k_added") or 0)
+    else:
+        warning = k_eff_roll_mismatch(market, vault, data, hypothesis, root, run_mode)
+        m_count = _k_fallback(market, vault, data) if warning else k_eff_of(market, vault, data)
     if m_count is None:
         raise RegisterError(f"trezor {market} {vault}: počiatočné k nie je spočítané")
     m = (data.get("markets") or {}).get(market) or {}
@@ -1911,7 +1962,8 @@ def vault_t_req(market: str, vault: str = "B", data: dict[str, Any] | None = Non
     r = rules.bhy_t_req(max(1, int(m_count)), others)
     t = r["t_req"] - (0.3 if economic else 0) + (0.5 if few_trades else 0) + (0.3 if skew else 0)
     return {**r, "t_req": t, "t_req_base": r["t_req"], "k": k_of(market, vault, data), "k_eff": m_count,
-            "others": len(others), "method": "BHY", "rules": rules.RULES_VERSION}
+            "others": len(others), "method": "BHY", "rules": rules.RULES_VERSION, "warning": warning,
+            "k_fallback": bool(warning)}
 
 
 def k_eff_series_path(market: str) -> Path:
@@ -2014,8 +2066,10 @@ def opening_committed(hypothesis: str, market: str, vault: str, root: Path | Non
 
 def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], root: Path | None = None, *,
                committed=_committed, k0_committed=_k0_in_head, head_vaults=_head_vaults,
-               today: date | None = None, config_id: str | None = None) -> dict[str, Any]:
+               today: date | None = None, config_id: str | None = None,
+               run_mode: str | None = None) -> dict[str, Any]:
     """Zapíše otvorenie trezoru (zámok). Vráti {"k": k vrátane tohto otvorenia, "t_req": …, "period": …}.
+    `run_mode` = režim `--roll-adjust` behu trezoru (`run_roll_mode`) pre hypotézu bez režimu (`roll_regime`).
     Do zápisu idú aj podmienky z hlavičky (bonus, výnimka, hranice, režim) — pri vyhodnotení sa berú odtiaľ,
     nie z prepínačov (34_A A5). Zápis treba commitnúť; vyhodnotenie bez commitu otvorenia sa odmietne."""
     if market not in MARKETS:
@@ -2085,16 +2139,18 @@ def open_vault(hypothesis: str, market: str, vault: str, keys: Sequence[str], ro
         # jednorazový token behu trezoru viazaný na konfiguráciu (41_C3 C3-19): spotrebuje ho prijatie behu
         # (`check_run_request(consume=True)`), ktoré zapíše `vault_run` — druhý beh na trezore sa odmietne
         "run_token": uuid.uuid4().hex, "config_id": config_id, "run_token_used": None})
+    tq = vault_t_req(market, vault, data, hypothesis=hypothesis, economic=flags["economic"],
+                     few_trades=flags["few_trades"], root=root, run_mode=run_mode)
+    k = tq["k_eff"]
+    # m a prah z otvorenia: vyhodnotenie ich berie odtiaľ, prepočet k_eff po otvorení ich nemení
+    m["opened"][-1].update({"k_m": k, "k_added": _k_added(market, vault, data), "t_req": tq["t_req"],
+                            "t_req_base": tq["t_req_base"], "k_warning": tq["warning"], "k_fallback": tq["k_fallback"]})
     save_vaults(data, root)
     _ledger_add({"kind": "open", "hypothesis": hypothesis, "lock": f"vault:{market}:{vault}",
                  "run_token": m["opened"][-1]["run_token"], "time": datetime.now(timezone.utc).isoformat(timespec="seconds")},
                 root)
-    k = k_eff_of(market, vault, data)
-    assert k is not None
     per = periods(market, data)[vault]
-    tq = vault_t_req(market, vault, data, hypothesis=hypothesis, economic=flags["economic"],
-                     few_trades=flags["few_trades"])
-    return {"k": k, "t_req": tq["t_req"], "t_req_info": tq,
+    return {"k": k, "t_req": tq["t_req"], "t_req_info": tq, "warning": tq["warning"],
             "period": [per[0].isoformat(), per[1].isoformat()] if per else None, "timerange": tr,
             "regime_measured": reg is not None and reg["other"], "run_token": m["opened"][-1]["run_token"]}
 
@@ -2992,6 +3048,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"trezor {a.market} {a.vault} otvorený pre {a.hypothesis}: obdobie {r['period'][0]} – {r['period'][1]}, "
                   f"k {r['k']}, t_req {r['t_req']:.2f}" + ("" if r["regime_measured"] else
                                                           "; iný režim nie je zmeraný v hlavičke -> výsledok najviac ⏳"))
+            if r["warning"]:
+                print(f"varovanie: {r['warning']}")
         elif a.cmd == "legacy":
             keys = [x.strip() for x in a.keys.split(",") if x.strip()]
             hist = history_n(keys)

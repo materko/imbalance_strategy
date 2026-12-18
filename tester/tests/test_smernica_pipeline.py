@@ -333,3 +333,27 @@ def test_mriezka_len_s_tf_je_stop_nie_chyba(reg: Path, tmp_path: Path, monkeypat
     out = p.run()
     assert out.status == "stop" and out.step == "krok4" and "okrem TF" in out.reason
     assert "hyperopt" not in [c[1] for c in t.calls if c[0] == "tester.webapp.cli"]
+
+
+def test_vysledok_automatu_nesie_poznamku_s17(reg: Path, tmp_path: Path):
+    """SMERNICA §20 bod 5: poznámka §17 z indexu histórie úlohy ide len do textu výsledku; dôvod kroku „stav“
+    (commit registra) a stav sa nemenia."""
+    from tester.webapp.store import RunStore
+
+    store = RunStore(tmp_path / "runs")
+    rid = "20261218-100000-aaaaaa"
+    store.save({"id": rid, "status": "done", "settings": {},
+                "result": {"trades": 0, "skipped_risk": 3, "risk_untestable": "§17"}})
+    p = pp.Pipeline(HYP, executor=None, committer=None, root=reg, work=tmp_path / "work", store=store)
+    _, bez = p.stav()
+    assert p.state.data["untestable_s17"] is None and p._with_s17("x") == "x"
+    with open(reg / f"{HYP}.jsonl", "a", encoding="utf-8") as f:
+        f.write(json.dumps({"key": "vwapdrift", "source": "grid", "run": rid, "tf": "5m", "params": {}, "pf": 1.0,
+                            "monthly": []}) + "\n")
+    verdict = p.state.data["verdict"]
+    status, reason = p.stav()
+    assert status == "done" and "§17" not in reason and p.state.data["verdict"] == verdict
+    note = p.state.data["untestable_s17"]
+    assert note.startswith("netestovateľná podľa §17: 1 z 1 behov")
+    assert p._with_s17(reason) == f"{reason}; {note}" and p._with_s17(f"{reason}; {note}") == f"{reason}; {note}"
+    assert "untestable_s17" not in rg.events(HYP, "status", reg)[-1]

@@ -353,6 +353,31 @@ def test_plan_from_job_fields_counts_done_and_eta(hub):
     assert znova.list_plans() == []
 
 
+def test_plan_with_failed_jobs_finishes_and_next_total_starts_new(hub):
+    """Zlyhaný výpočet zvyšok plánu zníži; plán sa skončí a nové `plan_total` (opakovanie chýb) začne nový plán."""
+    state, clock = hub
+    _reg(state)
+    jobs = [state.submit(kind="backtest", payload=_payload(), submitter="lap", queue=True, plan_total=2)]
+    jobs.append(state.submit(kind="backtest", payload=_payload(), submitter="lap", queue=True))
+    for job, status in zip(jobs, ("done", "failed")):
+        state.heartbeat("srv", {"instance": "i1", "jobs": []})       # pridelí čakajúci výpočet
+        assert state.job(job["id"])["status"] == "assigned"
+        state.heartbeat("srv", {"instance": "i1", "jobs": [{"id": job["id"], "status": "running"}]})
+        clock.t += 60
+        state.result(job["id"], b"PK", status=status, agent="srv")
+    p = state.overview()["plans"][0]
+    assert (p["done"], p["failed"], p["left"], p["eta_seconds"]) == (1, 1, 0, 0.0)
+    _reg(state)
+    state.submit(kind="backtest", payload=_payload(), submitter="lap", queue=True, plan_total=1)
+    p = state.overview()["plans"][0]
+    assert (p["total"], p["done"], p["failed"], p["left"], p["submitted"]) == (1, 0, 0, 1, 1)
+    # neskorý hotový výsledok výpočtu starého plánu (oživený po strate agenta) do nového plánu nejde
+    stary = state.jobs[jobs[1]["id"]]
+    state._plan_finished(stary, "done")
+    p = state.overview()["plans"][0]
+    assert (p["done"], p["failed"], p["left"]) == (0, 0, 1)
+
+
 def test_plan_fields_go_through_http_submit(hub_api):
     from tester.hub.client import HubClient
 

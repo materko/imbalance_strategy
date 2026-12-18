@@ -627,6 +627,7 @@ def summarize_for_list(record: dict[str, Any], defaults: dict[str, Any]) -> dict
         "result": {k: r.get(k) for k in (
             "trades", "wins", "losses", "winrate", "pnl_abs", "pnl_pct", "profit_factor",
             "max_drawdown_pct", "break_even_pct", "duration_s", "streaks",
+            "skipped_risk", "risk_untestable",      # SMERNICA §20 bod 5: poznámka §17 v riadku histórie
         )},
         "error": record.get("error"),
     }

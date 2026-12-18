@@ -115,6 +115,7 @@ def run_case(strategy: str, inst_key: str, profile: str) -> dict[str, Any]:
     b = min(b, int(d.iloc[-1].timestamp() * 1000))
     # čas v ms nezávisle od jednotky datetime64 (feather môže mať ms aj ns - `astype(int64)` by dal iné číslo)
     m1 = m1.assign(ms=((d - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)).astype("int64"))
+    m1 = m1[(m1["ms"] >= a) & (m1["ms"] < b)].reset_index(drop=True)   # len L: riadky trezoru a roku A von
     tf = timeframe_minutes(get_spec(strategy).default_timeframe)
 
     out: dict[str, Any] = {"strategy": strategy, "instrument": inst_key, "profile": profile, "market_L": market,

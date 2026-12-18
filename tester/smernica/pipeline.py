@@ -7,6 +7,7 @@
   `tester.walkforward`, `cli run`, `tester.vault`) cez `executor`.
 - V hube je `executor` výpočet na agentovi (`tester.smernica.driver.HubExecutor`); lokálne je to podproces.
 - Verdikt kroku je vždy z registra; automat stav nemení sám a ✅ nepodpisuje.
+- Poznámku „netestovateľná podľa §17“ automat pripojí k textu výsledku, len na zobrazenie (SMERNICA §20 bod 5).
 - Pred každým krokom automat overí v registri, či je krok hotový — po reštarte hubu pokračuje tam, kde skončil.
 - Odchýlky z „## Odchýlky od ZAKLADu“ (96_A N1) dá automat do profilu východiska `<work>/<hypotéza>/vychodisko.json`
   (ZAKLAD + odchýlky); kroky 3, 4, 6 a kandidát idú z neho, pôvodný ZAKLAD len krok 1 a prepočet 8c.
@@ -761,13 +762,23 @@ class Pipeline:
 
     def stav(self) -> tuple[str, str]:
         """Stav z registra (`status_of_register`), zapíše udalosť `status`. ✅ len s podpisom používateľa."""
-        from ..overfit import status_of_register
+        from ..overfit import status_of_register, untestable_s17
 
         with self.register_lock:
             st = status_of_register(self.hypothesis, self.root, record=True,
                                     config=self.state.data.get("candidate_config"))
+            # SMERNICA §20 bod 5: poznámka §17 z indexu histórie úlohy, len do textu výsledku (stav ani register nie)
+            s17 = untestable_s17(self.hypothesis, self.root, getattr(self._store, "root", None),
+                                 index=getattr(self._store, "index", None))
         self.state.data["verdict"] = st.get("status")
+        self.state.data["untestable_s17"] = s17["note"] if s17 else None
+        # dôvod kroku ide do commitu registra, preto bez poznámky; `Outcome` ju pripojí (`_with_s17`)
         return "done", f"stav {st.get('status')}: {st.get('why') or st.get('reason') or ''}".strip()
+
+    def _with_s17(self, reason: str) -> str:
+        """Text výsledku s poznámkou §17 z posledného stavu, len na zobrazenie (SMERNICA §20 bod 5)."""
+        note = self.state.data.get("untestable_s17")
+        return f"{reason}; {note}" if note and note not in reason else reason
 
     # -- beh ------------------------------------------------------------------ #
 
@@ -788,7 +799,7 @@ class Pipeline:
                     and str(rec.get("reason", "")).startswith("krok 4: hľadanie nemá víťaza")):
                 rec = None                # výber víťaza sa prepočíta z hotových hyperoptov (bez nového hľadania)
             if rec and rec.get("status") in ("fail", "stop"):
-                return Outcome(self.hypothesis, rec["status"], name, rec.get("reason", ""),
+                return Outcome(self.hypothesis, rec["status"], name, self._with_s17(rec.get("reason", "")),
                                self.state.data.get("verdict"), done)
             if self.progress:
                 self.progress(name, done, len(STEPS))
@@ -804,7 +815,8 @@ class Pipeline:
                     self.stav()
                     self.state.save()
                     self._commit("stav", f"stav po {name}")
-                return Outcome(self.hypothesis, status, name, reason, self.state.data.get("verdict"), done)
+                return Outcome(self.hypothesis, status, name, self._with_s17(reason), self.state.data.get("verdict"),
+                               done)
             done = i + 1
-        return Outcome(self.hypothesis, "done", "stav", self.state.steps["stav"]["reason"],
+        return Outcome(self.hypothesis, "done", "stav", self._with_s17(self.state.steps["stav"]["reason"]),
                        self.state.data.get("verdict"), done)

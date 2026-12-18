@@ -359,10 +359,15 @@ def main(argv: list[str] | None = None) -> int:
     if problems:
         print("chyba: beh nie je beh tohto otvorenia:\n  " + "\n  ".join(problems))
         return 2
-    k = rg.k_eff_of(market, a.vault, data)
-    if not k:
+    if not rg.k_eff_of(market, a.vault, data):
         print(f"chyba: k trezoru {market} {a.vault} nie je spočítané")
         return 2
+    # m z otvorenia (`k_m`); starý zápis otvorenia bez neho: výpočet teraz, s režimom behu trezoru
+    tq = rg.vault_t_req(market, a.vault, data, hypothesis=a.hypothesis, opening=o,
+                        run_mode=rg.run_roll_mode(rec.get("settings"), rec.get("result")))
+    k = tq["k_eff"]                   # k bez zhlukov, keď k_eff je v inom režime --roll-adjust než hypotéza
+    if tq["warning"]:
+        print(f"varovanie: {tq['warning']}")
     ya = (rg.events(a.hypothesis, "year_a") or [None])[-1]
     others = rg.events(a.hypothesis, "other_market")
     rel = [x["pf"] for x in others if x.get("related") and x.get("pf") is not None]
@@ -372,7 +377,7 @@ def main(argv: list[str] | None = None) -> int:
                    related_pf=min(rel) if rel else None, other_pf=min(oth) if oth else None, mc_paths=a.paths,
                    timerange=o.get("timerange"), regime_ok=bool(o.get("regime_measured") and o.get("regime_other")),
                    limits=o.get("limits") or {}, points=any(x.get("points") for x in others),
-                   t_req_base=rg.vault_t_req(market, a.vault, data, hypothesis=a.hypothesis)["t_req"])
+                   t_req_base=tq["t_req"])
     mc = res["mc"] or {}
     print(f"trezor {market} {a.vault} ({a.hypothesis}): {res['status']} — {res['trades']} obchodov, PF {res['pf']:.2f}, "
           f"t {res['t']:.2f} / t_req {res['t_req']:.2f} (k {k}), rokov v pluse {res['years_positive'] * 100:.0f} %"
@@ -383,7 +388,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     result = {"run": a.run_id, "status": res["status"], "t": res["t"], "t_req": res["t_req"], "k": k,
               "t_req_method": "BHY", "trades": res["trades"], "pf": res["pf"] if math.isfinite(res["pf"]) else None, "reasons": res["reasons"],
-              "risk_pct": mc.get("risk_pct"), "dd95_r": mc.get("dd95_r"), "no_sl": res["no_sl"]}
+              "risk_pct": mc.get("risk_pct"), "dd95_r": mc.get("dd95_r"), "no_sl": res["no_sl"],
+              "k_fallback": tq["k_fallback"], "k_warning": tq["warning"]}
     s_ = rec.get("settings") or {}
     run_ev = [e for e in rg.events(a.hypothesis, "vault_run") if e.get("run") == a.run_id]
     cfg_id = (run_ev[-1].get("config_id") if run_ev else None) or rg.config_of(

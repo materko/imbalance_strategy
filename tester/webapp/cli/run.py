@@ -317,7 +317,7 @@ def cmd_run(args: argparse.Namespace) -> int:
         if settings.get("skip_roll") == "off":
             raise SystemExit("trezor ide s predvoleným rolovaním (--skip-roll auto)")
         try:
-            otvorene = rg.open_vault(hyp, market, vault, keys, config_id=konfig)
+            otvorene = rg.open_vault(hyp, market, vault, keys, config_id=konfig, run_mode=rg.run_roll_mode(settings))
         except rg.RegisterError as e:
             raise SystemExit(str(e))
         run_token = otvorene["run_token"]
@@ -327,6 +327,8 @@ def cmd_run(args: argparse.Namespace) -> int:
                                                    " (iný režim nie je zmeraný alebo je ten istý -> najviac ⏳)")
               + " — commitni tester/register/vaults.json (zámok), potom python -m tester.vault <beh> --hypothesis "
               + hyp, flush=True)
+        if otvorene.get("warning"):
+            print(f"POZOR: {otvorene['warning']}", flush=True)
     elif published:
         if market is None or rg.is_proxy(pair):
             raise SystemExit(f"pár {pair} nie je trh §1 (náhradný nástroj nemá publikovaný test)")
@@ -353,7 +355,10 @@ def cmd_run(args: argparse.Namespace) -> int:
                                        "commit a push pred behom")
         except rg.RegisterError as e:
             raise SystemExit(str(e))
-        otvorene = {**otvorene, "k": rg.k_eff_of(market, "B")}
+        tq = rg.vault_t_req(market, "B", hypothesis=hyp, run_mode=rg.run_roll_mode(settings))
+        otvorene = {**otvorene, "k": tq["k_eff"], "warning": tq["warning"]}
+        if tq["warning"]:
+            print(f"POZOR: {tq['warning']}", flush=True)
         run_token = otvorene["run_token"]
     elif hyp and not year_a:
         try:
@@ -384,11 +389,13 @@ def cmd_run(args: argparse.Namespace) -> int:
                   f"({', '.join(burn['keys'])}) — commitni ho", file=sys.stderr)
     note = args.note or ""
     if vault:
-        note = f"[{hyp}: trezor {market} {vault}, k {otvorene['k']}, t_req {otvorene['t_req']:.2f}] {note}".strip()
+        note = (f"[{hyp}: trezor {market} {vault}, k {otvorene['k']}" + (" bez zhlukov" if otvorene.get("warning") else "")
+                + f", t_req {otvorene['t_req']:.2f}] {note}").strip()
     elif year_a:
         note = f"[{hyp}: rok A] {note}".strip()
     elif published:
-        note = f"[{hyp}: publikovaný test {market}, k B {otvorene['k']}] {note}".strip()
+        note = (f"[{hyp}: publikovaný test {market}, k B {otvorene['k']}" + (" bez zhlukov" if otvorene.get("warning")
+                                                                            else "") + f"] {note}").strip()
     elif other:
         note = f"[{hyp}: 8c {market or pair}] {note}".strip()
     elif hyp:
@@ -401,6 +408,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     # `vault_run` / `year_a_run` pod id behu (41_C3 C3-19)
     info = {"hypothesis": hyp, "vault": vault, "year_a": bool(year_a) or None, "other_market": other, "peek_id": peek_id,
             "run_token": run_token, "published": bool(published) or None,
+            "k_warning": otvorene.get("warning") if (vault or published) else None,
             "source": args.source if hyp and getattr(args, "source", "manual") != "manual" else None}
     settings["register_info"] = {k: v for k, v in info.items() if v}
     rec = _execute(args, params, settings, note)

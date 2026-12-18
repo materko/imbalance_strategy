@@ -48,7 +48,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p = sub.add_parser("k-eff-series", help="behy predvolených nastavení kľúčov na L pre k_eff trezoru B (§13 bod 1)")
     p.add_argument("market", help="trh §1 (MNQ, ES, MYM, MGC, 6E, BTC)")
     p.add_argument("--remote", action="store_true", help="behy na hub naraz (headless agenti)")
-    p.add_argument("--keys", default="", help="len tieto kľúče (čiarkou), inak všetky z k0")
+    p.add_argument("--keys", default="", help="spustiť len tieto kľúče (čiarkou), inak všetky z k0; súbor sérií ostane úplný")
     p.add_argument("--plan", action="store_true", help="len vypísať behy, nič nespúšťať")
     p.add_argument("--roll-adjust", choices=("on", "off"), default=None,
                    help="režim back-adjustu futures (predvolené on, U5.2 bod 6); kľúč v inom režime sa prepočíta")

@@ -995,8 +995,20 @@ a nič z nich nemení: sizing ostáva podľa §17 bod 1 a stratégia sa nemení 
    (`tradebot.adapters.multicharts.emulator.skipped_risk_keys`). Značka platí pre jeden beh, teda pre jedno okno.
 3. Taký beh je výsledok testu. Chyba kódu to nie je.
 4. Beh pod 50 % značku nemá. Počet vynechaných signálov je v jeho súhrne (`skipped_risk`).
-5. Značku dnes nesie súhrn behu (`run.json`, súhrny hyperoptu a `/api/native`). `tester.overfit status` ani webapp
-   ju nečítajú. Automat smernice ju číta len pre rady k_eff (bod 8). Behy Freqtrade počty ani značku nemajú.
+5. Značku nesie súhrn behu (`run.json`, súhrny hyperoptu a `/api/native`). Behy Freqtrade počty ani značku nemajú.
+   **Značka je len poznámka** (rozhodnutie používateľa 18. 12. 2026, tlačidlo „Len zobraziť“ s textom „Status,
+   automat aj webapp ukážu poznámku ‚netestovateľná podľa §17‘ pri hypotéze a behu. Stav ✅ 🟡 ⏳ ⚠ ❌ sa nemení.“):
+   - stav ✅ 🟡 ⏳ ⚠ ❌ a dôvod stavu sa nemenia; udalosť `status` v registri ani kópia `_robust` v profile poznámku nenesú;
+   - poznámka sa počíta pri čítaní (`overfit.untestable_s17`) z indexu lokálnej histórie (`tester/webapp/index.py`);
+   - behy hypotézy sú `run` jej pokusov a udalostí registra; `run.json` sa nečíta;
+   - počet je z lokálnej histórie: „netestovateľná podľa §17: X z Y behov v lokálnej histórii“, Y = behy v indexe;
+   - `tester.overfit status` vypíše poznámku pod stavom;
+   - automat smernice ju pripojí k textu výsledku úlohy (karta Hub), len na zobrazenie, z histórie úlohy;
+   - dôvod kroku „stav“ v `state.json` a v commite registra poznámku nemá;
+   - webapp ukáže štítok pri behu (riadok histórie, bočný panel, karta „Riziko testu“ v detaile behu);
+   - webapp ukáže štítok pri stave hypotézy a profilu na karte Stratégie; počíta ho pri každom skladaní katalógu;
+   - známe obmedzenie: epochy hyperoptu značku nemajú, ráta sa len súhrn behu hyperoptu;
+   - automat ďalej číta značku pre rady k_eff (bod 8).
 6. Otestovať takú stratégiu sa dá podľa §18 bod 2 (iná hodnota parametra stopu).
 7. Najmenší počet kontraktov nad riziko (možnosť a) ani mikro kontrakt (možnosť b) sa nezavádzajú.
 8. **Kľúč netestovateľný podľa §17 vypadne z k aj z k_eff trezoru B** (súhlas používateľa 16. 12. 2026, tlačidlo

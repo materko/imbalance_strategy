@@ -53,8 +53,18 @@ Od §13 smernice (5. 12. 2026):
   Rady idú v režime `--roll-adjust` dávky (predvolené `on`); režim dostane len kľúč s `roll_adjusted` na nástroji
   s rollmi. Taký kľúč, hotový v inom režime, sa prepočíta. `k-eff` série v zmiešaných režimoch odmietne, výsledok
   nesie `roll_adjust` a `--write` série `off` pri kľúčoch s rollmi zapíše len s `--allow-off`.
+  `--keys a,b` spustí len tieto kľúče. Rada má aj tak všetky kľúče trhu so stavom zo `smernica_work/k_eff/<TRH>.json`
+  (rady, `_roll_adjust` aj `_untestable_s17`). Kľúč bez stavu na tomto stroji si ich vezme z doterajšieho súboru
+  sérií, inak je bez série. Kľúč mimo k0 sa odmietne. S `--remote` ide každé zadanie s `--plan-total` = počet
+  zadaní, ktoré naozaj idú na hub (od 10 zadaní); karta Hub ukáže, kedy dávka dobehne.
 - **t_req** počíta BHY (`register.vault_t_req`): m = k_eff, iné hypotézy s výsledkom trezoru dávajú svoje t,
   ostatné p = 1. `python -m tester.register treq 20 --others 4.0,3.2` vypíše BHY aj Bonferroni.
+  k_eff z radov v inom režime `--roll-adjust`, než drží hypotéza, sa nepoužije (`register.k_eff_roll_mismatch`).
+  Záznam bez `roll_adjust` je `off`; kontrola odpadne len pri `roll_keys` 0. Hypotéza bez režimu berie režim behu
+  trezoru. Otvorenie trezoru B potom počíta m = k bez zhlukov a bez odpočtu §17 a vypíše varovanie. Nižšie k_eff
+  dá hypotéze až prepočet rád v jej režime; pri zamrznutom k_eff (§12 bod 6) platí m = k.
+  Otvorenie zapíše m (`k_m`), prah a varovanie. Vyhodnotenie berie m z otvorenia, plus otvorenia a pozretia po ňom.
+  Prepočet k_eff po otvorení m nemení. Výsledok nesie `k_fallback` a `k_warning`.
 - Vyhodnotenie trezoru (`python -m tester.vault`) zapíše prah aj metódu (`t_req_method: BHY`).
 
 ## Počiatočné k (28. 11. 2026)

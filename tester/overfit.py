@@ -21,6 +21,9 @@
   - ✅ len s trezorom ✅, rokom A a podpisom používateľa v registri (`register sign`);
   - ⚠ legacy so zápornou správou;
   - DSR, PBO, haircut, break-even, test proti náhode a Sortino sú len informácia (`INFO`, `info_failed`).
+* **§17** (`untestable_s17`) — behy hypotézy so značkou `risk_untestable` = §17 dajú poznámku `S17_NOTE` s počtom.
+  - Poznámku vypíše `status` z indexu lokálnej histórie; do udalosti `status` ani do `_robust` nejde (SMERNICA §20 bod 5).
+  - Stav ✅ 🟡 ⏳ ⚠ ❌ poznámka nemení (rozhodnutie používateľa 18. 12. 2026, „Len zobraziť“).
 
     PY -m tester.overfit status <hypotéza> [--profile cesta.json]   # stav z registra (+ kópia do profilu)
     PY -m tester.overfit pbo <hypotéza>                 # PBO z mesačného PnL registra
@@ -33,7 +36,9 @@ from __future__ import annotations
 import argparse
 import itertools
 import math
+import re
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from statistics import NormalDist
 from typing import Any, Iterable, Sequence
 
@@ -623,6 +628,47 @@ def robust_problems(rb: dict[str, Any]) -> list[str]:
     return out
 
 
+#: SMERNICA §20 bod 5 (rozhodnutie používateľa 18. 12. 2026, „Len zobraziť“): poznámka pri hypotéze a behu so značkou
+#: `risk_untestable` = §17; stav ✅ 🟡 ⏳ ⚠ ❌ nemení
+S17_NOTE = "netestovateľná podľa §17"
+
+_RUN_ID = re.compile(r"^[0-9]{8}-[0-9]{6}-[0-9a-f]{6}$")
+
+
+def untestable_s17(hypothesis: str, root: Any = None, runs_dir: Any = None, *, ids: Iterable[str] | None = None,
+                   index: Any = None) -> dict[str, Any] | None:
+    """Behy hypotézy so značkou `risk_untestable` = §17 (SMERNICA §20 bod 5), alebo None, keď ju nemá žiadny.
+
+    - Behy sú `run` pokusov a udalostí registra (`ids` ich dá hotové); značku nesie `result` behu v indexe histórie.
+    - Číta sa index (`tester.webapp.index.RunIndex` nad `runs_dir`, alebo `index` volajúceho), `run.json` nie.
+    - Počet závisí od lokálnej histórie, preto sa počíta pri čítaní a do registra ani do profilu nejde.
+    - Vráti {"runs": značkované behy, "of": behy hypotézy v lokálnej histórii, "note": text poznámky}."""
+    if ids is None:
+        from .register import _lines
+
+        ids = (str(r["run"]) for r in _lines(hypothesis, root) if r.get("run"))
+    ids = [i for i in dict.fromkeys(ids) if _RUN_ID.match(i)]
+    if not ids:
+        return None
+    own = index is None
+    if own:
+        from tradebot.core import paths as _paths
+
+        from .webapp.index import RunIndex
+
+        index = RunIndex(Path(runs_dir or _paths.RUNS_DIR))
+    try:
+        vals = index.result_field(ids, "risk_untestable") if index.sync() else None
+    finally:
+        if own:
+            index.close()
+    runs = sorted(i for i, v in (vals or {}).items() if v == "§17")
+    if not runs:
+        return None
+    return {"runs": runs, "of": len(vals), "note": f"{S17_NOTE}: {len(runs)} z {len(vals)} behov v lokálnej histórii "
+                                                   "(SMERNICA §20, stav nemení)"}
+
+
 def status_of_register(hypothesis: str, root: Any = None, *, record: bool = True,
                        config: str | None = None, key: str | None = None) -> dict[str, Any]:
     """Stav hypotézy **len z registra** (U9, 32_A A8): N, N_eff, PBO, legacy/štúdia z pokusov a hlavičky; DSR,
@@ -789,20 +835,19 @@ def main(argv: Iterable[str] | None = None) -> int:
         else:
             ids = [a.config]
         st: dict[str, Any] = {}
+        s17 = untestable_s17(a.hypothesis)   # SMERNICA §20 bod 5: z lokálnej histórie, do registra nejde
         for cid in ids or [None]:
             st = status_of_register(a.hypothesis, record=not a.dry_run, config=cid)
             print(f"{a.hypothesis}" + (f" [{st['config_id']}]" if a.all_configs or a.config else "")
                   + f": {st['status']} {st['reason']} (N {st['N']}, N_eff {st['N_eff']}, PBO "
                   + ("—" if st["pbo"] is None else f"{st['pbo']:.3f}") + ")")
-            for n in st["notes"]:
+            for n in st["notes"] + ([s17["note"]] if s17 else []):
                 print(f"  {n}")
             if st["missing"]:
                 print("  nezmerané: " + ", ".join(st["missing"]))
             if st.get("na"):
                 print("  neaplikuje sa: " + ", ".join(st["na"]))
         if a.profile and not a.dry_run:
-            from pathlib import Path
-
             from tradebot.core.atomic import read_json, write_json_atomic
 
             p = Path(a.profile)

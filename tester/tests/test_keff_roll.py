@@ -7,6 +7,8 @@
 - `k-eff --write` série `off` pri kľúčoch s rollmi nezapíše bez `--allow-off`.
 - Kľúč bez obchodu so značkou §17 vypadne z k aj z k_eff (SMERNICA §20 bod 8); kľúč s chybou ide znova najviac 2-krát.
 - Trh s vyhodnoteným trezorom B (§12 bod 6) rady do registra nezapíše.
+- S `keys` bežia len tieto kľúče; súbor sérií ostane úplný, so stavom a značkami ostatných kľúčov trhu.
+- S `--remote` ide každé zadanie s `--plan-total` = počet kľúčov dávky; bez `--remote` nie.
 """
 
 from __future__ import annotations
@@ -21,6 +23,14 @@ from tester.smernica import keff
 
 CAP, CAP2, PLAIN = "orb15es", "nyvaesnet", "ibsentryesnet"     # na ES: dva so `roll_adjusted`, jeden bez neho
 RAD = {f"2020-{m:02d}": float(m % 3 - 1) for m in range(1, 13)}
+
+
+@pytest.fixture(autouse=True)
+def _kluce_es(monkeypatch):
+    """Kľúče trhu ES v testoch sú CAP, CAP2 a PLAIN (skutočné k0 ES ich má iné)."""
+    orig = keff.keys_of
+    monkeypatch.setattr(keff, "keys_of",
+                        lambda market, data=None: [CAP, CAP2, PLAIN] if market == "ES" else orig(market, data))
 
 
 def test_kluce_trhu_es():
@@ -223,7 +233,7 @@ def test_chybajuci_zaznam_behu_necha_kluc_v_k(tmp_path: Path):
     logs: list = []
     out = keff.build_series("ES", runner=_runner_s({}, []), keys=[CAP], work=tmp_path, out=tmp_path / "ES.json",
                             log=logs.append, outcome=lambda run: None)
-    assert out["untestable"] == [] and out["missing"] == [CAP] and any("nie je v histórii" in x for x in logs)
+    assert out["untestable"] == [] and CAP in out["missing"] and any("nie je v histórii" in x for x in logs)
     assert "trades" not in json.loads(sp.read_text(encoding="utf-8"))["keys"][CAP]
 
 
@@ -252,3 +262,168 @@ def test_retry_errors_neznama_strategia_nejde_a_dalsia_chyba_zastavi(tmp_path: P
     keff.build_series("ES", runner=_runner_s(results, calls), retry_errors=True, **kw)
     keff.build_series("ES", runner=_runner_s(results, calls), **kw)
     assert calls == [PLAIN]                    # jeden nový pokus; neznáma stratégia znova nejde
+
+
+def test_cast_klucov_necha_subor_serii_uplny(tmp_path: Path):
+    """`--keys` spustí len svoje kľúče; rady, režim a značka §17 ostatných kľúčov ostanú v súbore."""
+    calls: list = []
+    results = {CAP: {"run": "r1", "status": "done", "trades": 4, "roll_adjust": "on"},
+               CAP2: {"run": "r2", "status": "done", "trades": 0, "risk_untestable": "§17", "roll_adjust": "on"},
+               PLAIN: {"run": "r3", "status": "done", "trades": 5}}
+    kw = dict(work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None, monthly={"r1": RAD, "r3": RAD}.get,
+              outcome=lambda run: {})
+    keff.build_series("ES", runner=_runner_s(results, calls), **kw)
+    assert calls == [CAP, CAP2, PLAIN]
+    disk_full = json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))
+    results[PLAIN] = {"run": "r4", "status": "done", "trades": 6}
+    calls.clear()
+    out = keff.build_series("ES", runner=_runner_s(results, calls), keys=[PLAIN],
+                            **{**kw, "monthly": {"r4": {"2020-01": 9.0}}.get})
+    assert calls == []                                       # hotový kľúč sa nespúšťa ani s `keys`
+    st = json.loads(keff.state_path("ES", tmp_path).read_text(encoding="utf-8"))
+    st["keys"].pop(PLAIN)                                    # PLAIN nehotový: s `keys` beží len on
+    keff.state_path("ES", tmp_path).write_text(json.dumps(st), encoding="utf-8")
+    out = keff.build_series("ES", runner=_runner_s(results, calls), keys=[PLAIN],
+                            **{**kw, "monthly": {"r4": {"2020-01": 9.0}}.get})
+    assert calls == [PLAIN]
+    disk = json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))
+    assert sorted(disk) == sorted(disk_full) == sorted([CAP, CAP2, PLAIN, rg.K_EFF_ROLL_META, rg.K_EFF_UNTESTABLE_META])
+    assert disk[CAP] == RAD and disk[CAP2] is None and disk[PLAIN] == {"2020-01": 9.0}
+    assert disk[rg.K_EFF_ROLL_META] == disk_full[rg.K_EFF_ROLL_META] == {CAP: "on", CAP2: "on"}
+    assert disk[rg.K_EFF_UNTESTABLE_META] == disk_full[rg.K_EFF_UNTESTABLE_META] == [CAP2]
+    assert out["untestable"] == [CAP2] and out["missing"] == [] and set(out["series"]) == {CAP, CAP2, PLAIN}
+
+
+def test_cast_klucov_bez_stavu_ostatnych(tmp_path: Path):
+    """Kľúč trhu bez stavu je v súbore bez radu a bez režimu (režim neurčuje), nie je netestovateľný."""
+    out = keff.build_series("ES", runner=_runner_s({CAP: {"run": "r1", "status": "done", "trades": 4}}, []),
+                            keys=[CAP], work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None,
+                            monthly={"r1": RAD}.get, outcome=lambda run: {})
+    disk = json.loads((tmp_path / "ES.json").read_text(encoding="utf-8"))
+    assert disk[CAP] == RAD and disk[CAP2] is None and disk[PLAIN] is None
+    assert disk[rg.K_EFF_ROLL_META] == {CAP: "on"} and disk[rg.K_EFF_UNTESTABLE_META] == []
+    assert out["missing"] == sorted([CAP2, PLAIN])
+    data = {"markets": {"ES": {"k0": {"B": {"k": 3, "keys": [CAP, CAP2, PLAIN]}}}}}
+    assert rg.compute_k_eff("ES", disk, data)["roll_adjust"] == "on"       # zmiešané režimy to nie sú
+
+
+def test_remote_nesie_plan_total(tmp_path: Path):
+    """Karta Hub: každé zadanie dávky nesie `--plan-total` = počet kľúčov, ktoré bežia; lokálny beh nie."""
+    from tester.webapp.cli.parser import build_parser
+
+    sp = keff.state_path("ES", tmp_path)
+    sp.parent.mkdir(parents=True)
+    hotovy = {"run": "r0", "status": "done", "trades": 3, "roll_adjust": "on", "monthly": RAD}
+    sp.write_text(json.dumps({"market": "ES", "timerange": rg.l_timerange("ES"), "keys": {CAP: hotovy}}),
+                  encoding="utf-8")
+    seen: list = []
+
+    def runner(items, remote, on_done):
+        seen.extend((remote, argv) for _key, argv in items)
+
+    kw = dict(runner=runner, work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None, outcome=lambda run: {})
+    keff.build_series("ES", remote=True, **kw)
+    assert len(seen) == 2 and all(remote for remote, _ in seen)
+    ap = build_parser("k_eff")
+    for _remote, argv in seen:
+        args = ap.parse_args(argv)
+        assert args.remote and args.queue and args.plan_total == 2 and args.plan_done is None
+    seen.clear()
+    keff.build_series("ES", **kw)
+    assert len(seen) == 2 and not any("--plan-total" in argv or "--remote" in argv for _, argv in seen)
+    assert "--plan-total" not in keff.plan("ES")[0]["argv"]
+
+
+def test_cast_klucov_bez_stavu_vezme_rad_zo_suboru_serii(tmp_path: Path):
+    """Iný stroj alebo čerstvý klon: kľúč bez stavu si rad, režim a značku §17 vezme z doterajšieho súboru sérií."""
+    f = tmp_path / "ES.json"
+    f.write_text(json.dumps({CAP: None, CAP2: RAD, PLAIN: {"2020-01": 3.0}, rg.K_EFF_ROLL_META: {CAP2: "on"},
+                             rg.K_EFF_UNTESTABLE_META: [CAP]}), encoding="utf-8")
+    logs: list = []
+    out = keff.build_series("ES", runner=_runner_s({PLAIN: {"run": "r1", "status": "done", "trades": 4}}, []),
+                            keys=[PLAIN], work=tmp_path, out=f, log=logs.append,
+                            monthly={"r1": RAD}.get, outcome=lambda run: {})
+    disk = json.loads(f.read_text(encoding="utf-8"))
+    assert disk[CAP] is None and disk[CAP2] == RAD and disk[PLAIN] == RAD
+    assert disk[rg.K_EFF_ROLL_META] == {CAP2: "on"} and disk[rg.K_EFF_UNTESTABLE_META] == [CAP]
+    assert out["missing"] == [] and any("bez stavu na tomto stroji" in x for x in logs)
+
+
+def test_cast_klucov_mimo_k0_odmietne(tmp_path: Path):
+    with pytest.raises(rg.RegisterError, match="mimo k0"):
+        keff.build_series("ES", runner=_runner_s({}, []), keys=[CAP, "preklep"], work=tmp_path,
+                          out=tmp_path / "ES.json", log=lambda m: None, outcome=lambda run: {})
+
+
+def test_retry_errors_necha_kluce_mimo_keys(tmp_path: Path):
+    calls: list = []
+    results = {CAP: {"error": "timeout"}, PLAIN: {"error": "timeout"}}
+    kw = dict(work=tmp_path, out=tmp_path / "ES.json", log=lambda m: None, outcome=lambda run: {})
+    for _ in range(2):
+        keff.build_series("ES", runner=_runner_s(results, calls), keys=[CAP, PLAIN], **kw)
+    calls.clear()
+    keff.build_series("ES", runner=_runner_s(results, calls), keys=[CAP], retry_errors=True, **kw)
+    assert calls == [CAP]
+    st = json.loads(keff.state_path("ES", tmp_path).read_text(encoding="utf-8"))
+    assert st["keys"][PLAIN]["attempts"] == 2
+
+
+def test_plan_total_len_zadania_po_prepare(monkeypatch):
+    """Kľúč, ktorý `_prepare` odmietne, na hub nejde a do `--plan-total` sa nepočíta."""
+    import tester.webapp.cli.remote as remote_mod
+    import tester.webapp.cli.run as run_mod
+
+    def prepare(args):
+        if args.strategy == PLAIN:
+            raise RuntimeError("bez dát")
+        return {}, {}
+
+    seen: list = []
+    monkeypatch.setattr(keff, "PLAN_MIN", 2)
+    monkeypatch.setattr(run_mod, "_prepare", prepare)
+    monkeypatch.setattr(run_mod, "_execute", lambda args, *a, **k: seen.append(args.plan_total) or {"id": "r"})
+    monkeypatch.setattr(remote_mod, "_remote_prefetch", lambda *a, **k: None)
+    got: dict = {}
+    items = [(k, keff._argv(k, "ES", True, "on", plan_total=3)) for k in (CAP, CAP2, PLAIN)]
+    keff._default_runner(items, True, lambda key, res: got.setdefault(key, res))
+    assert seen == [2, 2] and "bez dát" in got[PLAIN]["error"]
+    seen.clear()
+    keff._default_runner(items[:1], True, lambda key, res: None)
+    assert seen == [None]                                    # jedno zadanie (opakovanie chyby) plán nemá
+
+
+def test_zmenene_l_nezoberie_stary_subor_serii(tmp_path: Path):
+    """Stav z iného L: starý súbor sérií je z iného okna, kľúč bez stavu ostane bez série."""
+    f = tmp_path / "ES.json"
+    f.write_text(json.dumps({CAP: RAD, CAP2: RAD, PLAIN: RAD, rg.K_EFF_ROLL_META: {CAP: "on", CAP2: "on"},
+                             rg.K_EFF_UNTESTABLE_META: []}), encoding="utf-8")
+    sp = keff.state_path("ES", tmp_path)
+    sp.parent.mkdir(parents=True)
+    sp.write_text(json.dumps({"market": "ES", "timerange": "20100101-20150101", "keys": {}}), encoding="utf-8")
+    keff.build_series("ES", runner=_runner_s({PLAIN: {"run": "r1", "status": "done", "trades": 4}}, []),
+                      keys=[PLAIN], work=tmp_path, out=f, log=lambda m: None,
+                      monthly={"r1": RAD}.get, outcome=lambda run: {})
+    disk = json.loads(f.read_text(encoding="utf-8"))
+    assert disk[CAP] is None and disk[CAP2] is None and disk[rg.K_EFF_ROLL_META] == {}
+
+
+def test_prerusena_davka_po_zmene_l_drzi_znacku(tmp_path: Path):
+    """Prerušenie po prvom kľúči: stav má nové L, súbor sérií ešte staré; ďalší beh zálohu nevezme."""
+    f = tmp_path / "ES.json"
+    f.write_text(json.dumps({CAP: RAD, CAP2: RAD, PLAIN: RAD}), encoding="utf-8")
+    sp = keff.state_path("ES", tmp_path)
+    sp.parent.mkdir(parents=True)
+    sp.write_text(json.dumps({"market": "ES", "timerange": "20100101-20150101", "keys": {}}), encoding="utf-8")
+
+    def runner(items, remote, on_done):
+        on_done(items[0][0], {"run": "r1", "status": "done", "trades": 4})
+        raise KeyboardInterrupt
+
+    kw = dict(work=tmp_path, out=f, log=lambda m: None, monthly={"r1": RAD}.get, outcome=lambda run: {})
+    with pytest.raises(KeyboardInterrupt):
+        keff.build_series("ES", runner=runner, keys=[PLAIN], **kw)
+    assert json.loads(sp.read_text(encoding="utf-8"))["series_stale"] is True
+    keff.build_series("ES", runner=_runner_s({}, []), keys=[PLAIN], **kw)
+    disk = json.loads(f.read_text(encoding="utf-8"))
+    assert disk[CAP] is None and disk[CAP2] is None and disk[PLAIN] == RAD
+    assert "series_stale" not in json.loads(sp.read_text(encoding="utf-8"))

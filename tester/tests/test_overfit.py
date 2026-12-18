@@ -550,3 +550,50 @@ def test_register_pvalues_stabilne_pri_extremnej_t():
     assert overfit.register_pvalues(rows_for(8.0))[0] > 0.0   # predtým presne 0
     h = overfit.haircut_hl(3.0, 2500, 10, others=[0.0, 1e-19, 0.5])
     assert math.isfinite(h["sr_haircut"]) and 0.0 < h["ratio"] <= 1.0
+
+
+def test_poznamka_s17_z_indexu_stav_nemeni(tmp_path):
+    """SMERNICA §20 bod 5 (18. 12. 2026, „Len zobraziť“): beh so značkou §17 dá poznámku s počtom z indexu lokálnej
+    histórie; stav, udalosť `status` ani `_robust` sa nemenia."""
+    from tester import register as rg
+    from tester.webapp.store import RunStore
+
+    reg, runs = tmp_path / "reg", tmp_path / "runs"
+    reg.mkdir()
+    ids = ["20261218-100000-aaaaaa", "20261218-100000-bbbbbb", "20261218-100000-cccccc"]
+    with open(reg / "h.jsonl", "w", encoding="utf-8") as f:
+        for i, rid in enumerate(ids + ["r-bez-tvaru", ids[0]]):
+            f.write(json.dumps({"source": "grid", "key": "x", "market": "MNQ", "tf": "3m", "params": {"a": i},
+                                "run": rid, "monthly": []}) + "\n")
+    store = RunStore(runs)
+    for rid, res in zip(ids[:2], ({"trades": 0, "skipped_risk": 4, "risk_untestable": "§17"},
+                                  {"trades": 80, "skipped_risk": 1})):
+        store.save({"id": rid, "status": "done", "settings": {}, "result": res})
+    assert overfit.untestable_s17("h", reg, tmp_path / "prazdne") is None
+    s17 = overfit.untestable_s17("h", reg, runs)
+    assert s17["runs"] == [ids[0]] and s17["of"] == 2                          # tretí beh v histórii nie je
+    assert s17["note"].startswith("netestovateľná podľa §17: 1 z 2 behov v lokálnej histórii")
+    assert overfit.untestable_s17("h", ids=ids[1:], index=store.index) is None   # hotové id a index volajúceho
+    st = overfit.status_of_register("h", reg)
+    assert "untestable_s17" not in st and not any(overfit.S17_NOTE in n for n in st["notes"])
+    assert "untestable_s17" not in rg.events("h", "status", reg)[-1]          # do registra nejde
+    assert "untestable_s17" not in overfit.profile_view("h", st, reg)         # ani do profilu
+
+
+def test_status_cli_vypise_poznamku_s17(tmp_path, monkeypatch, capsys):
+    """`tester.overfit status` vypíše poznámku §17 z indexu lokálnej histórie pod stavom (SMERNICA §20 bod 5)."""
+    from tester.webapp.store import RunStore
+    from tradebot.core import paths
+
+    reg, runs = tmp_path / "reg", tmp_path / "runs"
+    reg.mkdir()
+    rid = "20261218-100000-aaaaaa"
+    (reg / "h.jsonl").write_text(json.dumps({"source": "grid", "key": "x", "market": "MNQ", "tf": "3m",
+                                             "params": {}, "run": rid, "monthly": []}) + "\n", encoding="utf-8")
+    RunStore(runs).save({"id": rid, "status": "done", "settings": {},
+                         "result": {"trades": 0, "skipped_risk": 2, "risk_untestable": "§17"}})
+    monkeypatch.setattr(paths, "REGISTER_DIR", reg)
+    monkeypatch.setattr(paths, "RUNS_DIR", runs)
+    monkeypatch.setattr("tester.register.REGISTER_DIR", reg)
+    assert overfit.main(["status", "h", "--dry-run"]) == 0
+    assert "netestovateľná podľa §17: 1 z 1 behov" in capsys.readouterr().out

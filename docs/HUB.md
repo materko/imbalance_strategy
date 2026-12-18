@@ -691,7 +691,8 @@ zadávateľovi a hub doň započíta každý jeho ďalší výpočet (hotových 
 a napočítaného; `--plan-done` stačí poslať, keď sa zmení). Karta Hub nad výpočtami ukáže
 tabuľku plánov: hotových / spolu / zostáva / počíta a **kedy to dobehne** pri rýchlosti plánu
 za poslednú hodinu (inak celého hubu). Hotový plán zmizne po 2 dňoch, neobnovovaný po 14;
-nové `--plan-total` po hotovom začne nový (`tester/hub/plans.py`). **AI, ktorá zadáva veľkú
+nové `--plan-total` po hotovom začne nový (`tester/hub/plans.py`). Zostáva = spolu − hotové − zlyhané alebo zrušené, takže
+plán s chybami sa tiež skončí (karta: oranžové „hotový, N bez výsledku“) a opakovanie chýb s novým `--plan-total` má vlastný plán. **AI, ktorá zadáva veľkú
 dávku na hub, plán pripíše**, keď aspoň zhruba vie, koľko výpočtov bude — aby sa dalo
 plánovať, čo pôjde po nej.
 

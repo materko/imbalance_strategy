@@ -412,6 +412,28 @@ class RunIndex:
                 self._fail()
                 raise
 
+    def result_field(self, ids: Iterable[str], name: str) -> dict[str, Any] | None:
+        """Pole `result.<name>` behov `ids`, ktoré index pozná (beh bez poľa = None); None, keď index nefunguje.
+
+        - Jeden dopyt po blokoch id cez `json_extract` nad `slim`, `run.json` sa nečíta (značka §17, SMERNICA §20)."""
+        if not name.isidentifier():
+            raise ValueError(f"neplatné meno poľa: {name!r}")
+        zoznam = list(dict.fromkeys(str(i) for i in ids))
+        out: dict[str, Any] = {}
+        with self._lock:
+            conn = self._db()
+            if conn is None:
+                return None
+            try:
+                for i in range(0, len(zoznam), 500):
+                    blok = zoznam[i:i + 500]
+                    sql = f"SELECT id, json_extract(slim, ?) FROM runs WHERE id IN ({','.join('?' * len(blok))})"
+                    out.update((r[0], r[1]) for r in conn.execute(sql, [f"$.result.{name}", *blok]))
+            except sqlite3.Error:
+                self._fail()
+                return None
+        return out
+
     def page(self, sql: str, hodnoty: list[Any], offset: int, limit: int) -> list[dict[str, Any]]:
         """Záznamy (bez `series`) zoradené od najnovšieho — presne jedna stránka."""
         return self._read(f"SELECT slim FROM runs WHERE {sql} ORDER BY id DESC LIMIT ? OFFSET ?",
