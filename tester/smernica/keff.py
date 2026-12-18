@@ -15,6 +15,9 @@
   ktoré režim menia, a `_untestable_s17`). k_eff zapíše až `python -m tester.register k-eff <TRH> --write`;
   zmiešané režimy odmietne. Zápis treba commitnúť pred otvorením trezoru.
 - Trh s vyhodnoteným trezorom B (§12 bod 6) dostane rady len do `SMERNICA_WORK/k_eff/<TRH>.series.json`.
+- S `--keys` bežia len tieto kľúče; súbor sérií má aj tak všetky kľúče trhu zo stavu (aj ich režim a značku §17).
+- S `--remote` ide každé zadanie s `--plan-total` = počet zadaní, ktoré idú na hub, od `PLAN_MIN` zadaní.
+- Karta Hub tak ukáže, kedy dávka dobehne.
 """
 
 from __future__ import annotations
@@ -31,6 +34,7 @@ from .pipeline import PAIR_OF
 __all__ = ["keys_of", "plan", "build_series", "state_path"]
 
 MAX_ATTEMPTS = 2          # pokusy kľúča s chybou behu (prvý + jedno opakovanie)
+PLAN_MIN = 10             # od toľkých zadaní dávka nesie `--plan-total` (CLAUDE.md: pár behov bez neho)
 
 
 def keys_of(market: str, data: dict[str, Any] | None = None) -> list[str]:
@@ -47,7 +51,8 @@ def state_path(market: str, work: Path | None = None) -> Path:
     return Path(work or SMERNICA_WORK) / "k_eff" / f"{market}.json"
 
 
-def _argv(key: str, market: str, remote: bool, roll_adjust: str | None = None) -> list[str]:
+def _argv(key: str, market: str, remote: bool, roll_adjust: str | None = None,
+          plan_total: int | None = None) -> list[str]:
     from .. import register as rg
     from tradebot.strategies import get_spec
 
@@ -59,7 +64,9 @@ def _argv(key: str, market: str, remote: bool, roll_adjust: str | None = None) -
             "--timerange", rg.l_timerange(market), "--note", f"k_eff {market}: predvolené nastavenie {key} na L (§13)",
             # režim len pre kľúč, ktorý ho mení: Freqtrade (BTC) `--roll-adjust on` odmietne
             *(["--roll-adjust", roll_adjust] if roll_adjust and rg.roll_capable(key, PAIR_OF[market]) else []),
-            *(["--remote", "--queue"] if remote else [])]
+            *(["--remote", "--queue"] if remote else []),
+            # hub počíta hotové výpočty plánu sám; `--plan-done` by pri max(nahlásené, napočítané) zvyšok skreslil
+            *(["--plan-total", str(plan_total)] if remote and plan_total else [])]
 
 
 def plan(market: str, keys: list[str] | None = None, roll_adjust: str | None = None) -> list[dict[str, Any]]:
@@ -87,6 +94,9 @@ def _default_runner(items: list[tuple[str, list[str]]], remote: bool,
         except (SystemExit, Exception) as exc:  # noqa: BLE001 - kľúč bez dát, enginu alebo registry
             on_done(key, {"error": str(exc)[:300] or exc.__class__.__name__})
     if remote and ready:
+        for _key, args, *_rest in ready:  # plán hubu = len zadania, ktoré naozaj idú (`_prepare` prešiel)
+            if args.plan_total:  # pár behov (opakovanie chýb) bez plánu: zvyšok starého plánu by ho skreslil
+                args.plan_total = len(ready) if len(ready) >= PLAN_MIN else None
         _remote_prefetch(ready[0][1], [(p, s, n) for _, _, p, s, n in ready])
     for key, args, params, settings, note in ready:
         try:
@@ -147,7 +157,8 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
 
     - Kľúč s chybou alebo bez hotového behu sa pustí znova; hotový kľúč v inom režime tiež.
     - Kľúč netestovateľný podľa §17 ide do `K_EFF_UNTESTABLE_META` súboru sérií (SMERNICA §20 bod 8).
-    - Pri trezore B s vyhodnoteným otvorením (§12 bod 6) ide súbor sérií do pracovného adresára, register ostane."""
+    - Pri trezore B s vyhodnoteným otvorením (§12 bod 6) ide súbor sérií do pracovného adresára, register ostane.
+    - `keys` určuje len behy; súbor sérií a výsledok majú všetky kľúče trhu (`keys_of`) so stavom zo `state_path`."""
     from tradebot.core.rolls import ADJUST_MODES, DEFAULT_ADJUST
 
     from .. import register as rg
@@ -155,16 +166,28 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
     mode = roll_adjust or DEFAULT_ADJUST
     if mode not in ADJUST_MODES:
         raise rg.RegisterError(f"roll_adjust {mode!r}: {', '.join(ADJUST_MODES)}")
-    keys = keys or keys_of(market)
-    capable = {k for k in keys if rg.roll_capable(k, PAIR_OF[market])}
     sp = state_path(market, work)
     try:
         st = json.loads(sp.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         st = {}
+    # stav z iného L (L trhu sa zmenilo): starý súbor sérií je z iného okna a ako záloha neplatí;
+    # značka `series_stale` ostane v stave, kým sa súbor sérií neprepíše (aj po prerušenej dávke)
+    stale = bool(st) and (st.get("timerange") != rg.l_timerange(market) or bool(st.get("series_stale")))
     if st.get("timerange") != rg.l_timerange(market):
-        st = {"market": market, "timerange": rg.l_timerange(market), "keys": {}}
+        st = {"market": market, "timerange": rg.l_timerange(market), "keys": {}, **({"series_stale": True} if st else {})}
     done = st["keys"]
+    if keys:                             # len časť kľúčov beží, súbor sérií ostane úplný
+        try:
+            known = keys_of(market)
+        except rg.RegisterError:         # k0 trhu chýba: všetky kľúče zo stavu
+            known = sorted(set(done) | set(keys))
+        if set(keys) - set(known):
+            raise rg.RegisterError(f"k_eff {market}: kľúče mimo k0 trhu: {', '.join(sorted(set(keys) - set(known)))}")
+        every = known
+    else:
+        every = keys = keys_of(market)
+    capable = {k for k in every if rg.roll_capable(k, PAIR_OF[market])}
     if retry_errors:                     # po oprave príčiny: kľúč s chybou dostane jeden nový pokus
         for k in keys:
             if k in done and (done[k].get("error") or done[k].get("status") != "done"):
@@ -174,7 +197,8 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
     todo = [k for k in keys if k not in done or _retry(done[k])
             or (k in capable and (done[k].get("roll_adjust") or "off") != mode)]
     stopped = [k for k in keys if k in done and k not in todo and done[k].get("status") != "done"]
-    log(f"k_eff {market} (--roll-adjust {mode}): {len(keys)} kľúčov, hotových {len(keys) - len(todo) - len(stopped)}, "
+    part = f" (beží len {len(keys)} z {len(every)})" if len(keys) < len(every) else ""
+    log(f"k_eff {market} (--roll-adjust {mode}){part}: {len(keys)} kľúčov, hotových {len(keys) - len(todo) - len(stopped)}, "
         f"zostáva {len(todo)}, zastavených s chybou {len(stopped)} (po {MAX_ATTEMPTS} pokusoch alebo neznáma stratégia)")
 
     def on_done(key: str, res: dict[str, Any]) -> None:
@@ -193,9 +217,9 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
                             else f"bez série ({res.get('error') or res.get('status') or 'bez obchodov'})"))
 
     if todo:
-        runner([(k, _argv(k, market, remote, mode)) for k in todo], remote, on_done)
+        runner([(k, _argv(k, market, remote, mode, plan_total=len(todo))) for k in todo], remote, on_done)
     filled = False
-    for k in keys:                       # hotový beh spred SMERNICE §20 nemá počet obchodov a značku: zo súhrnu behu
+    for k in every:                      # hotový beh spred SMERNICE §20 nemá počet obchodov a značku: zo súhrnu behu
         e = done.get(k) or {}
         if e.get("run") and e.get("status") == "done" and "trades" not in e:
             got = outcome(e["run"])
@@ -206,9 +230,6 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
             filled = True
     if filled:
         write_json_atomic(sp, st)
-    series = {k: (done.get(k) or {}).get("monthly") for k in keys}
-    modes = {k: (done.get(k) or {}).get("roll_adjust") or "off" for k in sorted(capable)}
-    untestable = sorted(k for k in keys if _untestable(done.get(k) or {}))
     if out:
         path = Path(out)
     elif rg.vault_b_evaluated(market):
@@ -216,10 +237,29 @@ def build_series(market: str, *, remote: bool = False, keys: list[str] | None = 
         log(f"POZOR: trezor {market} B má vyhodnotené otvorenie — k_eff sa nemení (§12 bod 6), série idú do {path}")
     else:
         path = rg.k_eff_series_path(market)
+    # stav je len na tomto stroji: kľúč bez stavu si rad, režim a značku §17 vezme z doterajšieho súboru sérií
+    prev: dict[str, Any] = {}
+    if not stale and any(k not in done for k in every):
+        try:
+            prev = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            prev = {}
+        took = [k for k in every if k not in done and k in prev]
+        if took:
+            log(f"k_eff {market}: {len(took)} kľúčov bez stavu na tomto stroji, rad z {path}")
+    prev_modes = prev.get(rg.K_EFF_ROLL_META) or {}
+    prev_untestable = set(prev.get(rg.K_EFF_UNTESTABLE_META) or [])
+    series = {k: done[k].get("monthly") if k in done else prev.get(k) for k in every}
+    # kľúč bez stavu aj bez doterajšieho záznamu režim neurčuje; po úplnej dávke stav majú všetky kľúče
+    modes = {k: (done[k].get("roll_adjust") or "off") if k in done else prev_modes[k]
+             for k in sorted(capable) if k in done or k in prev_modes}
+    untestable = sorted(k for k in every if (_untestable(done[k]) if k in done else k in prev_untestable))
     path.parent.mkdir(parents=True, exist_ok=True)
     blob = {**series, rg.K_EFF_ROLL_META: modes, rg.K_EFF_UNTESTABLE_META: untestable}
     path.write_bytes((json.dumps(blob, ensure_ascii=False, indent=1, sort_keys=True) + "\n").encode("utf-8"))
+    if st.pop("series_stale", None):     # súbor sérií je už z nového L
+        write_json_atomic(sp, st)
     missing = sorted(k for k, v in series.items() if not v and k not in untestable)
-    log(f"série: {path} ({len(keys) - len(missing) - len(untestable)} so sériou, {len(missing)} bez série = vlastný "
+    log(f"série: {path} ({len(every) - len(missing) - len(untestable)} so sériou, {len(missing)} bez série = vlastný "
         f"zhluk, {len(untestable)} netestovateľných podľa §17 mimo k)")
     return {"series": series, "path": path, "missing": missing, "roll_adjust": modes, "untestable": untestable}
