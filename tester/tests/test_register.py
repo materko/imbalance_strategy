@@ -944,3 +944,114 @@ def test_rezim_len_pre_beh_s_rollmi_a_aj_z_udalosti(reg):
                          {"trades": 3})
     with pytest.raises(rg.RegisterError, match="trezor: beh má --roll-adjust on"):
         rg.check_roll_regime("orb-test", {"strategy": "tks", "pair": "MNQ/USD"}, "trezor", reg, {"roll_adjust": "on"})
+
+
+def test_k_eff_v_inom_rezime_roll_adjust_nezniži_prah(reg):
+    """U5.2 bod 6: k_eff z radov v inom režime --roll-adjust, než drží hypotéza, prah nepočíta; platí k bez zhlukov
+    (prah nie je nižší) s varovaním. Záznam bez `roll_adjust` je off; trh bez kľúčov s rollmi (`roll_keys` 0) režim
+    nekontroluje."""
+    import copy
+
+    from tester.smernica import rules
+
+    _k0(reg)
+    data = rg.load_vaults(reg)
+    data["markets"]["MNQ"]["k_eff"] = {"B": {"k_eff": 20, "roll_adjust": "on", "roll_keys": 3}}
+    rg.save_vaults(data, reg)
+    rg.append("orb-test", _pokus(0, key="tks"), reg, committed=_ok)          # hypotéza ide v režime off
+    assert rg.roll_regime("orb-test", reg) == "off"
+    r = rg.vault_t_req("MNQ", "B", rg.load_vaults(reg), hypothesis="orb-test", root=reg)
+    assert r["k_eff"] == 160 and r["t_req"] == pytest.approx(rules.bhy_t_req(160)["t_req"])
+    assert "--roll-adjust on" in r["warning"] and "k-eff-series MNQ" in r["warning"]
+    assert r["t_req"] > rg.vault_t_req("MNQ", "B", rg.load_vaults(reg))["t_req"]     # bez hypotézy platí k_eff 20
+    for ke in ({"k_eff": 20, "roll_keys": 3}, {"k_eff": 20, "roll_adjust": "on", "roll_keys": 0}):
+        d = copy.deepcopy(data)
+        d["markets"]["MNQ"]["k_eff"]["B"] = ke
+        r = rg.vault_t_req("MNQ", "B", d, hypothesis="orb-test", root=reg)
+        assert r["k_eff"] == 20 and r["warning"] is None
+    # otvorenie: k aj prah z k vrátane otvorenia, varovanie v návrate
+    head = copy.deepcopy(rg.load_vaults(reg))
+    o = rg.open_vault("orb-test", "MNQ", "B", ["tks"], reg, committed=_ok, k0_committed=_ok,
+                      head_vaults=lambda *_: head)
+    assert o["k"] == 161 and o["t_req"] == pytest.approx(rules.bhy_t_req(161)["t_req"]) and o["warning"]
+    # otvorenie zapíše m, prah a varovanie; prepis k_eff po otvorení m vyhodnotenia nemení, pozretie po ňom +1
+    op = rg.opening("orb-test", "MNQ", "B", reg)
+    assert op["k_m"] == 161 and op["k_fallback"] and op["k_warning"] == o["warning"] and op["t_req"] == o["t_req"]
+    d = rg.load_vaults(reg)
+    d["markets"]["MNQ"]["k_eff"]["B"] = {"k_eff": 5, "roll_adjust": "off", "roll_keys": 3}
+    r = rg.vault_t_req("MNQ", "B", d, hypothesis="orb-test", root=reg, opening=op)
+    assert r["k_eff"] == 161 and r["k_fallback"] and r["warning"] == op["k_warning"]
+    d["markets"]["MNQ"]["peeks"] = [{"zones": ["B"], "keys": ["x"]}]
+    assert rg.vault_t_req("MNQ", "B", d, hypothesis="orb-test", root=reg, opening=op)["k_eff"] == 162
+
+
+def test_k_eff_bez_roll_keys_rezim_behu_a_s17(reg):
+    """Záznam bez `roll_adjust` aj `roll_keys` (MGC) je off a kontroluje sa; hypotéza bez režimu berie režim behu
+    trezoru; pri zamrznutom k_eff (vyhodnotený trezor B) varovanie prepočet neradí; m pri náhrade nemá odpočet §17."""
+    _k0(reg)
+    data = rg.load_vaults(reg)
+    data["markets"]["MNQ"]["k_eff"] = {"B": {"k_eff": 20}}
+    rg.append("orb-test", _pokus(0, key="tks", roll_adjust="on"), reg, committed=_ok)      # hypotéza ide v on
+    r = rg.vault_t_req("MNQ", "B", data, hypothesis="orb-test", root=reg)
+    assert r["k_eff"] == 160 and "--roll-adjust off" in r["warning"] and "prepočítaj" in r["warning"]
+    data["markets"]["MNQ"]["opened"] = [{"hypothesis": "ina", "vault": "B", "keys": ["a"], "result": {"t": 1.0}}]
+    r = rg.vault_t_req("MNQ", "B", data, hypothesis="orb-test", root=reg)
+    assert r["k_eff"] == 161 and "zamrznuté" in r["warning"] and "prepočítaj" not in r["warning"]
+    # hypotéza bez režimu (len CFD pokus): režim behu trezoru na futures
+    (reg / "cfd-test.md").write_text(HLAVICKA.replace("orb-test", "cfd-test"), encoding="utf-8")
+    rg.append("cfd-test", _pokus(0, key="tks", pair="NAS100/USD", market="MNQ"), reg, committed=_ok)
+    assert rg.roll_regime("cfd-test", reg) is None
+    del data["markets"]["MNQ"]["opened"]
+    data["markets"]["MNQ"]["k_eff"]["B"] = {"k_eff": 20, "roll_adjust": "on", "roll_keys": 3, "untestable_s17": ["u1", "u2"]}
+    assert rg.vault_t_req("MNQ", "B", data, hypothesis="cfd-test", root=reg)["k_eff"] == 20           # bez režimu behu: k_eff
+    mode = rg.run_roll_mode({"strategy": "tks", "pair": "MNQ/USD"})
+    assert mode == "off" and rg.run_roll_mode({"strategy": "tks", "pair": "NAS100/USD"}) is None
+    r = rg.vault_t_req("MNQ", "B", data, hypothesis="cfd-test", root=reg, run_mode=mode)
+    assert r["k_fallback"] and r["k_eff"] == 160 == rg.k_of("MNQ", "B", data) + 2                  # bez odpočtu §17
+    assert rg.vault_t_req("MNQ", "B", data, hypothesis="cfd-test", root=reg, run_mode="on")["warning"] is None
+
+
+def test_cli_run_trezor_vypise_varovanie_a_nesie_ho(reg, monkeypatch, capsys):
+    """`cli run --vault` (webapp, automat 8b): varovanie k_eff v inom režime ide na výstup, do poznámky aj záznamu."""
+    import argparse
+    import copy
+
+    from tester.webapp.cli import run as cli_run
+
+    _k0(reg)
+    data = rg.load_vaults(reg)
+    data["markets"]["MNQ"]["k_eff"] = {"B": {"k_eff": 20, "roll_adjust": "on", "roll_keys": 3}}
+    rg.save_vaults(data, reg)
+    head = copy.deepcopy(data)
+    real = rg.open_vault
+    monkeypatch.setattr(rg, "open_vault", lambda *a, **k: real(*a, root=reg, committed=_ok, k0_committed=_ok,
+                                                               head_vaults=lambda *_: head, **k))
+    monkeypatch.setattr(rg, "check_krok10", lambda *a, **k: None)
+    monkeypatch.setattr(rg, "config_of", lambda *a, **k: "cfg")
+    settings = {"strategy": "tks", "pair": "MNQ/USD", "timeframe": "3m", "fill": "v2"}
+    monkeypatch.setattr(cli_run, "_prepare", lambda args: ({}, settings))
+    seen = {}
+
+    def _execute(args, params, s, note):
+        seen.update(note=note, settings=s)
+        return {"status": "queued"}
+
+    monkeypatch.setattr(cli_run, "_execute", _execute)
+    args = argparse.Namespace(vault="B", hypothesis="orb-test", year_a=False, other_market=None, peek=False,
+                              published=False, timerange=None, keys=None, strategy="tks", remote=False,
+                              source="manual", note="x")
+    assert cli_run.cmd_run(args) == 0
+    out = capsys.readouterr().out
+    assert "POZOR: k_eff MNQ B je z radov --roll-adjust on" in out and "k 161" in out
+    assert "k 161 bez zhlukov" in seen["note"]
+    assert "--roll-adjust on" in seen["settings"]["register_info"]["k_warning"]
+
+
+def test_trezor_c_s_zoznamom_nepouzije_ulozene_k_m():
+    """Trezor C so zoznamom: m = dĺžka zoznamu (+ pozretia), aj keď otvorenie nesie `k_m` a C otvorila ďalšia hypotéza."""
+    data = {"markets": {"MNQ": {"c_from": "2026-09-04", "c_list": {"keys": ["a", "b", "c"]},
+                                "opened": [{"vault": "C", "hypothesis": "h1", "keys": ["a"]},
+                                           {"vault": "C", "hypothesis": "h2", "keys": ["b"]}]}}}
+    opening = {"vault": "C", "hypothesis": "h1", "keys": ["a"], "k_m": 3, "k_added": 1}
+    r = rg.vault_t_req("MNQ", "C", data, hypothesis="h1", opening=opening)
+    assert r["k_eff"] == rg.k_of("MNQ", "C", data) == 3

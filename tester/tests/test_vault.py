@@ -269,3 +269,45 @@ def test_plato_v2_neplatny_sused_vypadne_neuspesny_ma_pf_0():
 
     assert pl.v2_gate(1.5, [1.3, 1.3, None, 1.28, 1.06])["neighbours"] == 4          # neplatný (mimo CONSTRAINTS)
     assert not pl.v2_gate(1.5, [1.3, 1.3, 0.0, 1.28, 1.06])["passed"]               # dobehol bez obchodov = PF 0
+
+
+def test_vyhodnotenie_m_z_otvorenia_a_nahrada_k(tmp_path, monkeypatch, capsys):
+    """Vyhodnotenie berie m z otvorenia (`k_m`); starý zápis bez neho počíta teraz s režimom behu a pri k_eff
+    v inom režime dá k bez zhlukov — výsledok nesie `k_fallback` a varovanie."""
+    import json
+
+    from tester import register as rg
+    from tester.webapp import store as st
+
+    path = tmp_path / "vaults.json"
+    opened = {"hypothesis": "h", "vault": "B", "keys": ["tks"], "timerange": "20221001-20250904", "economic": False,
+              "few_trades": False}
+    data = {"markets": {"MNQ": {"k0": {"B": {"k": 160}}, "opened": [opened],
+                                "k_eff": {"B": {"k_eff": 20, "roll_adjust": "on", "roll_keys": 3}}}}}
+    rec = {"id": "r1", "settings": {"strategy": "tks", "pair": "MNQ/USD", "timeframe": "3m"}, "params": {}}
+    rows = _rows(_edge(220, seed=3, win=0.55, rr=1.8), start_year=2023, per_month=8)
+
+    class _Store:
+        def get(self, run_id):
+            return rec
+
+        def trades(self, run_id):
+            return rows
+
+    monkeypatch.setattr(st, "RunStore", _Store)
+    monkeypatch.setattr(rg, "load_vaults", lambda root=None: json.loads(path.read_text(encoding="utf-8")))
+    monkeypatch.setattr(rg, "save_vaults", lambda d, root=None: path.write_text(json.dumps(d), encoding="utf-8"))
+    monkeypatch.setattr(rg, "opening_committed", lambda *a, **k: True)
+    monkeypatch.setattr(rg, "roll_regime", lambda h, root=None: None)                  # režim dá beh trezoru (off)
+    monkeypatch.setattr(rg, "events", lambda *a, **k: [])
+    monkeypatch.setattr(rg, "append_event", lambda *a, **k: None)
+    monkeypatch.setattr(vault, "check_run", lambda *a, **k: [])
+    monkeypatch.setattr(vault, "run_problems", lambda *a, **k: [])
+    for stored, k, fallback in ((None, 161, True), ({"k_m": 30, "k_added": 1, "k_warning": None}, 30, False)):
+        o = {**opened, **(stored or {})}
+        path.write_text(json.dumps({"markets": {"MNQ": {**data["markets"]["MNQ"], "opened": [o]}}}), encoding="utf-8")
+        assert vault.main(["r1", "--hypothesis", "h", "--paths", "0"]) == 0
+        out = capsys.readouterr().out
+        res = json.loads(path.read_text(encoding="utf-8"))["markets"]["MNQ"]["opened"][0]["result"]
+        assert res["k"] == k and res["k_fallback"] is fallback and f"(k {k})" in out
+        assert ("varovanie: k_eff MNQ B" in out) is fallback and bool(res["k_warning"]) is fallback
