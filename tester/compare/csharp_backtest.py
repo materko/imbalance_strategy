@@ -155,29 +155,62 @@ def run_csharp(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
         from tradebot.core.entry_sizing import test_risk_config
 
         cfg = test_risk_config(cfg)
-    path, tmp = str(engines.one_minute_file(inst)), None
+    path = str(engines.one_minute_file(inst))
     if market is not None:
         from .csharp_parity import _allowed_ms
 
         if _allowed_ms(market)[0] > 0:   # trezor B pred L (ES, MGC): predhistória by ho čítala, C# dostane len L
-            import os
-            import tempfile
-
-            import pandas as pd
-
-            fd, tmp = tempfile.mkstemp(suffix=".feather", prefix=f"l_{market}_")
-            os.close(fd)
-            _l_rows(pd.read_feather(path), market).to_feather(tmp)
-            path = tmp
-    try:
-        raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()),
-                                         instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)), path, int(tf),
-                                         -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),
-                                         float(fee))
-    finally:
-        if tmp:
-            Path(tmp).unlink(missing_ok=True)
+            path = str(_l_file(Path(path), market))
+    raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()),
+                                     instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)), path, int(tf),
+                                     -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),
+                                     float(fee))
     return json.loads(raw)
+
+
+#: verzia obsahu súboru `_l_file` (zvýš pri zmene `_l_rows`)
+L_FILE_VERSION = 1
+
+
+def _l_file(src: Path, market: str) -> Path:
+    """Súbor 1m len s riadkami L v dočasnom adresári; meno nesie zdroj (cesta, veľkosť, čas zmeny) aj hranice L.
+
+    - Ten istý zdroj a L dajú tú istú cestu, takže cache C# (`NativeBacktest.LoadM1`, kľúč = cesta) sa znova použije.
+    - Zmenený zdroj, L alebo `L_FILE_VERSION` dá novú cestu; staré súbory toho zdroja sa zmažú.
+    - Súbežný beh, ktorý súbor práve číta, zápis nezastaví: hotový súbor druhého procesu platí."""
+    import hashlib
+    import os
+    import tempfile
+    import time as _time
+
+    import pandas as pd
+
+    from .csharp_parity import _allowed_ms
+
+    st = src.stat()
+    lo, hi = _allowed_ms(market)
+    where = hashlib.sha1(str(src.resolve()).encode("utf-8")).hexdigest()[:8]   # iný klon = iný súbor
+    stem = f"tradebot_l{L_FILE_VERSION}_{market}_{src.stem}_{where}"
+    out = Path(tempfile.gettempdir()) / f"{stem}_{st.st_size}_{st.st_mtime_ns}_{lo}_{hi}.feather"
+    if out.exists():
+        return out
+    tmp = out.with_name(f"{out.stem}.{os.getpid()}.tmp")
+    try:
+        _l_rows(pd.read_feather(src), market).to_feather(tmp)
+        os.replace(tmp, out)             # atomicky: súbežný beh vidí celý súbor alebo žiadny
+    except PermissionError:              # Windows: `out` práve číta iný proces, jeho obsah je ten istý
+        if not out.exists():
+            raise
+    finally:
+        tmp.unlink(missing_ok=True)
+    for old in out.parent.glob(f"{stem}_*"):
+        try:                             # súbor iného procesu môže zmiznúť alebo byť otvorený (Windows)
+            stale_tmp = old.suffix == ".tmp" and _time.time() - old.stat().st_mtime > 3600
+            if old != out and (old.suffix == ".feather" or stale_tmp):
+                old.unlink()
+        except OSError:
+            pass
+    return out
 
 
 def compare_trades(py: list[dict[str, Any]], cs: list[dict[str, Any]]) -> list[str]:

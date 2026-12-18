@@ -191,3 +191,27 @@ def test_backtest_odmietne_zarazku_a_obratene_okno():
             _check_window(mnq, od, do)
     m1 = pd.DataFrame({"date": pd.to_datetime(["2022-12-31 23:59", "2023-01-01 00:00", "2025-09-04 00:00"], utc=True)})
     assert list(_l_rows(m1, "MGC")["date"].dt.year) == [2023]
+
+
+def test_l_subor_sa_znova_pouzije_a_po_zmene_zdroja_nahradi(tmp_path, monkeypatch):
+    """ES a MGC: ten istý zdroj dá tú istú cestu (cache C# podľa cesty), zmenený zdroj novú a starý súbor zmizne."""
+    import os
+    import tempfile
+
+    import pandas as pd
+
+    from tester.compare import csharp_backtest as cb
+
+    monkeypatch.setattr(tempfile, "gettempdir", lambda: str(tmp_path / "tmp"))
+    (tmp_path / "tmp").mkdir()
+    src = tmp_path / "MGC_USD-1m.feather"
+    dates = pd.date_range("2022-12-30", "2023-01-02", freq="1h", tz="UTC")
+    pd.DataFrame({"date": dates, "open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0}).to_feather(src)
+    a = cb._l_file(src, "MGC")
+    assert cb._l_file(src, "MGC") == a
+    assert pd.to_datetime(pd.read_feather(a)["date"], utc=True).min() >= pd.Timestamp("2023-01-01", tz="UTC")
+    st = src.stat()
+    os.utime(src, ns=(st.st_atime_ns, st.st_mtime_ns + 10**9))
+    b = cb._l_file(src, "MGC")
+    assert b != a and b.exists() and not a.exists()
+    assert sorted(p.name for p in (tmp_path / "tmp").iterdir()) == [b.name]

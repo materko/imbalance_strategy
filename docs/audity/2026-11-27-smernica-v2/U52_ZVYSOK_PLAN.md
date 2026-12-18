@@ -308,7 +308,8 @@ Kroky:
     `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a priame volania
     `compare_frames` v testoch. `fill_report.run_case` od 18. 12. 2026 nechá len minúty L
     (`test_fill_report.py`).
-    Dočasný feather pri ES a MGC obíde cache C# (`LoadM1`), každý beh číta L znova.
+    Súbor len s L pri ES a MGC je od 18. 12. 2026 jeden pre zdroj a hranice L (`csharp_backtest._l_file`), cache C#
+    (`LoadM1`) ho znova použije.
 - Burza `tester` mala `ohlcv_candle_limit` 1000 a Freqtrade odmietol stratégie s predhistóriou nad 4999 barov
   (`sigma*`, `tks*`, `ivb*` na 5m). Hotové 17. 12. 2026: limit 20000 a `k-eff-series --retry-errors`.
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,
