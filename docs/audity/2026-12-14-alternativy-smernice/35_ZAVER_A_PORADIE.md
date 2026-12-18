@@ -57,7 +57,11 @@ charakteristika, kód a report), kontrolou A → B → C a commitom.
    profiloch.
 4. **E4.** Spresní odhad výkonnosti a rizika schválených. Prahy nemení.
 5. **E1R-X**, len ak bude treba presnejšie globálne FWER ako union bound.
-6. **Nezávislé overenie** akejkoľvek navrhovanej zmeny na nových mechanizmoch generovania (seedy 10 000 000+), až
+6. **Finálne porovnanie variantov WF** (doplnené 18. 12. 2026 podľa schválenia zo 17. 12., bod 8; nespúšťa sa):
+   tvrdá proti diagnostickej stabilite, K4 proti K8, produkčné, alternatívne a diagnostické WFE, každý variant aj
+   s filtrom vybraným v E5. Plán v [41](41_METODIKA_E5.md) § 11, výsledok len do návrhu finálnej kandidátskej
+   smernice V3.
+7. **Nezávislé overenie** akejkoľvek navrhovanej zmeny na nových mechanizmoch generovania (seedy 10 000 000+), až
    keď sa niektorý kandidát rozhodne navrhnúť.
 
 ## 5. Čo sa nemení

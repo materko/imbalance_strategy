@@ -139,10 +139,19 @@
    "ranges": [
     [
      4500000,
+     4619999
+    ]
+   ],
+   "purpose": "E5 sady vývoj a výber (stage e5)"
+  },
+  "e5c": {
+   "ranges": [
+    [
+     4620000,
      4699999
     ]
    ],
-   "purpose": "rezervované pre E5 (tri sady)"
+   "purpose": "E5 potvrdzovacia sada (stage e5c, až po commite výberu)"
   },
   "e4": {
    "ranges": [

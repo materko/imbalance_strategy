@@ -379,7 +379,8 @@ def write_report(stage: str) -> str:
         raise SystemExit("e1: report robí docs/audity/2026-12-14-alternativy-smernice/12_e1_report.py")
     if stage == "e2":
         raise SystemExit("e2: report robí docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py")
-    own = {"e2rt": "23_e2rt_report.py", "e1h": "27_e1h_report.py", "e1r": "30_e1r_report.py", "e3": "38_e3_report.py"}
+    own = {"e2rt": "23_e2rt_report.py", "e1h": "27_e1h_report.py", "e1r": "30_e1r_report.py", "e3": "38_e3_report.py",
+           "e5": "43_e5_report.py", "e5c": "43_e5_report.py"}
     if stage in own:
         raise SystemExit(f"{stage}: report robí docs/audity/2026-12-14-alternativy-smernice/{own[stage]}")
     d = Path(CALIBRATION_WORK) / stage

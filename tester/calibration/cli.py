@@ -69,9 +69,12 @@ SIZES = {
     "e1r": {"fwer": 40_000, "alt": 10_000, "validate": 200_000},
     #: výskumná fáza E3-A a E3-B (37_METODIKA_E3AB.md): sila a ochrana podľa N, PF a trhu s rozdielnou históriou
     "e3": {"power": 100, "null": 400},
+    #: výskumná fáza E5 (41_METODIKA_E5.md): filtre degradácie; e5 = sady vývoj a výber, e5c = potvrdenie
+    "e5": {"worlds": 10_800},
+    "e5c": {"worlds": 5_400},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -119,6 +122,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e3 import plan as e3_plan
 
         return e3_plan()
+    if stage in ("e5", "e5c"):
+        from .e5 import plan as e5_plan
+
+        return e5_plan(("potvrdenie",) if stage == "e5c" else ("vyvoj", "vyber"))
     if stage == "e1h":
         from .e1h import plan as e1h_plan
 
@@ -345,6 +352,10 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
             from .e3 import run_job as e3_run
 
             out = e3_run(job, amp)
+        elif job["kind"] == "e5":
+            from .e5 import run_job as e5_run
+
+            out = e5_run(job, amp)
         elif job["kind"] in ("vault_re", "e0new"):
             from .e0 import run_job as e0_run
 
@@ -404,7 +415,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -420,7 +431,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3"):   # ten istý snapshot ako potvrdenie
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c"):   # ten istý snapshot ako potvrdenie
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -523,6 +534,17 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(inp)
         os.environ["CALIBRATION_E1R_INPUTS"] = str(inp)
         snap[str(inp)] = hashlib.sha256(inp.read_bytes()).hexdigest()
+    if out.name in ("e5", "e5c"):   # amplitúdy = overená kalibrácia E3 (37 § 2), kópia so sha z koncovej meta E3
+        cal = out / "calibration.json"
+        if not cal.exists():
+            src = out.parent / "e3" / "calibration.json"
+            ends = sorted((out.parent / "e3").glob("meta-*-end.json"))
+            want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
+                                                 ).items()} if ends else {}
+            if not src.exists() or hashlib.sha256(src.read_bytes()).hexdigest() != want.get("calibration.json"):
+                raise SystemExit(f"{out.name}: kalibrácia E3 chýba alebo nesedí s jej meta — nesmie sa prepočítať")
+            shutil.copyfile(src, cal)
+        snap[str(cal)] = hashlib.sha256(cal.read_bytes()).hexdigest()
     if out.name == "e3" and (out / "calibration.json").exists():   # kalibrácia E3 (počíta ju beh, potom sa stráži)
         snap[str(out / "calibration.json")] = hashlib.sha256((out / "calibration.json").read_bytes()).hexdigest()
     if out.name in ("confirm_alt", "e0", "e2", "e2rt"):   # amplitúdy výhody = definícia scenárov z ALT2
@@ -604,7 +626,26 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
                   "docs/audity/2026-12-14-alternativy-smernice/30_e1r_report.py"),
           "e3": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/37_METODIKA_E3AB.md",
                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
-                 "docs/audity/2026-12-14-alternativy-smernice/38_e3_report.py")}
+                 "docs/audity/2026-12-14-alternativy-smernice/38_e3_report.py"),
+          "e5": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/41_METODIKA_E5.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                 "docs/audity/2026-12-14-alternativy-smernice/43_e5_report.py"),
+          "e5c": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/41_METODIKA_E5.md",
+                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/43_e5_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/44_E5_VYBER.json")}
+
+
+def _e5c_guard(code: str, snap: dict[str, str] | None) -> None:
+    """Potvrdenie E5 (41 § 7, § 8): len s víťazom výberu, tým istým kódom a vstupmi ako stage e5."""
+    sel = json.loads(Path(FROZEN["e5c"][-1]).read_text(encoding="utf-8"))
+    if not sel.get("winner"):
+        raise SystemExit("e5c: výber nemá prípustný filter — potvrdenie sa nespúšťa (41 § 7)")
+    if sel.get("code") != code:
+        raise SystemExit(f"e5c: odtlačok kódu {code} sa líši od výberu {sel.get('code')}")
+    names = {Path(k).name: v for k, v in (snap or {}).items()}
+    if names != sel.get("inputs"):
+        raise SystemExit("e5c: vstupy (vaults.json, kalibrácia E3) sa líšia od výberu")
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
@@ -628,6 +669,9 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
             raise SystemExit(f"{stage}: --limit nie je povolený (skúšobné riadky by vstúpili do plánu)")
         if not _frozen_ok(stage):
             raise SystemExit(f"{stage}: metodika alebo tester/calibration nie sú commitnuté a čisté")
+        if stage == "e5c" and subprocess.run(["git", "ls-files", "--error-unmatch", FROZEN["e5c"][-1]],
+                                             capture_output=True).returncode:
+            raise SystemExit("e5c: zafixovaný výber 44_E5_VYBER.json nie je commitnutý (41 § 7)")
         if stage not in ("confirm_alt", "e0", "e1", "e2"):     # predštartová kontrola kolízií seedov (40_AUDIT_SEEDOV)
             from .seedcheck import preflight
 
@@ -638,6 +682,8 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
     code0 = _code_fingerprint()
     if stage in ISOLATED_STAGES and code0 == "?":
         raise SystemExit(f"{stage}: odtlačok kódu sa nedá spočítať (git)")
+    if stage == "e5c":
+        _e5c_guard(code0, snap)
     if stage in ISOLATED_STAGES:   # pokračovanie len s tým istým kódom a vstupmi
         prev = {(r.get("code"), json.dumps(r.get("inputs"), sort_keys=True)) for r in _load_runs(stage)}
         if prev - {(code0, json.dumps(snap, sort_keys=True))}:

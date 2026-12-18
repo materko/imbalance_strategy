@@ -27,7 +27,7 @@ from tradebot.core.paths import CALIBRATION_WORK  # noqa: E402
 
 OUT = HERE / "40_AUDIT_SEEDOV_report.md"
 JS = HERE / "40_audit_seedov.json"
-SPAN_STAGES = ("e2", "e2rt", "e3")          # DegradedWorld: vlastné rozpätie sveta
+SPAN_STAGES = ("e2", "e2rt", "e3", "e5", "e5c")          # DegradedWorld: vlastné rozpätie sveta
 SEQ_STAGES = {"e1": 3_200_000, "e1h": 3_700_000, "e1r": 3_600_000}
 WF_MAX = 8
 REGISTRY = ROOT / "tester" / "calibration" / "seed_registry.json"
@@ -49,7 +49,8 @@ ALLOCATIONS: dict[str, dict[str, Any]] = {
     "e1r": {"ranges": [], "root": 3_600_000, "purpose": "SeedSequence koreň 3 600 000"},
     "e1h": {"ranges": [], "root": 3_700_000, "purpose": "SeedSequence koreň 3 700 000"},
     "e3": {"ranges": [[4_300_000, 4_499_999]], "purpose": "E3-A a E3-B"},
-    "e5": {"ranges": [[4_500_000, 4_699_999]], "purpose": "rezervované pre E5 (tri sady)"},
+    "e5": {"ranges": [[4_500_000, 4_619_999]], "purpose": "E5 sady vývoj a výber (stage e5)"},
+    "e5c": {"ranges": [[4_620_000, 4_699_999]], "purpose": "E5 potvrdzovacia sada (stage e5c, až po commite výberu)"},
     "e4": {"ranges": [[4_700_000, 4_899_999]], "purpose": "rezervované pre E4"},
     "smoke": {"ranges": [[4_900_000, 4_999_999]], "smoke": True, "purpose": "len dymové a technické testy (od 16. 12. 2026)"},
     "kalibracia": {"ranges": [], "purpose": "CALIBRATION_SAMPLE_SEED 9 000 000 001 a VERIFY_SAMPLE_SEED 9 000 000 002 "
