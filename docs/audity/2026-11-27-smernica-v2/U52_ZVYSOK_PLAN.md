@@ -107,7 +107,9 @@ Kroky 1 až 3 hotové 16. 12. 2026 (`tester/tests/test_keff_roll.py`). Krok 4 ho
   aj tie bez `roll_adjusted`, ktoré dajú ten istý rad ako predtým.
 - `--roll-adjust` dostane len kľúč s `roll_adjusted` na nástroji s rollmi, takže BTC (Freqtrade) beží ako predtým.
 - `k-eff --write` série `off` pri kľúčoch s rollmi odmietne; starý súbor zapíše len `--allow-off`.
-- Na neskôr: zadanie dávky na hub bez `--plan-total`; trezor (`vault_t_req`, `open_vault`) režim k_eff nečíta.
+- Hotové 18. 12. 2026: dávka na hube nesie `--plan-total` (od 10 zadaní), `--keys` nechá súbor sérií úplný.
+- Hotové 18. 12. 2026: trezor B pri inom režime k_eff, než drží hypotéza, počíta m = k s varovaním; otvorenie B
+  uloží m a t_req pre vyhodnotenie.
 
 ## 5. Prenos nastavení pri doplnení analytiky a hyperopte cez webapp
 
@@ -312,5 +314,6 @@ Kroky:
     `test_golden_tv_draw.py`, `test_golden_tv_elliott.py`, `tradebot/tests/test_multicharts.py:380`,
     `test_mt5_static_host.py`. Presun potrebuje nové exporty z TradingView, alebo výnimku. **Rozhodnuté 17. 12. 2026** (tlačidlo „Nové exporty
     z TV“): golden okno ide do L BTC. Návod na export: [GOLDEN_L_EXPORT.md](GOLDEN_L_EXPORT.md). Čaká na exporty.
-  - `test_webapp.py` (riadky 105, 490, 1403) má okná v roku A; či čítajú dáta, nikto neskontroloval.
+  - `test_webapp.py` (riadky 105, 395, 490, 1403): skontrolované 18. 12. 2026. Okná sú len v syntetických záznamoch
+    behov a v zostavení príkazu (`build_command`); dáta trhu tieto testy nečítajú.
   - Testy načítajú celý 1m súbor a okno vystrihnú až potom (`csharp_backtest.run_python`, `scan_zones._load`).
