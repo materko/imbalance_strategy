@@ -73,7 +73,9 @@ SIZES = {
     "e5": {"worlds": 10_800},
     "e5c": {"worlds": 5_400},
     #: výskumná fáza E3-C (52_METODIKA_E3C.md): profily TF, závislosť, rodiny, nízka frekvencia, dĺžka histórie, náklady
-    "e3c": {"jobs": 37_150},
+    "e3c": {"jobs": 38_000},
+    #: dymový beh E3-C (vrstvená vzorka plánu, seedy 4 970 000+; `e3c.smoke_plan`)
+    "e3c_smoke": {"jobs": 311},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
 ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c")
@@ -128,6 +130,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e3c import plan as e3c_plan
 
         return e3c_plan()
+    if stage == "e3c_smoke":
+        from .e3c import smoke_plan
+
+        return smoke_plan()
     if stage in ("e5", "e5c"):
         from .e5 import plan as e5_plan
 
@@ -433,7 +439,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -449,7 +455,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c"):   # ten istý snapshot ako potvrdenie
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke"):   # ako potvrdenie
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -552,7 +558,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(inp)
         os.environ["CALIBRATION_E1R_INPUTS"] = str(inp)
         snap[str(inp)] = hashlib.sha256(inp.read_bytes()).hexdigest()
-    if out.name in ("e5", "e5c", "e3c"):   # amplitúdy = overená kalibrácia E3 (37 § 2), kópia so sha z koncovej meta E3
+    if out.name in ("e5", "e5c", "e3c", "e3c_smoke"):   # amplitúdy = overená kalibrácia E3 (37 § 2), kópia so sha z koncovej meta E3
         cal = out / "calibration.json"
         if not cal.exists():
             src = out.parent / "e3" / "calibration.json"
@@ -563,7 +569,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
                 raise SystemExit(f"{out.name}: kalibrácia E3 chýba alebo nesedí s jej meta — nesmie sa prepočítať")
             shutil.copyfile(src, cal)
         snap[str(cal)] = hashlib.sha256(cal.read_bytes()).hexdigest()
-    if out.name == "e3c":           # parametre generátora, amplitúdy a profily TF (commitnuté; kópia so sha)
+    if out.name in ("e3c", "e3c_smoke"):   # parametre generátora, amplitúdy a profily TF (commitnuté; kópia so sha)
         from .e3c import PARAMS_PATH, PROFILES_PATH
 
         for src in (PARAMS_PATH, PROFILES_PATH):
@@ -760,7 +766,7 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 cal[sid] = c
                 cal_path.write_text(json.dumps(cal, indent=1, ensure_ascii=False), encoding="utf-8")
     amps = {k: v["amp"] for k, v in cal.items()}
-    if stage == "e3c":             # amplitúdy E3-C (rodina, PF, náklad) zo snapshotu parametrov generátora
+    if stage in ("e3c", "e3c_smoke"):   # amplitúdy E3-C (rodina, PF, náklad) zo snapshotu parametrov generátora
         amps.update({k: v["amp"] for k, v in json.loads((out / "inputs" / "e3c_params.json").read_text(
             encoding="utf-8"))["amps"].items()})
     if stage == "e3":              # kalibrácia PF optima musí sedieť na L aj v B (37 § 2) — inak sa beh nespustí
@@ -787,7 +793,7 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 print(f"kolo {rnd}: {len(todo)} behov", flush=True)
             with mp.get_context("spawn").Pool(jobs_n) as pool, runs.open("a", encoding="utf-8") as f:
                 for i, r in enumerate(pool.imap_unordered(_worker, [(j, amps) for j in todo], chunksize=4), 1):
-                    if isolated_stage:
+                    if isolated_stage or stage == "e3c_smoke":    # dymový beh E3-C testuje aj bránu reportu
                         r.update(code=code0, inputs=snap)
                     f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
                     f.flush()

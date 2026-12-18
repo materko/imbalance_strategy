@@ -301,7 +301,8 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     oos_days = (end - _add_months(l0, m.wf[0])).days
     first_days = (_add_months(l0, m.wf[0]) - l0).days
     expected = n_first / first_days * oos_days if first_days else None
-    plan6 = build_plan(space, strategy="aosapt", goal="break_even")
+    # výnimka § 16: aj WF učí s dnom 20 za rok (produkcia `--min-trades 20`, smernica/pipeline.py); inak predvolené dno
+    plan6 = build_plan(space, strategy="aosapt", goal="break_even", min_trades=min_trades if few_trades else None)
     st["k6"] = {"expected_oos": expected}
     for name, kind, value, ep in WF_SCHEMES:
         if schemes is not None and name not in schemes:

@@ -53,7 +53,7 @@ W3 = {1.00: 400, 1.50: 150, 1.75: 150, 2.00: 150}            # C3
 W4 = {1.00: 200, 1.50: 150, 1.75: 150, 2.00: 150}            # C4 (nuly len v agregovaných skupinách, 52 § 6)
 FAMILIES_C2 = ("binary", "garch", "regime")
 N_C2 = (1000, 2000)
-FREQ_C3 = (20, 30, 50, 75, 100, 150, 250)
+FREQ_C3 = (20, 30, 50, 75, 100, 150, 250, 375)     # 375 ≈ rýchly profil 3m (oddelenie profilu od frekvencie, 52 § 5.5)
 FREQ_EXC = {"C3": 100, "C4": 50}   # výnimka 20/rok sa počíta pri frekvencii ≤ 100 (C3) a ≤ 50 (C4)
 L_YEARS_C4 = (2.5, 3.4, 5.0, 7.0, 10.0)
 FREQ_C4 = (20, 50, 100, 225)
@@ -298,6 +298,20 @@ class ProfileWorld(DegradedWorld):
             p = p + 0.06 * self.reg[idx]
         return np.where(self.u[idx] < np.clip(p, 0.0, 1.0), s.rr, -1.0)
 
+    def gross_pf(self, params: dict[str, Any], window: tuple[float, float]) -> float | None:
+        """Populačný PF konfigurácie v období **pred nákladmi** (pravda binárnym vzorcom s c = 0, jedna pozícia)."""
+        from .world import grid_x
+
+        s = self.scenario
+        idx, _ = self.r_gross(params)
+        idx = idx[self._one_position(params, idx)]
+        idx = idx[(self.t_open[idx] >= window[0]) & (self.t_open[idx] < window[1])]
+        if not len(idx):
+            return None
+        p = np.clip((1.0 + self.amp * self._g(idx, grid_x(params)) * self._m[idx]) / (1.0 + s.rr), 0.0, 1.0)
+        loss = float((1 - p).sum())
+        return float((p * s.rr).sum()) / loss if loss > 0 else None
+
     def r_gross(self, params: dict[str, Any], *, delay: bool = False) -> tuple[np.ndarray, np.ndarray]:
         """Ako `World.r_gross`; pri ρ ≠ 0 (binárna) sa výsledky obchodov po jednej pozícii berú z Markovovho reťazca
         v poradí vstupu (udalosti, ktoré konfigurácia pri jednej pozícii nevyplní, ostávajú nezávislé a nepoužijú sa)."""
@@ -427,6 +441,33 @@ def plan() -> list[dict[str, Any]]:
     return jobs
 
 
+def smoke_plan() -> list[dict[str, Any]]:
+    """Dymový beh (stage `e3c_smoke`, 52 § 7): vrstvená vzorka plánu — každá časť, bunka, závislosť a variant C5
+    (C0 3, C1/C2/C3/C5 po 2, C4 po 1 svete), seedy prečíslované do 4 970 000+ (nikdy výskum), párovanie zachované."""
+    pick: list[dict[str, Any]] = []
+    seen: dict[tuple, int] = {}
+    for j in plan():
+        g = (j["part"], j.get("cell"), j.get("dep"), j.get("c5"))
+        lim = 2 if j["part"] in ("C1", "C2", "C3", "C5") else (3 if j["part"] == "C0" else 1)
+        if seen.get(g, 0) < lim:
+            seen[g] = seen.get(g, 0) + 1
+            pick.append(j)
+    remap: dict[int, int] = {}
+    out = []
+    for j in pick:
+        ws = j.get("world_seed", j["seed"])
+        remap.setdefault(ws, SMOKE_SEED0 + len(remap))
+        j = {k: v for k, v in j.items() if k != "key"}
+        j["seed"] = remap[ws]
+        if "world_seed" in j:
+            j["world_seed"] = remap[ws]
+        j["key"] = json.dumps(j, sort_keys=True)
+        out.append(j)
+    if max(remap.values()) >= 4_980_000:
+        raise ValueError("e3c_smoke: seedy mimo 4 970 000 – 4 979 999")
+    return out
+
+
 def amp_needs() -> list[tuple[str, float, float]]:
     out = set()
     for j in plan():
@@ -476,7 +517,7 @@ def _vault_parts(rows: list[dict[str, Any]], timerange: str, mc: dict[str, Any],
            "pf": ve["pf"], "trades": ve["trades"], "years_positive": ve.get("years_positive")}
     if not few:
         a = _alt_vault(rows, ve["t_req"], timerange)
-        other = ve["trades"] >= 150 and ve["pf"] >= 1.10 and (ve.get("years_positive") or 0) >= 0.6
+        other = ve["status"] != "⏳" and ve["pf"] >= 1.10 and (ve.get("years_positive") or 0) >= 0.6   # dno ako 8b
         out["alt"] = {**a, "passed": bool(a.get("pass_t")) and other}
     return out
 
@@ -511,6 +552,8 @@ def run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
             out["truth_e2"] = {k: world.truth(cand, per[k]) for k in ("L", "B")}
             out["truth_e2"]["opt_L"] = world.truth(world.opt_params(), per["L"])
             out["truth_e2"]["opt_B"] = world.truth(world.opt_params(), per["B"])
+            out["truth_e2"]["gross_B"] = world.gross_pf(cand, per["B"])            # PF pred nákladmi (52 § 5.4)
+            out["truth_e2"]["opt_gross_B"] = world.gross_pf(world.opt_params(), per["B"])
         if cand:
             ex.update(_extras(runner, cand, market, mc, per, rng))
             out["k8_alt"] = _vault_parts(runner.rows(cand, mc["B_range"]), mc["B_range"], mc, market, False).get("alt")
@@ -625,9 +668,31 @@ TOL = {"pf": 0.02, "freq": 0.05, "hold": 0.10, "overnight": 0.05, "multi": 0.05,
 
 
 def _probe(profile: str, per_year: float, gp: dict[str, Any], seed: int, *, amp: float = 0.0, rho: float = 0.0,
-           family: str = "binary", pf: float = 1.50, cost: float = BASE_COST, scale: float = 1.0) -> ProfileWorld:
-    scn = Scenario(**_scn(pf, family, "MNQ", cost))
-    return ProfileWorld(scn, seed, amp=amp, profile=profile, per_year=per_year, rho=rho, gen=gp, scale=scale)
+           family: str = "binary", pf: float = 1.50, cost: float = BASE_COST, scale: float = 1.0, market: str = "MNQ",
+           l_years: float | None = None) -> ProfileWorld:
+    scn = Scenario(**_scn(pf, family, market, cost))
+    return ProfileWorld(scn, seed, amp=amp, profile=profile, per_year=per_year, rho=rho, gen=gp, scale=scale,
+                        l_years=l_years)
+
+
+def _truth_pf(ws: list[ProfileWorld], period: str) -> tuple[float, float]:
+    """(čistý, hrubý) populačný PF optima zlúčený cez svety v období L alebo B (presná pravda)."""
+    w0 = ws[0]
+    tb = (_ts(w0.L[0]), _ts(w0.L[1]) + 86400) if period == "L" else (_ts(w0.B[0]), _ts(w0.B[1]) + 86400)
+    tr = [w.truth(w.opt_params(), tb) for w in ws]
+    net = sum(t.get("win") or 0 for t in tr) / sum(t.get("loss") or 0 for t in tr)
+    from .world import grid_x
+
+    gw = gl = 0.0
+    for w in ws:
+        op = w.opt_params()
+        idx, _ = w.r_gross(op)
+        idx = idx[w._one_position(op, idx)]
+        idx = idx[(w.t_open[idx] >= tb[0]) & (w.t_open[idx] < tb[1])]
+        p = np.clip((1.0 + w.amp * w._g(idx, grid_x(op))) / (1.0 + w.scenario.rr), 0.0, 1.0)
+        gw += float((p * w.scenario.rr).sum())
+        gl += float((1 - p).sum())
+    return net, gw / gl
 
 
 def _shape_of(ws: list[ProfileWorld]) -> dict[str, float]:
@@ -741,11 +806,9 @@ def verify(par: dict[str, Any]) -> dict[str, Any]:
                   for s in seeds[:20]]
             res = {}
             for p in ("L", "B"):
-                tb = (_ts(ws[0].L[0]), _ts(ws[0].L[1]) + 86400) if p == "L" else (_ts(ws[0].B[0]), _ts(ws[0].B[1]) + 86400)
-                tr = [w.truth(w.opt_params(), tb) for w in ws]
-                res[p] = sum(t.get("win") or 0 for t in tr) / sum(t.get("loss") or 0 for t in tr)
+                res[p], res[f"{p}_gross"] = _truth_pf(ws, p)
         out["pf"][key] = res
-        for p, v in res.items():
+        for p, v in ((k, v) for k, v in res.items() if k in ("L", "B")):
             if abs(v - pf if pf != 1.00 else v - 1.00) > TOL["pf"]:
                 out["problems"].append(f"PF {key} {p} {v:.3f}")
     for key, gp in gen.items():
@@ -754,6 +817,25 @@ def verify(par: dict[str, Any]) -> dict[str, Any]:
         out["freq"][key] = sh["per_year"]
         if abs(sh["per_year"] / float(f) - 1) > TOL["freq"]:
             out["problems"].append(f"frekvencia {key} {sh['per_year']:.1f}")
+    # syntetický trh (C4): tie isté parametre generátora dávajú cieľovú frekvenciu aj na SYN (kontrola A, M5)
+    for ly, f in ((2.5, 20), (5.0, 100), (10.0, 225)):
+        with synthetic_market(ly) as mk:
+            gk = gen_key(C3_PROFILE, f)
+            sh = _shape_of([_probe(C3_PROFILE, f, gen[gk], s, market=mk, l_years=ly) for s in seeds[:20]])
+        out["freq"][f"{mk}|{gk}"] = sh["per_year"]
+        if abs(sh["per_year"] / f - 1) > TOL["freq"]:
+            out["problems"].append(f"frekvencia {mk} {gk} {sh['per_year']:.1f}")
+    # binárny PF 1,50 na každom priamom profile (PF optima nezávisí od časovania; kontrola A, M5)
+    a15 = par["amps"][amp_key("binary", 1.50, BASE_COST)]["amp"]
+    out["pf_profiles"] = {}
+    for prof in DIRECT:
+        f = round(profile_of(prof)["per_year"])
+        ws = [_probe(prof, f, gen[gen_key(prof, f)], s, amp=a15, scale=4.0) for s in seeds[:20]]
+        r = {p: _truth_pf(ws, p) for p in ("L", "B")}
+        out["pf_profiles"][prof] = r
+        for p, (net, _g) in r.items():
+            if abs(net - 1.50) > TOL["pf"]:
+                out["problems"].append(f"PF profil {prof} {p} {net:.3f}")
     for prof in DIRECT:
         t = profile_of(prof)
         gk = gen_key(prof, round(t["per_year"]))
@@ -782,7 +864,7 @@ def main(argv: list[str] | None = None) -> int:
     import argparse
 
     ap = argparse.ArgumentParser(prog="python -m tester.calibration.e3c")
-    ap.add_argument("cmd", choices=("params", "verify", "plan"))
+    ap.add_argument("cmd", choices=("params", "verify", "missing", "plan"))
     a = ap.parse_args(argv)
     if a.cmd == "plan":
         import collections
@@ -791,8 +873,17 @@ def main(argv: list[str] | None = None) -> int:
         c = collections.Counter((j["part"], j.get("dep", "")) for j in jobs)
         print(len(jobs), dict(c))
         return 0
-    if a.cmd == "verify":          # len overenie nad existujúcimi parametrami a amplitúdami
+    if a.cmd in ("verify", "missing"):   # overenie (a pri `missing` doplnenie hustoty nových kombinácií plánu)
         par = json.loads(PARAMS_PATH.read_text(encoding="utf-8"))
+        if a.cmd == "missing":
+            for prof, f, _ly in gen_needs():
+                key = gen_key(prof, f)
+                if key not in par["gen"]:
+                    nb = par["nb"][prof]
+                    par["gen"][key] = _solve_lam(prof, f, {"day_cap": nb["day_cap"], "nb_k": nb["nb_k"]})
+            have = set(par["amps"])
+            if {amp_key(*x) for x in amp_needs()} - have:
+                raise SystemExit("chýbajú amplitúdy — treba `params`")
         _PAR.clear()
         _PAR.update(par)
     else:

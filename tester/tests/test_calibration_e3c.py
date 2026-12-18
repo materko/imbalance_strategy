@@ -173,3 +173,46 @@ def test_alt_job_defaults_unchanged() -> None:
 def test_scenario_replace_cost_keeps_id() -> None:
     s = Scenario(**e3c._scn(1.50))
     assert replace(s, cost_r=0.07).id == s.id                     # svet nezávisí od nákladu (Scenario.id bez nákladu)
+
+
+def test_markov_variable_p_keeps_mean() -> None:
+    rng = np.random.default_rng([T0, 2])
+    p = rng.uniform(0.30, 0.55, 300_000)
+    u = rng.uniform(size=len(p))
+    for rho in (0.10, -0.10):
+        w = e3c.markov_wins(u, p, rho).astype(float)
+        assert abs(w.mean() - p.mean()) < 0.004
+
+
+def test_exception_wf_uses_floor_20(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Výnimka § 16: krok 4 aj WF (krok 6) dostanú plán s dnom 20 za rok (kontrola A, B1); bez výnimky predvolené."""
+    from tester import hyperopt
+    from tester.calibration import alternatives
+
+    seen: list = []
+    real = hyperopt.build_plan
+
+    def spy(space, **kw):
+        seen.append(kw.get("min_trades"))
+        return real(space, **kw)
+
+    monkeypatch.setattr(hyperopt, "build_plan", spy)
+
+    class Stop(Exception):
+        pass
+
+    def stop(*a, **k):
+        raise Stop
+
+    monkeypatch.setattr(alternatives, "wf_custom", stop)
+    w = _w("hodinovy", 50, T0 + 300, amp=0.3, pf=2.0)
+    for few, want in ((True, [20, 20]), (False, [50, None])):
+        seen.clear()
+        try:
+            alternatives.alt_job(w.scenario, T0 + 300, 0.3, unified=True, epochs4=20, schemes=("prod",), world=w,
+                                 min_trades=20 if few else 50, few_trades=few)
+        except Stop:
+            pass
+        if seen and len(seen) == 1:          # kandidát nevznikol: WF sa nespustil, test nevypovedá
+            pytest.skip("bez kandidáta kroku 4 na testovacom svete")
+        assert seen[:2] == want
