@@ -264,3 +264,22 @@ def test_dopyt_bez_zmeny_necita_vsetky_riadky_a_cudzi_zapis_vidi(tmp_path: Path)
     assert len(store.all()) == 9 and store.all() == store._scan()
     store.index.forget(_record(4)["id"])                                       # to isté z vlastného procesu
     assert len(store.all()) == 9
+
+
+def test_pole_vysledku_z_indexu_je_to_iste_co_zo_suborov(tmp_path: Path):
+    """`RunIndex.result_field` (značka §17, SMERNICA §20 bod 5) dá pre známe behy to isté, čo `run.json`."""
+    import pytest
+
+    store = RunStore(tmp_path / "runs")
+    for i in range(1, 5):
+        rec = _record(i)
+        if i % 2:
+            rec["result"].update(skipped_risk=3, risk_untestable="§17")
+        store.save(rec, trades=[], log="")
+    assert store.index.sync()
+    ids = [_record(i)["id"] for i in range(1, 5)] + ["20260101-000000-ffffff"]   # posledný v histórii nie je
+    zo_suborov = {r["id"]: (r.get("result") or {}).get("risk_untestable") for r in store._scan()}
+    assert store.index.result_field(ids, "risk_untestable") == zo_suborov
+    assert store.index.result_field([], "risk_untestable") == {}
+    with pytest.raises(ValueError):
+        store.index.result_field(ids, "x') OR 1=1 --")

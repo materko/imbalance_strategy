@@ -310,12 +310,13 @@ def hypothesis_states(cache: FileCache | None = None) -> dict[str, dict[str, Any
     return out
 
 def catalog(records: list[dict[str, Any]], load_run, load_trades=None, cache: FileCache | None = None,
-            runs_root: Path | None = None) -> list[dict[str, Any]]:
+            runs_root: Path | None = None, index: Any = None) -> list[dict[str, Any]]:
     """Karta za každú stratégiu registry. `load_run(id)` vráti celý záznam behu (so `series`),
     `load_trades(id)` jeho obchody (na „kde zatvára v R“; bez neho sa nepočíta).
 
     `cache` (`filecache.FileCache`) = profily, vysvetlivky, analytiky a register sa otvoria, len keď sa zmenili;
-    s `runs_root` (adresár behov) aj krivka a R najlepšieho behu. Výsledok je ten istý ako bez cache."""
+    s `runs_root` (adresár behov) aj krivka a R najlepšieho behu. Výsledok je ten istý ako bez cache.
+    S `index` (`RunIndex` histórie) nesie stav hypotézy a profilu poznámku §17 (`s17`, SMERNICA §20 bod 5)."""
     by_strategy: dict[str, list[dict[str, Any]]] = {}
     for rec in records:
         by_strategy.setdefault(strategy_of(rec), []).append(rec)
@@ -325,6 +326,26 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None, cache: Fi
 
     def run_file(run_id: str, name: str) -> Path | None:
         return Path(runs_root) / run_id / name if cache is not None and runs_root is not None else None
+
+    s17_memo: dict[str, str | None] = {}
+
+    def s17_of(hypothesis: str | None) -> str | None:
+        """Poznámka §17 hypotézy z indexu lokálnej histórie pri každom skladaní; stav nemení a do súborov nejde."""
+        if index is None or not hypothesis:
+            return None
+        if hypothesis not in s17_memo:
+            from ... import register as rg
+            from ...overfit import untestable_s17
+
+            try:
+                js = rg._jsonl(hypothesis, None)
+                ids = cached("register_runs", js, lambda: [str(r["run"]) for r in rg._lines(hypothesis, None)
+                                                           if r.get("run")])
+                res = untestable_s17(hypothesis, ids=ids, index=index)
+            except (rg.RegisterError, OSError, ValueError):
+                res = None
+            s17_memo[hypothesis] = res["note"] if res else None
+        return s17_memo[hypothesis]
 
     out = []
     hyp = hypothesis_states(cache)
@@ -365,6 +386,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None, cache: Fi
         profiles.sort(key=lambda p: profile_order(p["v2"], p["name"]))
         for i, p in enumerate(profiles):
             p["rank"] = i
+            p["v2"]["s17"] = s17_of(p["v2"]["hypothesis"]) if p["v2"]["stav"] else None
 
         best_out = None
         if best:
@@ -388,7 +410,7 @@ def catalog(records: list[dict[str, Any]], load_run, load_trades=None, cache: Fi
             for k in (getattr(spec, "base_key", None), getattr(spec, "logic_of", None), key,
                       re.sub(r"(neteod|net|eod|es|mgc|mym|btc|eur|mnq)+$", "", key)):
                 if k and k in hyp and (trh is None or hyp[k]["market"] == trh):
-                    h = hyp[k]
+                    h = {**hyp[k], "s17": s17_of(hyp[k]["hypothesis"])}
                     break
         out.append({
             "stav": min(stavy, key=lambda s: STAV_RANK.get(s, 9)) if stavy else (h or {}).get("stav"),
@@ -477,7 +499,8 @@ def build(ctx: AppContext) -> APIRouter:
             with cache_lock:
                 if key is not None and cache["key"] == key:
                     return cache["value"]
-            value = {"strategies": catalog(store.all(), store.get, store.trades, cache=files, runs_root=store.root)}
+            value = {"strategies": catalog(store.all(), store.get, store.trades, cache=files, runs_root=store.root,
+                                         index=store.index)}
             if key is not None:
                 with cache_lock:
                     cache["key"], cache["value"] = key, value

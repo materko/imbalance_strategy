@@ -16,6 +16,10 @@ const CAT_STAV = {
   "⚠": ["⚠ legacy", "off", "legacy so zápornou správou"],
   "❌": ["❌ uzavretá", "off", "neprešla bránou — hypotéza uzavretá, nič sa nemaže"],
 };
+/** SMERNICA §20 bod 5 (18. 12. 2026, „Len zobraziť“): poznámka pri hypotéze s behom so značkou §17; stav nemení. */
+function catS17Badge(note) {
+  return note ? `<span class="cat-badge new" title="${esc(note)}">netestovateľná podľa §17</span>` : "";
+}
 const CAT_STAV_RANK = { "✅": 0, "🟡": 1, "⏳": 2, "⚠": 3, "❌": 4 };
 function catStage(f) {
   const st = f.profiles.map(p => (p.v2 || {}).stav).filter(Boolean);
@@ -131,7 +135,7 @@ function catV2Cells(p) {
   const n = (x, d = 2) => x == null ? "—" : catNum(x, d);
   const st = v.stav ? CAT_STAV[v.stav] : null;
   return [
-    `<td title="${esc(st ? `${st[2]}${v.stav_reason ? ` — ${v.stav_reason}` : ""}${v.date ? ` (${v.date})` : ""}` : "nezmerané — python -m tester.robust … --save")}">${st ? esc(v.stav) : "—"}</td>`,
+    `<td title="${esc(st ? `${st[2]}${v.stav_reason ? ` — ${v.stav_reason}` : ""}${v.date ? ` (${v.date})` : ""}` : "nezmerané — python -m tester.robust … --save")}">${st ? esc(v.stav) : "—"}${catS17Badge(v.s17)}</td>`,
     cell(n(v.pf_v2), false, "PF po nákladoch fill v2 na L"),
     cell(n(v.pf_live) + info("haircut"), false, "PF po haircute Harvey–Liu — len informácia (§13)", " muted"),
     cell(`${n(v.dsr_neff)} / ${n(v.dsr)}` + info("dsr"), false, "DSR pri N_eff / pri surovom N — len informácia (§13)", " muted"),
@@ -210,7 +214,8 @@ function catCard(f) {
     + catLiveBadges(f) + catTaskBadge(f)
     + (st ? `<span class="cat-badge ${st[1]}" title="${esc(f.hyp && !f.profiles.some(p => (p.v2 || {}).stav)
         ? `hypotéza ${f.hyp.hypothesis}: ${f.hyp.reason}` : st[2])}">${esc(st[0])}</span>`
-      : '<span class="cat-badge port" title="stav SMERNICE V2 nie je spočítaný (python -m tester.robust … --save)">— nezmerané</span>');
+      : '<span class="cat-badge port" title="stav SMERNICE V2 nie je spočítaný (python -m tester.robust … --save)">— nezmerané</span>')
+    + catS17Badge((f.hyp || {}).s17 || ((top[0] || {}).v2 || {}).s17);
   const ports = f.ports.length ? `<div class="cat-ports small muted">C# porty: ${f.ports.map(p =>
     `<button type="button" class="linkish" data-cat-open="${esc(p.key)}">${esc(p.key)}</button>`).join(", ")}</div>` : "";
   return `<article class="cat-card card" data-key="${esc(f.key)}" title="klik otvorí hodnotenie stratégie">
@@ -246,7 +251,7 @@ function catCard(f) {
           : p.deployed ? '<span class="cat-badge off" title="tento profil je nasadený, ale nebeží">zastavený</span>' : ""}
         <span class="small muted num">${s ? `PF ${catNum(s.pf, 2)} · WR ${catNum(s.wr, 0)} %` : "bez behu"}${p.haircut && p.haircut.pf_live != null
           ? ` · <span title="PF po haircute Harvey–Liu (SMERNICA V2)">po haircute ${catNum(p.haircut.pf_live, 2)}</span>` : ""}${p.v2 && p.v2.stav
-          ? ` · <span title="${esc((CAT_STAV[p.v2.stav] || [])[2] || "")}">${esc(p.v2.stav)}</span>` : ""}</span></li>`; }).join("") || '<li class="muted small">žiadny profil — len Pine defaulty</li>'}</ul>
+          ? ` · <span title="${esc((CAT_STAV[p.v2.stav] || [])[2] || "")}">${esc(p.v2.stav)}</span>${catS17Badge(p.v2.s17)}` : ""}</span></li>`; }).join("") || '<li class="muted small">žiadny profil — len Pine defaulty</li>'}</ul>
     </section>
     ${ports}
     <div class="cat-actions">

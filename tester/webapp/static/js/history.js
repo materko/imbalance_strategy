@@ -11,6 +11,15 @@ const signed = (v, d = 2, suffix = "") => v === null || v === undefined ? "—" 
 function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 function fmtVal(v) { return typeof v === "object" && v !== null ? `${v.value} ${v.unit}` : String(v); }
 
+/** SMERNICA §20 bod 5 (18. 12. 2026, „Len zobraziť“): beh so značkou `risk_untestable` = §17 dostane poznámku.
+ *  Značku zapisuje súhrn emulátora; výsledok ani stav hypotézy sa nemení. */
+const S17_NOTE = "netestovateľná podľa §17";
+function s17Untestable(res) { return (res || {}).risk_untestable === "§17"; }
+function s17Tip(res) {
+  return `riziko testu §17 vynechalo ${(res || {}).skipped_risk ?? "?"} signálov (${(res || {}).trades ?? 0} obchodov) — SMERNICA §20, len poznámka`;
+}
+function s17Chip(res) { return s17Untestable(res) ? `<span class="chip warn" title="${esc(s17Tip(res))}">${S17_NOTE}</span>` : ""; }
+
 const historyPage = { offset: 0, size: 50, query: "", seq: 0, controller: null };
 const historyPeek = { id: null };
 
@@ -27,7 +36,7 @@ function peekRun(run) {
     <div class="muted small">${esc(run.id)} · ${esc((run.created || "").replace("T", " ").slice(0, 16))}${run.user ? ` · ${esc(run.user)}` : ""}</div>
     <h3 class="peek-title">${esc((strategySpec(strat) || {}).title || strat)}</h3>
     <div class="peek-tags"><span class="chip">${esc(s.pair || "")} ${esc(s.timeframe || "")}</span><span class="chip">${esc(s.timerange || "")}</span>
-      ${s.engine ? `<span class="chip">${esc(s.engine)}</span>` : ""}${run.status !== "done" ? `<span class="chip bad">${esc(run.status)}</span>` : ""}</div>
+      ${s.engine ? `<span class="chip">${esc(s.engine)}</span>` : ""}${run.status !== "done" ? `<span class="chip bad">${esc(run.status)}</span>` : ""}${s17Chip(res)}</div>
     <div class="peek-kpis">
       ${tile("Zisk", `${res.pnl_pct != null ? (res.pnl_pct >= 0 ? "+" : "") + fmt(res.pnl_pct, 2) : "—"} %`, (res.pnl_pct || 0) >= 0 ? "pos" : "neg")}
       ${tile("PF", fmt(res.profit_factor, 2))}${tile("RR", fmt(rr, 2))}
@@ -119,7 +128,7 @@ async function loadRuns() {
     tr.innerHTML = `<td><div>${run.id}</div><div class="muted small">${(run.created || "").replace("T", " ").slice(0, 16)} · ${esc(run.user || "")}</div></td>
       <td title="${esc(strat)}">${esc((strategySpec(strat) || {}).title || strat)}</td>
       <td>${esc(run.settings?.pair || "")}<div class="muted small">${esc(run.settings?.timeframe || "3m")}</div></td><td>${esc(run.settings?.timerange || "")}<div class="muted small">fee ${run.settings?.fee != null ? (run.settings.fee * 100).toFixed(3) + " %" : "—"} · ${run.settings?.wallet ?? ""}</div></td>
-      <td class="num">${failed ? `<span class="status-failed">${esc(run.status)}</span>` : res.trades ?? "—"}</td>
+      <td class="num">${failed ? `<span class="status-failed">${esc(run.status)}</span>` : res.trades ?? "—"}${s17Untestable(res) ? `<div>${s17Chip(res)}</div>` : ""}</td>
       <td class="num">${signed(res.pnl_pct, 2, " %")}</td><td class="num">${fmt(res.profit_factor, 3)}</td>
       <td class="num">${fmt(res.winrate, 1)}</td><td class="num">${fmt(res.max_drawdown_pct, 2)}</td>
       <td class="num">${res.break_even_pct != null ? fmt(res.break_even_pct, 4) : "—"}</td>
@@ -199,6 +208,8 @@ async function openRun(id) {
     card("Break-even poplatok", res.break_even_pct != null ? `${fmt(res.break_even_pct, 4)} %` : "—", "na stranu; Binance taker 0,05 %"),
     card("Buy & hold", signed(res.market_change_pct, 2, " %"), `${res.duration_s ?? "?"} s výpočtu`),
     card("Najdlhšia séria", streakHeadline(res.streaks), "výhry / straty za sebou"),
+    s17Untestable(res) ? card("Riziko testu", `<span class="chip warn" title="${esc(s17Tip(res))}">${S17_NOTE}</span>`,
+      `${esc(res.skipped_risk ?? "?")} vynechaných signálov · SMERNICA §20`) : "",
   ].join("");
 
   drawChart(rec.series || { equity: [], market: [] }, res);

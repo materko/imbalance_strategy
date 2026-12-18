@@ -382,3 +382,37 @@ def test_odtlacok_katalogu_vidi_zmenu_registra(client, tmp_path, monkeypatch):
         fh.write('{"event": "status", "status": "❌"}\n')
     assert mod.inputs_key(store) != prvy
     assert mod.hypothesis_states()["ibs"]["stav"] == "❌"
+
+
+def test_riadok_historie_nesie_znacku_s17():
+    """SMERNICA §20 bod 5: riadok histórie nesie `risk_untestable` a `skipped_risk` pre poznámku pri behu."""
+    from tester.webapp.store import summarize_for_list
+
+    row = summarize_for_list({"id": "x", "result": {"trades": 0, "skipped_risk": 4, "risk_untestable": "§17"}}, {})
+    assert row["result"]["risk_untestable"] == "§17" and row["result"]["skipped_risk"] == 4
+
+
+def test_katalog_pocita_poznamku_s17_pri_skladani(client, tmp_path, monkeypatch):
+    """SMERNICA §20 bod 5: karta hypotézy nesie poznámku §17 z indexu lokálnej histórie; bez indexu nie, stav sa
+    nemení a udalosť `status` v registri ju nenesie."""
+    import json
+
+    from tester.webapp.api import catalog as mod
+    from tradebot.core import paths
+
+    _, store = client
+    reg = tmp_path / "register"
+    reg.mkdir()
+    monkeypatch.setattr(paths, "REGISTER_DIR", reg)
+    monkeypatch.setattr("tester.register.REGISTER_DIR", reg)
+    rid = "20261218-100000-aaaaaa"
+    store.save(_run(rid, "x", trades=0, skipped_risk=5, risk_untestable="§17"))
+    (reg / "mnq-ibs.md").write_text("# h\n", encoding="utf-8")
+    (reg / "mnq-ibs.jsonl").write_text(json.dumps({"source": "grid", "key": "ibs", "run": rid}) + "\n"
+                                       + '{"event": "status", "status": "⏳", "reason": "chýba"}\n', encoding="utf-8")
+    hyp = lambda cards: next(c for c in cards if c["key"] == "ibs")["hyp"]   # noqa: E731
+    s_indexom, bez = hyp(mod.catalog(store.all(), store.get, index=store.index)), hyp(mod.catalog(store.all(), store.get))
+    if s_indexom is None:
+        pytest.skip("profil ibs v repozitári má stav, karta hypotézu neukazuje")
+    assert s_indexom["s17"].startswith("netestovateľná podľa §17: 1 z 1 behov") and bez["s17"] is None
+    assert s_indexom["stav"] == bez["stav"] == "⏳" and s_indexom["reason"] == bez["reason"]
