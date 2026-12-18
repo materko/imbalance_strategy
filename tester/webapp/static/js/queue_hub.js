@@ -198,14 +198,16 @@ function renderHubPlans(plans) {
   if (box.hidden) return;
   box.querySelector("tbody").innerHTML = plans.map(p => {
     let kedy = "–";
-    if (p.left === 0) kedy = '<span class="chip ok">hotový</span>';
+    if (p.left === 0) kedy = p.failed
+      ? `<span class="chip warn" title="zlyhalo alebo zrušené ${p.failed}">hotový, ${p.failed} bez výsledku</span>`
+      : '<span class="chip ok">hotový</span>';
     else if (p.eta_seconds !== null && p.eta_seconds !== undefined) {
       const cas = new Date(Date.now() + p.eta_seconds * 1000)
         .toLocaleString("sk-SK", { weekday: "short", hour: "2-digit", minute: "2-digit" });
       kedy = `~${fmtLong(p.eta_seconds)} (${cas})`;
     } else if (p.left === null) kedy = '<span class="muted" title="zadávateľ neuviedol, koľko výpočtov plán má">? (bez „spolu")</span>';
     const tempo = `${Math.round(p.per_hour)} hotových/h ${p.rate_from === "plan" ? "v tomto pláne" : "celý hub (plán za hodinu nič nedokončil)"}`;
-    const hotove = `hub ${p.done_hub}${p.done_reported !== null ? `, nahlásené ${p.done_reported}` : ""}${p.failed ? `, zlyhalo ${p.failed}` : ""}`;
+    const hotove = `hub ${p.done_hub}${p.done_reported !== null ? `, nahlásené ${p.done_reported}` : ""}${p.failed ? `, zlyhalo alebo zrušené ${p.failed}` : ""}`;
     return `<tr class="plain" title="plán od ${esc(p.created || "")}, zadaných na hub ${p.submitted}">
       <td><b>${esc(p.submitter)}</b></td><td>${esc(p.kind || "")}</td>
       <td class="num" title="${esc(hotove)}">${p.done}</td><td class="num">${p.total ?? "?"}</td>

@@ -9,11 +9,14 @@ extra rozhranie ani meno: plán patrí zadávateľovi (jeden na meno) a hub doň
 nepíše nič a plán nemá. Zvyšok a odhad sú z rýchlosti plánu za poslednú hodinu (inak hubu).
 
 Hotový plán sa zahodí po `PLAN_KEEP_FINISHED`, zabudnutý (bez zmeny) po `PLAN_KEEP_IDLE`;
-nové `plan_total` po hotovom pláne začne nový.
+nové `plan_total` po hotovom pláne začne nový. Zvyšok plánu odráta aj zlyhané výpočty: plán
+s chybami (aj zrušenými výpočtami) sa tiež skončí a opakovanie chýb s novým `plan_total` dostane vlastný
+plán. Výpočet nesie `plan_id`, takže výpočet starého plánu oživený po strate agenta sa do nového nezaráta.
 """
 
 from __future__ import annotations
 
+import uuid
 from typing import Any
 
 from .events import _iso
@@ -40,7 +43,7 @@ class PlansMixin:
         plan = self.plans.get(submitter)
         if plan is None or (total is not None and self._plan_left(plan) == 0):
             plan = self.plans[submitter] = {
-                "submitter": submitter, "kind": kind, "total": None, "done_reported": None,
+                "id": uuid.uuid4().hex[:12], "submitter": submitter, "kind": kind, "total": None, "done_reported": None,
                 "created": _iso(now), "submitted": 0, "done": 0, "failed": 0, "recent": [],
             }
         if total is not None:
@@ -64,12 +67,13 @@ class PlansMixin:
         if plan is None:
             return
         job["plan"] = True
+        job["plan_id"] = plan.get("id")   # výpočet starého plánu (oživený po strate) sa do nového nezaráta
         plan["submitted"] = int(plan.get("submitted", 0)) + 1
         plan["updated"] = self.clock()
 
     def _plan_finished(self, job: dict[str, Any], status: str) -> None:
         plan = self.plans.get(job.get("submitter") or "") if job.get("plan") else None
-        if plan is None or job.get("plan_counted") in (status, "done"):
+        if plan is None or job.get("plan_counted") in (status, "done") or not self._plan_owns(plan, job):
             return
         if job.get("plan_counted") == "failed":
             plan["failed"] = max(0, int(plan.get("failed", 0)) - 1)  # neskorý hotový prepíše zlyhanie
@@ -91,20 +95,27 @@ class PlansMixin:
 
     # -- verejný pohľad ------------------------------------------------------ #
 
+    @staticmethod
+    def _plan_owns(plan: dict[str, Any], job: dict[str, Any]) -> bool:
+        """Výpočet patrí tomuto plánu; plán alebo výpočet spred `id` (starý stav hubu) patrí stále."""
+        return not plan.get("id") or not job.get("plan_id") or job["plan_id"] == plan["id"]
+
     def _plan_done(self, plan: dict[str, Any]) -> int:
         return max(int(plan.get("done", 0)), int(plan.get("done_reported") or 0))
 
     def _plan_left(self, plan: dict[str, Any]) -> int | None:
+        """Zvyšok plánu: zlyhaný výpočet je vybavený (inak by plán ostal otvorený a nové `plan_total` by nezačalo nový)."""
         if plan.get("total") is None:
             return None
-        return max(0, int(plan["total"]) - self._plan_done(plan))
+        return max(0, int(plan["total"]) - self._plan_done(plan) - int(plan.get("failed", 0)))
 
     def _plan_public(self, plan: dict[str, Any]) -> dict[str, Any]:
         from . import protocol as P
 
         now = self.clock()
         zive = sum(1 for j in self.jobs.values()
-                   if j["status"] in P.LIVE_STATES and j.get("plan") and j.get("submitter") == plan["submitter"])
+                   if j["status"] in P.LIVE_STATES and j.get("plan") and j.get("submitter") == plan["submitter"]
+                   and self._plan_owns(plan, j))
         vlastne = sum(1 for t in plan.get("recent") or [] if t >= now - PLAN_RATE_SECONDS)
         za_hodinu = vlastne * 3600 / PLAN_RATE_SECONDS
         zdroj = "plan"
