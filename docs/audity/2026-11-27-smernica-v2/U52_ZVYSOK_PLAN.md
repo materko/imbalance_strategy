@@ -300,7 +300,9 @@ Kroky:
   - Hotové 18. 12. 2026: `csharp_backtest` (Python aj C# beh) okno mimo L trhu odmietne, aj zarážku −1 a obrátené
     okno. Pri ES a MGC dostane C# beh len riadky L (dočasný feather), takže predhistória nesiahne na trezor B
     (`test_csharp_backtest.py::test_backtest_odmietne_okno_mimo_l`, `…_zarazku_a_obratene_okno`).
-  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku. Bez stráže sú ešte
+  - Hotové 18. 12. 2026: `FormatG` počíta 6 platných cifier presne v celých číslach a dáva to isté ako Python
+    pre každý double (aj subnormálne, ±0, inf, nan); `test_pymath_formatg.py` porovnáva rozsah 1e-320 až 1e308.
+  - Na neskôr: bez stráže sú ešte
     `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a priame volania
     `compare_frames` v testoch. `fill_report.run_case` číta celý feather pre `_touch_share` (riadky do behu nejdú).
     Dočasný feather pri ES a MGC obíde cache C# (`LoadM1`), každý beh číta L znova.

@@ -28,90 +28,132 @@ namespace TradeBot.Core
         }
 
         /// <summary>Python `f"{x:g}"` - 6 platnych cifier, bez koncovych nul; exponent pri exp &lt; -4 alebo &gt;= 6.
-        /// Zaokruhluje sa ako Python (na parne), cez decimal z G17, nie cez .NET format (Mono/.NET Framework
-        /// zaokruhluju double inak).</summary>
+        /// Zaokruhluje sa ako Python: podla presnej binarnej hodnoty double, na parne pri presnej polovici.
+        /// Pocita sa v celych cislach bez obmedzenia velkosti (x = m * 2^p proti 10^s), takze vysledok sedi
+        /// pre vsetky konecne double vratane subnormalnych; .NET format ani decimal sa nepouziva.</summary>
         public static string FormatG(double x)
         {
             if (double.IsNaN(x)) return "nan";
             if (double.IsInfinity(x)) return x > 0 ? "inf" : "-inf";
             if (x == 0.0) return (1.0 / x) < 0 ? "-0" : "0";
-            decimal d;
-            if (!decimal.TryParse(x.ToString("G17", CultureInfo.InvariantCulture), NumberStyles.Float,
-                                  CultureInfo.InvariantCulture, out d))
-                return x.ToString("G6", CultureInfo.InvariantCulture);
-            bool neg = d < 0;
-            decimal a = Math.Abs(d);
-            int e = 0;
-            while (a >= Pow10(e + 1)) e++;
-            while (a < Pow10(e)) e--;
-            a = BreakTie(Math.Abs(x), a, e);
-            decimal r = RoundSig(a, e);
-            if (r >= Pow10(e + 1)) { e++; r = RoundSig(a, e); }
+            bool neg = x < 0;
+            double ax = Math.Abs(x);
+            long bits = BitConverter.DoubleToInt64Bits(ax);
+            int be = (int)((bits >> 52) & 0x7FF);
+            ulong m = (ulong)(bits & 0xFFFFFFFFFFFFFL);
+            int p;
+            if (be == 0) p = -1074; else { m |= 1UL << 52; p = be - 1075; }
+            // e = rad najvyssej cifry: 10^5 <= x / 10^(e-5) < 10^6, presne; odhad z Log10 sa opravi o +-1
+            int e = (int)Math.Floor(Math.Log10(ax));
+            uint[] num, den;
+            while (true)
+            {
+                int s = e - 5;                              // x / 10^s = num / den
+                num = BigMulPow10(BigShl(BigFrom(m), Math.Max(p, 0)), Math.Max(-s, 0));
+                den = BigMulPow10(BigShl(BigFrom(1UL), Math.Max(-p, 0)), Math.Max(s, 0));
+                if (BigCmp(num, BigMulSmall(den, 100000u)) < 0) { e--; continue; }
+                if (BigCmp(num, BigMulSmall(den, 1000000u)) >= 0) { e++; continue; }
+                break;
+            }
+            // q = floor(num / den), 6 cifier; odhad z double sa overi a dorovna presne
+            uint q;
+            double qd = ax * Math.Pow(10.0, 5 - e);
+            if (qd >= 100000.0 && qd < 1000000.0) q = (uint)qd;
+            else
+            {
+                uint lo = 100000u, hi = 999999u;
+                while (lo < hi)
+                {
+                    uint mid = (lo + hi + 1u) / 2u;
+                    if (BigCmp(BigMulSmall(den, mid), num) <= 0) lo = mid; else hi = mid - 1u;
+                }
+                q = lo;
+            }
+            while (q > 100000u && BigCmp(BigMulSmall(den, q), num) > 0) q--;
+            while (q < 999999u && BigCmp(BigMulSmall(den, q + 1u), num) <= 0) q++;
+            // zvysok proti polovici: num - q*den proti den/2  <=>  2*num proti (2q+1)*den
+            int c = BigCmp(BigShl(num, 1), BigMulSmall(den, 2u * q + 1u));
+            if (c > 0 || (c == 0 && (q & 1u) == 1u)) q++;
+            if (q == 1000000u) { q = 100000u; e++; }
+            string dig = q.ToString(CultureInfo.InvariantCulture).TrimEnd('0');
             string text;
             if (e >= -4 && e < 6)
             {
-                text = r.ToString("F" + Math.Max(0, 5 - e), CultureInfo.InvariantCulture);
-                if (text.IndexOf('.') >= 0) text = text.TrimEnd('0').TrimEnd('.');
+                if (e >= 0)
+                {
+                    string ip = dig.Length > e + 1 ? dig.Substring(0, e + 1) : dig + new string('0', e + 1 - dig.Length);
+                    string fp = dig.Length > e + 1 ? dig.Substring(e + 1) : "";
+                    text = fp.Length > 0 ? ip + "." + fp : ip;
+                }
+                else text = "0." + new string('0', -e - 1) + dig;
             }
             else
             {
-                string m = (r / Pow10(e)).ToString("F5", CultureInfo.InvariantCulture);
-                if (m.IndexOf('.') >= 0) m = m.TrimEnd('0').TrimEnd('.');
-                text = m + "e" + (e < 0 ? "-" : "+") + Math.Abs(e).ToString("00", CultureInfo.InvariantCulture);
+                string mant = dig.Length > 1 ? dig.Substring(0, 1) + "." + dig.Substring(1) : dig;
+                int ae = Math.Abs(e);
+                text = mant + "e" + (e < 0 ? "-" : "+") + (ae < 10 ? "0" : "") + ae.ToString(CultureInfo.InvariantCulture);
             }
             return neg ? "-" + text : text;
         }
 
-        private static decimal Pow10(int e)
+        // Cele cisla bez znamienka bez obmedzenia velkosti pre FormatG: uint[] po 32 bitoch, najnizsie slovo prve,
+        // bez nulovych slov navrchu. System.Numerics sa neodkazuje (NinjaTrader preklada zdrojaky bez neho).
+        private static uint[] BigFrom(ulong v)
         {
-            decimal p = 1m;
-            if (e >= 0) for (int i = 0; i < e; i++) p *= 10m;
-            else for (int i = 0; i < -e; i++) p /= 10m;
-            return p;
+            return BigTrim(new uint[] { (uint)v, (uint)(v >> 32) });
         }
 
-        /// <summary>G17 je uz zaokruhlene: ked `a` padne presne do polovice medzi 6 platnymi ciframi, presna
-        /// binarna hodnota `x` moze byt nad alebo pod polovicou. Python zaokruhluje podla presnej hodnoty, takze
-        /// `a` sa posunie o kusok na tu stranu, kde `x` naozaj je; presna polovica ostane (na parne, ako Python).
-        /// Porovnanie ide v decimal bez zaokruhlenia: x = m * 2^p, polovica = T / 10^K. Pri preteceni ostane `a`
-        /// (stare spravanie); presne to je pre |x| zhruba od 1e-12 po 1e28, teda pre vsetky ceny a PnL.</summary>
-        private static decimal BreakTie(double x, decimal a, int e)
+        private static uint[] BigTrim(uint[] a)
         {
-            int k = 6 - e;                                  // polovica ma 7 platnych cifier: T = a * 10^k je cele
-            if (k > 27 || k < -27) return a;
-            decimal t = a * Pow10(k);
-            if (t != Math.Floor(t) || Math.Floor(t / 10m) * 10m + 5m != t) return a;   // nie je polovica
-            long bits = BitConverter.DoubleToInt64Bits(x);
-            int be = (int)((bits >> 52) & 0x7FF);
-            long m = bits & 0xFFFFFFFFFFFFFL;
-            int p;
-            if (be == 0) p = -1074; else { m |= 1L << 52; p = be - 1075; }
-            while (m != 0 && (m & 1) == 0 && p < 0) { m >>= 1; p++; }
-            int cmp;
-            try
+            int n = a.Length;
+            while (n > 0 && a[n - 1] == 0) n--;
+            if (n == a.Length) return a;
+            uint[] r = new uint[n];
+            Array.Copy(a, r, n);
+            return r;
+        }
+
+        private static uint[] BigMulSmall(uint[] a, uint k)
+        {
+            uint[] r = new uint[a.Length + 1];
+            ulong carry = 0;
+            for (int i = 0; i < a.Length; i++)
             {
-                // x proti T / 10^k  <=>  m * 5^k * 2^(p+k) proti T; zaporne mocniny idu na druhu stranu
-                // (10^k = 5^k * 2^k: spolocne 2^k sa skrati, cisla ostanu mensie)
-                decimal lhs = m, rhs = t;
-                int q = p + k;
-                for (int i = 0; i < Math.Abs(k); i++) { if (k > 0) lhs *= 5m; else rhs *= 5m; }
-                for (int i = 0; i < Math.Abs(q); i++) { if (q > 0) lhs *= 2m; else rhs *= 2m; }
-                cmp = lhs.CompareTo(rhs);
+                ulong t = (ulong)a[i] * k + carry;
+                r[i] = (uint)t;
+                carry = t >> 32;
             }
-            catch (OverflowException) { return a; }
-            if (cmp == 0) return a;
-            decimal nudge = Pow10(-(k + 1));
-            if (nudge == 0m) return a;
-            return cmp > 0 ? a + nudge : a - nudge;
+            r[a.Length] = (uint)carry;
+            return BigTrim(r);
         }
 
-        /// <summary>`a` zaokruhlene na 6 platnych cifier (na parne), `e` = rad najvyssej cifry.</summary>
-        private static decimal RoundSig(decimal a, int e)
+        private static uint[] BigShl(uint[] a, int n)
         {
-            int decimals = 5 - e;
-            if (decimals >= 0) return Math.Round(a, Math.Min(decimals, 28), MidpointRounding.ToEven);
-            decimal scale = Pow10(-decimals);
-            return Math.Round(a / scale, 0, MidpointRounding.ToEven) * scale;
+            if (n == 0 || a.Length == 0) return a;
+            int w = n >> 5, b = n & 31;
+            uint[] r = new uint[a.Length + w + 1];
+            for (int i = 0; i < a.Length; i++)
+            {
+                r[i + w] |= a[i] << b;
+                if (b != 0) r[i + w + 1] |= a[i] >> (32 - b);
+            }
+            return BigTrim(r);
+        }
+
+        private static uint[] BigMulPow10(uint[] a, int n)
+        {
+            while (n >= 9) { a = BigMulSmall(a, 1000000000u); n -= 9; }
+            uint k = 1u;
+            for (int i = 0; i < n; i++) k *= 10u;
+            return k == 1u ? a : BigMulSmall(a, k);
+        }
+
+        private static int BigCmp(uint[] a, uint[] b)
+        {
+            if (a.Length != b.Length) return a.Length < b.Length ? -1 : 1;
+            for (int i = a.Length - 1; i >= 0; i--)
+                if (a[i] != b[i]) return a[i] < b[i] ? -1 : 1;
+            return 0;
         }
     }
 }
