@@ -64,7 +64,7 @@ def cis(k: int, n: int, alpha: float = 0.05) -> str:
     return rep.ci_s(k, n, alpha)
 
 
-N_LOGIT = 18        # (C, E, X) × PF 1,50 / 1,75 / 2,00 × (L, trezor); produkcia A len popisne
+N_LOGIT = 15        # (C, E) × 3 PF × L + (C, E, X) × 3 PF × trezor; X v osi L neodhadnuteľné, A popisne
 
 
 def perm_hom(tbl: np.ndarray, reps: int = 100_000) -> float:
@@ -116,7 +116,7 @@ def need_s(x: dict[str, Any], unit: str) -> str:
 
 def sep_flag(fit: dict[str, Any]) -> str:
     """Značka (kvázi)separácie: veľké koeficienty alebo chyby z IRLS."""
-    big = any(abs(c) > 15 for c in fit["coef"]) or any(e > 10 for e in fit["se"])
+    big = any(abs(c) > 15 for c in fit["coef"]) or any((not math.isfinite(e)) or e > 10 for e in fit["se"])
     return " — **separácia, koeficienty nespoľahlivé**" if big else ""
 
 
@@ -215,9 +215,13 @@ def confirmed(ks: list[int], ns: list[int], target: float, grid: tuple[Any, ...]
 def logit_fit(X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None) -> dict[str, Any] | None:
     """Logistická regresia (IRLS) s Waldovými 95 % CI; X bez konštanty (pridá sa). `groups` = zhluky (svet):
     chyby sendvičom robustným voči závislosti pozorovaní toho istého sveta."""
-    if len(y) < 30 or y.min() == y.max():
-        return None
+    if len(y) < 30:
+        return {"none": "menej ako 30 pozorovaní"}
+    if y.min() == y.max():
+        return {"none": "len jedna trieda výsledku"}
     A = np.column_stack([np.ones(len(y)), X])
+    if np.linalg.matrix_rank(A) < A.shape[1]:
+        return {"none": "kolineárne stĺpce"}
     b = np.zeros(A.shape[1])
     for _ in range(50):
         eta = np.clip(A @ b, -30, 30)
@@ -227,14 +231,14 @@ def logit_fit(X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None) ->
         try:
             step = np.linalg.solve(H, A.T @ (y - p))
         except np.linalg.LinAlgError:
-            return None
+            return {"none": "singulárna matica"}
         b = b + step
         if np.max(np.abs(step)) < 1e-8:
             break
     try:
         Hi = np.linalg.inv(H)
     except np.linalg.LinAlgError:
-        return None
+        return {"none": "singulárna matica"}
     if groups is not None:
         sc = A * (y - p)[:, None]
         _u, inv = np.unique(groups, return_inverse=True)
@@ -243,6 +247,8 @@ def logit_fit(X: np.ndarray, y: np.ndarray, groups: np.ndarray | None = None) ->
         se = np.sqrt(np.diag(Hi @ (G.T @ G) @ Hi))
     else:
         se = np.sqrt(np.diag(Hi))
+    if not all(math.isfinite(x) for x in (*b, *se)):
+        return {"none": "nekonečné alebo neurčené chyby"}
     return {"coef": b.tolist(), "se": se.tolist(), "n": int(len(y))}
 
 
@@ -357,6 +363,7 @@ def load() -> tuple[list[dict[str, Any]], dict[str, Any], list[dict[str, Any]]]:
     ends = [json.loads(p.read_text(encoding="utf-8")) for p in sorted(WORK.glob("meta-*-end.json"))]
     meta["inputs_all"] = [{Path(k).name: v for k, v in (m.get("inputs") or {}).items()} for m in ends]
     meta["errors"] = sum("error" in r for r in rows)
+    meta["ends"] = ends
     return rows, meta, ends
 
 
@@ -379,6 +386,15 @@ def run_gate(meta: dict[str, Any], rows: list[dict[str, Any]]) -> list[str]:
             probs.append(f"{meta['errors']} chýb")
     if len({json.dumps(i, sort_keys=True) for i in meta["inputs_all"]}) != 1:
         probs.append("vstupy sa medzi segmentmi líšia")
+    import subprocess
+
+    commits = {m.get("commit") for m in meta.get("ends", [])}
+    meta["run_commits"] = sorted(c for c in commits if c)
+    for c in meta["run_commits"]:      # report a metodika presne v stave commitu behu (52 § 6)
+        d = subprocess.run(["git", "diff", "--quiet", c, "--", str(HERE / "53_e3c_report.py"),
+                            str(HERE / "52_METODIKA_E3C.md")], capture_output=True)
+        if d.returncode != 0:
+            probs.append(f"report alebo metodika sa od commitu behu {c[:9]} zmenili")
     return probs
 
 
@@ -462,7 +478,8 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
     w("# 53 — E3-C: report (výstup 53_e3c_report.py)")
     w("")
     w(f"*{len(rows)} riadkov, chýb {meta['errors']}, segmentov {meta['segments']}, izolácia {meta['isolation_ok']}, "
-      f"kód {meta['codes']}, čas jadra {meta['seconds'] / 3600:.1f} h.*")
+      f"kód {meta['codes']}, commit behu {[c[:9] for c in meta.get('run_commits', [])]}, "
+      f"čas jadra {meta['seconds'] / 3600:.1f} h.*")
     w("")
     w("## 0. Platnosť a izolácia")
     w("")
@@ -664,22 +681,26 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                   f"{' — **nemonotónne**' if drop else ''}; 50 % → {need_s(out['C4_need_L'][f'{p}|{f}|{pf:.2f}|0.5'], 'r.')}, "
                   f"80 % → {need_s(out['C4_need_L'][f'{p}|{f}|{pf:.2f}|0.8'], 'r.')}")
     w("")
-    w("**Zamietajúci krok produkcie a K8 · diag po L (PF 1,50–2,00, svety s výhodou; podiel svetov):**")
+    w("**Zamietajúci krok po bunkách (produkcia, K8 · diag, výnimka; podiel svetov; E nemá WF, jeho krok = A bez k6):**")
     w("")
-    w("| obch./rok | proces | L | k4 | k5 | k6 (WF) | k9 | k8 (trezor) | schválené |")
-    w("|---|---|---|---|---|---|---|---|---|")
+    w("| obch./rok | proces | PF | L | k4 | k5 | k6 (WF) | k9 | k8 (trezor) | schválené |")
+    w("|---|---|---|---|---|---|---|---|---|---|")
     out["C4_steps"] = {}
     for f in e3c.FREQ_C4:
-        for p, key in (("A", "stepA"), ("C", "stepC")):
-            for ly in grid_l:
-                cell = [d for d in c4 if d["l_years"] == ly and d["per_year"] == f and d["pf_target"] > 1.00]
-                n = len(cell)
-                cnt = defaultdict(int)
-                for d in cell:
-                    cnt[d[key] or "ok"] += 1
-                out["C4_steps"][f"{f}|{p}|{ly}"] = dict(cnt)
-                w(f"| {f} | {PROCS[p]} | {ly:g} | " + " | ".join(pct(cnt[k] / n if n else None, 0)
-                                                               for k in ("k4", "k5", "k6", "k9", "k8", "ok")) + " |")
+        for p, key in (("A", "stepA"), ("C", "stepC"), ("X", "stepX")):
+            if p == "X" and f > e3c.FREQ_EXC["C4"]:
+                continue
+            for pf in PFS:
+                for ly in grid_l:
+                    cell = [d for d in c4 if d["l_years"] == ly and d["per_year"] == f and d["pf_target"] == pf
+                            and key in d]
+                    n = len(cell)
+                    cnt = defaultdict(int)
+                    for d in cell:
+                        cnt[d[key] or "ok"] += 1
+                    out["C4_steps"][f"{f}|{p}|{pf:.2f}|{ly}"] = dict(cnt)
+                    w(f"| {f} | {PROCS[p]} | {pf:.2f} | {ly:g} | " + " | ".join(pct(cnt[k] / n if n else None, 0)
+                                                                         for k in ("k4", "k5", "k6", "k9", "k8", "ok")) + " |")
     w("")
     w("*Produkcia a K8 · diag pri < 50 obchodoch za rok: „neprípustné pravidlom (dno 50/rok)“ — kandidát nemôže prejsť "
       "krokom 4 z definície, nie pre nedostatok sily.*")
@@ -690,7 +711,7 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
     hz_grid = tuple(str(h) for h in e3c.VAULT_YEARS)
     out["C4_need_B"] = {}
     out["C4_hz_adj"] = {}
-    w("| L | obch./rok | PF | proces | prešlo 4–9 | podmienená sila 1 / 2 / 3 / 5 / 7 / 10 r. | 50 % | 80 % | nepodmienená 1 / … / 10 r. | susedné horizonty p (McNemar) |")
+    w("| L | obch./rok | PF | proces | prešlo 4–9 | podmienená sila 1 / 2 / 3 / 5 / 7 / 10 r. | 50 % (potvrdené) | 80 % (potvrdené) | nepodmienená 1 / … / 10 r. | susedné horizonty p (McNemar) |")
     w("|---|---|---|---|---|---|---|---|---|---|")
     for ly in e3c.L_YEARS_C4:
         for f in e3c.FREQ_C4:
@@ -717,7 +738,8 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                                                                   "confirmed": conf, "uncond": unc}
                     out["C4_hz_adj"][f"{ly}|{f}|{pf:.2f}|{p}"] = adj
                     w(f"| {ly:g} | {f} | {pf:.2f} | {PROCS[p]} | {nc}/{len(cell)} | "
-                      + " / ".join(pct(x, 0) for x in pts) + f" | {a_[0.5] or '—'} | {a_[0.8] or '—'} | "
+                      + " / ".join(pct(x, 0) for x in pts) + f" | {a_[0.5] or '—'} ({conf[0.5] or '—'}) | "
+                      f"{a_[0.8] or '—'} ({conf[0.8] or '—'}) | "
                       + " / ".join(pct(x, 0) for x in unc) + " | " + " / ".join(f"{x:.2g}" for x in adj) + " |")
     w("")
     w(f"**Obchody proti kalendáru (logistická regresia, 52 § 5.3).** Primárne K8 · diag (K = 8 okien stále), bez WF "
@@ -731,14 +753,18 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
         for pf in PFS:
             sub = [d for d in c4 if d["pf_target"] == pf and free_floor(p, d["per_year"]) and p in d]
             fit = None
-            if sub:
+            if p == "X":       # jediná frekvencia bez väzby na dno (50/rok): log N a log rokov kolineárne
+                w(f"- L, {PROCS[p]}, PF {pf:.2f}: neodhadnuteľné (jedna frekvencia, kolineárne) — len mapa rokov L")
+            elif sub:
                 X = np.array([[math.log(d["per_year"] * d["l_years"]), math.log(d["l_years"])] for d in sub])
                 y = np.array([float(d[p]) for d in sub])
                 fit = logit_fit(X, y)
             out["C4_logit"][f"L|{p}|{pf:.2f}"] = fit
             z_ = zl if p != "A" else 1.959964
             lab = "" if p != "A" else " (popisne, 95 %)"
-            if fit:
+            if fit and fit.get("none"):
+                w(f"- L, {PROCS[p]}, PF {pf:.2f}: neodhadnuteľné ({fit['none']})")
+            elif fit:
                 b_, se = fit["coef"][2], fit["se"][2]
                 w(f"- L, {PROCS[p]}, PF {pf:.2f}{lab}: log N {fit['coef'][1]:+.2f}, log rokov L {b_:+.2f} "
                   f"({b_ - z_ * se:+.2f} až {b_ + z_ * se:+.2f}){sep_flag(fit)}")
@@ -753,9 +779,11 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                         Xv.append([math.log(v["trades"]), math.log(float(h))])
                         yv.append(float(bool(v.get("passed"))))
                         gv.append(d["seed"])
-            fitv = logit_fit(np.array(Xv), np.array(yv), np.array(gv)) if Xv else None
+            fitv = logit_fit(np.array(Xv), np.array(yv), np.array(gv)) if Xv else {"none": "žiadny kandidát po krokoch 4–9"}
             out["C4_logit"][f"B|{p}|{pf:.2f}"] = fitv
-            if fitv:
+            if fitv and fitv.get("none"):
+                w(f"- trezor, {PROCS[p]}, PF {pf:.2f}: neodhadnuteľné ({fitv['none']})")
+            elif fitv:
                 b_, se = fitv["coef"][2], fitv["se"][2]
                 w(f"- trezor, {PROCS[p]}, PF {pf:.2f}{lab}: log N v trezore {fitv['coef'][1]:+.2f}, log rokov trezoru "
                   f"{b_:+.2f} ({b_ - z_ * se:+.2f} až {b_ + z_ * se:+.2f}), chyby robustné po svetoch{sep_flag(fitv)}")
@@ -1074,9 +1102,15 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                 cc = corr.get((nprof, pf)) or 0.0
                 cd = cost_d.get((nprof, pf))
                 cdir = e3c.tf_cost(near)
-                ce = 0.0
-                if cd is not None and c_tf is not None and abs(cdir - e3c.BASE_COST) > 0.005:
+                flag = ""
+                if pf not in (1.50, 1.75):
+                    ce, flag = 0.0, "korekcia profilu a nákladu nemeraná (PF 2,00)"
+                elif tf in direct_tf and cd is not None:
+                    ce = cd                                   # priamy profil: nameraný efekt C5 (a)
+                elif cd is not None and c_tf is not None and abs(cdir - e3c.BASE_COST) > 0.005:
                     ce = cd * (c_tf - e3c.BASE_COST) / (cdir - e3c.BASE_COST)
+                else:
+                    ce, flag = 0.0, "efekt nákladu nedá sa odvodiť"
                 ys, ns_ = [], []
                 for f in grid3:
                     k, n = rate([d for d in c3 if d["per_year"] == f and d["pf_target"] == pf], p)
@@ -1084,11 +1118,12 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                     ns_.append(n)
                 need = {t: hold_from(ys, t, tuple(grid3)) for t in TARGETS}
                 ok = {t: (need[t] is not None and f50 >= need[t]) for t in TARGETS}
-                out["practical_tf"][f"{tf}|{p}|{pf:.2f}"] = {"need": need, "p50_ok": ok, "corr": cc, "cost": ce}
+                out["practical_tf"][f"{tf}|{p}|{pf:.2f}"] = {"need": need, "p50_ok": ok, "corr": cc, "cost": ce,
+                                                             "flag": flag}
                 w(f"| {tf} | {srcl} | {f50:.0f} | {PROCS[p]} | {pf:.2f} | "
                   + " | ".join(f"{need[t]}/rok (N ≈ {need[t] * e3c.mnq_l_years():.0f})" if need[t] else "nedosiahnuté v rade"
                                for t in TARGETS)
-                  + f" | {'áno' if ok[0.5] else 'nie'} / {'áno' if ok[0.8] else 'nie'} |")
+                  + f" | {'áno' if ok[0.5] else 'nie'} / {'áno' if ok[0.8] else 'nie'}{' (' + flag + ')' if flag else ''} |")
     w("")
 
     w("## 11. Diagnostické upozornenie F1_30 (bez vplyvu na rozhodnutie)")

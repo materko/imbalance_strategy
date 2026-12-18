@@ -174,14 +174,15 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
     pravidlom“, nie „nedosiahnuté“. **Bez izotonického vyhladenia** (sila v L nemusí byť monotónna: počet okien WF
     prod rastie s L — 2 / 4 / 7 / 11 / 17 — a dno platí v každom roku): bod = najmenšie L, od ktorého bodová sila drží
     cieľ pri všetkých väčších L; pokles o > 10 b. b. medzi susednými L sa označí „nemonotónne“. Ku každej bunke
-    rozklad zamietnutí podľa kroku (k4, k5, k6, k9, k8). Čistý vplyv kalendára sa vykladá primárne cez C (K = 8 stále)
+    (frekvencia × PF × L) rozklad zamietnutí podľa kroku (k4, k5, k6, k9, k8) pre A, C a X. Čistý vplyv kalendára sa vykladá primárne cez C (K = 8 stále)
     a E (bez WF); A len popisne;
   - C4 horizonty: **podmienená sila trezoru** (menovateľ = svety, ktorých kandidát prešiel krokmi 4–9 procesu, ten
     istý kandidát) v osi rokov trezoru → **potrebné roky trezoru** pri každej frekvencii a L; vedľa nepodmienená sila
     celého procesu.
 - **Obchody proti kalendáru (C4):** logistická regresia úspechu na log(N na L) a log(rokov L) pri každom PF a procese
-  (primárne C, E, X; A popisne; len bunky, kde dno frekvencie nevynucuje výsledok — bez 50/rok pri A, C, E a 20/rok
-  pri X), cez všetky frekvencie (pri jednej frekvencii sú log N
+  (primárne C a E; A popisne; len bunky, kde dno frekvencie nevynucuje výsledok — bez 50/rok pri A, C, E; **výnimka X
+  sa v osi L regresiou neodhaduje**, lebo bez 20/rok ostáva jediná frekvencia 50 a log N a log rokov sú kolineárne —
+  vykladá sa len mapou potrebných rokov L), cez všetky frekvencie (pri jednej frekvencii sú log N
   a log rokov kolineárne), a úspechu trezoru na log(N v trezore) a log(rokov trezoru) z horizontov (len horizonty nad
   minimom vzorky trezoru, chyby robustné po svetoch); koeficient log(rokov) pri pevnom N meria čistý vplyv kalendára;
   pri (kvázi)separácii sa označí „koeficienty nespoľahlivé“. Plus priame dvojice s podobným N a rôznou dĺžkou bez
@@ -224,7 +225,7 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
 | C1: profily navzájom (`nez`) | nepárovo | Newcombe | 6 × 2 × 2 = 24, 0,05/24 |
 | C2: GARCH a režimy proti binárnej | nepárovo (iný šum výsledku z konštrukcie) | Newcombe | 2 × 2 × 2 × 2 = 16, 0,05/16 |
 | C3: výnimka X proti A | **párovo** | McNemar | 5 × 3 = 15, 0,05/15 |
-| C4: obchody proti kalendáru (koeficient log rokov) | nepárovo medzi L | logistická regresia | (C, E, X) × 3 PF × (L, trezor) = 18, 0,05/18; A popisne |
+| C4: obchody proti kalendáru (koeficient log rokov) | nepárovo medzi L | logistická regresia | (C, E) × 3 PF × L + (C, E, X) × 3 PF × trezor = 15, 0,05/15; A popisne; neodhadnuteľný model (kolinearita, jedna trieda, < 30 pozorovaní, nekonečné chyby) sa vypíše ako „neodhadnuteľné“ s dôvodom |
 | C4: horizonty trezoru | **párovo** (ten istý kandidát) | McNemar susedných horizontov | popisné |
 | C5: náklad TF proti 0,0329 R, (a) aj (b) | **párovo** | McNemar | 4 × 2 × 2 × 2 = 32, 0,05/32 |
 | C-H7: T proti A | **párovo** | McNemar, bez Bonferroniho | popisné |
@@ -266,6 +267,10 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
 - Izolácia ako E5: izolovaný worktree, commitnutá metodika a kód, jeden odtlačok kódu, rovnaké vstupy (snapshot
   `vaults.json`, kalibrácia E3 pre C0, `e3c_params.json`, `e3c_profiles.json` so sha), presný plán, posledný segment
   neprerušený, chyby 0 (≤ 0,1 % len ak nie sú v jednej bunke).
+- Report overí, že `53_e3c_report.py` a táto metodika sa od commitu behu nezmenili, a commit vypíše.
+- **Príkaz behu** (z worktree; pracovný adresár experimentov hlavného klonu):
+  `TRADEBOT_CALIBRATION_WORK=/Users/martin/IBS/tester/calibration_work .venv/bin/python -m tester.calibration run
+  --stage e3c --jobs 7`, report `… 53_e3c_report.py` (bez argumentu = `e3c`).
 - **Dôsledok neplatnosti:** report sa zapíše s označením „neplatné“, výsledky sa nevykladajú, nový beh je nová
   registrácia (nové seedy, A → B → C).
 
@@ -330,3 +335,17 @@ existujúcich stage bez zmeny), bez blokérov, 3 závažné a 11 menších; vše
 | m9 44_E5_VYBER.json mimo FROZEN | doplnený |
 | m10 štrukturálne nuly v skupinách | bunky neprípustné pravidlom s 0 FP = netestované |
 | m11 spoločný bootstrap A a X | vlastný prúd X (`[seed, 8]`) |
+
+**Kontrola C (18. 12. 2026): schválené po oprave** — opravy A a B správne a úplné; izolácia, seedy, snapshot,
+pokračovanie po prerušení a nemenný produkčný kód overené; 1 závažný a 7 menších, všetko opravené:
+
+| nález | oprava |
+|---|---|
+| Z1 regresia X v osi L neodhadnuteľná (jedna frekvencia), pritom v rodine | X v osi L len mapou rokov; rodina 15; `logit_fit` vracia dôvod pri kolinearite, NaN či nekonečných chybách |
+| m1 tabuľka podľa TF ticho nuluje náklad | priamy TF = nameraný efekt C5; inde a pri PF 2,00 značka „nedá sa odvodiť / nemerané“ |
+| m2 rozklad zamietnutí zlúčený | po PF, aj pre výnimku |
+| m3 „potvrdené“ len v JSON | stĺpec v tabuľke trezoru |
+| m4 tichý chýbajúci riadok regresie | „neodhadnuteľné (dôvod)“ |
+| m5 príkaz behu | v § 6 |
+| m6 report nekontroluje commit | kontrola `git diff` reportu a metodiky voči commitu behu, commit vo výstupe |
+| m7 odkaz v teste | § 1.3 |

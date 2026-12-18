@@ -1,4 +1,4 @@
-"""E3-C (52_METODIKA_E3C.md § 2.3): generátor `ProfileWorld`, Markov obchodov, syntetický trh, plán a seedy.
+"""E3-C (52_METODIKA_E3C.md § 1.3): generátor `ProfileWorld`, Markov obchodov, syntetický trh, plán a seedy.
 Seedy testov sú z dymového rozsahu 4 960 000+ (nikdy výskum)."""
 
 from __future__ import annotations
