@@ -24,7 +24,7 @@
 | C-H1 | sila a ochrana celej cesty podľa profilu TF (frekvencia, držanie, overnight, zhlukovanie) | C1 |
 | C-H2 | vplyv sériovej závislosti obchodov (ρ₁ 0, +0,05, +0,10, −0,10) v každom profile, aj 4h | C1 |
 | C-H3 | rodiny GARCH a režimy proti binárnej pri rovnakom N a PF | C2 |
-| C-H4 | **nízka frekvencia (priorita):** 20, 30, 50, 75, 100, 150, 250 obchodov za rok; výnimka 20/rok proti produkcii párovo | C3 |
+| C-H4 | **nízka frekvencia (priorita):** 20, 30, 50, 75, 100, 150, 250 obchodov za rok (a 375 na oddelenie profilu 3m); výnimka 20/rok proti produkcii párovo | C3 |
 | C-H5 | **dĺžka histórie a trezoru:** vplyv počtu obchodov oddelene od kalendárnej dĺžky, potrebné roky L a trezoru pri frekvenciách, 2,5–10 rokov | C4 |
 | C-H6 | náklady podľa TF: PF pred nákladmi a po nákladoch, párovo | C5 |
 | C-H7 | produkčné t proti min(EWC, mesačné) s t-referenciou na tých istých svetoch (výskumné) | všetky |
@@ -104,7 +104,8 @@ bez zmeny. Mení sa len vznik udalostí v čase a závislosť:
 2. Markov: ρ₁ = ρ a marginálne p bez zmeny (± 0,006 / 0,004 pri 400 000).
 3. Jedna pozícia: obchody sa neprekrývajú, overnight obchod blokuje ďalší deň; `day_cap` = najviac 1 obchod za deň;
    profil bez overnight zatvára v tom istom obchodnom dni.
-4. Bez výhody (PF 1,00 hrubá stredná hodnota 0 ± 3 MCSE) pri každej rodine a závislosti.
+4. Bez výhody (amplitúda 0: hrubá stredná hodnota 0 ± 3 MCSE) pri každej rodine a závislosti; nulový scenár behu
+   (amplitúda `binary|1.00|0.0329`, hrubý PF ≈ 1,06): čistá stredná hodnota optima ≈ 0.
 5. Determinizmus; náklad, závislosť ani amplitúda nemenia udalosti (párovanie).
 6. Syntetický trh: L a B/L sedia, k a t_req = MNQ, `register.MARKETS` a cache trhov po úlohe bez zmeny.
 7. Plán: seedy v bloku, unikátne úlohy, závislosti C1 a C5 na tých istých svetoch, `alt_job` predvolene bez zmeny.
@@ -139,7 +140,7 @@ seedom optimalizátora (párovo).
 | C5 | svety C1 `nez` PF 1,50 a 1,75 (4 × 300) druhýkrát s nákladom TF: (a) **rovnaká hrubá výhoda** (čistý PF po nákladoch TF klesne), (b) **rovnaký čistý PF po nákladoch TF** (amplitúda pre náklad TF, tie isté udalosti) | — | 2 400 |
 | **spolu** | | | **38 000 úloh + 10 750 druhých hľadaní** |
 
-- Čas: dymový beh (303 úloh, 7 procesov) 0,75 s steny na úlohu → **≈ 8 h pri 7 procesoch**, v pôvodnom
+- Čas: dymový beh (311 úloh, 7 procesov) 0,75 s steny na úlohu → **≈ 8 h pri 7 procesoch**, v pôvodnom
   odhade 8–11 h. Ak dymový beh ukáže > 12 h, poradie skrátenia je vopred: C2 len N 1 000
   (−2 100), potom C4 bez PF 1,75 (−3 000), potom C4 bez L 7 (−2 600).
 - 10-ročná história je v C4 (L 10 aj horizonty trezoru do 10 rokov); výpočet pridá ≈ 15 % času C4.
@@ -168,17 +169,23 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
   „štatisticky potvrdené“ (dolná CP ≥ cieľ pri tomto aj všetkých väčších hodnotách) a „nedosiahnuté v rozsahu“;
   **neextrapoluje sa**:
   - C3: v osi frekvencie pri L MNQ (N = frekvencia × 3,41);
-  - C4: v osi rokov L pri každej frekvencii (B = 0,86 L) → **potrebné roky vývojových dát** — pre A, C aj X a XC
+  - C4: v osi rokov L pri každej frekvencii (B = 0,86 L) → **potrebné roky vývojových dát** — pre A, C, E aj X a XC
     (výnimka pri 20 a 50/rok); kde proces kandidáta pravidlom nepustí (A, C pod 50/rok), píše sa „neprípustné
-    pravidlom“, nie „nedosiahnuté“;
-  - C4 horizonty: sila trezoru pri pevnom L (kandidát, ktorý prešiel 4–9) v osi rokov trezoru → **potrebné roky
-    trezoru** pri každej frekvencii a L (párovo na tých istých kandidátoch).
+    pravidlom“, nie „nedosiahnuté“. **Bez izotonického vyhladenia** (sila v L nemusí byť monotónna: počet okien WF
+    prod rastie s L — 2 / 4 / 7 / 11 / 17 — a dno platí v každom roku): bod = najmenšie L, od ktorého bodová sila drží
+    cieľ pri všetkých väčších L; pokles o > 10 b. b. medzi susednými L sa označí „nemonotónne“. Ku každej bunke
+    rozklad zamietnutí podľa kroku (k4, k5, k6, k9, k8). Čistý vplyv kalendára sa vykladá primárne cez C (K = 8 stále)
+    a E (bez WF); A len popisne;
+  - C4 horizonty: **podmienená sila trezoru** (menovateľ = svety, ktorých kandidát prešiel krokmi 4–9 procesu, ten
+    istý kandidát) v osi rokov trezoru → **potrebné roky trezoru** pri každej frekvencii a L; vedľa nepodmienená sila
+    celého procesu.
 - **Obchody proti kalendáru (C4):** logistická regresia úspechu na log(N na L) a log(rokov L) pri každom PF a procese
-  (A, C, X; len bunky, kde je kandidát pravidlom prípustný), cez všetky frekvencie (pri jednej frekvencii sú log N
+  (primárne C, E, X; A popisne; len bunky, kde dno frekvencie nevynucuje výsledok — bez 50/rok pri A, C, E a 20/rok
+  pri X), cez všetky frekvencie (pri jednej frekvencii sú log N
   a log rokov kolineárne), a úspechu trezoru na log(N v trezore) a log(rokov trezoru) z horizontov (len horizonty nad
   minimom vzorky trezoru, chyby robustné po svetoch); koeficient log(rokov) pri pevnom N meria čistý vplyv kalendára;
-  pri (kvázi)separácii sa označí „koeficienty nespoľahlivé“. Plus priame dvojice s rovnakým N a rôznou dĺžkou
-  (napr. 100/rok × 5 r. = 500 proti 50/rok × 10 r. = 500).
+  pri (kvázi)separácii sa označí „koeficienty nespoľahlivé“. Plus priame dvojice s podobným N a rôznou dĺžkou bez
+  väzby na dno (225/rok × 2,5 r. proti 100/rok × 5 r., 225 × 5 proti 100 × 10, 225 × 3,4 proti 100 × 7), C a E.
 - **Skutočné N kandidáta (C-H8, diagnostické):** svety s kandidátom z C1, C3 a C4 (trezor 0,86 L) zatriedené podľa
   skutočného N v trezore a na L k najbližšiemu z {150, 200, 300, 400, 500, 750, 1 000}; sila a štyri stavy po PF.
   **Označené ako diagnostické** — skutočné N je výsledok hľadania a súvisí s vybranou konfiguráciou (výberové
@@ -190,11 +197,12 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
 - **Jednotlivé scenáre, kde sa limit overuje** (bunka PF 1,00 s 400 svetmi; procesy A, C, a X kde sa počíta):
   - C1: 4 profily × 4 závislosti (16 buniek; závislosti sú na tých istých 400 svetoch profilu);
   - C2: 3 rodiny × 2 N (6 buniek);
-  - C3: 7 frekvencií (7 buniek; X pri 5 frekvenciách ≤ 100).
+  - C3: 8 frekvencií (8 buniek; X pri 5 frekvenciách ≤ 100); A a C pod 50/rok sú „netestované (neprípustné
+    pravidlom)“, ak nemajú FP — štrukturálna nula nie je test.
 - **Agregované skupiny (vopred):**
   - C1 podľa závislosti (4 × 1 600 svetov) a podľa profilu (4 × 400 rôznych svetov, závislosť `nez`);
   - C2 podľa rodiny (3 × 800);
-  - C3 nízka frekvencia ≤ 75 (1 600) a všetky (2 800);
+  - C3 nízka frekvencia ≤ 75 (1 600) a všetky (3 200);
   - C4 (nulové bunky majú 200 svetov — **samostatne nepostačujú**): podľa frekvencie (4 × 1 000), podľa dĺžky L
     (5 × 800), spolu 4 000;
   - celý E3-C, proces A a C, závislosť `nez` (11 200 nulových svetov: C1 1 600, C2 2 400, C3 3 200, C4 4 000).
@@ -206,7 +214,7 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
   je „preukázane prekročená“ **a** žiadna členská bunka nemá FP podiel nad 2 % (bodovo). Bunky „netestované“ sa zo
   skupiny vynechajú (čitateľ aj menovateľ) a ich počet sa uvedie pri výroku; „netestované“ sa určuje podľa víťaza
   kroku 4 **toho istého procesu** (pri X podľa hľadania výnimky). Report vždy uvedie najhoršiu
-  bunku skupiny a test homogenity (presný test FP cez bunky). Simultánne cez všetky bunky je výrok orientačný.
+  bunku skupiny a test homogenity (Monte Carlo presný permutačný test χ² na tabuľke 2 × K, 10⁵ permutácií, pevný seed). Simultánne cez všetky bunky je výrok orientačný.
 
 ### 5.3 Porovnania (deklarované rodiny, Bonferroni)
 
@@ -216,7 +224,7 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
 | C1: profily navzájom (`nez`) | nepárovo | Newcombe | 6 × 2 × 2 = 24, 0,05/24 |
 | C2: GARCH a režimy proti binárnej | nepárovo (iný šum výsledku z konštrukcie) | Newcombe | 2 × 2 × 2 × 2 = 16, 0,05/16 |
 | C3: výnimka X proti A | **párovo** | McNemar | 5 × 3 = 15, 0,05/15 |
-| C4: obchody proti kalendáru (koeficient log rokov) | nepárovo medzi L | logistická regresia | 3 procesy × 3 PF × (L, trezor) = 18, 0,05/18 |
+| C4: obchody proti kalendáru (koeficient log rokov) | nepárovo medzi L | logistická regresia | (C, E, X) × 3 PF × (L, trezor) = 18, 0,05/18; A popisne |
 | C4: horizonty trezoru | **párovo** (ten istý kandidát) | McNemar susedných horizontov | popisné |
 | C5: náklad TF proti 0,0329 R, (a) aj (b) | **párovo** | McNemar | 4 × 2 × 2 × 2 = 32, 0,05/32 |
 | C-H7: T proti A | **párovo** | McNemar, bez Bonferroniho | popisné |
@@ -233,12 +241,16 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
   frekvenčného radu C3 (profil 1h, interpolácia v log frekvencii, mimo 20–375/rok „mimo radu“), **korekcia profilu**
   = sila priameho profilu C1 − sila radu C3 pri jeho frekvencii (pre ostatné TF z najbližšieho priameho profilu
   v log minút TF) a **efekt nákladu** = C5 (a) najbližšieho priameho profilu, lineárne škálovaný v náklade TF
-  (nie pri priamom profile s nákladom do 0,005 R od 0,0329). Každé číslo nesie označenie **„priamo simulované“** alebo **„odvodené“**; parametre
+  (pri priamom profile s nákladom do 0,005 R od 0,0329 — swing — sa efekt nákladu označí „nedá sa odvodiť“).
+  Najbližší priamy profil pri zhode vzdialenosti (30m, 2h) = nižší TF. Korekcia profilu 1h = 0 (ten istý generátor
+  ako rad C3; rozdiel C1 − C3 sa uvedie len ako kontrola šumu). Každé číslo nesie označenie **„priamo simulované“** alebo **„odvodené“**; parametre
   interpolovaných TF sú označené **„interpolované z L“**.
 
 ### 5.6 Praktická tabuľka (výstup)
-- Potrebný počet obchodov a rokov podľa PF (1,50 / 1,75 / 2,00), TF a frekvencie pre silu 50 a 80 % (A a C);
-  odvodené bunky označené; mimo rozsahu „nedosiahnuté“ bez extrapolácie.
+- Potrebný počet obchodov a rokov podľa PF (1,50 / 1,75 / 2,00) a frekvencie pre silu 50 a 80 % (A, C, X);
+  **podľa TF**: potrebná frekvencia a N z radu C3 posunutého o korekciu profilu a efekt nákladu TF (§ 5.5; pri
+  PF 2,00 korekcia profilu nemeraná = 0) a či typická frekvencia TF (p50) stačí; priamo simulované / odvodené
+  označené; mimo rozsahu „nedosiahnuté“ bez extrapolácie.
 
 - **Klasifikácia pri krokoch 5 a 9** berie interval PF na L hľadaného kandidáta, ktorý je výberom nadhodnotený;
   „nerozhodnuté“ preto prevláda a „preukázaná absencia“ na L sa vyhlasuje zdržanlivo (ako E3 § 6).
@@ -298,3 +310,23 @@ toho kroku; interval PF z jeho dát — L pri 4–6 a 9, B pri 8):
 | M9 prahy F1 natvrdo | čítajú sa zo 44_E5_VYBER.json |
 
 Po opravách: overenie generátora bez odchýlok, testy 65/65, dymový beh `e3c_smoke` 311 úloh, 0 chýb, report platný.
+
+**Kontrola B (18. 12. 2026): schválené po oprave** — overila opravy A (všetky správne; predvolené správanie
+existujúcich stage bez zmeny), bez blokérov, 3 závažné a 11 menších; všetko opravené:
+
+| nález | oprava |
+|---|---|
+| Z1 sila v osi L nemonotónna (WF prod: viac okien, dno v každom roku), izotonika ju zakryje | bez izotoniky, značka „nemonotónne“, rozklad zamietnutí po krokoch, kalendár primárne cez C a E, A popisne, bunky s väzbou na dno mimo regresie a dvojíc |
+| Z2 „potrebné roky trezoru“ boli nepodmienená sila | podmienená sila trezoru (menovateľ = prešli 4–9) s CP, nepodmienená vedľa |
+| Z3 praktická tabuľka bez TF | tabuľka podľa TF (posunutý rad C3, p50 stačí / nestačí) |
+| m1 zastarané čísla | opravené (8 frekvencií, 3 200, 311 úloh, 375 v C-H4) |
+| m2 asymptotický χ² pri malých počtoch | Monte Carlo presný permutačný test |
+| m3 tabuľka C5 | opravený oddeľovač |
+| m4 zhoda vzdialeností TF | pri zhode nižší TF |
+| m5 korekcia 1h je šum | korekcia 1h = 0, rozdiel len ako kontrola šumu |
+| m6 tiché vynechanie nákladu | „nedá sa odvodiť“ |
+| m7 platnosť PF bez C5 čistá | C5 `cista` v kontrole PF optima v B |
+| m8 test bez výhody triviálny | test nulového scenára s amplitúdou behu |
+| m9 44_E5_VYBER.json mimo FROZEN | doplnený |
+| m10 štrukturálne nuly v skupinách | bunky neprípustné pravidlom s 0 FP = netestované |
+| m11 spoločný bootstrap A a X | vlastný prúd X (`[seed, 8]`) |

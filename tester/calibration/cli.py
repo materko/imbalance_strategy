@@ -674,6 +674,7 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
           "e3c": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/52_METODIKA_E3C.md",
                   "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
                   "docs/audity/2026-12-14-alternativy-smernice/51_profily.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/44_E5_VYBER.json",
                   "docs/audity/2026-12-14-alternativy-smernice/53_e3c_report.py")}
 
 

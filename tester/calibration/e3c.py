@@ -563,7 +563,8 @@ def run_job(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]:
                 out["trades_B"] = [int(round(r["profit_abs"] * 10)) for r in runner.rows(cand, mc["B_range"])]
         out["e3"] = ex
         if job.get("exception"):
-            out["exception"] = _exception(world, scn, job, mc, market, runner, per, rng)
+            out["exception"] = _exception(world, scn, job, mc, market, runner, per,
+                                          np.random.default_rng([job["seed"], 8]))   # vlastný prúd bootstrapu X
     return out
 
 

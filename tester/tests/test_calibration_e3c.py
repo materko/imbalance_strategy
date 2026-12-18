@@ -109,6 +109,19 @@ def test_no_edge_zero_mean_all_families_and_dependence() -> None:
             assert abs(g.mean()) < 3 * mcse + 1e-3, (fam, rho, g.mean(), mcse)
 
 
+def test_null_scenario_amplitude_has_zero_net_mean() -> None:
+    """Nulový scenár behu (amplitúda `binary|1.00|0.0329`, hrubý PF ≈ 1,06): čistá stredná hodnota optima ≈ 0."""
+    from tester.calibration.world import _net_of
+
+    amps = e3c.params().get("amps") or {}
+    a = (amps.get(e3c.amp_key("binary", 1.00, e3c.BASE_COST)) or {}).get("amp")
+    if a is None:
+        pytest.skip("e3c_params.json bez amplitúd")
+    ws = [_w("rychly", 371, T0 + 400 + i, pf=1.00, amp=a, scale=4.0) for i in range(8)]
+    x = np.concatenate([_net_of([w], "L") for w in ws])
+    assert abs(x.mean()) < 3 * x.std() / np.sqrt(len(x)) + 2e-3
+
+
 def test_deterministic_and_cost_does_not_change_world() -> None:
     a = _w(seed=T0 + 7, pf=1.50, cost=0.0329, amp=0.07)
     b = _w(seed=T0 + 7, pf=1.50, cost=0.06, amp=0.07)
