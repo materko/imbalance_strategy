@@ -297,9 +297,13 @@ Kroky:
   - Hotové 17. 12. 2026: `csharp_parity.compare` okno mimo L trhu §1 odmietne pred čítaním dát (aj pri Dukascopy CSV,
     trh z inštrumentu profilu) a riadky trezoru B, roku A a C zahodí ešte pred predhistóriou a HTF. Pri ES a MGC
     (trezor B pred L) nechá len L. CLI vypíše `chyba:` (`test_csharp_parity.py::test_parita_odmietne_okno_mimo_l`).
-  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku. Bez stráže sú ešte CLI
-    `csharp_backtest`, `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a
-    priame volania `compare_frames` v testoch.
+  - Hotové 18. 12. 2026: `csharp_backtest` (Python aj C# beh) okno mimo L trhu odmietne, aj zarážku −1 a obrátené
+    okno. Pri ES a MGC dostane C# beh len riadky L (dočasný feather), takže predhistória nesiahne na trezor B
+    (`test_csharp_backtest.py::test_backtest_odmietne_okno_mimo_l`, `…_zarazku_a_obratene_okno`).
+  - Na neskôr: `FormatG` pod 1e-12 ostáva po starom a pod 1e-28 a od 5,9e28 hodí výnimku. Bez stráže sú ešte
+    `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a priame volania
+    `compare_frames` v testoch. `fill_report.run_case` číta celý feather pre `_touch_share` (riadky do behu nejdú).
+    Dočasný feather pri ES a MGC obíde cache C# (`LoadM1`), každý beh číta L znova.
 - Burza `tester` mala `ohlcv_candle_limit` 1000 a Freqtrade odmietol stratégie s predhistóriou nad 4999 barov
   (`sigma*`, `tks*`, `ivb*` na 5m). Hotové 17. 12. 2026: limit 20000 a `k-eff-series --retry-errors`.
   - golden testy proti TradingView majú okno BTC 24. 8. – 4. 9. 2026, teda v roku A: `test_golden_tv_binance.py`,

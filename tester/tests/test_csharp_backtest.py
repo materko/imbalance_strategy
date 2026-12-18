@@ -156,3 +156,38 @@ def test_ziadny_vystup_pred_vstupom(strategy, profile):
         assert any(t["reason"] in ("session_end", "force_exit") for t in trades), f"{side}: bez výstupu na close baru"
     assert [(t["open_ms"], t["close_ms"], t["reason"]) for t in py] == \
         [(t["open_ms"], t["close_ms"], t["reason"]) for t in cs]
+
+
+def test_backtest_odmietne_okno_mimo_l():
+    """SMERNICA V2: `run_python` a `run_csharp` na trhu §1 odmietnu okno mimo L a chýbajúce okno pred čítaním dát."""
+    from tester import register as rg
+    from tester.compare.csharp_backtest import _check_window
+    from tradebot.core.types import INSTRUMENTS
+
+    _check_window(INSTRUMENTS["mnq_databento"], _ms("2021-01-01"), _ms("2021-03-01"))
+    _check_window(INSTRUMENTS["mnq_databento"], _ms("2022-09-01"), _ms("2022-10-01"))      # koniec L (bez neho)
+    for inst_key, od, do in (("mnq_databento", "2022-09-01", "2022-10-02"), ("nas100_dukascopy", "2025-01-01",
+                             "2025-03-01"), ("btcusdt_binance", "2026-06-01", "2026-08-01"),
+                             ("mgc_databento", "2022-06-01", "2022-07-01"), ("es_databento", None, None)):
+        with pytest.raises(rg.RegisterError):
+            run_python("noanet", None, INSTRUMENTS[inst_key], 5, _ms(od) if od else None, _ms(do) if do else None,
+                       0.0, {})
+        with pytest.raises(rg.RegisterError):
+            run_csharp("noanet", None, INSTRUMENTS[inst_key], 5, _ms(od) if od else None, _ms(do) if do else None,
+                       0.0, {})
+
+
+def test_backtest_odmietne_zarazku_a_obratene_okno():
+    """`-1` je v C# „bez hranice“: stráž ho odmietne, rovnako okno s from ≥ to; riadky ES a MGC mimo L sa zahodia."""
+    import pandas as pd
+
+    from tester import register as rg
+    from tester.compare.csharp_backtest import _check_window, _l_rows
+    from tradebot.core.types import INSTRUMENTS
+
+    mnq = INSTRUMENTS["mnq_databento"]
+    for od, do in ((_ms("2021-01-01"), -1), (-1, -1), (_ms("2021-03-01"), _ms("2021-01-01"))):
+        with pytest.raises(rg.RegisterError):
+            _check_window(mnq, od, do)
+    m1 = pd.DataFrame({"date": pd.to_datetime(["2022-12-31 23:59", "2023-01-01 00:00", "2025-09-04 00:00"], utc=True)})
+    assert list(_l_rows(m1, "MGC")["date"].dt.year) == [2023]

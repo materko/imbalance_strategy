@@ -17,7 +17,8 @@ import argparse
 import json
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from typing import Any
 
 from tradebot.core import load_profile
@@ -58,6 +59,55 @@ def _blocked(blocked: Any, spec, cfg, inst: InstrumentSpec) -> list:
     return resolve("auto", spec.key, inst, cfg)
 
 
+def _market(inst: InstrumentSpec) -> str | None:
+    """Trh §1 inštrumentu (aj kópie cez `dataclasses.replace` podľa symbolu); None = trh mimo §1."""
+    from tester import register as rg
+    from tradebot.core.types import INSTRUMENTS
+
+    key = next((k for k, v in INSTRUMENTS.items() if v is inst or v == inst), None)
+    return (rg.market_of_instrument(key) if key else None) or rg.market_of(inst.symbol)
+
+
+def _check_window(inst: InstrumentSpec, from_ms: int | None, to_ms: int | None) -> str | None:
+    """Trh §1: okno [from_ms, to_ms) musí ležať v L, inak `RegisterError` pred čítaním dát (SMERNICA V2 §1).
+
+    - Záporná hodnota je v C# „bez hranice“, preto sa odmietne ako chýbajúce okno; okno musí mať from < to.
+    - Predhistóriu chráni `_l_rows`: riadky trezoru B a roku A sa do behu nedostanú. Vráti trh (alebo None)."""
+    from tester import register as rg
+
+    market = _market(inst)
+    if market is None:
+        return None
+    if from_ms is None or to_ms is None or from_ms < 0 or to_ms <= from_ms:
+        raise rg.RegisterError(f"backtest na {market} potrebuje --from < --to v L ({rg.l_timerange(market)})")
+
+    def day(ms: int, up: bool) -> str:
+        d = datetime.fromtimestamp(ms / 1000, tz=timezone.utc)
+        if up and (d.hour or d.minute or d.second or d.microsecond):
+            d = d + timedelta(days=1)
+        return d.strftime("%Y%m%d")
+
+    tr = f"{day(from_ms, False)}-{day(to_ms, True)}"
+    bad = [z for z in rg.zones(tr, market) if z not in ("L", "mimo")]
+    if bad:
+        raise rg.RegisterError(f"backtest {tr} na {market} siaha mimo L ({', '.join(bad)}); "
+                               f"L {market} je {rg.l_timerange(market)} (SMERNICA V2 §1)")
+    return market
+
+
+def _l_rows(m1, market: str | None):
+    """1m riadky, ktoré beh smie čítať (ako `csharp_parity._allowed_ms`): bez trezoru B, roku A a C, aj v predhistórii."""
+    import pandas as pd
+
+    from .csharp_parity import _allowed_ms
+
+    if market is None:
+        return m1
+    lo, hi = _allowed_ms(market)
+    ms = (pd.to_datetime(m1["date"], utc=True) - pd.Timestamp(0, tz="UTC")) // pd.Timedelta(milliseconds=1)
+    return m1[(ms >= lo) & (ms < hi)].reset_index(drop=True)
+
+
 def run_python(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int, from_ms: int | None,
                to_ms: int | None, fee: float, sets: dict[str, Any] | None = None, fill: Any = None,
                blocked: Any = None, meta: dict[str, Any] | None = None) -> list[dict[str, Any]]:
@@ -67,8 +117,9 @@ def run_python(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
 
     from tradebot.adapters.multicharts.emulator import emulate
 
+    market = _check_window(inst, from_ms, to_ms)
     spec, cfg = _cfg(strategy, profile, sets or {})
-    m1 = pd.read_feather(engines.one_minute_file(inst))
+    m1 = _l_rows(pd.read_feather(engines.one_minute_file(inst)), market)
     result, _runner = emulate(cfg, inst, m1, tf, from_ms=from_ms, to_ms=to_ms, fee=fee, spec=spec, fill=fill,
                               blocked=_blocked(blocked, spec, cfg, inst))
     if meta is not None:
@@ -92,6 +143,7 @@ def run_csharp(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
     """Natívny C# backtest — `NativeBacktest.RunFileJson`."""
     from tradebot.adapters.csharp import bridge
 
+    market = _check_window(inst, from_ms, to_ms)
     bridge._load_clr()
     from TradeBot.Backtest import NativeBacktest
 
@@ -103,10 +155,28 @@ def run_csharp(strategy: str, profile: str | None, inst: InstrumentSpec, tf: int
         from tradebot.core.entry_sizing import test_risk_config
 
         cfg = test_risk_config(cfg)
-    raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()), instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)),
-                                     str(engines.one_minute_file(inst)), int(tf),
-                                     -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),
-                                     float(fee))
+    path, tmp = str(engines.one_minute_file(inst)), None
+    if market is not None:
+        from .csharp_parity import _allowed_ms
+
+        if _allowed_ms(market)[0] > 0:   # trezor B pred L (ES, MGC): predhistória by ho čítala, C# dostane len L
+            import os
+            import tempfile
+
+            import pandas as pd
+
+            fd, tmp = tempfile.mkstemp(suffix=".feather", prefix=f"l_{market}_")
+            os.close(fd)
+            _l_rows(pd.read_feather(path), market).to_feather(tmp)
+            path = tmp
+    try:
+        raw = NativeBacktest.RunFileJson(key, json.dumps(cfg.to_dict()),
+                                         instrument_json(inst, fill, _blocked(blocked, spec, cfg, inst)), path, int(tf),
+                                         -1 if from_ms is None else int(from_ms), -1 if to_ms is None else int(to_ms),
+                                         float(fee))
+    finally:
+        if tmp:
+            Path(tmp).unlink(missing_ok=True)
     return json.loads(raw)
 
 
@@ -149,8 +219,14 @@ def main(argv: list[str] | None = None) -> int:
     inst = INSTRUMENTS[a.instrument]
     args = (a.strategy, a.profile, inst, tf, _ms(a.from_day), _ms(a.to_day), a.fee, sets)
 
+    from tester import register as rg
+
     t0 = time.perf_counter()
-    py = run_python(*args)
+    try:
+        py = run_python(*args)
+    except rg.RegisterError as e:
+        print(f"chyba: {e}", file=sys.stderr)
+        return 2
     t1 = time.perf_counter()
     cs = run_csharp(*args)
     t2 = time.perf_counter()
