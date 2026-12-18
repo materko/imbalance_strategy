@@ -306,7 +306,8 @@ Kroky:
     pre každý double (aj subnormálne, ±0, inf, nan); `test_pymath_formatg.py` porovnáva rozsah 1e-320 až 1e308.
   - Na neskôr: bez stráže sú ešte
     `scan_zones` a `scan_trades` (golden testy ho volajú na roku A BTC, kým neprídu exporty) a priame volania
-    `compare_frames` v testoch. `fill_report.run_case` číta celý feather pre `_touch_share` (riadky do behu nejdú).
+    `compare_frames` v testoch. `fill_report.run_case` od 18. 12. 2026 nechá len minúty L
+    (`test_fill_report.py`).
     Dočasný feather pri ES a MGC obíde cache C# (`LoadM1`), každý beh číta L znova.
 - Burza `tester` mala `ohlcv_candle_limit` 1000 a Freqtrade odmietol stratégie s predhistóriou nad 4999 barov
   (`sigma*`, `tks*`, `ivb*` na 5m). Hotové 17. 12. 2026: limit 20000 a `k-eff-series --retry-errors`.
