@@ -220,11 +220,12 @@ def n_eff(xs: list[float], max_lag: int = 20) -> dict[str, Any]:
 
 def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_cls: type = SyntheticRunner,
             unified: bool = False, schemes: tuple[str, ...] | None = None, early_exit: bool = False,
-            world: World | None = None) -> dict[str, Any]:
+            world: World | None = None, min_trades: int = 50, few_trades: bool = False) -> dict[str, Any]:
     """Všetky komponenty alternatív na jednom svete (`world` = hotový svet, napr. s degradáciou E2; inak
     `World(scn, seed, amp)`). `unified` = rýchly model zjednotený s emulátorom (jedna pozícia
     naraz; náklad nesie scenár) — pre porovnanie s `runner_cls=EmulatedRunner`. `early_exit` = po neúspešnom
-    kroku 4 (spoločnom pre všetky varianty) sa ďalšie kroky nepočítajú; rozhodnutie žiadneho variantu sa nemení."""
+    kroku 4 (spoločnom pre všetky varianty) sa ďalšie kroky nepočítajú; rozhodnutie žiadneho variantu sa nemení.
+    `min_trades` a `few_trades` = výnimka § 16 (E3-C): dno hľadania 20 za rok, kandidát s 20/rok, trezor t_req + 0,5."""
     from ..hyperopt import build_plan
     from ..native_hyperopt import overrides, run_search
     from ..overfit import candidate_ok
@@ -255,7 +256,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
 
     # krok 4
     t = time.perf_counter()
-    plan4 = build_plan(space, strategy="aosapt", goal="break_even", min_trades=50)
+    plan4 = build_plan(space, strategy="aosapt", goal="break_even", min_trades=min_trades)
     s = run_search(runner, plan4, None, mc["L_range"], epochs=epochs4, seed=seed, windows=mc["L"],
                    aggregate_how="min", select="plateau", log=quiet)
     tm["k4"] = time.perf_counter() - t
@@ -269,7 +270,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     best = params_of_config(overrides(plan4, best_ep.params))
     roky4, rows4 = years_of(cand)
     ne4 = n_eff([r["profit_abs"] for r in rows4])
-    st["k4"] = {"passed": bool(candidate_ok(_pf(rows4), roky4)), "pf": _pf(rows4), "trades": len(rows4),
+    st["k4"] = {"passed": bool(candidate_ok(_pf(rows4), roky4, few_trades=few_trades)), "pf": _pf(rows4), "trades": len(rows4),
                 "params": cand, "best": best, "same_choice": cand == best, "n_eff": ne4["n_eff"], "rho1": ne4["rho1"],
                 "years": {w: y["trades"] for w, y in roky4.items()}}
     rec["truth"] = {"cand_net_B": world.true_mean_r(cand, "B"), "cand_net_L": world.true_mean_r(cand, "L"),
@@ -351,7 +352,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     t = time.perf_counter()
     rows_b = runner.rows(cand, mc["B_range"])
     ve = vault_evaluate(rows_b, k=mc["k"], market=scn.market, timerange=mc["B_range"], regime_ok=True,
-                        t_req_base=mc["t_req_base"], mc_paths=0)
+                        t_req_base=mc["t_req_base"], mc_paths=0, few_trades=few_trades)
     ne8 = n_eff([r["profit_abs"] for r in rows_b])
     st["k8"] = {"passed": ve["status"] in ("🟡", "✅"), "status": ve["status"], "t": ve["t"], "t_req": ve["t_req"],
                 "pf": ve["pf"], "trades": ve["trades"], "n_eff": ne8["n_eff"], "rho1": ne8["rho1"]}

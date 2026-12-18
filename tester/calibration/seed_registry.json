@@ -162,6 +162,15 @@
    ],
    "purpose": "rezervované pre E4"
   },
+  "e3c": {
+   "ranges": [
+    [
+     5000000,
+     5299999
+    ]
+   ],
+   "purpose": "E3-C (52_METODIKA_E3C.md): 5 000 000 + časť · 50 000 + bunka · 500 + svet; varianty závislosti a nákladu C5 na tých istých svetoch (párovo, ten istý holý seed)"
+  },
   "smoke": {
    "ranges": [
     [
@@ -170,7 +179,7 @@
     ]
    ],
    "smoke": true,
-   "purpose": "len dymové a technické testy (od 16. 12. 2026)"
+   "purpose": "len dymové a technické testy (od 16. 12. 2026); E3-C: parametre generátora 4 950 000+, overenie 4 955 000+, testy generátora 4 960 000+, dymový beh 4 970 000+"
   },
   "kalibracia": {
    "ranges": [],

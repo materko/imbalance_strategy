@@ -72,9 +72,11 @@ SIZES = {
     #: výskumná fáza E5 (41_METODIKA_E5.md): filtre degradácie; e5 = sady vývoj a výber, e5c = potvrdenie
     "e5": {"worlds": 10_800},
     "e5c": {"worlds": 5_400},
+    #: výskumná fáza E3-C (52_METODIKA_E3C.md): profily TF, závislosť, rodiny, nízka frekvencia, dĺžka histórie, náklady
+    "e3c": {"jobs": 37_150},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -122,6 +124,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e3 import plan as e3_plan
 
         return e3_plan()
+    if stage == "e3c":
+        from .e3c import plan as e3c_plan
+
+        return e3c_plan()
     if stage in ("e5", "e5c"):
         from .e5 import plan as e5_plan
 
@@ -341,6 +347,18 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
             out = {"error": f"{type(e).__name__}: {e}"}
         out.update(key=job["key"], job_kind=job["kind"], scenario=None, seconds=round(time.perf_counter() - t, 3))
         return out
+    if job["kind"] == "e3c":                  # E3-C: amplitúdy podľa (rodina, PF, náklad) z e3c_params.json
+        from .e3c import run_job as e3c_run
+
+        try:
+            out = e3c_run(job, amps)
+        except Exception as e:  # noqa: BLE001
+            import traceback
+
+            out = {"error": f"{type(e).__name__}: {e}", "traceback": traceback.format_exc()[-3000:]}
+        out.update(key=job["key"], job_kind=job["kind"], scenario=None, wall=time.perf_counter() - t,
+                   seed=job.get("seed"), group=job.get("group"))
+        return out
     scn = Scenario(**job["scn"])
     amp = amps[_calib_scn(job["scn"], t2_unified=job.get("t2") == "unified").id]
     try:
@@ -415,7 +433,7 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -431,7 +449,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c"):   # ten istý snapshot ako potvrdenie
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c"):   # ten istý snapshot ako potvrdenie
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -534,7 +552,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
             tmp.replace(inp)
         os.environ["CALIBRATION_E1R_INPUTS"] = str(inp)
         snap[str(inp)] = hashlib.sha256(inp.read_bytes()).hexdigest()
-    if out.name in ("e5", "e5c"):   # amplitúdy = overená kalibrácia E3 (37 § 2), kópia so sha z koncovej meta E3
+    if out.name in ("e5", "e5c", "e3c"):   # amplitúdy = overená kalibrácia E3 (37 § 2), kópia so sha z koncovej meta E3
         cal = out / "calibration.json"
         if not cal.exists():
             src = out.parent / "e3" / "calibration.json"
@@ -545,6 +563,19 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
                 raise SystemExit(f"{out.name}: kalibrácia E3 chýba alebo nesedí s jej meta — nesmie sa prepočítať")
             shutil.copyfile(src, cal)
         snap[str(cal)] = hashlib.sha256(cal.read_bytes()).hexdigest()
+    if out.name == "e3c":           # parametre generátora, amplitúdy a profily TF (commitnuté; kópia so sha)
+        from .e3c import PARAMS_PATH, PROFILES_PATH
+
+        for src in (PARAMS_PATH, PROFILES_PATH):
+            dst = out / "inputs" / src.name
+            if not dst.exists():
+                shutil.copyfile(src, dst)
+            if dst.read_bytes() != src.read_bytes():
+                raise SystemExit(f"e3c: {src.name} sa líši od snapshotu behu — pokračovanie odmietnuté")
+            snap[str(dst)] = hashlib.sha256(dst.read_bytes()).hexdigest()
+        probs = (json.loads(PARAMS_PATH.read_text(encoding="utf-8")).get("verify") or {}).get("problems")
+        if probs is None or probs:
+            raise SystemExit("e3c: overenie generátora chýba alebo má odchýlky: " + "; ".join((probs or ["—"])[:8]))
     if out.name == "e3" and (out / "calibration.json").exists():   # kalibrácia E3 (počíta ju beh, potom sa stráži)
         snap[str(out / "calibration.json")] = hashlib.sha256((out / "calibration.json").read_bytes()).hexdigest()
     if out.name in ("confirm_alt", "e0", "e2", "e2rt"):   # amplitúdy výhody = definícia scenárov z ALT2
@@ -633,7 +664,11 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
           "e5c": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/41_METODIKA_E5.md",
                   "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
                   "docs/audity/2026-12-14-alternativy-smernice/43_e5_report.py",
-                  "docs/audity/2026-12-14-alternativy-smernice/44_E5_VYBER.json")}
+                  "docs/audity/2026-12-14-alternativy-smernice/44_E5_VYBER.json"),
+          "e3c": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/52_METODIKA_E3C.md",
+                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/51_profily.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/53_e3c_report.py")}
 
 
 def _e5c_guard(code: str, snap: dict[str, str] | None) -> None:
@@ -725,6 +760,9 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 cal[sid] = c
                 cal_path.write_text(json.dumps(cal, indent=1, ensure_ascii=False), encoding="utf-8")
     amps = {k: v["amp"] for k, v in cal.items()}
+    if stage == "e3c":             # amplitúdy E3-C (rodina, PF, náklad) zo snapshotu parametrov generátora
+        amps.update({k: v["amp"] for k, v in json.loads((out / "inputs" / "e3c_params.json").read_text(
+            encoding="utf-8"))["amps"].items()})
     if stage == "e3":              # kalibrácia PF optima musí sedieť na L aj v B (37 § 2) — inak sa beh nespustí
         bad = [f"{v['scenario']['id']} L {v['verify_L']['pf']:.3f} B {v['verify_B']['pf']:.3f}" for v in cal.values()
                if (v.get("scenario") or {}).get("pf") and any(abs(v[x]["pf"] - v["scenario"]["pf"]) > 0.02
