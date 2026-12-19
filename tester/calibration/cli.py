@@ -76,9 +76,14 @@ SIZES = {
     "e3c": {"jobs": 38_000},
     #: dymový beh E3-C (vrstvená vzorka plánu, seedy 4 970 000+; `e3c.smoke_plan`)
     "e3c_smoke": {"jobs": 311},
+    #: výskumná fáza E4 (56_METODIKA_E4.md v2): optimizmus výberu parametrov; e4 = výberová sada, e4c = potvrdenie
+    "e4": {"jobs": 16_920},
+    "e4c": {"jobs": "podľa 57_E4_VYBER.json (5 400 bez víťazného výberu, 12 600 s ním)"},
+    #: dymový beh E4 (vrstvená vzorka plánu aj potvrdenia, seedy 4 995 000+; `e4.smoke_plan`)
+    "e4_smoke": {"jobs": 153},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
-ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c")
+ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e4", "e4c")
 ALT2_SCHEMES = ("prod", "K4", "K8")
 #: náklad fill v2 MNQ v R zmeraný emulátorom (1 R = 50 bodov × 10 kontraktov); zjednotený rýchly model T2
 EMU_COST_R = 0.0329
@@ -134,6 +139,10 @@ def build_jobs(stage: str) -> list[dict[str, Any]]:
         from .e3c import smoke_plan
 
         return smoke_plan()
+    if stage in ("e4", "e4c", "e4_smoke"):
+        from . import e4
+
+        return {"e4": e4.plan, "e4c": e4.conf_plan, "e4_smoke": e4.smoke_plan}[stage]()
     if stage in ("e5", "e5c"):
         from .e5 import plan as e5_plan
 
@@ -353,8 +362,11 @@ def _run_job_once(job: dict[str, Any], amps: dict[str, float]) -> dict[str, Any]
             out = {"error": f"{type(e).__name__}: {e}"}
         out.update(key=job["key"], job_kind=job["kind"], scenario=None, seconds=round(time.perf_counter() - t, 3))
         return out
-    if job["kind"] == "e3c":                  # E3-C: amplitúdy podľa (rodina, PF, náklad) z e3c_params.json
-        from .e3c import run_job as e3c_run
+    if job["kind"] in ("e3c", "e4", "e4boot"):   # E3-C a E4: amplitúdy podľa (rodina, PF, náklad) z e3c_params.json
+        if job["kind"] == "e3c":
+            from .e3c import run_job as e3c_run
+        else:
+            from .e4 import run_job as e3c_run
 
         try:
             out = e3c_run(job, amps)
@@ -439,7 +451,8 @@ def _register_hash() -> str:
 
 
 #: stage s pevným snapshotom vstupov (vaults.json) — výpočty nečítajú meniaci sa produkčný register
-SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke")
+SNAPSHOT_STAGES = ("alt2", "confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke",
+                   "e4", "e4c", "e4_smoke")
 
 
 def _input_snapshot(out: Path) -> dict[str, str] | None:
@@ -455,7 +468,8 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
     dst = out / "inputs" / "vaults.json"
     if not dst.exists():
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke"):   # ako potvrdenie
+        if out.name in ("e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e3c_smoke", "e4", "e4c",
+                        "e4_smoke"):   # ako potvrdenie
             src = out.parent / "confirm_alt" / "inputs" / "vaults.json"
             ends = sorted((out.parent / "confirm_alt").glob("meta-*-end.json"))
             want = {Path(k).name: v for k, v in (json.loads(ends[-1].read_text(encoding="utf-8")).get("inputs") or {}
@@ -569,7 +583,7 @@ def _input_snapshot(out: Path) -> dict[str, str] | None:
                 raise SystemExit(f"{out.name}: kalibrácia E3 chýba alebo nesedí s jej meta — nesmie sa prepočítať")
             shutil.copyfile(src, cal)
         snap[str(cal)] = hashlib.sha256(cal.read_bytes()).hexdigest()
-    if out.name in ("e3c", "e3c_smoke"):   # parametre generátora, amplitúdy a profily TF (commitnuté; kópia so sha)
+    if out.name in ("e3c", "e3c_smoke", "e4", "e4c", "e4_smoke"):   # generátor, amplitúdy a profily TF (kópia so sha)
         from .e3c import PARAMS_PATH, PROFILES_PATH
 
         for src in (PARAMS_PATH, PROFILES_PATH):
@@ -675,7 +689,14 @@ FROZEN = {"confirm_alt": ("tester/calibration", "docs/audity/2026-12-14-alternat
                   "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
                   "docs/audity/2026-12-14-alternativy-smernice/51_profily.py",
                   "docs/audity/2026-12-14-alternativy-smernice/44_E5_VYBER.json",
-                  "docs/audity/2026-12-14-alternativy-smernice/53_e3c_report.py")}
+                  "docs/audity/2026-12-14-alternativy-smernice/53_e3c_report.py"),
+          "e4": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/56_METODIKA_E4.md",
+                 "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                 "docs/audity/2026-12-14-alternativy-smernice/57_e4_report.py"),
+          "e4c": ("tester/calibration", "docs/audity/2026-12-14-alternativy-smernice/56_METODIKA_E4.md",
+                  "docs/audity/2026-12-14-alternativy-smernice/17_e2_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/57_e4_report.py",
+                  "docs/audity/2026-12-14-alternativy-smernice/57_E4_VYBER.json")}
 
 
 def _e5c_guard(code: str, snap: dict[str, str] | None) -> None:
@@ -688,6 +709,16 @@ def _e5c_guard(code: str, snap: dict[str, str] | None) -> None:
     names = {Path(k).name: v for k, v in (snap or {}).items()}
     if names != sel.get("inputs"):
         raise SystemExit("e5c: vstupy (vaults.json, kalibrácia E3) sa líšia od výberu")
+
+
+def _e4c_guard(code: str, snap: dict[str, str] | None) -> None:
+    """Potvrdenie E4 (56 § 4.4): výber z commitnutého `57_E4_VYBER.json`, ten istý kód a vstupy ako stage e4."""
+    sel = json.loads(Path(FROZEN["e4c"][-1]).read_text(encoding="utf-8"))
+    if sel.get("code") != code:
+        raise SystemExit(f"e4c: odtlačok kódu {code} sa líši od výberu {sel.get('code')}")
+    names = {Path(k).name: v for k, v in (snap or {}).items()}
+    if names != sel.get("inputs"):
+        raise SystemExit("e4c: vstupy (vaults.json, generátor E3-C) sa líšia od výberu")
 
 
 def _frozen_ok(stage: str = "confirm_alt") -> bool:
@@ -714,6 +745,9 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
         if stage == "e5c" and subprocess.run(["git", "ls-files", "--error-unmatch", FROZEN["e5c"][-1]],
                                              capture_output=True).returncode:
             raise SystemExit("e5c: zafixovaný výber 44_E5_VYBER.json nie je commitnutý (41 § 7)")
+        if stage == "e4c" and subprocess.run(["git", "ls-files", "--error-unmatch", FROZEN["e4c"][-1]],
+                                             capture_output=True).returncode:
+            raise SystemExit("e4c: zafixovaný výber 57_E4_VYBER.json nie je commitnutý (56 § 4.4)")
         if stage not in ("confirm_alt", "e0", "e1", "e2"):     # predštartová kontrola kolízií seedov (40_AUDIT_SEEDOV)
             from .seedcheck import preflight
 
@@ -726,6 +760,8 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
         raise SystemExit(f"{stage}: odtlačok kódu sa nedá spočítať (git)")
     if stage == "e5c":
         _e5c_guard(code0, snap)
+    if stage == "e4c":
+        _e4c_guard(code0, snap)
     if stage in ISOLATED_STAGES:   # pokračovanie len s tým istým kódom a vstupmi
         prev = {(r.get("code"), json.dumps(r.get("inputs"), sort_keys=True)) for r in _load_runs(stage)}
         if prev - {(code0, json.dumps(snap, sort_keys=True))}:
@@ -767,7 +803,7 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 cal[sid] = c
                 cal_path.write_text(json.dumps(cal, indent=1, ensure_ascii=False), encoding="utf-8")
     amps = {k: v["amp"] for k, v in cal.items()}
-    if stage in ("e3c", "e3c_smoke"):   # amplitúdy E3-C (rodina, PF, náklad) zo snapshotu parametrov generátora
+    if stage in ("e3c", "e3c_smoke", "e4", "e4c", "e4_smoke"):   # amplitúdy E3-C zo snapshotu parametrov generátora
         amps.update({k: v["amp"] for k, v in json.loads((out / "inputs" / "e3c_params.json").read_text(
             encoding="utf-8"))["amps"].items()})
     if stage == "e3":              # kalibrácia PF optima musí sedieť na L aj v B (37 § 2) — inak sa beh nespustí
@@ -794,7 +830,7 @@ def cmd_run(stage: str, jobs_n: int, limit: int | None) -> int:
                 print(f"kolo {rnd}: {len(todo)} behov", flush=True)
             with mp.get_context("spawn").Pool(jobs_n) as pool, runs.open("a", encoding="utf-8") as f:
                 for i, r in enumerate(pool.imap_unordered(_worker, [(j, amps) for j in todo], chunksize=4), 1):
-                    if isolated_stage or stage == "e3c_smoke":    # dymový beh E3-C testuje aj bránu reportu
+                    if isolated_stage or stage in ("e3c_smoke", "e4_smoke"):    # dymový beh testuje aj bránu reportu
                         r.update(code=code0, inputs=snap)
                     f.write(json.dumps(r, ensure_ascii=False, default=str) + "\n")
                     f.flush()

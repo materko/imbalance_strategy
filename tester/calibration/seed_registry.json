@@ -157,10 +157,19 @@
    "ranges": [
     [
      4700000,
+     4799999
+    ]
+   ],
+   "purpose": "E4 výberová sada (56_METODIKA_E4.md v2): 4 700 000 + PF · 20 000 + frekvencia · 2 000 + svet; tvary, rozpočty, počty parametrov a výbery kandidáta na tých istých svetoch"
+  },
+  "e4c": {
+   "ranges": [
+    [
+     4800000,
      4899999
     ]
    ],
-   "purpose": "rezervované pre E4"
+   "purpose": "E4 potvrdzovacia sada (stage e4c, až po commite 57_E4_VYBER.json)"
   },
   "e3c": {
    "ranges": [

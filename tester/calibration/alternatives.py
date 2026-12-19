@@ -220,12 +220,16 @@ def n_eff(xs: list[float], max_lag: int = 20) -> dict[str, Any]:
 
 def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_cls: type = SyntheticRunner,
             unified: bool = False, schemes: tuple[str, ...] | None = None, early_exit: bool = False,
-            world: World | None = None, min_trades: int = 50, few_trades: bool = False) -> dict[str, Any]:
+            world: World | None = None, min_trades: int = 50, few_trades: bool = False,
+            space: dict[str, str] | None = None, search_hook: Any = None, select_fn: Any = None) -> dict[str, Any]:
     """Všetky komponenty alternatív na jednom svete (`world` = hotový svet, napr. s degradáciou E2; inak
     `World(scn, seed, amp)`). `unified` = rýchly model zjednotený s emulátorom (jedna pozícia
     naraz; náklad nesie scenár) — pre porovnanie s `runner_cls=EmulatedRunner`. `early_exit` = po neúspešnom
     kroku 4 (spoločnom pre všetky varianty) sa ďalšie kroky nepočítajú; rozhodnutie žiadneho variantu sa nemení.
-    `min_trades` a `few_trades` = výnimka § 16 (E3-C): dno hľadania 20 za rok, kandidát s 20/rok, trezor t_req + 0,5."""
+    `min_trades` a `few_trades` = výnimka § 16 (E3-C): dno hľadania 20 za rok, kandidát s 20/rok, trezor t_req + 0,5.
+    E4 (56_METODIKA_E4.md): `space` = vlastný priestor hľadania (menej parametrov; ostatné drží svet), `select_fn(s,
+    plan)` = iný výber kandidáta z hotového hľadania (parametre epochy alebo None = produkčný), `search_hook(s, plan,
+    runner, cand, best)` = záznam z hľadania do `rec["search"]`. Bez nich je beh totožný s doterajším."""
     from ..hyperopt import build_plan
     from ..native_hyperopt import overrides, run_search
     from ..overfit import candidate_ok
@@ -236,7 +240,7 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     from .pipeline import _terciles, market_constants
 
     mc = market_constants(scn.market)
-    space = space_of(scn)
+    space = dict(space) if space is not None else space_of(scn)
     t0 = time.perf_counter()
     world = world if world is not None else World(scn, seed, amp=amp)
     kw = {"one_position": True} if unified and runner_cls is SyntheticRunner else {}
@@ -268,6 +272,12 @@ def alt_job(scn: Scenario, seed: int, amp: float, *, epochs4: int = 200, runner_
     best_no = (s.plateau or {}).get("best_epoch", s.best.number)
     best_ep = next((e for e in s.epochs if e.number == best_no), s.best)
     best = params_of_config(overrides(plan4, best_ep.params))
+    if search_hook is not None:
+        rec["search"] = search_hook(s, plan4, runner, cand, best)
+    if select_fn is not None:
+        hp = select_fn(s, plan4)
+        if hp is not None:
+            cand = params_of_config(overrides(plan4, hp))
     roky4, rows4 = years_of(cand)
     ne4 = n_eff([r["profit_abs"] for r in rows4])
     st["k4"] = {"passed": bool(candidate_ok(_pf(rows4), roky4, few_trades=few_trades)), "pf": _pf(rows4), "trades": len(rows4),
