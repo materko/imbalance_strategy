@@ -1,0 +1,48 @@
+{
+ "stage": "e4_smoke",
+ "code": "827165e632d7eb66",
+ "inputs": {
+  "vaults.json": "d00f48887d2fc9372a08a7d3873bdbfea540a40dab17ac05e2bb96921c284ffb",
+  "e3c_params.json": "3d7d692575e84f2fc56751450b7a6b8779a7966d75f126fcc928dc1d90388849",
+  "e3c_profiles.json": "3a50ebb988aa6718804309670cbb438e00ba585c70b3267af43041a48fd0a665"
+ },
+ "selector": null,
+ "correction": null,
+ "selector_detail": {
+  "best": {
+   "mean": [
+    -0.010258472293670946,
+    -0.010258472293670946,
+    -0.010258472293670946
+   ],
+   "bad": [],
+   "ok": false,
+   "substituted": 0
+  },
+  "smooth": {
+   "mean": [
+    -0.07575059135714983,
+    -0.07575059135714983,
+    -0.07575059135714983
+   ],
+   "bad": [],
+   "ok": false,
+   "substituted": 0
+  },
+  "top10": {
+   "mean": [
+    -0.016301951060512892,
+    -0.016301951060512892,
+    -0.016301951060512892
+   ],
+   "bad": [],
+   "ok": false,
+   "substituted": 0
+  }
+ },
+ "correction_admissible": [],
+ "correction_eligible_cells": 0,
+ "correction_oracle": NaN,
+ "correction_oracle_bad": NaN,
+ "valid": true
+}

@@ -173,6 +173,10 @@ cesty na tom istom svete a kandidátovi.
    hranica ≤ +2 b. b.).
 4. **PF pred aj po nákladoch** sa hlási. Rozhoduje čistý PF.
 
+Bodové podmienky „v každej bunke“ sa pred registráciou overia orákulom (E4 § 4.4); nulové bunky obsahujú aj ťažké
+nuly ALT2 (náhodné maximá, široké náhodné plató, dočasná výhoda len v L), lebo ochrana A' je overená len na čistých
+nulách.
+
 **Prínos:**
 - Párovo proti produkcii McNemar, Bonferroni cez cesty × bunky.
 - Cesta má prínos, ak je súhrnný rozdiel sily ≥ +10 b. b. s dolnou hranicou > 0 a žiadna bunka nie je významne

@@ -18,7 +18,7 @@
 | E2, [24](24_INTERPRETACIA_E2.md) § 2 | pri `linear_inside` T 1,00 schváli K8 · diag zaniknutú výhodu v 17,0 % svetov, produkcia v 5,5 % (D −11,5 b. b.) | povinná stabilita čiastočne chráni pri neskorej degradácii; variant bez nej musí túto ochranu nahradiť alebo ju aspoň zmerať |
 | E5, [46](46_E5.md) | filter degradácie F1_30 sa nepotvrdil (strata sily pri PF 1,50) | náhradná ochrana nemôže byť F1_30 ako brána |
 | E3-C § 5, doplnok § 4 | pri 50 obchodoch za rok má najmenšie okno K8 v mediáne 0–6 obchodov | adaptívny počet okien podľa obchodov je nutný pri nízkej frekvencii |
-| E4 (beží) | vplyv tvaru optima na stabilitu a výber kandidáta | výsledok Q5 a Q6 sa zohľadní pri voľbe tvarov (§ 3.1) |
+| E4 (pred behom pri písaní) | vplyv tvaru optima na stabilitu a výber kandidáta | výsledok Q5 a Q6 sa zohľadní pri voľbe tvarov (§ 3.1) |
 
 ## 2. Varianty (vopred vymenované, všetky na tých istých svetoch)
 
@@ -120,6 +120,9 @@ spoločných učiacich dátach. Tá nerozhoduje.
 - Remíza do 2 b. b. sa rozhodne menším počtom povinných podmienok (jednoduchší variant).
 - Potvrdenie: víťaz bez zmeny musí na potvrdzovacej sade splniť 1–4. Inak „nepotvrdené“ a W0 sa nemení.
 - Kandidát by aj tak smel ísť do V3 až po nezávislom overení na seedoch 10 000 000+.
+
+**Poznámka ku kritériám (kontrola C, C3):** bodové pravidlá „v každej bunke“ (body 2 a 4) sa pred registráciou
+overia orákulom ako v E4 § 4.4 (správny variant musí prejsť ≥ 80 %); ak nie, prepíšu sa na intervaly.
 
 ## 6. Riziká a čo porovnanie nepokryje
 

@@ -138,7 +138,7 @@ s použiteľnými epochami.
 | K1 | K0 − se · E[max k N(0,1)], k = počet rôznych použiteľných konfigurácií hľadania (Blomova aproximácia) | ako K0 | L, hľadanie |
 | K2 | empirický Bayes k susedom plató: w μ₀ + (1 − w) m̄; τ² = max(0, var(μ susedov a stredu) − priemer sd²/n); w = τ² / (τ² + se₀²) | √w · se₀ | L, susedia kroku 5 |
 | K3 | PF OOS produkčného WF | sd/√n_OOS | WF OOS |
-| K4 | podmienený mediánovo nestranný odhad z trezoru pri výbere t ≥ t_req: θ rieši F_θ(t_obs) = 0,5, kde F_θ(t) = [Φ(t − θ) − Φ(a − θ)] / [1 − Φ(a − θ)], a = min(t_req, t_obs − 10⁻⁶); **t_obs = rozhodujúce t trezoru** `steps.k8.t` (= min(t obchodov, t mesačné), podľa neho trezor vyberá), se_B = sd/√n_B z binárneho vzorca; μ = θ · se_B. Bez zapísaného t binárne μ̂_B / se_B. Report hlási podiel schválených, kde sa binárne t od t trezoru líši o > 0,1 | hranice F_θ = 0,95 a 0,05 | B, t_req, t trezoru |
+| K4 | podmienený mediánovo nestranný odhad z trezoru pri výbere t ≥ t_req: θ rieši F_θ(t_obs) = 0,5, kde F_θ(t) = [Φ(t − θ) − Φ(a − θ)] / [1 − Φ(a − θ)], a = min(t_req, t_obs − 10⁻⁶); **t_obs = rozhodujúce t trezoru** `steps.k8.t` (= min(t obchodov, t mesačné), podľa neho trezor vyberá), se_v = μ̂_B / t_obs (zladené s rozhodujúcim t, aby bez výberu K4 = μ̂_B); μ = θ · se_v. Pri t ≤ 0, μ̂_B ≤ 0 alebo bez zapísaného t binárne t_obs = μ̂_B / se_B, se_B = sd/√n_B. Report hlási podiel schválených, kde sa binárne t od t trezoru líši o > 0,1 | hranice F_θ = 0,95 a 0,05 | B, t_req, t trezoru |
 | K3 + K4 | priemer K3 a K4 s váhami 1/se² (se K4 = šírka intervalu / 3,29) | 1/√(Σ váh) | WF, B |
 | K2 + K4 | to isté s K2 | 1/√(Σ váh) | L, B |
 | K5 | K0 − optimizmus bootstrapu. Optimizmus = priemer cez 30 bootstrapov dní L: PF víťaza na bootstrape − jeho PF na L | len popis (bez intervalu) | L, 30 hľadaní |
@@ -218,8 +218,9 @@ početnej bunke sa korekcia hlási, ale bunka nerozhoduje.
 - pokrytie 90 % intervalu s Clopper–Pearson 95 % intervalom.
 
 **Prípustná korekcia (verzia po kontrole A, N2)** má odhad pre každého schváleného v každej prípustnej bunke a platí:
-1. **v žiadnej prípustnej bunke** neleží 95 % interval skreslenia celý mimo ±0,02 PF a CP interval pokrytia
-   nepretína 85–95 % len vtedy, keď leží celý mimo (bunka „porušuje“, ak platí aspoň jedno);
+1. **žiadna prípustná bunka neporušuje.** Bunka porušuje, ak platí aspoň jedno:
+   - 95 % interval skreslenia leží celý mimo [−0,02; +0,02] PF;
+   - CP interval pokrytia leží celý mimo [85 %; 95 %];
 2. **súhrnne** cez prípustné bunky (každý svet rovnakou váhou) je |skreslenie| ≤ 0,02 PF a pokrytie 85–95 %.
 
 *Prečo nie bodovo v každej bunke:* pri 60–200 schválených je se priemeru skreslenia 0,007–0,031 PF, teda rovnakého

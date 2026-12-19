@@ -99,13 +99,15 @@ def _from(pf: float | None, n: int | None) -> tuple[float, float] | None:
 
 def k4(pf_b: float | None, n_b: int | None, t_req: float | None,
        t_vault: float | None = None) -> dict[str, float] | None:
-    """56 § 3.2: t_obs = rozhodujúce t trezoru (`steps.k8.t` = min(t obchodov, t mesačné)), se_B z binárneho
-    vzorca; bez zapísaného t binárne μ̂_B / se_B."""
+    """56 § 3.2: t_obs = rozhodujúce t trezoru (`steps.k8.t` = min(t obchodov, t mesačné)), se_v = μ̂_B / t_obs, takže
+    bez výberu (t ≫ t_req) vráti μ̂_B; pri t ≤ 0, μ̂_B ≤ 0 alebo bez zapísaného t binárne se_B = sd/√n_B."""
     x = _from(pf_b, n_b)
     if x is None or t_req is None:
         return None
     mu, se = x
-    t_obs = float(t_vault) if t_vault is not None and math.isfinite(t_vault) else mu / se
+    t_obs = mu / se
+    if t_vault is not None and math.isfinite(t_vault) and t_vault > 0 and mu > 0:
+        t_obs, se = float(t_vault), mu / float(t_vault)   # se zladené s rozhodujúcim t (kontrola C, C1)
     a = min(t_req, t_obs - 1e-6)
 
     def F(th: float) -> float:    # 1 − P(T > t_obs) / P(T > a) v logaritmoch (presné aj ďaleko v chvoste)
