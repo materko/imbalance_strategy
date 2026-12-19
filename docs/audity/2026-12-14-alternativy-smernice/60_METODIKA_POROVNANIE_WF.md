@@ -18,7 +18,7 @@
 | E2, [24](24_INTERPRETACIA_E2.md) § 2 | pri `linear_inside` T 1,00 schváli K8 · diag zaniknutú výhodu v 17,0 % svetov, produkcia v 5,5 % (D −11,5 b. b.) | povinná stabilita čiastočne chráni pri neskorej degradácii; variant bez nej musí túto ochranu nahradiť alebo ju aspoň zmerať |
 | E5, [46](46_E5.md) | filter degradácie F1_30 sa nepotvrdil (strata sily pri PF 1,50) | náhradná ochrana nemôže byť F1_30 ako brána |
 | E3-C § 5, doplnok § 4 | pri 50 obchodoch za rok má najmenšie okno K8 v mediáne 0–6 obchodov | adaptívny počet okien podľa obchodov je nutný pri nízkej frekvencii |
-| E4 (pred behom pri písaní) | vplyv tvaru optima na stabilitu a výber kandidáta | výsledok Q5 a Q6 sa zohľadní pri voľbe tvarov (§ 3.1) |
+| E4, [61](61_E4.md) § 1 body 6 a 10 | pri úzkom optime má produkcia o +8,5 až +13 b. b. vyššiu silu ako pri širokom; plató ostáva najlepší výber | tvar `uzke` ostáva v P5; stabilitné varianty (W0, W4–W7) sa hodnotia aj podľa rozdielu sily úzke − široké |
 
 ## 2. Varianty (vopred vymenované, všetky na tých istých svetoch)
 

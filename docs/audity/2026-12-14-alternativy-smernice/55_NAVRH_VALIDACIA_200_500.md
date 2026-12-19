@@ -27,6 +27,15 @@
 - **Robustný t-test trezoru** by silu pri malom N znížil ďalej (−16 až −27 b. b. pri svetoch blízko prahu,
   [59](59_E3C_DOPLNOK.md) § 6).
 
+**Fakty z E4 ([61](61_E4.md) § 4):**
+- Strata výberom parametrov pri B ≈ 290 obchodoch je 0,16–0,28 PF (pri ≥ 700 obchodoch 0,05–0,10).
+- U schválených je PF trezoru nadhodnotený o +0,07 až +0,34 (B ≈ 290) a o +0,01 až +0,16 (B ≈ 440); medián
+  r = populačné / realizované R na obchod 0,55–0,96, resp. 0,76–1,01.
+- Žiadna korekcia PF neprešla; K4 je najbližšie. Menej ladených parametrov zvyšuje silu (2 namiesto 5: +23–27 b. b.
+  pri širokom optime).
+- Preto má V4 najväčší potenciál a V1 rieši aj nadhodnotenie (druhá vzorka nie je podmienená schválením v B).
+  Každá cesta bude hlásiť aj skreslenie PF schválených (K0B, K4) po bunkách.
+
 **Dôsledok:** 200–500 obchodov potrebuje viac nezávislých dôkazov, nie nižšie prahy. Najlacnejší zisk je odstrániť
 stratu vo WF (A'). Zvyšok musí prísť z ďalšej vzorky.
 
