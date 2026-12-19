@@ -108,13 +108,16 @@ def k4(pf_b: float | None, n_b: int | None, t_req: float | None,
     t_obs = mu / se
     if t_vault is not None and math.isfinite(t_vault) and t_vault > 0 and mu > 0:
         t_obs, se = float(t_vault), mu / float(t_vault)   # se zladené s rozhodujúcim t (kontrola C, C1)
-    a = min(t_req, t_obs - 1e-6)
+    a = min(t_req, t_obs - 1e-3)
 
     def F(th: float) -> float:    # 1 − P(T > t_obs) / P(T > a) v logaritmoch (presné aj ďaleko v chvoste)
         return float(-math.expm1(stats.norm.logsf(t_obs - th) - stats.norm.logsf(a - th)))
 
-    def solve(q: float) -> float:
-        lo, hi = a - 15.0, t_obs + 15.0
+    def solve(q: float) -> float:   # F klesá v θ; dolnú hranicu rozširuj, kým F(lo) > q (t tesne nad t_req, C4)
+        lo, hi, step = a - 15.0, t_obs + 15.0, 15.0
+        while F(lo) <= q and step < 1e7:
+            step *= 2
+            lo = a - step
         return float(optimize.brentq(lambda th: F(th) - q, lo, hi))
 
     try:
@@ -295,6 +298,8 @@ def ds_of(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         xb = _from(d["real_B"], d["n_B"])
         tv = (st.get("k8") or {}).get("t")
         d["t_gap"] = (xb[0] / xb[1] - tv) if xb and tv is not None and math.isfinite(tv) else None
+        tq = (st.get("k8") or {}).get("t_req")
+        d["t_margin"] = (tv - tq) if tv is not None and tq is not None and math.isfinite(tv) else None
         d["sel"] = ((r.get("search") or {}).get("selectors")) or {}
         d["corr"] = corrections(r) if d["has"] else {}
         out.append(d)
@@ -618,6 +623,10 @@ def corr_table(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, wh
         big = sum(abs(x) > 0.1 for x in gaps)
         w(f"- K4 podmieňuje rozhodujúcim t trezoru (`k8.t`); binárne t sa od neho líši o > 0,1 u {big} z {len(gaps)} "
           f"({rep.pct(big / len(gaps), 0)} %), medián rozdielu binárne − trezor {f(float(np.median(gaps)), 2)}.")
+        mg = [d["t_margin"] for c, g in cells.items() if c[1] >= 1.5 for d in g
+              if d.get(who) and d.get("t_margin") is not None]
+        k4n = sum(1 for c, g in cells.items() if c[1] >= 1.5 for d in g if d.get(who) and not d["corr"].get("K4"))
+        w(f"- Schválených s t trezoru − t_req < 0,2: {sum(x < 0.2 for x in mg)} z {len(mg)}; bez odhadu K4: {k4n}.")
         w("")
     return {"per": per, "eligible": elig, "admissible": adm, "summary": summ, "oracle": p0, "oracle_bad": p5,
             "oracle_ok": bool(math.isfinite(p0) and p0 >= ORACLE_MIN and p5 <= 0.05)}
