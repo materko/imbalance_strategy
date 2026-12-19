@@ -1,0 +1,127 @@
+{
+ "stage": "e4",
+ "code": "090fcc4caae75235",
+ "inputs": {
+  "vaults.json": "d00f48887d2fc9372a08a7d3873bdbfea540a40dab17ac05e2bb96921c284ffb",
+  "e3c_params.json": "3d7d692575e84f2fc56751450b7a6b8779a7966d75f126fcc928dc1d90388849",
+  "e3c_profiles.json": "3a50ebb988aa6718804309670cbb438e00ba585c70b3267af43041a48fd0a665"
+ },
+ "selector": null,
+ "correction": null,
+ "selector_detail": {
+  "best": {
+   "mean": [
+    -0.011150631664664342,
+    -0.012357409521004354,
+    -0.010032153005538433
+   ],
+   "bad": [
+    "dvojvrchol PF 1.50 375/r",
+    "dvojvrchol PF 1.75 100/r",
+    "dvojvrchol PF 1.75 150/r",
+    "dvojvrchol PF 1.75 250/r",
+    "dvojvrchol PF 2.00 150/r",
+    "dvojvrchol PF 2.00 250/r",
+    "dvojvrchol PF 2.00 375/r",
+    "siroke PF 1.50 250/r",
+    "siroke PF 2.00 375/r",
+    "uzke PF 1.50 100/r",
+    "uzke PF 1.50 250/r",
+    "uzke PF 1.50 375/r",
+    "uzke PF 1.75 100/r",
+    "uzke PF 1.75 150/r",
+    "uzke PF 1.75 250/r",
+    "uzke PF 1.75 375/r",
+    "uzke PF 2.00 100/r",
+    "uzke PF 2.00 150/r",
+    "uzke PF 2.00 250/r",
+    "uzke PF 2.00 375/r"
+   ],
+   "ok": false,
+   "substituted": 0
+  },
+  "smooth": {
+   "mean": [
+    -0.08751729993576438,
+    -0.08944118612823324,
+    -0.08544030685776444
+   ],
+   "bad": [
+    "dvojvrchol PF 1.50 100/r",
+    "dvojvrchol PF 1.50 150/r",
+    "dvojvrchol PF 1.50 250/r",
+    "dvojvrchol PF 1.50 375/r",
+    "dvojvrchol PF 1.75 100/r",
+    "dvojvrchol PF 1.75 150/r",
+    "dvojvrchol PF 1.75 250/r",
+    "dvojvrchol PF 1.75 375/r",
+    "dvojvrchol PF 2.00 100/r",
+    "dvojvrchol PF 2.00 150/r",
+    "dvojvrchol PF 2.00 250/r",
+    "dvojvrchol PF 2.00 375/r",
+    "siroke PF 1.50 100/r",
+    "siroke PF 1.50 150/r",
+    "siroke PF 1.50 250/r",
+    "siroke PF 1.50 375/r",
+    "siroke PF 1.75 100/r",
+    "siroke PF 1.75 150/r",
+    "siroke PF 1.75 250/r",
+    "siroke PF 1.75 375/r",
+    "siroke PF 2.00 100/r",
+    "siroke PF 2.00 150/r",
+    "siroke PF 2.00 250/r",
+    "siroke PF 2.00 375/r",
+    "uzke PF 1.50 100/r",
+    "uzke PF 1.50 150/r",
+    "uzke PF 1.50 250/r",
+    "uzke PF 1.50 375/r",
+    "uzke PF 1.75 100/r",
+    "uzke PF 1.75 150/r",
+    "uzke PF 1.75 250/r",
+    "uzke PF 1.75 375/r",
+    "uzke PF 2.00 100/r",
+    "uzke PF 2.00 150/r",
+    "uzke PF 2.00 250/r",
+    "uzke PF 2.00 375/r"
+   ],
+   "ok": false,
+   "substituted": 0
+  },
+  "top10": {
+   "mean": [
+    -0.012198629766599542,
+    -0.01352467805175583,
+    -0.010918914734386586
+   ],
+   "bad": [
+    "dvojvrchol PF 1.50 150/r",
+    "dvojvrchol PF 1.50 250/r",
+    "dvojvrchol PF 1.50 375/r",
+    "dvojvrchol PF 1.75 100/r",
+    "dvojvrchol PF 1.75 250/r",
+    "dvojvrchol PF 2.00 150/r",
+    "dvojvrchol PF 2.00 250/r",
+    "dvojvrchol PF 2.00 375/r",
+    "siroke PF 1.50 250/r",
+    "siroke PF 1.75 375/r",
+    "uzke PF 1.50 100/r",
+    "uzke PF 1.50 150/r",
+    "uzke PF 1.50 250/r",
+    "uzke PF 1.75 100/r",
+    "uzke PF 1.75 150/r",
+    "uzke PF 1.75 250/r",
+    "uzke PF 2.00 100/r",
+    "uzke PF 2.00 150/r",
+    "uzke PF 2.00 250/r",
+    "uzke PF 2.00 375/r"
+   ],
+   "ok": false,
+   "substituted": 0
+  }
+ },
+ "correction_admissible": [],
+ "correction_eligible_cells": 25,
+ "correction_oracle": 0.929,
+ "correction_oracle_bad": 0.0,
+ "valid": true
+}
