@@ -1,6 +1,6 @@
 # 57 — E4: optimizmus výberu parametrov, dymový beh e4_smoke (výstup 57_e4_report.py)
 
-- Riadkov: 171, chýb: 0, segmentov: 1, čas behu 2.6 min, súčet časov úloh 0.23 h, odtlačok kódu: 827165e632d7eb66.
+- Riadkov: 171, chýb: 0, segmentov: 1, čas behu 2.5 min, súčet časov úloh 0.23 h, odtlačok kódu: 090fcc4caae75235.
 - Platnosť: plán, izolácia, kód, vstupy a report bez zmeny od commitu behu — v poriadku.
 
 ## Ochrana — schválenia na PF 1,00 (časť `main`, výber `prod`)
@@ -277,6 +277,7 @@
 - Orákulum (pravda + kalibrovaný šum, se trezoru sveta) na týchto bunkách prejde s pravdepodobnosťou — %, korekcia so skreslením +0,05 s — % (podmienka ≥ 80 % a ≤ 5 %).
 
 - K4 podmieňuje rozhodujúcim t trezoru (`k8.t`); binárne t sa od neho líši o > 0,1 u 3 z 11 (27 %), medián rozdielu binárne − trezor 0,01.
+- Schválených s t trezoru − t_req < 0,2: 0 z 11; bez odhadu K4: 0.
 
 ### Schválení A' (popisné)
 
@@ -337,6 +338,7 @@
 - Orákulum (pravda + kalibrovaný šum, se trezoru sveta) na týchto bunkách prejde s pravdepodobnosťou — %, korekcia so skreslením +0,05 s — % (podmienka ≥ 80 % a ≤ 5 %).
 
 - K4 podmieňuje rozhodujúcim t trezoru (`k8.t`); binárne t sa od neho líši o > 0,1 u 6 z 24 (25 %), medián rozdielu binárne − trezor 0,01.
+- Schválených s t trezoru − t_req < 0,2: 1 z 24; bez odhadu K4: 0.
 
 ### Všetci kandidáti (popisné)
 
@@ -397,6 +399,7 @@
 - Orákulum (pravda + kalibrovaný šum, se trezoru sveta) na týchto bunkách prejde s pravdepodobnosťou — %, korekcia so skreslením +0,05 s — % (podmienka ≥ 80 % a ≤ 5 %).
 
 - K4 podmieňuje rozhodujúcim t trezoru (`k8.t`); binárne t sa od neho líši o > 0,1 u 11 z 36 (31 %), medián rozdielu binárne − trezor 0,01.
+- Schválených s t trezoru − t_req < 0,2: 11 z 36; bez odhadu K4: 0.
 
 - Prípustné bunky: 0; prípustné korekcie: — (menej ako 3 prípustné bunky → nerozhodnuté).
 - **Víťaz Q9 (výberová sada): žiadny.**
