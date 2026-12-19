@@ -1,70 +1,211 @@
-# 55 — Návrh: samostatná validácia stratégií s 200–500 obchodmi (NÁVRH, 19. 12. 2026)
+# 55 — Návrh: samostatná validácia stratégií s 200–500 obchodmi (NÁVRH v2, 19. 12. 2026)
 
 **Stav:**
-- Návrh podľa požiadavky 6 schválenia z 18. 12. 2026. **Nespúšťa sa** a nič sa neregistruje.
-- Produkčné prahy sa neznižujú, produkcia, trezory ani stratégie sa nemenia.
+- Podrobná verzia podľa bodu 4 schválenia z 19. 12. 2026 (priorita pre praktickú použiteľnosť V3).
+- **Nespúšťa sa** a nič sa neregistruje.
+- Produkčné prahy sa neznižujú. Produkcia, trezory ani stratégie sa nemenia.
 - Pred spustením treba:
   - schválenie;
-  - podrobnú metodiku, kód a analytický skript commitnuté pred behom;
+  - metodiku, kód a analytický skript commitnuté pred behom;
   - kontrolu A → B → C;
   - oddelené seedy a dymový beh.
+- Verzia 1 je v histórii gitu.
 
-## 1. Prečo (E3-C, [54](54_E3C.md))
+## 1. Prečo
 
-- Pri skutočných 200–500 obchodoch v trezore schváli produkcia:
-  - PF 1,50: 0,5–8,6 %;
-  - PF 1,75: 6,5–35 %;
-  - PF 2,00: 17–49 %.
-- Pri ≤ 75 obchodoch za rok a L 3,4 r. je sila ≤ 19 %. Pri ≤ 50 za rok je 0 % aj s výnimkou § 16.
-- Ochrana je pritom so zásobou: 0 FP vo všetkých bunkách.
-- Dlhšia história pri produkčnom WF nepomáha. Stabilita parametrov pri viacerých oknách silu znižuje (54 § 5.1).
-- Súčasné požiadavky sú teda pre stratégie 2h–4h a pre 200–500 obchodov **prakticky nedosiahnuteľné**. Výsledok býva
-  „nedostatok dát“ alebo „nerozhodnuté“, nie preukázaná absencia.
+**Fakty z E3-C a doplnku ([54](54_E3C.md), [59](59_E3C_DOPLNOK.md)):**
+- **Sila produkcie pri 200–500 obchodoch v trezore** (1h, L 3,4 r.):
+  - PF 1,50: 1–7 %;
+  - PF 1,75: 7–39 %;
+  - PF 2,00: 19–59 %.
+- **Kde vzniká strata:**
+  - Pri produkcii je pod 250 obchodmi za rok úzkym hrdlom **WF**: k trezoru dôjde len 10–60 % kandidátov, hlavne
+    pre povinnú stabilitu parametrov.
+  - Bez povinnej stability (A') dôjde k trezoru 29–93 % kandidátov a úzkym hrdlom je **trezor**. Pri PF 1,50 ho
+    prejde 4–33 %, pri 1,75 26–84 % a pri 2,00 57–99 %.
+- **Ochrana je so zásobou:** 0 FP vo všetkých bunkách, aj pri A' (0 zo 16 000).
+- **Robustný t-test trezoru** by silu pri malom N znížil ďalej (−16 až −27 b. b. pri svetoch blízko prahu,
+  [59](59_E3C_DOPLNOK.md) § 6).
+
+**Dôsledok:** 200–500 obchodov potrebuje viac nezávislých dôkazov, nie nižšie prahy. Najlacnejší zisk je odstrániť
+stratu vo WF (A'). Zvyšok musí prísť z ďalšej vzorky.
 
 ## 2. Otázka
 
 Existuje validačná cesta, ktorá pri 200–500 obchodoch v trezore:
-- drží falošné schválenia **< 1 % v každej vopred určenej bunke** (nie len v priemere);
-- má vyššiu silu ako produkcia na tých istých svetoch (párovo);
-- nepoužíva nižšie prahy produkcie, ale **viac nezávislých dôkazov**?
+1. drží falošné schválenia **< 1 % v každej vopred určenej nulovej bunke** (nie len v priemere);
+2. nezhorší schvaľovanie zaniknutej výhody (M3) proti produkcii o viac ako 2 b. b.;
+3. má vyššiu silu ako produkcia na tých istých svetoch (párovo);
+4. nepoužíva nižšie prahy produkcie, ale **viac nezávislých dôkazov**?
 
-## 3. Kandidátske cesty (každá ako samostatný proces, párovo proti produkcii)
+## 3. Kandidátske cesty
 
-| kód | cesta | myšlienka | čo treba v kóde |
-|---|---|---|---|
-| V1 | **predĺžený trezor dopredu** (paper / forward) | po trezore B ďalšie obdobie bez zmeny parametrov, sekvenčný test (SPRT alebo kombinácia t trezoru a forward t s pevnou váhou), kým sa nerozhodne | generátor už má horizonty za L do 10 r. (E3-C) |
-| V2 | **príbuzné trhy (8c rozšírené)** | ten istý kód a parametre na 1–2 príbuzných trhoch (NAS100 ↔ MNQ, US500 ↔ ES), dôkaz spojený s korekciou na koreláciu PnL | svet s koreláciou trhov (kopula E1R) |
-| V3 | **história pred L** | ak má trh dlhšiu históriu (ES, MGC od 2010), dodatočný „trezor pred L“ s produkčným t a t_req, ako druhá nezávislá vzorka | syntetický trh s obdobím pred L |
-| V4 | **pevné parametre bez optimalizácie** | stratégia s vopred určenými parametrami (bez kroku 4 a WF, k_eff = 1 pre túto hypotézu) a len trezor | proces bez hľadania; t_req pri k_eff z registra |
-| V5 | **WF bez stability, s pevným K a dnom obchodov na okno** | K8 · diag s dnom 20 obchodov v OOS okne a s E5 diagnostikou | existuje (K8 · diag) |
+Každá cesta je samostatný proces, párovo proti produkcii (W0) a proti A' (W3 z [60](60_METODIKA_POROVNANIE_WF.md)).
 
-Kombinácie (napríklad V4 + V1) len vopred vymenované, najviac 3.
+### V1 — predĺžený trezor dopredu (sekvenčný test)
 
-## 4. Svety a rozsah (návrh)
+**Postup:**
+- Po trezore B beží stratégia ďalej bez zmeny parametrov (paper alebo forward), 1 obchod = 1 pozorovanie.
+- Rozhoduje sekvenčný pravdepodobnostný test (SPRT) na strednej hodnote R na obchod:
+  - H₀: μ = μ₀ zodpovedá PF 1,00;
+  - H₁: μ = μ₁ zodpovedá PF 1,30;
+  - rozptyl z L (binárny prevod, pri GARCH empirický).
+- Hranice Walda: A = (1 − β)/α_f, B = β/(1 − α_f).
+- Najdlhší horizont 24 mesiacov. Bez rozhodnutia je výsledok ⏳.
 
-- **Svet:** E3-C (ProfileWorld). Profily 1h a 4h, binárna aj GARCH, závislosť `nez` a `ac_stredna`.
-- **N v trezore:** 200 / 300 / 500, cez frekvenciu 50 / 75 / 100 / 150 za rok a L 3,4 r.
-- **PF optima:** 1,00 / 1,50 / 1,75 / 2,00.
-- **Nulové bunky:** **≥ 400 svetov na bunku**, aby horná CP pri 0 FP bola < 1 %. Výkonové bunky 150 svetov.
-- **Odhad:** ≈ 24 buniek × (400 + 3 × 150) ≈ 20 000 svetov. Pri cene E3-C (0,75 s na úlohu pri 7 procesoch) ≈ 4–6 h.
-- **Seedy:** nový výskumný rozsah, napríklad 5 300 000 – 5 499 999. Zaregistruje sa až po schválení metodiky.
-  Dymové 4 980 000 – 4 989 999. 10 000 000+ ostáva zapečatené.
+**Spojenie s trezorom:**
+- Schválenie = trezor B dal t ≥ t_req_V1 **a** SPRT prijal H₁.
+- Chybovosť sa delí vopred: α_B · α_f ≤ α_prod. α_prod je jednostranná hladina t_req produkcie pri k_eff registra.
+- Návrh: t_req_V1 = t pri α_B = √α_prod, α_f = √α_prod. Pri t_req 3,77 je α_prod ≈ 8,2 · 10⁻⁵, teda α_B = α_f ≈ 0,009
+  a t_req_V1 ≈ 2,36.
 
-## 5. Rozhodovacie pravidlá (návrh)
+**Predpoklady:**
+- Výsledky obchodov po B majú tú istú populačnú výhodu ako v B (stacionarita). Pri degradácii po B to neplatí a
+  SPRT je navrhnutý tak, aby vtedy prijal H₀.
+- Nezávislosť: pri ρ₁ ≠ 0 sa rozptyl opraví faktorom n/n_eff z L.
 
-- **Ochrana:** cesta je prípustná, len ak má v každej nulovej bunke hornú CP < 1 %.
-  - Bunka s menšou vzorkou je „nerozhodnutá“ a cestu nepustí.
-  - Skupina nesmie skryť bunku nad 2 %.
-- **Sila:** párovo proti produkcii (McNemar, Bonferroni cez cesty a bunky). Prínos sa hlási po bunkách N × PF × profil.
-- **Štyri stavy výsledku** ako E3-C. Cesta nesmie zvýšiť podiel „preukázanej absencie“ vo svetoch s výhodou.
-- **PF pred aj po nákladoch.** Rozhoduje čistý PF.
-- **Výber víťaza** na výberovej sade a potvrdenie na samostatnej potvrdzovacej sade (ako E5).
-- Kandidát by aj tak smel ísť do V3 až po nezávislom overení na nových mechanizmoch (10 000 000+).
+**Silná stránka:** rozhodnutie sa len odloží, prah sa neznižuje. **Slabá:** potrebuje reálny čas (mesiace).
 
-## 6. Riziká a obmedzenia
+### V2 — príbuzné trhy
 
-- **V1** potrebuje čas naživo (paper). Výsledok je skôr „kedy rozhodnúť“ ako „rozhodni hneď“.
-- **V2** je citlivá na koreláciu medzi trhmi. Pri vysokej korelácii (NAS100 ↔ MNQ) prináša málo nezávislej informácie.
-- **V3** platí len pre trhy s históriou pred L. Režimy reálnej histórie syntetický svet nenesie.
-- **V4** je čestná len vtedy, keď sa parametre naozaj neladili. Treba procesnú kontrolu registra (hash kódu pred
-  prvým behom).
+**Postup:**
+- Ten istý kód a parametre na 1–2 príbuzných trhoch: NAS100 ↔ MNQ, US500 ↔ ES, DJ30 ↔ MYM.
+- Spojený dôkaz je Stouffer: z = (z₁ + z₂) / √(2 + 2ρ̂), kde ρ̂ je korelácia denného PnL kandidáta na L medzi trhmi.
+  Pri ρ̂ ≥ 0,9 sa druhý trh nepočíta (nezávislá informácia ≈ 0).
+- Schválenie: z ≥ t_req (ten istý prah ako produkcia) a na každom trhu t ≥ 1,0 a PF ≥ 1,10.
+
+**Predpoklady:**
+- Korelácia odhadnutá na L platí aj v B.
+- Výsledky na príbuznom trhu nie sú ladené (parametre sú z hlavného trhu).
+
+**Riziko:** CFD a futures toho istého podkladu majú ten istý trezor (SMERNICA V2). V2 má zmysel len pri trhoch
+s rozdielnym podkladom alebo sesionou, inak je ρ̂ ≈ 1 a cesta nič nepridá.
+
+### V3 — história pred L
+
+**Postup:**
+- Pri trhoch s dlhšou históriou (ES, MGC od 2010) sa obdobie pred L použije ako druhý trezor.
+- Obdobie pred L sa pri hľadaní nikdy nečíta (rovnaká ochrana ako trezor).
+- Spojený dôkaz: Stouffer zo dvoch t vážený √n. Schválenie pri z ≥ t_req a pri t ≥ 1,0 v každej vzorke.
+
+**Predpoklady:**
+- Výhoda pred L je tá istá ako v L a B. Pri zmene trhu sa to porušuje proti stratégii, takže konzervatívne.
+- Obdobie pred L nebolo použité pri vývoji stratégie. Treba to procesne preukázať v registri (hash kódu pred prvým
+  behom, zoznam okien).
+
+**Riziko:** platí len pre niektoré trhy. Režimy reálnej histórie syntetický svet nenesie.
+
+### V4 — pevné parametre bez optimalizácie
+
+**Postup:**
+- Hypotéza s parametrami určenými vopred a zapísanými do registra pred prvým behom.
+- Bez kroku 4 (hľadanie) a bez WF.
+- Kontrola L (krok 4 ako dno PF a rokov), krok 9 a trezor ostávajú.
+- k_eff sa berie z registra pre rodinu hypotéz autora, nie 1. Výber medzi hypotézami ostáva (E1R).
+
+**Predpoklady:**
+- Parametre sa naozaj neladili. Procesná kontrola registra:
+  - hash kódu a parametrov pred prvým behom;
+  - žiadny beh na L pred registráciou.
+- V simulácii sa parameter zvolí náhodne okolo optima so vzdialenosťou s ∈ {0,10; 0,20; 0,30} v [0, 1]⁵. To je kvalita
+  apriórnej znalosti autora.
+
+**Prínos:** odstráni stratu výberom (E4 Q1) aj stratu vo WF. Pri zlej apriórnej znalosti (s 0,30) ale stratí
+výhodu.
+
+### V5 — WF bez povinnej stability s dnom obchodov na okno
+
+**Postup:**
+- A' (produkčné okná, stabilita len diagnosticky) alebo K8 · diag, podľa víťaza porovnania WF (60).
+- Navyše dno 20 obchodov v každom OOS okne. Okno pod dnom sa spojí so susedným.
+- E5 diagnostika (F1_30) sa zapíše, nerozhoduje.
+
+**Predpoklad:** stabilita nie je potrebná na ochranu pri stabilnej výhode (doplnok E3-C). Pri neskorej degradácii
+to treba overiť (M3, podmienka 2 v § 2).
+
+**Prínos:** najlacnejší, bez nového dôkazu. Odstráni hlavné úzke hrdlo pri ≤ 250 obchodoch za rok.
+
+### Kombinácie (vopred, najviac 3)
+
+- **V5 + V1:** WF bez povinnej stability a sekvenčný trezor dopredu.
+- **V5 + V3:** WF bez povinnej stability a história pred L.
+- **V4 + V1:** pevné parametre a sekvenčný trezor dopredu.
+
+## 4. Svety a rozsah
+
+**Svet:** E3-C (ProfileWorld) pre V1, V3, V4 a V5.
+- Profil 1h, rodiny binárna a GARCH, závislosť `nez` a `ac_stredna` (ρ₁ +0,10, kde doplnok ukázal stratu sily).
+- Profil 4h sa nepoužije: pri jeho frekvencii (≈ 47 za rok) má trezor ≈ 140 obchodov, mimo 200–500, a vyššie
+  frekvencie 4h nie sú kalibrované.
+- Neskorá degradácia (`sudden_trans`, `linear_inside`, T 1,00) z rozšírenia generátora v 60 § 3.2.
+
+**Rozsah:**
+- N v trezore ≈ 220 / 290 / 440 cez frekvenciu 75 / 100 / 150 za rok pri L 3,4 r. Parametre generátora pre tieto
+  frekvencie sú už kalibrované (`e3c_params.json`), nová kalibrácia netreba.
+- PF optima: 1,00 / 1,50 / 1,75 / 2,00.
+- **Nulové bunky:** 2 rodiny × 2 závislosti × 3 N = 12 buniek × **400 svetov** (0 FP dá hornú CP 0,92 %).
+- **Výkonové bunky:** 12 × 3 PF × 150 svetov.
+- **Degradácia:** 2 režimy × 3 N × 1h binárna × 200 svetov.
+
+**V2** potrebuje svet s dvoma koreláciou previazanými trhmi: spoločné udalosti s pravdepodobnosťou ρ_e, vlastný šum
+výsledku. To je rozšírenie generátora, preto ide ako **samostatná fáza** po V1, V3–V5.
+
+**Úlohy:** 4 800 nulových + 5 400 výkonových + 1 200 degradačných ≈ 11 400 svetov. Každá úloha spočíta všetky
+cesty na tom istom svete a kandidátovi.
+
+## 5. Štatistické predpoklady (spoločné)
+
+1. **Nezávislosť obchodov** alebo známa závislosť: rozptyl sa koriguje n_eff z L. Pri ρ₁ ≤ 0,10 je oprava malá (E3-C).
+2. **Stacionarita výhody** medzi L, B, obdobím pred L a obdobím po B. Porušenie sa testuje degradačnými scenármi.
+3. **Rozdelenie výsledku:** binárne RR 1,5 a GARCH (ťažké chvosty) ako citlivosť. Pri GARCH sa nepoužíva binárny
+   prevod PF ↔ μ, ale empirický rozptyl.
+4. **k_eff z registra** je správny odhad počtu nezávislých pokusov rodiny (E1R). Cesty ho nemenia.
+5. **Žiadne dvojité použitie dát:** každá vzorka (L, B, pred L, po B, druhý trh) sa číta v jednej úlohe, pri hľadaní
+   len L.
+
+## 6. Rozhodovacie kritériá
+
+**Prípustná cesta (každá podmienka v každej bunke):**
+1. **Ochrana M1:** horná CP < 1 % v každej z 12 nulových buniek. Bunka s menšou vzorkou je „nerozhodnutá“ a cestu
+   nepustí. Skupina nesmie skryť bunku nad 2 %.
+2. **Neskorá degradácia M3:** horná 95 % hranica párového rozdielu cesta − produkcia ≤ +2 b. b.
+3. **Štyri stavy výsledku:** cesta nesmie zvýšiť podiel „preukázanej absencie“ vo svetoch s výhodou (párovo, horná
+   hranica ≤ +2 b. b.).
+4. **PF pred aj po nákladoch** sa hlási. Rozhoduje čistý PF.
+
+**Prínos:**
+- Párovo proti produkcii McNemar, Bonferroni cez cesty × bunky.
+- Cesta má prínos, ak je súhrnný rozdiel sily ≥ +10 b. b. s dolnou hranicou > 0 a žiadna bunka nie je významne
+  horšia.
+
+**Víťaz a potvrdenie:**
+- Víťaz je prípustná cesta s najväčším súhrnným prínosom na výberovej sade.
+- Víťaz musí 1–3 a prínos zopakovať na samostatnej potvrdzovacej sade.
+- Až potom ide do návrhu V3 a ešte cez nezávislé overenie na seedoch 10 000 000+.
+
+**Doplnkové výstupy:**
+- Pri V1 rozdelenie času do rozhodnutia (medián, 90. percentil v mesiacoch).
+- Pri V4 sila podľa kvality apriórnej znalosti s.
+
+## 7. Čas a seedy
+
+- **Kód:**
+  - V4 a V5 sú malé zmeny procesu.
+  - V1 potrebuje SPRT nad horizontmi E3-C za B (existujú do 10 r.).
+  - V3 potrebuje syntetický trh s obdobím pred L.
+  - Odhad 1 deň práce vrátane A → B → C a dymového behu.
+- **Beh (V1, V3, V4, V5 a kombinácie):** ≈ 11 400 svetov × ≈ 7 s (kroky 4, 5, 9, 8, dve WF, SPRT, druhý trezor)
+  / 7 procesov ≈ 3,2 h výberová sada a ≈ 1,6 h potvrdenie.
+- **V2:** samostatne, ≈ 3–4 h po rozšírení generátora.
+- **Seedy:** návrh 5 300 000 – 5 399 999 pre výber a 5 400 000 – 5 499 999 pre potvrdenie. Zaregistrujú sa až po
+  schválení. Dymové 4 980 000 – 4 984 999. 10 000 000+ ostáva zapečatené.
+
+## 8. Riziká a obmedzenia
+
+- **V1** dáva skôr „kedy rozhodnúť“ ako „rozhodni hneď“. Prakticky to znamená ⏳ na mesiace pri reálnom obchodovaní
+  malým rizikom.
+- **V2** je pri vysokej korelácii trhov bez prínosu a pri CFD toho istého podkladu nepoužiteľná.
+- **V3** platí len pre trhy s dlhou históriou. Reálne režimy pred L môžu výhodu skryť, čo je konzervatívne.
+- **V4** je čestná len pri dôkaze, že sa parametre neladili. Bez procesnej kontroly je to najrizikovejšia cesta.
+- **V5** závisí od výsledku porovnania WF (60) pri neskorej degradácii.
+- **Spoločné:** všetko je syntetický svet. Výsledok je návrh postupu, nie dôkaz o konkrétnej stratégii.
