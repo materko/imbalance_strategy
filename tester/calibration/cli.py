@@ -78,9 +78,9 @@ SIZES = {
     "e3c_smoke": {"jobs": 311},
     #: výskumná fáza E4 (56_METODIKA_E4.md v2): optimizmus výberu parametrov; e4 = výberová sada, e4c = potvrdenie
     "e4": {"jobs": 16_920},
-    "e4c": {"jobs": "podľa 57_E4_VYBER.json (5 400 bez víťazného výberu, 12 600 s ním)"},
+    "e4c": {"jobs": "podľa 57_E4_VYBER.json (5 400 bez víťazného výberu, 17 400 s ním)"},
     #: dymový beh E4 (vrstvená vzorka plánu aj potvrdenia, seedy 4 995 000+; `e4.smoke_plan`)
-    "e4_smoke": {"jobs": 153},
+    "e4_smoke": {"jobs": 171},
 }
 #: stage s plnou izoláciou (commitnutá metodika, odtlačok v každom riadku, bez --limit, worktree)
 ISOLATED_STAGES = ("confirm_alt", "e0", "e1", "e2", "e2rt", "e1h", "e1r", "e3", "e5", "e5c", "e3c", "e4", "e4c")

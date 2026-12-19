@@ -52,7 +52,7 @@ CONF_PFS = (1.50, 1.75, 2.00)
 CONF_FREQS = (150, 250, 375)
 CONF_WORLDS = 200
 SEL_NULL_WORLDS = 400
-SEL_FREQS = (150, 250)
+SEL_FREQS = (100, 150, 250)       # 100/r = trezor ≈ 290 obchodov (Q8 pre Q7, 56 § 2.3)
 SEL_PFS = (1.50, 1.75)
 EPOCHS = 200
 FREE_ORDER = tuple(GRID)              # len, slopeLen, bodyMin, atrMult, beR
@@ -139,10 +139,13 @@ def select_top(s: Any, plan: Any, free: tuple[str, ...]) -> dict[str, Any] | Non
     if not ep:
         return None
     X = np.array([_x(plan, e.params, free) for e in ep]).mean(axis=0)
+    attr = {kn.name: kn.attr for kn in plan.knobs}          # epocha nesie `hp_len`…, ťažisko musí ísť pod ne (N1)
     out = dict(ep[0].params)
     for k, xv in zip(free, X):
         lo, hi, st = GRID[k]
-        out[k] = lo + round(float(xv) * (hi - lo) / st) * st
+        if k not in attr or attr[k] not in out:
+            raise KeyError(f"e4 top10: parameter {k} nie je medzi knobmi plánu ({sorted(attr)})")
+        out[attr[k]] = round(lo + round(float(xv) * (hi - lo) / st) * st, 10)
     return out
 
 
@@ -350,8 +353,9 @@ def selection() -> dict[str, Any]:
 
 
 def conf_plan(sel: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    """Potvrdzovacia sada (stage `e4c`, 56 § 4.4): korekcie na nových svetoch a víťazný výber (ak je) celou cestou
-    proti produkcii na tých istých svetoch. Závisí len od commitnutého `57_E4_VYBER.json`."""
+    """Potvrdzovacia sada (stage `e4c`, 56 § 2.3): korekcie na nových svetoch a víťazný výber (ak je) celou cestou
+    proti produkcii na tých istých svetoch (`conf`, pri 100/r `selprod`). Závisí len od commitnutého
+    `57_E4_VYBER.json`."""
     sel = sel if sel is not None else selection()
     jobs: list[dict[str, Any]] = []
     for shape in SHAPES:
@@ -368,6 +372,8 @@ def conf_plan(sel: dict[str, Any] | None = None) -> list[dict[str, Any]]:
                 for pf in SEL_PFS:
                     for i in range(CONF_WORLDS):
                         jobs.append(_job("sel", SEED_CONF, shape, pf, f, i, select=win, variant=f"sel-{win}"))
+                        if f not in CONF_FREQS:   # produkčný pár mimo `conf` (100/r); do korekcií nevstupuje
+                            jobs.append(_job("selprod", SEED_CONF, shape, pf, f, i))
     return _finish(jobs, SEED_CONF, SEED_CONF + 99_999)
 
 

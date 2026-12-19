@@ -4,10 +4,11 @@
 
 - `e4` (výberová sada) → 57_E4_report.md, 57_E4_cells.json a 57_E4_VYBER.json (víťaz výberu kandidáta a korekcie).
 - `e4c` (potvrdenie) → 57_E4C_report.md, 57_E4C_cells.json; číta commitnutý 57_E4_VYBER.json.
-- `e4_smoke` → 57_E4_report_e4_smoke.md (len test reportu; výber sa zapíše do `_e4_smoke` súboru a nič neznamená).
+- `e4_smoke` → 57_E4_report_e4_smoke.md (len test reportu; výber sa zapíše do `57_E4_VYBER_e4_smoke.json` vždy,
+  aj pri neplatnosti s `valid: false`, a nič neznamená).
 
 Registrovaná pred behom (FROZEN v `tester.calibration.cli`). Platnosť a izolácia sa overia pred výpočtom; pri
-neplatnosti sa report zapíše s označením „NEPLATNÉ“ a výber sa nezapíše.
+neplatnosti stage `e4` sa report zapíše s označením „NEPLATNÉ“ a `57_E4_VYBER.json` sa nezapíše.
 """
 
 from __future__ import annotations
@@ -44,11 +45,14 @@ VYBER = HERE / ("57_E4_VYBER.json" if STAGE == "e4" else f"57_E4_VYBER{SUF}.json
 RR, COST = 1.5, e4.BASE_COST
 Z90 = float(stats.norm.ppf(0.95))
 BOOT = 2000
+BOOT_BONF = 20_000            # Q3/Q4: percentil 0,05/48 potrebuje viac opakovaní (N9)
 RNG_SEED = 20261219
 SELS = ("best", "smooth", "top10")
 CORR = ("K0", "K0B", "K1", "K2", "K3", "K4", "K3+K4", "K2+K4")
 BIAS_MAX, COVER = 0.02, (0.85, 0.95)
 MIN_APPROVED = 60
+Z95 = float(stats.norm.ppf(0.975))
+ORACLE_REPS, ORACLE_MIN = 1000, 0.80     # 56 § 4.4: orákulum musí pravidlom prejsť s pravdepodobnosťou ≥ 80 %
 
 
 # ------------------------------------------------------------------------------------------------ prevod PF ↔ μ
@@ -70,6 +74,11 @@ def pf_of_mu(mu: float) -> float:
     return p * (RR - COST) / ((1 - p) * (1 + COST))
 
 
+def pf_of_mu_v(mu: np.ndarray) -> np.ndarray:
+    p = np.clip((mu + 1 + COST) / (RR + 1), 1e-9, 1 - 1e-9)
+    return p * (RR - COST) / ((1 - p) * (1 + COST))
+
+
 def e_max(k: int) -> float:
     """E[max k N(0,1)] (Blomova aproximácia)."""
     return float(stats.norm.ppf((k - 0.375) / (k + 0.25))) if k > 1 else 0.0
@@ -88,12 +97,15 @@ def _from(pf: float | None, n: int | None) -> tuple[float, float] | None:
     return mu_of_pf(pf), sd_of_pf(pf) / math.sqrt(n)
 
 
-def k4(pf_b: float | None, n_b: int | None, t_req: float | None) -> dict[str, float] | None:
+def k4(pf_b: float | None, n_b: int | None, t_req: float | None,
+       t_vault: float | None = None) -> dict[str, float] | None:
+    """56 § 3.2: t_obs = rozhodujúce t trezoru (`steps.k8.t` = min(t obchodov, t mesačné)), se_B z binárneho
+    vzorca; bez zapísaného t binárne μ̂_B / se_B."""
     x = _from(pf_b, n_b)
     if x is None or t_req is None:
         return None
     mu, se = x
-    t_obs = mu / se
+    t_obs = float(t_vault) if t_vault is not None and math.isfinite(t_vault) else mu / se
     a = min(t_req, t_obs - 1e-6)
 
     def F(th: float) -> float:    # 1 − P(T > t_obs) / P(T > a) v logaritmoch (presné aj ďaleko v chvoste)
@@ -134,7 +146,7 @@ def corrections(r: dict[str, Any]) -> dict[str, dict[str, float] | None]:
         out["K2"] = None
     W = _from(k6.get("pf_oos"), k6.get("oos_trades"))
     out["K3"] = _est(*W) if W else None
-    out["K4"] = k4((real.get("B") or {}).get("pf"), (real.get("B") or {}).get("n"), k8.get("t_req"))
+    out["K4"] = k4((real.get("B") or {}).get("pf"), (real.get("B") or {}).get("n"), k8.get("t_req"), k8.get("t"))
     for a, b in (("K3", "K4"), ("K2", "K4")):
         x, y = out[a], out[b]
         if x and y and x["se"] > 0 and y["se"] > 0:
@@ -278,6 +290,9 @@ def ds_of(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         d["real_B"] = (real.get("B") or {}).get("pf")
         d["n_L"] = (real.get("L") or {}).get("n")
         d["n_B"] = (real.get("B") or {}).get("n")
+        xb = _from(d["real_B"], d["n_B"])
+        tv = (st.get("k8") or {}).get("t")
+        d["t_gap"] = (xb[0] / xb[1] - tv) if xb and tv is not None and math.isfinite(tv) else None
         d["sel"] = ((r.get("search") or {}).get("selectors")) or {}
         d["corr"] = corrections(r) if d["has"] else {}
         out.append(d)
@@ -307,10 +322,14 @@ def sec_q12(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, rng: 
       "v B − populačný PF kandidáta v B; optimizmus = realizovaný − populačný PF kandidáta (L, WF OOS, B). Priemer "
       "(95 % bootstrap). Sila A / A' ako kontrola s E3-C. N L / B = medián obchodov.*")
     w("")
+    w("*Svet je stabilný (g sa v čase nemení), preto je populačný PF kandidáta na L, vo WF aj v B ten istý a hlási sa "
+      "raz (B). Optimizmus WF OOS porovnáva OOS obchody parametrov preladených v oknách s pravdou kandidáta — sú to "
+      "dve rôzne konfigurácie, takže to nie je optimizmus kandidáta, len odchýlka WF od neho (56 § 4.1).*")
+    w("")
     w("| bunka | svety | s kandidátom | N L / B | PF optima B (čistý / hrubý) | PF kandidáta B (čistý / hrubý) | "
       "strata výberom | optimizmus L | optimizmus WF OOS | optimizmus B | A | A' | strata u schválených A | "
-      "optimizmus B u schválených A |")
-    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+      "optimizmus B u schválených A | strata u schválených A' | optimizmus B u schválených A' |")
+    w("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     cells = []
     for c, g in by_cell(ds, part).items():
         h = [d for d in g if d["has"] and d["true_B"] is not None and d["opt_B"] is not None]
@@ -320,11 +339,14 @@ def sec_q12(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, rng: 
               and math.isfinite(d["real_WF_oos"])]
         oB = [d["real_B"] - d["true_B"] for d in h if d["real_B"] is not None]
         ha = [d for d in h if d["A"]]
+        ha1 = [d for d in h if d["A1"]]
         x = {"cell": cname(c), "shape": c[0], "pf": c[1], "freq": c[2], "n": len(g), "has": len(h),
              "loss": mean_ci(loss, rng), "opt_L": mean_ci(oL, rng), "opt_W": mean_ci(oW, rng),
              "opt_B": mean_ci(oB, rng), "A": sum(d["A"] for d in g), "A1": sum(d["A1"] for d in g),
              "loss_A": mean_ci([d["opt_B"] - d["true_B"] for d in ha], rng),
              "optB_A": mean_ci([d["real_B"] - d["true_B"] for d in ha if d["real_B"] is not None], rng),
+             "loss_A1": mean_ci([d["opt_B"] - d["true_B"] for d in ha1], rng),
+             "optB_A1": mean_ci([d["real_B"] - d["true_B"] for d in ha1 if d["real_B"] is not None], rng),
              "pfopt": float(np.median([d["opt_B"] for d in h])) if h else math.nan,
              "pfcand": float(np.median([d["true_B"] for d in h])) if h else math.nan}
         cells.append(x)
@@ -335,7 +357,9 @@ def sec_q12(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, rng: 
         w(f"| {cname(c)} | {len(g)} | {len(h)} | {f(nl, 0)} / {f(nb, 0)} | {f(x['pfopt'])} / {f(gopt)} | "
           f"{f(x['pfcand'])} / {f(gc)} | {mci(x['loss'])} | {mci(x['opt_L'])} | {mci(x['opt_W'])} | "
           f"{mci(x['opt_B'])} | {cis(x['A'], len(g))} | {cis(x['A1'], len(g))} | {mci(x['loss_A'])} | "
-          f"{mci(x['optB_A'])} |")
+          f"{mci(x['optB_A'])} | {mci(x['loss_A1'])} | {mci(x['optB_A1'])} |")
+    w("")
+    w("*Frekvencie nie sú párové (iný index frekvencie = iný seed sveta), porovnávajú sa len riadky tabuľky.*")
     w("")
     return cells
 
@@ -371,7 +395,9 @@ def sec_variants(w: Callable[[str], None], ds: list[dict[str, Any]], rng: np.ran
     w("## Q3, Q4 — počet pokusov a počet parametrov (párovo proti `main`, 56 § 4.2)")
     w("")
     w("*Rozdiel = variant − `main` na tom istom svete a tvare. Tučné = významné po Bonferronim 0,05/48 (pri sile "
-      "McNemar; pri PF bootstrap interval na hladine 0,05/48 nepokrýva 0).*")
+      "McNemar; pri PF bootstrap interval na hladine 0,05/48 z 20 000 opakovaní nepokrýva 0). Sila A = `passed` "
+      "krokov; `b50`/`b800` menia aj počet pokusov v DSR kroku 9, ktorý do `k9.passed` nevstupuje — DSR sa tu "
+      "nečíta.*")
     w("")
     w("| variant | tvar | PF | frekvencia | páry | Δ strata výberom | Δ optimizmus L | Δ PF kandidáta B | Δ sila A |")
     w("|---|---|---|---|---|---|---|---|---|")
@@ -394,7 +420,7 @@ def sec_variants(w: Callable[[str], None], ds: list[dict[str, Any]], rng: np.ran
                         a = np.asarray(vals, float)
                         if len(a) < 2:
                             return {"d": math.nan, "lo": math.nan, "hi": math.nan, "sig": False}
-                        bs = rng.choice(a, size=(BOOT, len(a)), replace=True).mean(axis=1)
+                        bs = rng.choice(a, size=(BOOT_BONF, len(a)), replace=True).mean(axis=1)
                         lo, hi = np.percentile(bs, [100 * alpha / 2, 100 * (1 - alpha / 2)])
                         return {"d": float(a.mean()), "lo": float(lo), "hi": float(hi), "sig": lo > 0 or hi < 0}
 
@@ -419,22 +445,34 @@ def sec_selectors(w: Callable[[str], None], ds: list[dict[str, Any]], part: str,
                   rng: np.random.Generator) -> dict[str, Any]:
     w("## Q6, Q7 — výber kandidáta z toho istého hľadania (56 § 4.3)")
     w("")
-    w("*D = populačný PF v B výberu − `prod`, len svety s oboma kandidátmi, PF optima ≥ 1,50. Bunka: priemer D a "
-      "jednostranné p (párový t-test, H₀: D ≥ 0) proti 0,05/36. g = skutočný tvar vybranej konfigurácie.*")
+    w("*D = populačný PF v B výberu − `prod`, svety s produkčným kandidátom, PF optima ≥ 1,50; výber bez kandidáta "
+      "(`smooth` bez okolia) = `prod`, teda D = 0 (56 § 3.1). Bunka: priemer D a jednostranné p (párový t-test, "
+      "H₀: D ≥ 0) proti 0,05/36. g = skutočný tvar vybranej konfigurácie.*")
     w("")
     cells = {c: g for c, g in by_cell(ds, part).items() if c[1] >= 1.5}
     res: dict[str, Any] = {}
-    w("| výber | priemer D (95 %) | medián g výberu / `prod` | bunky so záporným D významne | prípustný |")
-    w("|---|---|---|---|---|")
+    w("| výber | priemer D (95 %) | medián g výberu / `prod` | náhrady `prod` | bunky so záporným D významne | "
+      "prípustný |")
+    w("|---|---|---|---|---|---|")
     for s in SELS:
         groups, bad, gs, gp = [], [], [], []
         per_cell = {}
+        n_sub = 0
         for c, g in cells.items():
-            v = [d["sel"][s]["true_B"] - d["sel"]["prod"]["true_B"] for d in g
-                 if d["sel"].get(s) and d["sel"].get("prod") and d["sel"][s].get("true_B") is not None
-                 and d["sel"]["prod"].get("true_B") is not None]
-            gs += [d["sel"][s]["g"] for d in g if d["sel"].get(s)]
-            gp += [d["sel"]["prod"]["g"] for d in g if d["sel"].get("prod")]
+            v = []
+            for d in g:
+                pr = d["sel"].get("prod")
+                if not pr or pr.get("true_B") is None:
+                    continue
+                x = d["sel"].get(s)
+                if x is None:                 # výber bez kandidáta → produkčný kandidát (D = 0, 56 § 3.1)
+                    n_sub += 1
+                    x = pr
+                if x.get("true_B") is None:
+                    continue
+                v.append(x["true_B"] - pr["true_B"])
+                gs.append(x["g"])
+                gp.append(pr["g"])
             groups.append(v)
             if len(v) >= 2 and np.std(v, ddof=1) > 0:
                 t = float(np.mean(v)) / (np.std(v, ddof=1) / math.sqrt(len(v)))
@@ -446,9 +484,9 @@ def sec_selectors(w: Callable[[str], None], ds: list[dict[str, Any]], part: str,
                 bad.append(cname(c))
         m = strat_ci(groups, rng)
         ok = bool(m[0] >= 0.01 and m[1] > 0 and not bad)
-        res[s] = {"mean": m, "bad": bad, "ok": ok, "cells": per_cell}
+        res[s] = {"mean": m, "bad": bad, "ok": ok, "cells": per_cell, "substituted": n_sub}
         w(f"| {s} | {mci(m)} | {f(float(np.median(gs)) if gs else None, 2)} / {f(float(np.median(gp)) if gp else None, 2)}"
-          f" | {', '.join(bad) or '—'} | {'áno' if ok else 'nie'} |")
+          f" | {n_sub} | {', '.join(bad) or '—'} | {'áno' if ok else 'nie'} |")
     ok = [s for s in SELS if res[s]["ok"]]
     win = max(ok, key=lambda s: res[s]["mean"][0]) if ok else None
     w("")
@@ -461,8 +499,51 @@ def sec_selectors(w: Callable[[str], None], ds: list[dict[str, Any]], part: str,
     for c in cells:
         w(f"| {cname(c)} | " + " | ".join(f(res[s]['cells'][cname(c)]['mean']) for s in SELS) + " |")
     w("")
-    return {"winner": win, "detail": {s: {"mean": res[s]["mean"], "bad": res[s]["bad"], "ok": res[s]["ok"]}
-                                      for s in SELS}}
+    return {"winner": win, "detail": {s: {"mean": res[s]["mean"], "bad": res[s]["bad"], "ok": res[s]["ok"],
+                                          "substituted": res[s]["substituted"]} for s in SELS}}
+
+
+def cell_viol(err: np.ndarray, cov: np.ndarray) -> dict[str, Any]:
+    """56 § 4.4: bunka porušuje, ak 95 % interval skreslenia leží celý mimo ±BIAS_MAX alebo CP 95 % interval pokrytia
+    celý mimo COVER (nepretína ho)."""
+    n = len(err)
+    bias = float(err.mean())
+    se = float(err.std(ddof=1)) / math.sqrt(n) if n > 1 else math.inf
+    blo, bhi = bias - Z95 * se, bias + Z95 * se
+    lo, hi = rep.cp(int(cov.sum()), n)
+    return {"bias": bias, "bias_ci": [blo, bhi], "cover": float(cov.mean()), "cover_ci": [lo, hi],
+            "viol": blo > BIAS_MAX or bhi < -BIAS_MAX or hi < COVER[0] or lo > COVER[1]}
+
+
+def rule_ok(cells: list[tuple[np.ndarray, np.ndarray]]) -> tuple[bool, float, float]:
+    """Celé pravidlo 56 § 4.4: žiadna bunka neporušuje a súhrnne (každý svet rovnakou váhou) |skreslenie| ≤ BIAS_MAX
+    a pokrytie v COVER."""
+    if not cells:
+        return False, math.nan, math.nan
+    e = np.concatenate([x for x, _ in cells])
+    c = np.concatenate([y for _, y in cells])
+    ok = not any(cell_viol(x, y)["viol"] for x, y in cells) and abs(float(e.mean())) <= BIAS_MAX \
+        and COVER[0] <= float(c.mean()) <= COVER[1]
+    return ok, float(e.mean()), float(c.mean())
+
+
+def oracle(truths: list[list[float]], n_of: list[list[int]], bias: float = 0.0, seed: int = RNG_SEED) -> float:
+    """Pravdepodobnosť, že pravidlom prejde odhad pravda + kalibrovaný šum (μ-priestor, se = sd/√n trezoru sveta,
+    interval ± 1,645 se; `bias` = posun odhadu aj intervalu v PF) na tých istých bunkách a svetoch (56 § 4.4)."""
+    rng = np.random.default_rng([seed, 44])
+    tm = [np.array([mu_of_pf(t) for t in g]) for g in truths]
+    ts = [np.array([sd_of_pf(t) / math.sqrt(max(n, 1)) for t, n in zip(g, ns)]) for g, ns in zip(truths, n_of)]
+    tv = [np.asarray(g, float) for g in truths]
+    vf = pf_of_mu_v
+    ok = 0
+    for _ in range(ORACLE_REPS):
+        cells = []
+        for m, se, t in zip(tm, ts, tv):
+            est = m + rng.normal(0.0, se)
+            pe, lo, hi = vf(est) + bias, vf(est - Z90 * se) + bias, vf(est + Z90 * se) + bias
+            cells.append((pe - t, (lo <= t) & (t <= hi)))
+        ok += rule_ok(cells)[0]
+    return ok / ORACLE_REPS
 
 
 def corr_table(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, who: str,
@@ -470,44 +551,74 @@ def corr_table(w: Callable[[str], None], ds: list[dict[str, Any]], part: str, wh
     w(title)
     w("")
     w("*Cieľ = populačný PF kandidáta v B. Skreslenie a RMSE v PF; pokrytie 90 % intervalu (CP 95 %). Prípustná bunka "
-      f"má ≥ {MIN_APPROVED} schválených. Tučné = bunka korekciu porušuje (|skreslenie| > 0,02 alebo pokrytie mimo "
-      "85–95 %).*")
+      f"má ≥ {MIN_APPROVED} schválených. Tučné = bunka korekciu porušuje: 95 % interval skreslenia leží celý mimo "
+      "±0,02 alebo CP interval pokrytia celý mimo 85–95 % (56 § 4.4).*")
     w("")
     w("| bunka | n | " + " | ".join(CORR) + " |")
     w("|---|---|" + "---|" * len(CORR))
     cells = by_cell(ds, part)
-    per: dict[str, dict[str, Any]] = {k: {"cells": {}, "rmse": []} for k in CORR}
-    elig = 0
+    per: dict[str, dict[str, Any]] = {k: {"cells": {}, "rmse": [], "raw": []} for k in CORR}
+    elig, truths, nbs = 0, [], []
     for c, g in cells.items():
         if c[1] < 1.5:
             continue
         sub = [d for d in g if d.get(who) and d["true_B"] is not None]
         e = len(sub) >= MIN_APPROVED
         elig += e
+        if e:
+            truths.append([d["true_B"] for d in sub])
+            nbs.append([int(d["n_B"] or 0) for d in sub])
         parts = []
         for k in CORR:
             v = [(d["corr"].get(k), d["true_B"]) for d in sub if d["corr"].get(k)]
-            if not v:
+            if len(v) < 2:
                 parts.append("—")
                 continue
             err = np.array([x["pf"] - t for x, t in v])
             cov = np.array([x["lo"] <= t <= x["hi"] for x, t in v])
-            bias, rmse, cv = float(err.mean()), float(np.sqrt((err ** 2).mean())), float(cov.mean())
-            lo, hi = rep.cp(int(cov.sum()), len(cov))
-            viol = abs(bias) > BIAS_MAX or not (COVER[0] <= cv <= COVER[1])
+            cv = cell_viol(err, cov)
+            rmse = float(np.sqrt((err ** 2).mean()))
             if e:
-                per[k]["cells"][cname(c)] = {"bias": bias, "rmse": rmse, "cover": cv, "n": len(v), "viol": viol,
-                                             "cover_ci": [lo, hi]}
+                per[k]["cells"][cname(c)] = {**cv, "rmse": rmse, "n": len(v), "n_cell": len(sub)}
                 per[k]["rmse"].append(rmse)
-            s = f"{f(bias)} / {f(rmse)} / {rep.pct(cv, 0)} % ({rep.pct(lo, 0)}–{rep.pct(hi, 0)})"
-            parts.append(f"**{s}**" if viol and e else s)
+                per[k]["raw"].append((err, cov))
+            lo, hi = cv["cover_ci"]
+            s = f"{f(cv['bias'])} / {f(rmse)} / {rep.pct(cv['cover'], 0)} % ({rep.pct(lo, 0)}–{rep.pct(hi, 0)})"
+            parts.append(f"**{s}**" if cv["viol"] and e else s)
         w(f"| {cname(c)}{'' if e else ' (neprípustná)'} | {len(sub)} | " + " | ".join(parts) + " |")
     w("")
-    w("*Bunka: skreslenie / RMSE / pokrytie (CP).*")
+    w("*Bunka: skreslenie / RMSE / pokrytie (CP). Korekcia musí mať odhad pre každého schváleného v bunke.*")
     w("")
-    adm = [k for k in CORR if per[k]["cells"] and not any(x["viol"] for x in per[k]["cells"].values())
-           and len(per[k]["cells"]) == elig]
-    return {"per": per, "eligible": elig, "admissible": adm}
+    adm, summ = [], {}
+    for k in CORR:
+        full = len(per[k]["cells"]) == elig and elig > 0 and all(x["n"] == x["n_cell"] for x in per[k]["cells"].values())
+        ok, b, cvr = rule_ok(per[k]["raw"])
+        summ[k] = {"bias": b, "cover": cvr, "ok": ok and full}
+        if ok and full:
+            adm.append(k)
+        del per[k]["raw"]
+    w("| korekcia | súhrnné skreslenie | súhrnné pokrytie | porušené bunky | prípustná |")
+    w("|---|---|---|---|---|")
+    for k in CORR:
+        nv = sum(x["viol"] for x in per[k]["cells"].values())
+        w(f"| {k} | {f(summ[k]['bias'])} | {rep.pct(summ[k]['cover'], 0) if math.isfinite(summ[k]['cover']) else '—'} % "
+          f"| {nv} z {elig} | {'áno' if k in adm else 'nie'} |")
+    w("")
+    p0 = oracle(truths, nbs) if truths else math.nan
+    p5 = oracle(truths, nbs, bias=0.05) if truths else math.nan
+    w(f"- Orákulum (pravda + kalibrovaný šum, se trezoru sveta) na týchto bunkách prejde s pravdepodobnosťou "
+      f"{rep.pct(p0, 0) if math.isfinite(p0) else '—'} %, korekcia so skreslením +0,05 s "
+      f"{rep.pct(p5, 0) if math.isfinite(p5) else '—'} % (podmienka ≥ {rep.pct(ORACLE_MIN, 0)} % a ≤ 5 %).")
+    w("")
+    gaps = [d["t_gap"] for c, g in cells.items() if c[1] >= 1.5 for d in g
+            if d.get(who) and d.get("t_gap") is not None]
+    if gaps:
+        big = sum(abs(x) > 0.1 for x in gaps)
+        w(f"- K4 podmieňuje rozhodujúcim t trezoru (`k8.t`); binárne t sa od neho líši o > 0,1 u {big} z {len(gaps)} "
+          f"({rep.pct(big / len(gaps), 0)} %), medián rozdielu binárne − trezor {f(float(np.median(gaps)), 2)}.")
+        w("")
+    return {"per": per, "eligible": elig, "admissible": adm, "summary": summ, "oracle": p0, "oracle_bad": p5,
+            "oracle_ok": bool(math.isfinite(p0) and p0 >= ORACLE_MIN and p5 <= 0.05)}
 
 
 def sec_k5(w: Callable[[str], None], ds: list[dict[str, Any]]) -> dict[str, Any]:
@@ -587,10 +698,13 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
     title = {"e4": "výberová sada", "e4c": "potvrdzovacia sada"}.get(STAGE, f"dymový beh {STAGE}")
     w(f"# 57 — E4: optimizmus výberu parametrov, {title} (výstup 57_e4_report.py)")
     w("")
-    w(f"- Riadkov: {len(rows)}, chýb: {meta['errors']}, segmentov: {meta['segments']}, čas jadra "
-      f"{(meta.get('seconds') or 0) / 3600:.1f} h, odtlačok kódu: {', '.join(meta.get('codes') or ['—'])}.")
+    core = sum(float(r.get("wall") or 0) for r in rows)
+    w(f"- Riadkov: {len(rows)}, chýb: {meta['errors']}, segmentov: {meta['segments']}, čas behu "
+      f"{(meta.get('seconds') or 0) / 60:.1f} min, súčet časov úloh {core / 3600:.2f} h, odtlačok kódu: "
+      f"{', '.join(meta.get('codes') or ['—'])}.")
     if probs:
-        w(f"- **NEPLATNÉ:** {'; '.join(probs)}. Výsledky sa nevykladajú a výber sa nezapíše.")
+        w(f"- **NEPLATNÉ:** {'; '.join(probs)}. Výsledky sa nevykladajú"
+          + (" a výber sa nezapíše." if STAGE == "e4" else f"; {VYBER.name} sa zapíše s `valid: false`."))
     else:
         w("- Platnosť: plán, izolácia, kód, vstupy a report bez zmeny od commitu behu — v poriadku.")
     w("")
@@ -608,10 +722,11 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
         cA = corr_table(w, ds, "main", "A", "### Schválení A (rozhoduje)")
         cA1 = corr_table(w, ds, "main", "A1", "### Schválení A' (popisné)")
         call = corr_table(w, ds, "main", "has", "### Všetci kandidáti (popisné)")
-        adm = cA["admissible"] if cA["eligible"] >= 3 else []
+        adm = cA["admissible"] if cA["eligible"] >= 3 and cA["oracle_ok"] else []
         cwin = min(adm, key=lambda k: float(np.mean(cA["per"][k]["rmse"]))) if adm else None
-        w(f"- Prípustné bunky: {cA['eligible']}; prípustné korekcie: {', '.join(cA['admissible']) or '—'}"
-          f"{'' if cA['eligible'] >= 3 else ' (menej ako 3 prípustné bunky → nerozhodnuté)'}.")
+        why = (" (menej ako 3 prípustné bunky → nerozhodnuté)" if cA["eligible"] < 3 else
+               " (orákulum pravidlom neprejde dosť spoľahlivo → nerozhodnuté)" if not cA["oracle_ok"] else "")
+        w(f"- Prípustné bunky: {cA['eligible']}; prípustné korekcie: {', '.join(cA['admissible']) or '—'}{why}.")
         w(f"- **Víťaz Q9 (výberová sada): {cwin or 'žiadny'}.**")
         w("")
         res["corr"] = {"A": cA, "A1": cA1, "all": call, "winner": cwin}
@@ -620,7 +735,8 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
         w("## Malé vzorky (Q8)")
         w("")
         w("Bunky s frekvenciou 100 a 150 za rok (trezor ≈ 290 a 440 obchodov) sú v tabuľkách vyššie riadky „100/r“ "
-          "a „150/r“; súhrn je vo výklade.")
+          "a „150/r“. Pre Q9 sú popisné, kým nemajú ≥ 60 schválených A (56 § 1, Q8); Q7 pri 100/r rozhoduje "
+          "ochranou a D, sila je pri nich len popisná.")
         w("")
         if not probs or STAGE != "e4":
             ins = meta["inputs_all"][0] if meta["inputs_all"] else {}
@@ -628,6 +744,7 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
                   "selector": res["selectors"]["winner"], "correction": cwin,
                   "selector_detail": res["selectors"]["detail"],
                   "correction_admissible": cA["admissible"], "correction_eligible_cells": cA["eligible"],
+                  "correction_oracle": cA["oracle"], "correction_oracle_bad": cA["oracle_bad"],
                   "valid": not probs}
             VYBER.write_text(json.dumps(vy, ensure_ascii=False, indent=1, default=str) + "\n", encoding="utf-8")
     else:
@@ -639,10 +756,9 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
         w("")
         cA = corr_table(w, ds, "conf", "A", "### Schválení A")
         if cwin:
-            cells = cA["per"][cwin]["cells"]
-            ok = bool(cells) and not any(x["viol"] for x in cells.values()) and len(cells) == cA["eligible"] \
-                and cA["eligible"] >= 3
-            w(f"- **Korekcia {cwin}: {'potvrdená' if ok else 'nepotvrdená'}** (prípustných buniek {cA['eligible']}).")
+            ok = cwin in cA["admissible"] and cA["eligible"] >= 3 and cA["oracle_ok"]
+            w(f"- **Korekcia {cwin}: {'potvrdená' if ok else 'nepotvrdená'}** (prípustných buniek {cA['eligible']}, "
+              f"orákulum {f(cA['oracle'], 2)}).")
         else:
             ok = False
             w("- Výberová sada nedala víťaza korekcie — potvrdzuje sa len popis.")
@@ -656,25 +772,34 @@ def main() -> None:  # noqa: C901 — jeden lineárny report
             pn = sec_protect(w, ds, "selnull", swin)
             pp = sec_protect(w, ds, "selnull", "prod")
             prot = bool(pn) and all(x["hi"] < 0.01 for x in pn)
-            w("| bunka | páry | sila prod | sila výberu | rozdiel (McNemar, 0,05/12) | D populačný PF B (95 %) |")
-            w("|---|---|---|---|---|---|")
+            scells = by_cell(ds, "sel")
+            nsc = max(1, len(scells))
+            w(f"| bunka | páry | sila prod | sila výberu | rozdiel (McNemar, 0,05/{nsc}) | D populačný PF B (95 %) | "
+              "schválení výberu s pop. PF B ≤ 1,00 | schválení prod s pop. PF B ≤ 1,00 |")
+            w("|---|---|---|---|---|---|---|---|")
             base = {(d["shape"], d["pf_target"], d["per_year"], d["world_seed"]): d for d in ds
-                    if d.get("part") == "conf" and "boot" not in d}
+                    if d.get("part") in ("conf", "selprod") and "boot" not in d}
             worse, tot_a, tot_b, Dg = False, 0, 0, []
             cells_out = []
-            for c, g in by_cell(ds, "sel").items():
+            for c, g in scells.items():
                 pr = [(d, base.get((c[0], c[1], c[2], d["world_seed"]))) for d in g]
                 pr = [(a, b) for a, b in pr if b is not None]
-                mc = mcnemar(np.array([a["A"] for a, _ in pr]), np.array([b["A"] for _, b in pr]), 0.05 / 12)
+                mc = mcnemar(np.array([a["A"] for a, _ in pr]), np.array([b["A"] for _, b in pr]), 0.05 / nsc)
                 worse |= mc["sig"] and mc["d"] < 0
                 tot_a += sum(a["A"] for a, _ in pr)
                 tot_b += sum(b["A"] for _, b in pr)
                 D = [a["true_B"] - b["true_B"] for a, b in pr if a["has"] and b["has"] and a["true_B"] is not None
                      and b["true_B"] is not None]
                 Dg.append(D)
-                cells_out.append({"cell": cname(c), "mc": mc, "D": mean_ci(D, rng)})
+                sa = [a for a, _ in pr if a["A"] and a["true_B"] is not None]
+                sb = [b for _, b in pr if b["A"] and b["true_B"] is not None]
+                la, lb = sum(x["true_B"] <= 1.00 for x in sa), sum(x["true_B"] <= 1.00 for x in sb)
+                Dc = mean_ci(D, rng)
+                cells_out.append({"cell": cname(c), "mc": mc, "D": Dc, "le100_sel": [la, len(sa)],
+                                  "le100_prod": [lb, len(sb)]})
                 w(f"| {cname(c)} | {len(pr)} | {cis(sum(b['A'] for _, b in pr), len(pr))} | "
-                  f"{cis(sum(a['A'] for a, _ in pr), len(pr))} | {dpp(mc)} | {mci(mean_ci(D, rng))} |")
+                  f"{cis(sum(a['A'] for a, _ in pr), len(pr))} | {dpp(mc)} | {mci(Dc)} | {la} z {len(sa)} | "
+                  f"{lb} z {len(sb)} |")
             Dm = strat_ci(Dg, rng)
             ok_s = prot and not worse and tot_a >= tot_b and Dm[1] > 0
             w("")

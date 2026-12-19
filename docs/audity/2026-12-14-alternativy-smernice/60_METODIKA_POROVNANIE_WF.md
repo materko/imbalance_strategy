@@ -128,5 +128,8 @@ spoločných učiacich dátach. Tá nerozhoduje.
 - **Neskorá degradácia po trezore** je principiálne neviditeľná pre všetky varianty, ktoré čítajú len L a B (E2 § 1).
   Porovnanie meria len rozdiel medzi variantmi, nie absolútnu ochranu.
 - **Režimy reálnej histórie pri L 10 r.:** syntetický trh izoluje dĺžku, nie zmenu trhu.
+- **Ochrana A' (W3) je zatiaľ overená len na čistých nulách** (E3-C, PF 1,00), nie na ťažkých nulách ALT2
+  (náhodné maximá, korelované varianty, široké náhodné plató, dočasná výhoda len v L). Návrh: P2 doplniť o tieto
+  rodiny so 400 svetmi na bunku, ak to čas dovolí; inak ich zapísať ako otvorené.
 - **W7 je nový** a nemá predchodcu v E2 ani E3-C. Jeho prah 0,80 a ¾ prechodov je vopred pevný, po pohľade na
   výsledky sa nemení.

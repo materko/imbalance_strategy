@@ -20,14 +20,17 @@
 
 - Pri 100 obchodoch za rok je obraz rovnaký: stabilita 40 % → 100 %, len stabilitou 15 % → 85 %.
 - Pri 50 za rok zlyháva všetko.
-- PF OOS, WFE aj kladné okná sa s dlhšou históriou zlepšujú. **Celý pokles sily pri dlhšej histórii robí
-  stabilita.**
-- Pravdepodobnosť skoku na jeden prechod medzi oknami je pri každom L zhruba rovnaká, 0,16–0,23. Odhad:
-  1 − (1 − podiel zlyhaní)^(1/(K − 1)).
+- PF OOS a WFE sa s dlhšou históriou zlepšujú pri 50, 100 aj 225 za rok. Kladné okná sa zlepšujú len pri 225
+  za rok. Pri 100 za rok nie monotónne (21 → 9 → 17 → 18 → 10 %), pri 50 za rok sa zhoršujú (44 → 63 % pri
+  L 2,5 → 10 r.). **Pri 100 a 225 za rok robí pokles sily pri dlhšej histórii takmer celý stabilita.**
+- Pravdepodobnosť skoku na jeden prechod medzi oknami q = 1 − (1 − podiel zlyhaní)^(1/(K − 1)):
+  - pri 225 za rok zhruba rovnaká pri každom L, 0,16–0,23;
+  - pri 100 za rok 0,30–0,40;
+  - pri L 10 r. (K = 17) a stabilite zlyhanej v 100 % svetov sa nedá odhadnúť.
   - Pravidlo „žiadny skok“ preto zlyhá tým istejšie, čím viac je okien.
   - Je to vlastnosť pravidla, nie zhoršenie stratégie.
-- K8 má pevne 8 okien. Stabilita pri ňom zlyhá v 71–84 % svetov pri každom L, preto ju C (K8 · diag) berie len
-  diagnosticky.
+- K8 má pevne 8 okien. Stabilita pri ňom zlyhá pri 225 za rok v 71–84 % svetov, pri 100 za rok v 88–97 % (pri
+  každom L). Preto ju C (K8 · diag) berie len diagnosticky.
 
 ## 2. Produkcia bez povinnej stability (A'), ostatné podmienky bez zmeny
 
@@ -56,17 +59,25 @@ sú bez zmeny.
 **Závery:**
 - **Bez povinnej stability sila s dlhšou históriou rastie, nie klesá.** Pri 225 za rok a PF 1,50 je to 20 → 48 → 73
   → 88 → 95 % pre L 2,5 → 10 rokov. Paradox E3-C (54 § 5.1) zmizne.
-- A' je prakticky totožné s K8 · diag.
-  - Zo 104 buniek je rozdiel A' − C nominálne významný (McNemar p < 0,05 bez korekcie) len v troch:
+- A' má silu blízko K8 · diag, smer je však konzistentne mierne nižší.
+  - Zo 104 buniek je rozdiel A' − C nominálne významný (McNemar p < 0,05 bez korekcie) v troch:
     - záporný v dvoch bunkách C4 s 100 obchodmi za rok: L 7 r. pri PF 1,50 (−8,0 b. b.) a L 2,5 r. pri PF 2,00
       (−6,0 b. b.);
     - kladný v jednej: L 10 r. pri PF 1,75 (+6,7 b. b.).
-  - Bodovo je A' o 4–6 b. b. nižšie aj v niekoľkých ďalších bunkách C2 (režimy) a C4 s krátkym L, kde má produkčné
-    WF len 2 až 4 okná.
+  - Newcombe 95 % interval vylučuje 0 v siedmich bunkách, šesť z nich je záporných:
+    - C2 režimy 293/r PF 1,75 a 587/r PF 1,50 (−4,0 obe);
+    - C4 100/r L 5 r. PF 1,50 (−5,3);
+    - C4 225/r L 2,5 r. PF 1,75 (−6,0);
+    - a dve vyššie uvedené (−8,0 a −6,0).
+  - Kde sa A' od C líši, je teda nižšie rádovo o 4–8 b. b. Najčastejšie je to pri krátkom L a v režimoch, kde má
+    produkčné WF len 2 až 4 okná.
   - Ani jeden z týchto rozdielov nie je opravený na počet porovnaní.
-- **Obmedzenie:** E3-C má len stabilnú výhodu. Proti dočasnej výhode a neskorej degradácii (E2, E5) treba A'
-  porovnať zvlášť vo finálnom porovnaní WF ([60](60_METODIKA_POROVNANIE_WF.md)). Predpoklad, že stabilita chráni
-  pri neskorej strate výhody, je tam otvorený.
+- **Obmedzenie — dočasná výhoda:** E3-C má len stabilnú výhodu. Proti dočasnej výhode a neskorej degradácii
+  (E2, E5) treba A' porovnať zvlášť vo finálnom porovnaní WF ([60](60_METODIKA_POROVNANIE_WF.md)). Predpoklad, že
+  stabilita chráni pri neskorej strate výhody, je tam otvorený.
+- **Obmedzenie — ťažké nuly:** ochrana A' (0 FP) je overená len na čistých nulách PF 1,00. Na ťažkých nulách ALT2
+  (`lonly`, `lpart`, `nwide`, `nacorr`, `rfake`) overená nie je, a práve tam môže chrániť stabilita. Patrí to do 60
+  aj do odporúčaní V3 ako podmienka, nie predpoklad.
 
 ## 3. Sila celého procesu a podmienená priechodnosť trezoru
 
@@ -140,8 +151,11 @@ Po zjednotení menovateľa (58 § 4):
 | (b) svety, ktoré došli k trezoru | −7,9 | −8,8 | −12,3 | −10,8 |
 | (c) ako (b) a B 500–900, populačný PF 1,30–1,55 (≈ E1H) | **−16,1** | **−16,3** | **−26,7** | — |
 
-- Pri porovnateľnom menovateli a scenári E3-C **potvrdzuje E1H**: −16 b. b., pri C4 až −27 b. b.
-- Relatívne robustný test zníži počet schválení o 4–29 %. Najviac to je pri PF 1,50 a pri dlhšom L.
+- Pri porovnateľnom menovateli a scenári E3-C **potvrdzuje E1H**: −16 b. b., pri C4 až −27 b. b. (intervaly
+  nižšie).
+- Relatívne robustný test zníži počet schválení o 4–29 % pri menovateľoch (a) a (b). Pri (c) je to 21–41 %
+  (C1 PF 1,75 s 12 svetmi bez rozdielu vynechaný). Najviac to je pri PF 1,50 a pri dlhšom L.
+- (c) má len 45–56 svetov na bunku a 95 % intervaly −6 až −38 b. b. Smer E1H potvrdzuje, veľkosť je neistá.
 - Tvrdenie „stojí len 0,8–2,5 b. b.“ bolo výsledkom riedenia svetmi, ktoré k trezoru nedošli (oprava v § 9).
 
 ## 7. Autokorelácia: nepreukázaný rozdiel nie je rovnocennosť
@@ -164,6 +178,8 @@ Po zjednotení menovateľa (58 § 4):
 1. **Analyticky:** v E3-C (σ 0,30, 5 parametrov) si konfigurácia vzdialená o ½ rozsahu v jednom parametri drží
    76 % výhody, pri ¾ rozsahu 54 %.
    - Medzi konfiguráciami s g ≥ 0,5 je 26 % takých, ktoré by sa voči optimu počítali ako skok.
+   - Tento podiel meria vzdialenosť od optima, nie medzi vybranými parametrami dvoch okien. Je len orientačný,
+     nie horný ani dolný odhad pravdepodobnosti skoku.
    - Pri σ 0,18 si skok o ½ drží 46 % výhody a medzi g ≥ 0,5 takú konfiguráciu nenájdeme.
    - Široké optimum teda dovoľuje šumu preskočiť ďaleko bez veľkej straty.
 2. **Skutočná výhoda vybraných parametrov v oknách WF:**
@@ -193,5 +209,5 @@ Po zjednotení menovateľa (58 § 4):
 |---|---|---|
 | § 1 bod 5, § 7 | 15m pri PF ≥ 1,75, 5m–1h len pri PF 2,00 | 15m pri PF 1,75 len tesne (255 proti ≈ 250/rok); 5m, 10m, 20m–1h len pri PF 2,00; rozhoduje frekvencia, nie TF (§ 5) |
 | § 1 bod 6 | závislosť ±0,10 nemení výsledok preukázateľne | rozdiel nepreukázaný, rovnocennosť tiež nie; pri ρ₁ +0,10 bodovo −6 až −15 b. b. (§ 7) |
-| § 1 bod 9, § 10 bod 7 | min(EWC, mesačné) stojí len 0,8–2,5 b. b. | to je riedenie celým procesom; pri svetoch, ktoré došli k trezoru, −8 až −12 b. b., pri scenári E1H −16 až −27 b. b. (§ 6) |
+| § 1 bod 9, § 10 bod 7 | min(EWC, mesačné) stojí len 0,8–2,5 b. b. | to je riedenie celým procesom; pri svetoch, ktoré došli k trezoru, −4 až −12 b. b. (väčšinou −7 až −12, C1 PF 1,75 −3,9, C3 PF 2,00 −6,3), pri scenári E1H −16 až −27 b. b. s intervalmi −6 až −38 (§ 6) |
 | § 1 bod 4, § 5.1 | dlhšia história produkciu nezachráni | platí len s povinnou stabilitou; bez nej (A') sila s L rastie na 88–95 % pri 7–10 r. (§ 2) |
